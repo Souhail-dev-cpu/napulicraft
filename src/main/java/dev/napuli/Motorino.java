@@ -1,5 +1,6 @@
 package dev.napuli;
 
+import java.util.BitSet;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -45,7 +46,7 @@ public class Motorino extends Mob {
 			net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
 	private static final net.minecraft.network.syncher.EntityDataAccessor<Long> TALK_CUE =
 			net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class, net.minecraft.network.syncher.EntityDataSerializers.LONG);
-	private final java.util.BitSet remainingCalls = new java.util.BitSet();
+	private final BitSet remainingCalls = new BitSet();
 	private int previousTalkCall = -1;
 	private int paradeTicks;
 	private int lastStation = 0;
@@ -76,9 +77,9 @@ public class Motorino extends Mob {
 	public boolean radioOn() { return station() != Radio.OFF; }
 
 	void nextTalkCall() {
-		boolean newCycle = remainingCalls.isEmpty();
-		if (newCycle) remainingCalls.set(0, RadioTalk.CALLS.size());
-		boolean excludePrevious = newCycle && previousTalkCall >= 0;
+		boolean newRound = remainingCalls.isEmpty();
+		if (newRound) remainingCalls.set(0, RadioTalk.CALLS.size());
+		boolean excludePrevious = newRound && previousTalkCall >= 0;
 		if (excludePrevious) remainingCalls.clear(previousTalkCall);
 		int skip = getRandom().nextInt(remainingCalls.cardinality());
 		int choice = remainingCalls.nextSetBit(0);

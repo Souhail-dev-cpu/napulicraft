@@ -1,6 +1,8 @@
 package dev.napuli;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +32,18 @@ import net.minecraft.world.phys.Vec3;
 public final class FootballGym {
     private static final int SESSION_TICKS = 1200;
     private static final int XP_PER_POINT = 100;
+    private static final int POINTS_PER_SEASON = 10;
+    private static final Codec<Map<String, Integer>> ATTRIBUTE_XP = Codec.unboundedMap(Codec.STRING, Codec.INT);
+    private record SeasonTraining(int number, Map<String, Integer> openingXp) {
+        static final Codec<SeasonTraining> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.INT.fieldOf("number").forGetter(SeasonTraining::number),
+                ATTRIBUTE_XP.fieldOf("opening_xp").forGetter(SeasonTraining::openingXp)).apply(i, SeasonTraining::new));
+
+        int openingPoints(String attribute) { return openingXp.getOrDefault(attribute, 0) / XP_PER_POINT; }
+    }
+
+    private static final AttachmentType<SeasonTraining> SEASON_TRAINING = AttachmentRegistry.<SeasonTraining>builder()
+            .persistent(SeasonTraining.CODEC).copyOnDeath().buildAndRegister(Napuli.id("football_season_training"));
     private static final BlockPos FIRING_LINE = new BlockPos(355, 64, 37);
     private static final List<BlockPos> TARGETS = List.of(new BlockPos(353, 65, 40),
             new BlockPos(357, 65, 40), new BlockPos(355, 66, 40));
@@ -40,7 +54,9 @@ public final class FootballGym {
                 lane(354, 19), lane(354, 26), lane(354, 35)), 90),
         AGILITY("slalom", "defense", List.of(lane(353, 22), lane(356, 26), lane(353, 30), lane(356, 34)), 30),
         STRENGTH("forza", "strength", List.of(), 0),
-        ACCURACY("mira", "shooting", List.of(TARGETS.get(0), TARGETS.get(2), TARGETS.get(1), TARGETS.get(2)), 18);
+        ACCURACY("mira", "shooting", List.of(TARGETS.get(0), TARGETS.get(2), TARGETS.get(1), TARGETS.get(2)), 18),
+        PASSING("passaggi", "passing", List.of(TARGETS.get(1), TARGETS.get(0), TARGETS.get(1), TARGETS.get(2)), 18),
+        DRIBBLING("dribbling", "dribbling", List.of(lane(353, 22), lane(356, 26), lane(353, 30), lane(356, 34)), 30);
 
         final String id, rating;
         final List<BlockPos> checkpoints;
@@ -51,10 +67,11 @@ public final class FootballGym {
             this.checkpoints = checkpoints;
             this.minimumTicks = minimumTicks;
         }
-        boolean movement() { return this != STRENGTH && this != ACCURACY; }
+        boolean atTargets() { return this == ACCURACY || this == PASSING; }
+        boolean movement() { return this != STRENGTH && !atTargets(); }
         BlockPos start() {
             if (this == STRENGTH) return PublicGym.Machine.CHEST.station.east();
-            if (this == ACCURACY) return FIRING_LINE;
+            if (atTargets()) return FIRING_LINE;
             return FootballGround.START_RUN;
         }
         Component label() { return Component.translatable("napuli.gym." + id); }
@@ -88,13 +105,38 @@ public final class FootballGym {
         return p.getAttachedOrElse(ATTACHMENTS.experience, Map.of()).getOrDefault(rating, 0);
     }
 
-    static int earnXp(ServerPlayer p, String rating) {
-        int before = FootballPractice.rating(p, rating);
-        if (before == 99) return 0;
-        int earned = Math.min(FootballPractice.primaryRating(p, rating) ? 40 : 25,
-                before == 98 ? XP_PER_POINT - progressXp(p, rating) : XP_PER_POINT);
+    private static SeasonTraining seasonTraining(ServerPlayer p) {
+        var city = p.level().getServer().getLevel(NapoliMap.LEVEL);
+        var league = (city == null ? p.level() : city).getAttached(CityLeague.SEASON);
+        int number = league == null ? 1 : league.number();
+        var recorded = p.getAttached(SEASON_TRAINING);
+        if (recorded != null && recorded.number >= number) return recorded;
+        return new SeasonTraining(number, Map.copyOf(p.getAttachedOrElse(ATTACHMENTS.experience, Map.of())));
+    }
+
+    private static int pointsGained(SeasonTraining season, ServerPlayer p, String attribute) {
+        return totalXp(p, attribute) / XP_PER_POINT - season.openingPoints(attribute);
+    }
+
+    private static int availableXp(ServerPlayer p, SeasonTraining season, String attribute, boolean coached) {
+        int baseXp = FootballPractice.primaryRating(p, attribute) ? 40 : 25;
+        int percent = FootballTrainingProgram.forPlayer(p).xpPercent(attribute, coached);
+        int reward = (baseXp * percent + 50) / 100;
+        int remainingSeason = (POINTS_PER_SEASON - pointsGained(season, p, attribute)) * XP_PER_POINT;
+        int remainingCareer = (FootballRatings.MAX - FootballPractice.rating(p, attribute)) * XP_PER_POINT;
+        return Math.max(0, Math.min(reward, Math.min(remainingSeason, remainingCareer) - progressXp(p, attribute)));
+    }
+
+    static int earnXp(ServerPlayer p, String attribute) { return earnXp(p, attribute, true); }
+
+    private static int earnXp(ServerPlayer p, String attribute, boolean coached) {
+        var season = seasonTraining(p);
+        int earned = availableXp(p, season, attribute, coached);
+        if (earned == 0) return 0;
+        // Keep cumulative XP for legacy saves and count the gained points relative to this season's opening snapshot.
+        if (!season.equals(p.getAttached(SEASON_TRAINING))) p.setAttached(SEASON_TRAINING, season);
         var xp = new HashMap<>(p.getAttachedOrElse(ATTACHMENTS.experience, Map.of()));
-        xp.merge(rating, earned, Integer::sum);
+        xp.merge(attribute, earned, Integer::sum);
         p.setAttached(ATTACHMENTS.experience, Map.copyOf(xp));
         return earned;
     }
@@ -109,25 +151,38 @@ public final class FootballGym {
             var at = hit.getBlockPos();
             if (!session.drill.checkpoints.contains(at)) return InteractionResult.PASS;
             if (at.equals(session.drill.checkpoints.get(session.step))
-                    && (session.drill != Drill.ACCURACY || near(server, FIRING_LINE, 2.1)))
+                    && (!session.drill.atTargets() || near(server, FIRING_LINE, 2.1)))
                 advance(server, session, level.getGameTime());
             return InteractionResult.SUCCESS;
         });
     }
 
     static void menu(ServerPlayer player) {
+        var season = seasonTraining(player);
+        var program = FootballTrainingProgram.forPlayer(player);
+        if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, FootballBoards.Training.TYPE)) {
+            var exercises = java.util.Arrays.stream(Drill.values()).map(drill -> new FootballBoards.Exercise(
+                    drill.id, drill.rating, FootballPractice.rating(player, drill.rating), progressXp(player, drill.rating),
+                    availableXp(player, season, drill.rating, true), pointsGained(season, player, drill.rating))).toList();
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, new FootballBoards.Training(season.number,
+                    program.club().isEmpty() ? "" : CityLeague.name(program.club()), program.investment(), program.coach(),
+                    program.fitnessCoach(), program.facilities(), XP_PER_POINT, POINTS_PER_SEASON, exercises));
+            return;
+        }
         var buttons = java.util.Arrays.stream(Drill.values()).map(drill -> {
-            int rating = FootballPractice.rating(player, drill.rating);
-            var title = rating == 99
-                    ? Component.translatable("napuli.gym.at_cap", drill.label())
+            int reward = availableXp(player, season, drill.rating, true);
+            var title = reward == 0 ? capMessage(player, drill.rating, drill.label())
                     : Component.translatable("napuli.gym.with_xp", drill.label(), progressXp(player, drill.rating));
-            return new ActionButton(new CommonButtonData(title,
-                    Optional.of(Component.translatable("napuli.gym." + drill.id + ".tip")), 142),
+            var description = Component.translatable("napuli.gym." + drill.id + ".tip");
+            description.append("\n").append(Component.translatable("napuli.gym.session_preview", reward,
+                    pointsGained(season, player, drill.rating), POINTS_PER_SEASON));
+            return new ActionButton(new CommonButtonData(title, Optional.of(description), 170),
                     Optional.of(new StaticAction(new ClickEvent.RunCommand("/calcio esercizio " + drill.id))));
         }).toList();
         player.openDialog(Holder.direct(new MultiActionDialog(new CommonDialogData(
                 Component.translatable("napuli.gym.title"), Optional.empty(), true, false, DialogAction.CLOSE,
-                List.of(new PlainMessage(Component.translatable("napuli.gym.intro"), 310)), List.of()),
+                List.of(new PlainMessage(Component.translatable("napuli.gym.season_intro", season.number, POINTS_PER_SEASON), 344),
+                        new PlainMessage(FootballTrainingProgram.forPlayer(player).description(), 344)), List.of()),
                 buttons, Optional.empty(), 2)));
     }
 
@@ -176,7 +231,7 @@ public final class FootballGym {
     static void clear(ServerPlayer player) { player.removeAttached(ATTACHMENTS.session); }
 
     private static void advance(ServerPlayer p, Session s, long now) {
-        int delay = s.drill == Drill.ACCURACY ? 6 : 3;
+        int delay = s.drill.atTargets() ? 6 : 3;
         int next = s.step + 1;
         if (now - s.last < delay || next == s.drill.checkpoints.size() && now - s.started < s.drill.minimumTicks) return;
         CityEffects.sound(p.level(),null, p.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, .45f, 1.4f);
@@ -189,12 +244,17 @@ public final class FootballGym {
         completeDrill(p, s.drill);
     }
 
-    static Component completeMachine(ServerPlayer p, String rating) {
+    private static Component capMessage(ServerPlayer p, String rating, Component label) {
+        return Component.translatable(FootballPractice.rating(p, rating) >= FootballRatings.MAX
+                ? "napuli.gym.at_cap" : "napuli.gym.season_cap", label);
+    }
+
+    static Component completeMachine(ServerPlayer p, String rating, boolean coached) {
         int before = FootballPractice.rating(p, rating);
-        int earned = earnXp(p, rating);
+        int earned = earnXp(p, rating, coached);
         var stat = Component.translatable("napuli.gym.stat." + rating);
         if (earned == 0) {
-            return Component.translatable("napuli.gym.at_cap", stat);
+            return capMessage(p, rating, stat);
         } else if (FootballPractice.rating(p, rating) > before) {
             return Component.translatable("napuli.gym.level_up", stat, before + 1);
         } else {
@@ -207,7 +267,8 @@ public final class FootballGym {
         int earned = p.isCreative() ? 0 : earnXp(p, drill.rating);
         int after = FootballPractice.rating(p, drill.rating);
         if (earned == 0) {
-            p.sendOverlayMessage(Component.translatable("napuli.gym.complete_practice"));
+            p.sendOverlayMessage(p.isCreative() ? Component.translatable("napuli.gym.complete_practice")
+                    : capMessage(p, drill.rating, drill.label()));
         } else if (after > before) {
             p.sendOverlayMessage(Component.translatable("napuli.gym.level_up", drill.label(), after));
         } else {

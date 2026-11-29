@@ -41,6 +41,14 @@ public final class CompanionScreen extends NapoliScreen {
     static void register(){
         CompanionOptions.load();CompanionEffectsClient.register();
         ClientPlayNetworking.registerGlobalReceiver(CompanionBoard.TYPE,(packet,ctx)->{
+            if (packet.page().equals("ultimate/formation")) {
+                ctx.client().gui.setScreen(new UltimateFormationScreen(packet));
+                return;
+            }
+            if (packet.page().equals("ultimate") || packet.page().equals("ultimate/home")) {
+                ctx.client().gui.setScreen(new UltimateBoardScreen(packet));
+                return;
+            }
             var old=ctx.client().gui.screen();var screen=new CompanionScreen(packet);
             if(old instanceof CompanionScreen previous&&previous.board!=null&&previous.board.page().equals(packet.page())){screen.query=previous.query;screen.page=previous.page;screen.category=previous.category;}
             ctx.client().gui.setScreen(screen);
@@ -126,7 +134,9 @@ public final class CompanionScreen extends NapoliScreen {
     }
     private void back(){
         if(options&&returnTo!=null){minecraft.gui.setScreen(returnTo);return;}
-        String id=board.page();String target=id.startsWith("preventivo/")?"compagno casa "+id.substring(11):id.startsWith("casa/")?"compagno case":id.startsWith("luogo/")?"compagno atlante":id.startsWith("ricetta/")?"compagno ricette":id.startsWith("corse/")?"compagno trasporti":id.startsWith("permessi/")?"compagno casa "+id.substring(9):id.startsWith("scambio")?"compagno scambi":id.startsWith("cooperativa/")?"compagno cooperative":id.equals("parcheggi")||id.equals("recupero")?"compagno motorini":"compagno";command(target);
+        String id=board.page();
+        if(id.startsWith("sport_internazionale/")){command("calcio estero");return;}
+        String target=id.startsWith("preventivo/")?"compagno casa "+id.substring(11):id.startsWith("casa/")?"compagno case":id.startsWith("luogo/")?"compagno atlante":id.startsWith("ricetta/")?"compagno ricette":id.startsWith("corse/")?"compagno trasporti":id.startsWith("permessi/")?"compagno casa "+id.substring(9):id.startsWith("scambio")?"compagno scambi":id.startsWith("cooperativa/")?"compagno cooperative":id.equals("parcheggi")||id.equals("recupero")?"compagno motorini":"compagno";command(target);
     }
     private int pageSize(){return rows*columns;}
     private int pageCount(){return Math.max(1,((options?optionCount:visible.size())+pageSize()-1)/pageSize());}
@@ -167,7 +177,7 @@ public final class CompanionScreen extends NapoliScreen {
             var entry=visible.get(i);int cell=i-page*pageSize(),x=mainLeft+cell%columns*(cellWidth+8),y=contentTop+cell/columns*rowHeight;
             int extraWidth=entry.extra().isEmpty()?0:Math.clamp(font.width(extraLabel(entry.extra()).getString())+16,30,76),gap=extraWidth>0?6:0;
             rowWidgets.add(serviceCard(x,y,cellWidth-extraWidth-gap,rowHeight-6,entry));
-            if(extraWidth>0){var extra=hubButton(x+cellWidth-extraWidth,y,extraWidth,rowHeight-6,extraLabel(entry.extra()),()->command(entry.extraCommand()));extra.setTooltip(Tooltip.create(t(board.page().equals("ricette")?"recipe.pin":board.page().equals("amici")?"group.decline":board.page().equals("diario")?"journal.action":"atlas.favorite_hint")));rowWidgets.add(extra);}
+            if(extraWidth>0){var extra=hubButton(x+cellWidth-extraWidth,y,extraWidth,rowHeight-6,extraLabel(entry.extra()),()->command(entry.extraCommand()));extra.setTooltip(Tooltip.create(board.page().startsWith("sport_internazionale") ? Component.literal(entry.extra()) : t(board.page().equals("ricette")?"recipe.pin":board.page().equals("amici")?"group.decline":board.page().equals("diario")?"journal.action":"atlas.favorite_hint")));rowWidgets.add(extra);}
         }
         if(visible.isEmpty()){
             boolean filtered=!query.isBlank();int y=Math.min(contentTop+(height<280?25:48),bottom-60);

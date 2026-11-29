@@ -111,6 +111,7 @@ public final class Phones {
             case "message" -> message(p,resolve(p,request.target()),request.text());
             case "call" -> {if(!PhoneServices.dial(p,request.target()))dial(p,resolve(p,request.target()));}
             case "taxi" -> PhoneServices.bookTaxi(p,request.target());
+            case "sport" -> ContinentalFootball.media(p);
             case "cancel_service" -> PhoneServices.cancel(p,request.target());
             case "answer" -> answer(p,request.target());
             case "share" -> {try{PhoneBook.share(p,UUID.fromString(request.target()));}catch(IllegalArgumentException ignored){}}

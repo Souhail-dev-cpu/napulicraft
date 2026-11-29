@@ -32,12 +32,16 @@ public final class NapoliExpansion {
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_frontages_v4"));
     private static final AttachmentType<Boolean> RESIDENTIAL_FINISH = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_residential_finish"));
+    private static final AttachmentType<Boolean> HOME_DETAILS = AttachmentRegistry.<Boolean>builder()
+            .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_home_details"));
     private static final AttachmentType<Boolean> NEIGHBORHOOD_FINISH = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_neighborhood_finish"));
     private static final List<String> RESIDENTIAL_DISTRICTS = List.of(
             "pianura", "soccavo", "secondigliano", "ponticelli", "barra", "san_giovanni");
-    static final AttachmentType<Boolean> HOUSE_SECTIONS_FIXED = AttachmentRegistry.<Boolean>builder()
+    private static final AttachmentType<Boolean> LEGACY_HOUSE_SECTIONS_FIXED = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_house_sections_v1"));
+    static final AttachmentType<Boolean> HOUSE_SECTIONS_FIXED = AttachmentRegistry.<Boolean>builder()
+            .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_house_sections_v2"));
     private static final Map<ServerLevel,Map<Long,LevelChunk>> PENDING=new WeakHashMap<>();
     private static final AttachmentType<Set<String>> WALKERS=AttachmentRegistry.<Set<String>>builder().persistent(Codec.STRING.listOf().xmap(Set::copyOf,List::copyOf)).buildAndRegister(Napuli.id("atlas_walkers"));
     private static final int[][] COAST={{-2048,35},{-1920,65},{-1800,215},{-1700,455},{-1550,475},{-1400,450},{-1200,300},{-970,205},{-650,185},{-544,256},{480,135},{900,180},{1400,285},{1750,390},{2048,475}};
@@ -221,6 +225,7 @@ public final class NapoliExpansion {
      * Restore only vacant cells from the final plan, after verifying the neighboring building or its saved bounds.
      */
     static int repairHouseSections(ServerLevel city, LevelChunk chunk) {
+        chunk.removeAttached(LEGACY_HOUSE_SECTIONS_FIXED);
         if (!intersects(chunk) || revision(chunk) < REVISION || chunk.getAttachedOrElse(HOUSE_SECTIONS_FIXED, false)
                 || CityProperty.playerBuiltInChunk(city, chunk.getPos())) return 0;
         var writer = new Writer(city, chunk);
@@ -232,7 +237,8 @@ public final class NapoliExpansion {
                 if (!writer.overlaps(x, z, x + 21, z + 23) || !houseAllowed(x, z)) continue;
                 int y = legacyHeight(x + 11, z + 24) + 1;
                 int floors = 3 + Math.floorMod(gx * 31 + gz, 3);
-                if (!missingSection(writer, x, y, z, floors)) continue;
+                int damage = houseDamage(writer, x, y, z, floors);
+                if (damage == 0) continue;
                 if (!houseWritten(city, x, y, z, floors)) {
                     pendingEvidence = true;
                     continue;
@@ -246,7 +252,13 @@ public final class NapoliExpansion {
                 for (var entry : plan.entrySet()) {
                     BlockPos pos = entry.getKey();
                     BlockState state = entry.getValue();
-                    if (state.isAir() || !chunk.getBlockState(pos).isAir() || chunk.getBlockEntity(pos) != null) continue;
+                    if (state.isAir() || chunk.getBlockEntity(pos) != null) continue;
+                    int offset = pos.getY() - y;
+                    boolean floor = offset == -1 || offset >= 0 && offset % 5 == 4 || offset == floors * 5;
+                    boolean perimeter = pos.getX() == x || pos.getX() == x + 21 || pos.getZ() == z || pos.getZ() == z + 23;
+                    if (damage == 1 && !floor && !perimeter) continue;
+                    var old = chunk.getBlockState(pos);
+                    if (!old.isAir() && !(offset == -1 && (old.is(Blocks.SAND) || old.is(Blocks.SANDSTONE)))) continue;
                     writer.put(pos.getX(), pos.getY(), pos.getZ(), state);
                     count++;
                 }
@@ -259,23 +271,37 @@ public final class NapoliExpansion {
                     CityArchitecture.fitAddedHome(city, chunk, home);
                     NapoliHomeDecor.fitAddedHome(city, chunk, home);
                 }
+                NapoliHomeDetails.atlas(city, pos -> writer.includes(pos.getX(), pos.getZ()),
+                        x, y, z, floors, atlasShop(x, z));
             }
         }
         if (!pendingEvidence) chunk.setAttached(HOUSE_SECTIONS_FIXED, true);
         return count;
     }
 
-    private static boolean missingSection(Writer w, int x, int y, int z, int floors) {
-        int missing = 0;
+    private static int houseDamage(Writer w, int x, int y, int z, int floors) {
+        int missingSections = 0, missingRoof = 0, missingFacade = 0;
         var cursor = new BlockPos.MutableBlockPos();
         for (int px = Math.max(x, w.minX); px <= Math.min(x + 21, w.maxX); px++) {
             for (int pz = Math.max(z, w.minZ); pz <= Math.min(z + 23, w.maxZ); pz++) {
-                if (w.chunk.getBlockState(cursor.set(px, y + floors * 5, pz)).isAir()
-                        && w.chunk.getBlockState(cursor.set(px, y + 4, pz)).isAir()
-                        && w.chunk.getBlockState(cursor.set(px, y + 9, pz)).isAir() && ++missing >= 4) return true;
+                boolean roofMissing = w.chunk.getBlockState(cursor.set(px, y + floors * 5, pz)).isAir();
+                if (roofMissing) {
+                    missingRoof++;
+                    if (w.chunk.getBlockState(cursor.set(px, y + 4, pz)).isAir()
+                            && w.chunk.getBlockState(cursor.set(px, y + 9, pz)).isAir()) missingSections++;
+                }
+                if (px != x && px != x + 21 && pz != z && pz != z + 23) continue;
+                for (int storey = 0; storey < floors; storey++) {
+                    int base = y + storey * 5;
+                    // The blank lintel and the blank floor band together identify a missing face,
+                    // independently of the window or doorway at the same column.
+                    if (w.chunk.getBlockState(cursor.set(px, base + 3, pz)).isAir()
+                            && w.chunk.getBlockState(cursor.set(px, base + 4, pz)).isAir()) missingFacade++;
+                }
+                if (missingSections >= 4) return 2;
             }
         }
-        return false;
+        return missingRoof >= 3 || missingFacade >= 2 ? 1 : 0;
     }
 
     private static boolean houseWritten(ServerLevel city, int x, int y, int z, int floors) {
@@ -376,6 +402,25 @@ public final class NapoliExpansion {
             }
         }
         chunk.setAttached(RESIDENTIAL_FINISH, true);
+    }
+
+    private static void finishHomeDetails(ServerLevel city, LevelChunk chunk) {
+        if (!intersects(chunk) || revision(chunk) < REVISION || chunk.getAttachedOrElse(HOME_DETAILS, false)
+                || CityProperty.playerBuiltInChunk(city, chunk.getPos())) return;
+        var writer = new Writer(city, chunk);
+        for (int gx = Math.floorDiv(writer.minX, BLOCK_SIZE) - 1; gx <= Math.floorDiv(writer.maxX, BLOCK_SIZE); gx++) {
+            for (int gz = Math.floorDiv(writer.minZ, BLOCK_SIZE) - 1; gz <= Math.floorDiv(writer.maxZ, BLOCK_SIZE); gz++) {
+                int x = gx * BLOCK_SIZE + 9, z = gz * BLOCK_SIZE + 9;
+                if (!writer.overlaps(x - 1, z - 1, x + 22, z + 24) || !houseAllowed(x, z)) continue;
+                NapoliHomeDetails.atlas(city, pos -> writer.includes(pos.getX(), pos.getZ()), x,
+                        legacyHeight(x + 11, z + 24) + 1, z, 3 + Math.floorMod(gx * 31 + gz, 3), atlasShop(x, z));
+            }
+        }
+        chunk.setAttached(HOME_DETAILS, true);
+    }
+
+    private static boolean atlasShop(int x, int z) {
+        return DistrictLife.districts().stream().anyMatch(d -> d.business().x() == x && d.business().z() == z);
     }
 
     private static void finishNeighborhood(ServerLevel city, LevelChunk chunk) {
@@ -504,6 +549,7 @@ public final class NapoliExpansion {
                 WorkResources.fit(city,chunk);
                 CityPlayerImprovements.parking(city,chunk);
                 DistrictCharacter.fit(city,chunk);
+                finishHomeDetails(city, chunk);
                 NapoliFootballLink.fit(city,chunk);
                 NapoliGround.finish(city, chunk);
             }

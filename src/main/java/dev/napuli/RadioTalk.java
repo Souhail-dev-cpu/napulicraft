@@ -15,15 +15,13 @@ public final class RadioTalk {
     private static final int ID_BITS = 16;
     private static final int ID_MASK = (1 << ID_BITS) - 1;
 
-    public record Call(String caller, String district, Identifier intro, Identifier voice, Identifier reply,
-                       int introTicks, int voiceTicks, int replyTicks) {
-        public int length() { return introTicks + voiceTicks + replyTicks + 16; }
+    public record Call(String caller, String district, Identifier intro, Identifier voice,
+                       int introTicks, int voiceTicks) {
+        public int length() { return introTicks + voiceTicks + 16; }
 
         public Segment segment(int elapsed) {
             if (elapsed < introTicks) return new Segment(intro, 0);
             if (elapsed < introTicks + voiceTicks) return new Segment(voice, introTicks);
-            if (elapsed < introTicks + voiceTicks + replyTicks)
-                return new Segment(reply, introTicks + voiceTicks);
             return null;
         }
     }
@@ -31,6 +29,9 @@ public final class RadioTalk {
     public record Segment(Identifier sound, int startTick) {}
 
     public static final List<Call> CALLS = loadCalls();
+    static final int MODEL_RECORDING_TICKS = CALLS.stream()
+            .filter(call -> call.intro().equals(Napuli.id("radio_signora")))
+            .findFirst().orElseThrow().voiceTicks();
 
     private RadioTalk() {}
 
@@ -46,14 +47,10 @@ public final class RadioTalk {
                 var voice = Napuli.id("radio_" + columns[0]);
                 int voiceTicks = Integer.parseInt(columns[1]);
                 var call = switch (columns[2]) {
-                    case "gennaro" -> new Call("Gennaro", "Palazzo Reale", Napuli.id("radio_gennaro"), voice,
-                            Napuli.id("radio_chiusura_1"), 121, voiceTicks, 105);
-                    case "signora" -> new Call("La signora al telefono", "", Napuli.id("radio_signora"), voice,
-                            Napuli.id("radio_chiusura_2"), 151, voiceTicks, 95);
-                    case "maria" -> new Call("Maria", "Quartieri Spagnoli", Napuli.id("radio_maria"), voice,
-                            Napuli.id("radio_chiusura_1"), 133, voiceTicks, 105);
-                    case "listener" -> new Call("", "", Napuli.id("radio_ascoltatori"), voice,
-                            Napuli.id("radio_chiusura_2"), 109, voiceTicks, 95);
+                    case "gennaro" -> new Call("Gennaro", "Palazzo Reale", Napuli.id("radio_gennaro"), voice, 121, voiceTicks);
+                    case "signora" -> new Call("La signora al telefono", "", Napuli.id("radio_signora"), voice, 151, voiceTicks);
+                    case "maria" -> new Call("Maria", "Quartieri Spagnoli", Napuli.id("radio_maria"), voice, 133, voiceTicks);
+                    case "listener" -> new Call("", "", Napuli.id("radio_ascoltatori"), voice, 109, voiceTicks);
                     default -> throw new IllegalStateException("Unknown Radio Vicoli caller: " + columns[2]);
                 };
                 calls.add(call);

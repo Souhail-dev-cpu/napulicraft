@@ -222,7 +222,7 @@ public final class PublicGym {
     private static void complete(ServerPlayer p, Workout w) {
         end(p, w);
         if (w.machine.weighted() && !p.isCreative()) trainLoad(p, w);
-        var xp = FootballGym.completeMachine(p, w.machine.rating());
+        var xp = FootballGym.completeMachine(p, w.machine.rating(), w.coached);
         if (w.coached) {
             p.sendOverlayMessage(xp);
             return;

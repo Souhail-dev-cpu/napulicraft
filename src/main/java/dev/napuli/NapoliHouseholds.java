@@ -135,6 +135,7 @@ public final class NapoliHouseholds {
         String base = switch (channel) {
             case OFF -> "black_concrete";
             case SPORT -> football ? "green_concrete" : "blue_concrete";
+            case EUROPA -> "cyan_concrete";
             case NEWS -> "red_concrete";
             case WEATHER -> level.isRaining() ? "gray_concrete" : "light_blue_concrete";
         };

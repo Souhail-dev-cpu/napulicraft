@@ -29,13 +29,23 @@ public class MotorinoGameTest {
             check(helper, !Radio.tune(players.get(1), 8) && !Radio.tune(players.get(2), Radio.OFF), "Passengers cannot tune");
             check(helper, !Radio.tune(players.get(3), 8), "Bystander cannot tune");
             check(helper, !Radio.tune(players.getFirst(), Radio.PARADE) && !Radio.tune(players.getFirst(), -2)
-                    && !Radio.tune(players.getFirst(), Radio.MAX_STATIONS), "Invalid stations are rejected");
+                    && !Radio.tune(players.getFirst(), Radio.TALK + 1), "Invalid stations are rejected");
             check(helper, bike.station() == 4, "Invalid input leaves station unchanged");
 
             players.getFirst().stopRiding();
             check(helper, bike.getControllingPassenger() == players.get(1), "Second rider becomes driver");
             check(helper, bike.station() == 4 && Radio.tune(players.get(1), 6), "New driver inherits the radio");
             check(helper, !Radio.tune(players.getFirst(), 2), "Former driver loses authority");
+            check(helper, Radio.tune(players.get(1), Radio.MAX_STATIONS - 1), "The last music preset is available");
+            check(helper, Radio.tune(players.get(1), Radio.TALK) && bike.station() == Radio.TALK,
+                    "The driver can tune to Radio Vicoli");
+            long firstCall = bike.talkCue();
+            check(helper, RadioTalk.index(firstCall) >= 0 && !Radio.tune(players.get(2), Radio.TALK)
+                    && bike.talkCue() == firstCall, "A passenger cannot skip the active caller");
+            check(helper, Radio.tune(players.get(1), Radio.TALK) && RadioTalk.index(bike.talkCue()) != RadioTalk.index(firstCall),
+                    "Tuning to Radio Vicoli again advances to a different caller");
+            check(helper, Radio.tune(players.get(1), Radio.OFF) && bike.talkCue() == RadioTalk.NO_CALL,
+                    "Switching off clears the active call");
             check(helper, players.get(3).startRiding(bike), "New rider joins at the back");
             assertPacketOrder(helper, bike, List.of(players.get(1), players.get(2), players.get(3)));
             players.get(2).stopRiding();

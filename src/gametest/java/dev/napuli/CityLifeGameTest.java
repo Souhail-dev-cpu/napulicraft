@@ -100,18 +100,19 @@ public final class CityLifeGameTest {
 
     @GameTest public void footballLineupFillsBothTeamsAndReusesVacancies(GameTestHelper helper) {
         var occupied = new HashSet<Integer>();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < FootballLineup.SIZE; i++) {
             int seat = FootballLineup.available(4, 0, occupied::contains);
-            helper.assertTrue(seat >= 0 && seat < 5 && occupied.add(seat), "Each Napoli player gets a unique seat");
+            helper.assertTrue(seat >= 0 && seat < FootballLineup.SIZE && occupied.add(seat), "Each Napoli player gets a unique seat");
         }
         helper.assertTrue(FootballLineup.available(4, 0, occupied::contains) == -1, "A full side rejects another player");
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < FootballLineup.SIZE; i++) {
             int seat = FootballLineup.available(4, -1, occupied::contains);
-            helper.assertTrue(seat >= 5 && occupied.add(seat), "Auto join fills the visiting side");
+            helper.assertTrue(seat >= FootballLineup.SIZE && occupied.add(seat), "Auto join fills the visiting side");
         }
-        helper.assertTrue(FootballLineup.available(4, -1, occupied::contains) == -1, "Ten human seats are the limit");
-        occupied.remove(7);
-        helper.assertTrue(FootballLineup.available(1, 5, occupied::contains) == 7, "A departing player frees only their seat");
+        helper.assertTrue(FootballLineup.available(4, -1, occupied::contains) == -1, "Twenty-two human seats are the limit");
+        int vacant = FootballLineup.SIZE + 2;
+        occupied.remove(vacant);
+        helper.assertTrue(FootballLineup.available(1, FootballLineup.SIZE, occupied::contains) == vacant, "A departing player frees only their seat");
         helper.succeed();
     }
 

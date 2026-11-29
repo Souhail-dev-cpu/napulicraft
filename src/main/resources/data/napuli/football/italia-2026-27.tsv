@@ -1,0 +1,267 @@
+# Organici 2026/27, al 29/11/2026. DL: quartieri di Napulicraft.
+A	atalanta	Atalanta
+A	bologna	Bologna
+A	cagliari	Cagliari
+A	como	Como
+A	fiorentina	Fiorentina
+A	frosinone	Frosinone
+A	genoa	Genoa
+A	inter	Inter
+A	juventus	Juventus
+A	lazio	Lazio
+A	lecce	Lecce
+A	milan	Milan
+A	monza	Monza
+A	napoli	Napoli
+A	parma	Parma
+A	roma	Roma
+A	sassuolo	Sassuolo
+A	torino	Torino
+A	udinese	Udinese
+A	venezia	Venezia
+B	arezzo	Arezzo
+B	ascoli	Ascoli
+B	avellino	Avellino
+B	benevento	Benevento
+B	carrarese	Carrarese
+B	catanzaro	Catanzaro
+B	cesena	Cesena
+B	cremonese	Cremonese
+B	empoli	Empoli
+B	hellas_verona	Hellas Verona
+B	juve_stabia	Juve Stabia
+B	lr_vicenza	LR Vicenza
+B	mantova	Mantova
+B	modena	Modena
+B	padova	Padova
+B	palermo	Palermo
+B	pisa	Pisa
+B	sampdoria	Sampdoria
+B	sudtirol	Südtirol
+B	virtus_entella	Virtus Entella
+CA	albinoleffe	AlbinoLeffe
+CA	alcione_milano	Alcione Milano
+CA	arzignano_valchiampo	Arzignano Valchiampo
+CA	carpi	Carpi
+CA	cittadella	Cittadella
+CA	desenzano	Desenzano
+CA	dolomiti_bellunesi	Dolomiti Bellunesi
+CA	folgore_caratese	Folgore Caratese
+CA	giana_erminio	Giana Erminio
+CA	juventus_next_gen	Juventus Next Gen
+CA	lecco	Lecco
+CA	lumezzane	Lumezzane
+CA	novara	Novara
+CA	ospitaletto_franciacorta	Ospitaletto Franciacorta
+CA	pergolettese	Pergolettese
+CA	pro_vercelli	Pro Vercelli
+CA	renate	Renate
+CA	trento	Trento
+CA	treviso	Treviso
+CA	union_brescia	Union Brescia
+CB	atalanta_u23	Atalanta U23
+CB	campobasso	Campobasso
+CB	forli	Forlì
+CB	grosseto	Grosseto
+CB	gubbio	Gubbio
+CB	guidonia_montecelio	Guidonia Montecelio
+CB	latina	Latina
+CB	livorno	Livorno
+CB	ostiamare	Ostiamare
+CB	perugia	Perugia
+CB	pescara	Pescara
+CB	pianese	Pianese
+CB	pineto	Pineto
+CB	ravenna	Ravenna
+CB	reggiana	Reggiana
+CB	sambenedettese	Sambenedettese
+CB	spezia	Spezia
+CB	torres	Torres
+CB	vado	Vado
+CB	vis_pesaro	Vis Pesaro
+CC	altamura	Altamura
+CC	audace_cerignola	Audace Cerignola
+CC	bari	Bari
+CC	barletta	Barletta
+CC	casarano	Casarano
+CC	casertana	Casertana
+CC	catania	Catania
+CC	cavese	Cavese
+CC	cosenza	Cosenza
+CC	crotone	Crotone
+CC	foggia	Foggia
+CC	giugliano	Giugliano
+CC	inter_u23	Inter U23
+CC	monopoli	Monopoli
+CC	picerno	Picerno
+CC	potenza	Potenza
+CC	salernitana	Salernitana
+CC	savoia	Savoia
+CC	scafatese	Scafatese
+CC	sorrento	Sorrento
+DA	alessandria	Alessandria
+DA	asti	Asti
+DA	biellese	Biellese
+DA	borgosesia	Borgosesia
+DA	bra	Bra
+DA	chisola	Chisola
+DA	derthona	Derthona
+DA	gozzano	Gozzano
+DA	lascaris	Lascaris
+DA	saluzzo	Saluzzo
+DA	valenzana_mado	Valenzana Mado
+DA	celle_varazze	Celle Varazze
+DA	fezzanese	Fezzanese
+DA	imperia	Imperia
+DA	ligorna	Ligorna
+DA	millesimo	Millesimo
+DA	sanremese	Sanremese
+DA	sestri_levante	Sestri Levante
+DB	brusaporto	Brusaporto
+DB	club_milano	Club Milano
+DB	leon	Leon
+DB	milan_futuro	Milan Futuro
+DB	palazzolo	Palazzolo
+DB	pavonese	Pavonese
+DB	real_calepina	Real Calepina
+DB	rovato	Rovato
+DB	scanzorosciate	Scanzorosciate
+DB	tritium	Tritium
+DB	villa_valle	Villa Valle
+DB	virtus_ciseranobergamo	Virtus CiseranoBergamo
+DB	caldiero_terme	Caldiero Terme
+DB	chievoverona	ChievoVerona
+DB	virtus_verona	Virtus Verona
+DB	fiorenzuola	Fiorenzuola
+DB	nibbiano_e_valtidone	Nibbiano e Valtidone
+DB	piacenza	Piacenza
+DC	brian_lignano	Brian Lignano
+DC	cjarlins_muzane	Cjarlins Muzane
+DC	lme	LME
+DC	triestina	Triestina
+DC	obermais	Obermais
+DC	virtus_bolzano	Virtus Bolzano
+DC	bassano	Bassano
+DC	calvi_noale	Calvi Noale
+DC	campodarsego	Campodarsego
+DC	conegliano	Conegliano
+DC	este	Este
+DC	legnago_salus	Legnago Salus
+DC	la_rocca_altavilla	La Rocca Altavilla
+DC	luparense	Luparense
+DC	mestre	Mestre
+DC	sandona	Sandonà
+DC	schio	Schio
+DC	union_clodiense_chioggia	Union Clodiense Chioggia
+DD	pontedera	Pontedera
+DD	pistoiese	Pistoiese
+DD	cittadella_modena	Cittadella Modena
+DD	correggese	Correggese
+DD	lentigione	Lentigione
+DD	tropical_coriano	Tropical Coriano
+DD	arconatese	Arconatese
+DD	aurora_pro_patria	Aurora Pro Patria
+DD	castellanzese	Castellanzese
+DD	crema	Crema
+DD	casatese_merate	Casatese Merate
+DD	oltrepo	Oltrepò
+DD	pavia	Pavia
+DD	pro_sesto	Pro Sesto
+DD	santangelo	Sant’Angelo
+DD	solbiatese	Solbiatese
+DD	varese	Varese
+DD	varesina	Varesina
+DE	flaminia_civitacastellana	Flaminia Civitacastellana
+DE	aquila_montevarchi	Aquila Montevarchi
+DE	follonica_gavorrano	Follonica Gavorrano
+DE	ghiviborgo	Ghiviborgo
+DE	grassina	Grassina
+DE	lucchese	Lucchese
+DE	prato	Prato
+DE	rondinella_marzocco	Rondinella Marzocco
+DE	san_donato_tavarnelle	San Donato Tavarnelle
+DE	scandicci	Scandicci
+DE	seravezza	Seravezza
+DE	siena	Siena
+DE	tau_altopascio	Tau Altopascio
+DE	terranuova_traiana	Terranuova Traiana
+DE	nuova_ternana	Nuova Ternana
+DE	mezzolara	Mezzolara
+DE	progresso	Progresso
+DE	sasso_marconi	Sasso Marconi
+DF	ancona	Ancona
+DF	atletico_ascoli	Atletico Ascoli
+DF	forsempronese	Forsempronese
+DF	maceratese	Maceratese
+DF	montecchio_gallo	Montecchio Gallo
+DF	recanatese	Recanatese
+DF	vigor_senigallia	Vigor Senigallia
+DF	citta_di_lanciano	Città di Lanciano
+DF	giulianova	Giulianova
+DF	laquila	L’Aquila
+DF	notaresco	Notaresco
+DF	santegidiese	Santegidiese
+DF	teramo	Teramo
+DF	angelana	Angelana
+DF	foligno	Foligno
+DF	pietralunghese	Pietralunghese
+DF	sporting_trestina	Sporting Trestina
+DF	termoli	Termoli
+DG	budoni	Budoni
+DG	cos_sarrabus_ogliastra	COS Sarrabus Ogliastra
+DG	monastir	Monastir
+DG	ossese	Ossese
+DG	sassari_latte_dolce	Sassari Latte Dolce
+DG	albalonga	Albalonga
+DG	anzio	Anzio
+DG	aranova	Aranova
+DG	atletico_lodigiani	Atletico Lodigiani
+DG	certosa_v_campagnano	Certosa V. Campagnano
+DG	citta_di_anagni	Città di Anagni
+DG	trastevere	Trastevere
+DG	unipomezia	Unipomezia
+DG	afragolese	Afragolese
+DG	gelbison	Gelbison
+DG	paganese	Paganese
+DG	sarnese	Sarnese
+DG	venafro	Venafro
+DH	bisceglie	Bisceglie
+DH	brindisi	Brindisi
+DH	fidelis_andria	Fidelis Andria
+DH	gravina	Gravina
+DH	manfredonia	Manfredonia
+DH	martina	Martina
+DH	nardo	Nardò
+DH	virtus_francavilla	Virtus Francavilla
+DH	francavilla	Francavilla
+DH	melfi	Melfi
+DH	flegrea_puteolana	Flegrea Puteolana
+DH	ischia_isola_verde	Ischia Isola Verde
+DH	nocerina	Nocerina
+DH	palmese	Palmese
+DH	puteoli_real_normanna	Puteoli Real Normanna
+DH	real_forio	Real Forio
+DH	ebolitana	Ebolitana
+DH	gladiator	Gladiator
+DI	athletic_palermo	Athletic Palermo
+DI	avola	Avola
+DI	castrumfavara	Castrumfavara
+DI	enna	Enna
+DI	gela	Gela
+DI	licata	Licata
+DI	milazzo	Milazzo
+DI	modica	Modica
+DI	nissa	Nissa
+DI	nuova_igea_virtus	Nuova Igea Virtus
+DI	ragusa	Ragusa
+DI	siracusa	Siracusa
+DI	trapani	Trapani
+DI	digiesse_praiatortora	Digiesse PraiaTortora
+DI	reggina	Reggina
+DI	sambiase	Sambiase
+DI	vibonese	Vibonese
+DI	vigor_lamezia	Vigor Lamezia
+DL	partenope	Partenope
+DL	mergellina	Mergellina
+DL	centro	Centro storico
+DL	fuorigrotta	Fuorigrotta

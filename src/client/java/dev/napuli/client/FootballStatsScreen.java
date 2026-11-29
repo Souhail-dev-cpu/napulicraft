@@ -1,5 +1,6 @@
 package dev.napuli.client;
 
+import dev.napuli.FootballCards;
 import dev.napuli.FootballStats;
 import java.util.List;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -8,7 +9,7 @@ import net.minecraft.network.chat.Component;
 
 final class FootballStatsScreen extends NapoliScreen {
     private static final int PITCH = 0xff10242a, TRACK = 0xff32454b, SHEET = 0xff172f35;
-    private static final String[] ATTRIBUTES = {"pace", "shooting", "defense", "strength", "stamina"};
+    private static final String[] ATTRIBUTES = FootballAttributesScreen.CATEGORIES;
 
     private final FootballStats stats;
     private int tab;
@@ -94,17 +95,27 @@ final class FootballStatsScreen extends NapoliScreen {
             detailX += rosterWidth + 8;
         }
 
-        int footerWidth = (panelWidth - 28) / 2;
+        int footerWidth = (panelWidth - 32) / 3;
+        button(left + 12 + 2 * (footerWidth + 4), bottom - 26, footerWidth, 18, label("details"), () -> {
+            var row = selectedLine();
+            var description = Component.translatable(row.role());
+            minecraft.gui.setScreen(row.keeper() == null
+                    ? new FootballAttributesScreen(this, row.name(), description, row.overall(), row.ratings())
+                    : new FootballAttributesScreen(this, row.name(), description, row.overall(), 0, row.keeper(), row.keeper()));
+        });
         button(left + 12, bottom - 26, footerWidth, 18, label("refresh"), () -> {
             if (minecraft.getConnection() != null) minecraft.getConnection().sendCommand("calcio statistiche");
         });
         button(left + 16 + footerWidth, bottom - 26, footerWidth, 18, Component.translatable("gui.done"), this::onClose);
     }
 
-    @Override protected void extractPanel(GuiGraphicsExtractor g, int mx, int my, float delta) {
+    private FootballStats.Line selectedLine() {
         var players = tab == 0 ? List.<FootballStats.Line>of() : roster();
+        return players.isEmpty() ? personal : players.get(selected);
+    }
 
-        FootballStats.Line row = players.isEmpty() ? personal : players.get(selected);
+    @Override protected void extractPanel(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        FootballStats.Line row = selectedLine();
         int x = detailX, y = top + 64, w = left + panelWidth - 12 - x;
         int end = bottom - 39;
         g.fill(x, y, x + w, end, SHEET);
@@ -114,11 +125,13 @@ final class FootballStatsScreen extends NapoliScreen {
         g.fill(x + w - badge - 5, y + 4, x + w - 5, y + 31, PITCH);
         int badgeCenter = x + w - badge / 2 - 5;
         g.text(font, "OVR", badgeCenter - font.width("OVR") / 2, y + 7, MUTED, false);
-        String overall = value(row.ratings().overall());
+        int overallRating = row.overall();
+        String overall = value(overallRating);
+        int tierColor = overallRating < 0 ? MUTED : FootballCards.Rarity.of(overallRating).color;
         g.pose().pushMatrix();
         g.pose().translate(badgeCenter, y + 16);
         g.pose().scale(1.5f);
-        g.text(font, overall, -font.width(overall) / 2, 0, GOLD, false);
+        g.text(font, overall, -font.width(overall) / 2, 0, tierColor, false);
         g.pose().popMatrix();
 
         g.text(font, fit(font, row.name(), w - badge - 20), x + 7, y + 7, TEXT, false);
@@ -129,10 +142,11 @@ final class FootballStatsScreen extends NapoliScreen {
 
         int start = y + 33, metrics = end - 28;
         int rowHeight = Math.max(7, Math.min(18, (metrics - start) / ATTRIBUTES.length));
-        var values = row.ratings().values();
+        var values = row.faceValues();
+        String[] categories = row.keeper() == null ? ATTRIBUTES : FootballAttributesScreen.KEEPER;
         for (int index = 0; index < ATTRIBUTES.length; index++) {
             int at = start + index * rowHeight, rating = values[index];
-            String name = label(ATTRIBUTES[index]).getString();
+            String name = label(categories[index]).getString();
             String number = value(rating);
             int barStart = x + Math.max(68, w / 3), barEnd = x + w - 34;
             g.text(font, fit(font, name, barStart - x - 12), x + 7, at, TEXT, false);

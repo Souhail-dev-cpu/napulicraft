@@ -22,7 +22,7 @@ import net.minecraft.world.phys.AABB;
 
 final class NapoliBroadcast {
     enum Channel {
-        OFF, SPORT, NEWS, WEATHER;
+        OFF, SPORT, NEWS, WEATHER, EUROPA;
         Channel next() { return values()[(ordinal() + 1) % values().length]; }
     }
 
@@ -96,6 +96,8 @@ final class NapoliBroadcast {
                 NapoliHouseholds.paintTelevision(city, television);
                 if (player.isShiftKeyDown()) {
                     NapoliNotice.show(viewer, Component.translatable("napuli.tv.selected." + chosen.name().toLowerCase(java.util.Locale.ROOT)));
+                } else if (chosen == Channel.EUROPA) {
+                    ContinentalFootball.media(viewer);
                 } else if (chosen != Channel.SPORT || !openFootball(viewer, television)) {
                     showProgram(viewer, chosen);
                 }
@@ -168,6 +170,7 @@ final class NapoliBroadcast {
         Component content = switch (channel) {
             case OFF -> Component.translatable("napuli.tv.off");
             case NEWS -> Component.translatable("napuli.tv.news");
+            case EUROPA -> Component.translatable("napuli.tv.selected.europa");
             case WEATHER -> Component.translatable(level.isRaining() ? "napuli.tv.rain" : "napuli.tv.clear");
             case SPORT -> match == null || time < KICKOFF
                     ? Component.translatable("napuli.tv.schedule", day + Math.floorMod(-day, 7))

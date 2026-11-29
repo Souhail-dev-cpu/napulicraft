@@ -16,7 +16,8 @@ public final class Radio {
 	private Radio() {}
 
 	public static final int OFF = -1, PARADE = 99, MAX_STATIONS = 16;
-	public static final int TALK = MAX_STATIONS;
+	// Saved motorini and multiplayer clients use channel 16 for Radio Vicoli.
+	public static final int TALK = 16;
 
 	/** client -> server: the driver tuned to a station (OFF to switch the radio off) */
 	public record Tune(int station) implements CustomPacketPayload {
@@ -35,7 +36,8 @@ public final class Radio {
 
 	/** All clients, including passengers, must pass this server-side driver check. */
 	static boolean tune(net.minecraft.server.level.ServerPlayer player, int station) {
-		if (station != OFF && (station < 0 || station > TALK)) return false;
+		boolean music = station >= 0 && station < MAX_STATIONS;
+		if (!music && station != OFF && station != TALK) return false;
 		if (!(player.getVehicle() instanceof Motorino bike) || bike.getControllingPassenger() != player
 				|| bike.inParade()) return false;
 		if (station == TALK && bike.station() == TALK) {

@@ -289,17 +289,20 @@ final class RadioTest {
 			showedBanner = true;
 			PoliceTest.shot(mc, "radio-vicoli-in-diretta");
 		}
-		if (callSounds.size() >= 4 && skipAt == 0) {
+		if (callSounds.size() >= 3 && skipAt == 0) {
 			var first = RadioTalk.CALLS.get(RadioTalk.index(firstCue));
-			var expected = List.of(first.intro(), first.voice(), first.reply());
-			require(callSounds.subList(0, 3).stream().map(SoundInstance::getIdentifier).toList().equals(expected),
-					"The client hears the announcement, supplied voice, and reply in order");
-			for (var sound : callSounds.subList(0,3))
-				require(!mc.getSoundManager().isActive(sound), "The previous call has stopped");
+			var expected = List.of(first.intro(), first.voice());
+			require(callSounds.subList(0, 2).stream().map(SoundInstance::getIdentifier).toList().equals(expected),
+					"The client hears the announcement and the complete original voice note");
+			for (var sound : callSounds.subList(0, 2))
+				require(!mc.getSoundManager().isActive(sound), "The recording finishes before the next announcement");
 			beforeSkip = bike.talkCue();
-			require(RadioTalk.index(beforeSkip) != RadioTalk.index(firstCue), "The radio chooses another caller");
-			require(callSounds.get(3).getIdentifier().equals(RadioTalk.CALLS.get(RadioTalk.index(beforeSkip)).intro()),
-					"The next call plays its own announcement");
+			require(RadioTalk.started(beforeSkip) - RadioTalk.started(firstCue) >= first.length(),
+					"The server waits for the whole recording before advancing");
+			int next = RadioTalk.index(beforeSkip);
+			require(next != RadioTalk.index(firstCue), "The station draws a different recording");
+			require(callSounds.get(2).getIdentifier().equals(RadioTalk.CALLS.get(next).intro()),
+					"The next recording gets an announcement");
 			var wheel = new RadioWheelScreen();
 			mc.gui.setScreen(wheel);
 			var click = talkSlot(wheel);
@@ -312,8 +315,8 @@ final class RadioTest {
 		if (skipAt > 0 && offAt == 0 && tick - skipAt >= 25) {
 			require(bike.station() == Radio.TALK && RadioTalk.index(bike.talkCue()) != RadioTalk.index(beforeSkip),
 					"Double-click skips to a new caller without leaving the station");
-			require(!mc.getSoundManager().isActive(callSounds.get(3)), "Skipping stops the previous announcement");
-			require(callSounds.size() >= 5, "The skipped-to caller is audible");
+			require(!mc.getSoundManager().isActive(callSounds.get(2)), "Skipping stops the previous announcement");
+			require(callSounds.size() >= 4, "The skipped-to caller is audible");
 			RadioClient.tune(Radio.OFF);
 			offAt = tick;
 		}
@@ -323,7 +326,8 @@ final class RadioTest {
 			Napuli.LOGGER.info("[TALKRADIO] ALL PASSED: wheel, ordered broadcast, new caller, skip and silence");
 			mc.stop();
 		}
-		require(tick < 1600, "Radio Vicoli test timed out");
+		int maxTicks = RadioTalk.CALLS.get(RadioTalk.index(firstCue)).length() + 450;
+		require(tick < maxTicks, "Radio Vicoli test timed out");
 	}
 
 	private static void verifyProgramme(net.minecraft.server.level.ServerLevel city) {
@@ -335,20 +339,25 @@ final class RadioTest {
 		}
 		var gennaro = calls.stream().filter(call -> call.caller().equals("Gennaro")).findFirst().orElseThrow();
 		var signora = calls.stream().filter(call -> call.caller().equals("La signora al telefono")).findFirst().orElseThrow();
-		require(gennaro.district().equals("Palazzo Reale") && gennaro.voice().equals(Napuli.id("radio_trash5_26"))
-						&& signora.voice().equals(Napuli.id("radio_trash5_25")) && !gennaro.intro().equals(signora.intro()),
+		require(gennaro.district().equals("Palazzo Reale") && gennaro.voice().equals(Napuli.id("radio_trash5_09"))
+						&& signora.voice().equals(Napuli.id("radio_trash5_18")) && !gennaro.intro().equals(signora.intro()),
 				"Gennaro and the woman have separate introductions and recordings");
-		var seen = new java.util.HashSet<Integer>();
+		require(signora.voiceTicks() > 900, "The woman plays the full recording rather than the first sentence");
 		int previous = -1;
-		for (int i = 0; i <= calls.size(); i++) {
-			radio.setStation(Radio.TALK);
-			int current = RadioTalk.index(radio.talkCue());
-			require(current != previous, "The end of a shuffle does not repeat the last vocal");
-			if (i < calls.size()) require(seen.add(current), "Each clip plays once per rotation");
-			previous = current;
-			radio.setStation(Radio.OFF);
+		for (int round = 0; round < 2; round++) {
+			var heard = new java.util.HashSet<Integer>();
+			boolean shuffled = false;
+			for (int i = 0; i < calls.size(); i++) {
+				radio.setStation(Radio.TALK);
+				int next = RadioTalk.index(radio.talkCue());
+				require(next != previous && heard.add(next), "Each recording plays once per round without an immediate repeat");
+				shuffled |= next != i;
+				previous = next;
+				radio.setStation(Radio.OFF);
+			}
+			require(shuffled, "The station shuffles the programme");
 		}
-		Napuli.LOGGER.info("[TALKRADIO] verified {} calls across all three compilations", seen.size());
+		Napuli.LOGGER.info("[TALKRADIO] verified two shuffled rounds of {} complete recordings", calls.size());
 	}
 
 	private static MouseButtonEvent talkSlot(RadioWheelScreen wheel) {

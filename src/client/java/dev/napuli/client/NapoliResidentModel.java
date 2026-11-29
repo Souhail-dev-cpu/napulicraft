@@ -158,6 +158,13 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 			case EMPLOYMENT_CLERK -> Set.of("bun");
 			case SHIFT_LEAD, FOOTBALL_COACH -> Set.of("cap");
 			case SHIFT_WORKER, FOOTBALL_CLERK -> Set.of("side_part");
+			case FOOTBALL_PLAYER -> switch (Math.floorMod(variant / 5 + 2 * (variant % 5), 5)) {
+                case 1 -> Set.of("side_part");
+                case 2 -> Set.of("fringe");
+                case 3 -> Set.of("curls_top");
+                case 4 -> Set.of("curls");
+                default -> Set.of();
+            };
 			case PASSERBY -> switch (variant) {
 				case 0 -> Set.of("coppola");                    // 'o nonno
 				case 1 -> Set.of("bun", "skirt", "earrings");    // 'a signora

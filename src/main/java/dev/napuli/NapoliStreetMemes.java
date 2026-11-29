@@ -71,7 +71,7 @@ final class NapoliStreetMemes {
         MODELLO("modello", "Nu modello 'e nu metro e nuvanta",
                 NapoliDistrictLandmarks.site("mercato").south(17), 2,
                 List.of("Buonasera!", "Guè, buonasera!", "Aspè ca chiammo a n'amica mia.",
-                        "Era nu modello, alto nu metro e nuvanta!"), Napuli.VOCALE_MODELLO, 332);
+                        "Era nu modello, alto nu metro e nuvanta!"), Napuli.VOCALE_MODELLO, RadioTalk.MODEL_RECORDING_TICKS);
 
         final String id;
         final String title;
@@ -106,8 +106,14 @@ final class NapoliStreetMemes {
     private static final int BEAT = 100;
     private static final int INVITATION_RANGE = 28;
     private static final int CALL_RANGE = 14;
+    private static final int MODEL_START_RANGE = 10;
+    private static final int MODEL_RESET_RANGE = 18;
     private static final int APPROACH = 0, GREETING = 1, LEAVING = 2, CALLING = 3;
     private static final AttachmentType<Performance> LIVE = AttachmentRegistry.create(Napuli.id("street_meme_live"));
+    private static final AttachmentType<Performance> MODEL_LIVE =
+            AttachmentRegistry.create(Napuli.id("street_meme_model_live"));
+    private static final AttachmentType<Set<UUID>> MODEL_VISITORS =
+            AttachmentRegistry.create(Napuli.id("street_meme_model_visitors"));
     private static final AttachmentType<Long> NEXT = AttachmentRegistry.create(Napuli.id("street_meme_cooldown"));
     private static final AttachmentType<Long> PERFORMED = AttachmentRegistry.<Long>builder().persistent(Codec.LONG)
             .buildAndRegister(Napuli.id("street_meme_day"));
@@ -126,11 +132,8 @@ final class NapoliStreetMemes {
 
     static void tick(ServerLevel city, boolean streetTick) {
         long now = city.getGameTime();
+        tickModelVisit(city, now);
         var live = city.getAttached(LIVE);
-        if (live != null && live.scene() == Scene.MODELLO) {
-            tickModel(city, live, audience(city, live.scene()), now);
-            return;
-        }
         if (!streetTick) return;
         if (live != null) {
             var viewers = audience(city, live.scene());
@@ -159,10 +162,30 @@ final class NapoliStreetMemes {
         int first = today(city.getSeed(), day).ordinal();
         for (int i = 0; i < scenes.length; i++) {
             var scene = scenes[(first + i) % scenes.length];
-            if (!audience(city, scene).isEmpty() && start(city, scene)) {
+            if (scene != Scene.MODELLO && !audience(city, scene).isEmpty() && start(city, scene)) {
                 city.setAttached(PERFORMED, day);
                 return;
             }
+        }
+    }
+
+    private static void tickModelVisit(ServerLevel city, long now) {
+        var scene = Scene.MODELLO;
+        var live = city.getAttached(MODEL_LIVE);
+        if (live == null && now % 10 != 0) return;
+        var viewers = audience(city, scene);
+        var visitors = city.getAttachedOrCreate(MODEL_VISITORS, HashSet::new);
+        visitors.removeIf(id -> viewers.stream().noneMatch(viewer -> viewer.getUUID().equals(id)
+                && scene.point.distToCenterSqr(viewer.position()) <= MODEL_RESET_RANGE * MODEL_RESET_RANGE));
+        var entering = viewers.stream()
+                .filter(viewer -> scene.point.distToCenterSqr(viewer.position()) <= MODEL_START_RANGE * MODEL_START_RANGE)
+                .toList();
+        if (live != null) {
+            entering.forEach(viewer -> visitors.add(viewer.getUUID()));
+            tickModel(city, live, viewers, now);
+        } else if (entering.stream().anyMatch(viewer -> !visitors.contains(viewer.getUUID()))
+                && startModel(city, now)) {
+            entering.forEach(viewer -> visitors.add(viewer.getUUID()));
         }
     }
 
@@ -212,8 +235,8 @@ final class NapoliStreetMemes {
 
     private static boolean start(ServerLevel city, Scene scene, boolean requested) {
         long now = city.getGameTime();
-        if (city.hasAttached(LIVE) || !requested && now < city.getAttachedOrElse(NEXT, Long.MIN_VALUE)) return false;
         if (scene == Scene.MODELLO) return startModel(city, now);
+        if (city.hasAttached(LIVE) || !requested && now < city.getAttachedOrElse(NEXT, Long.MIN_VALUE)) return false;
         var cast = new ArrayList<NapoliResident>();
         for (int row = 0; row < 3 && cast.size() < scene.actors; row++) {
             for (int col = 0; col < 5 && cast.size() < scene.actors; col++) {
@@ -253,7 +276,9 @@ final class NapoliStreetMemes {
     }
 
     private static boolean startModel(ServerLevel city, long now) {
+        if (city.hasAttached(MODEL_LIVE)) return false;
         var point = Scene.MODELLO.point;
+        if (!city.hasChunkAt(point.west(6)) || !city.hasChunkAt(point.east(6))) return false;
         for (int x = -6; x <= 6; x++)
             if (!NapoliResidentHomes.walkable(city, point.east(x))) return false;
         var woman = NapoliResident.create(city, NapoliResident.Role.SIGNORA_TELEFONATA, point.west(5), -90);
@@ -272,8 +297,7 @@ final class NapoliStreetMemes {
                 return false;
             }
         }
-        city.setAttached(LIVE, new Performance(Scene.MODELLO, cast, now, APPROACH, new HashSet<>()));
-        city.setAttached(NEXT, now + 1200);
+        city.setAttached(MODEL_LIVE, new Performance(Scene.MODELLO, cast, now, APPROACH, new HashSet<>()));
         return true;
     }
 
@@ -285,7 +309,7 @@ final class NapoliStreetMemes {
         if (viewers.isEmpty() || !woman.isAlive() || !model.isAlive() || elapsed >=
                 (stage == CALLING ? live.scene().recordingTicks + 35L : 160)) {
             live.cast().forEach(NapoliResident::discard);
-            city.removeAttached(LIVE);
+            city.removeAttached(MODEL_LIVE);
             return;
         }
         if (stage == APPROACH) {
@@ -322,7 +346,7 @@ final class NapoliStreetMemes {
     }
 
     private static void advance(ServerLevel city, Performance live, long now, int stage) {
-        city.setAttached(LIVE, new Performance(live.scene(), live.cast(), now, stage, live.heard()));
+        city.setAttached(MODEL_LIVE, new Performance(live.scene(), live.cast(), now, stage, live.heard()));
     }
 
     private static void walkAlongRow(NapoliResident npc, double targetX) {
@@ -378,7 +402,8 @@ final class NapoliStreetMemes {
     }
 
     static void reply(ServerPlayer player, NapoliResident actor) {
-        var live = player.level().getAttached(LIVE);
+        var live = player.level().getAttached(MODEL_LIVE);
+        if (live == null || !live.cast().contains(actor)) live = player.level().getAttached(LIVE);
         if (live == null || !live.cast().contains(actor)) return;
         int line = live.scene() == Scene.MODELLO ? live.spoken() : Math.clamp(
                 (int) ((player.level().getGameTime() - live.started()) / BEAT), 0, live.scene().lines.size() - 1);

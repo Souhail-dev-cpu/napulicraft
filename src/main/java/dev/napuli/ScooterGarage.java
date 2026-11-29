@@ -58,7 +58,7 @@ final class ScooterGarage {
         entries.add(new CompanionBoard.Entry(t("scooter.parking"),t("scooter.parking_help"),"compagno motorino parcheggi"));
         return CityCompanion.show(p,"motorini",t("scooter.title"),entries);
     }
-    static final List<BlockPos> PARKING=List.of(NapoliMunicipio.GARAGE.east(5),new BlockPos(-159,64,72),new BlockPos(414,64,34));
+    static final List<BlockPos> PARKING=List.of(NapoliMunicipio.GARAGE.east(5),new BlockPos(-159,64,72),FuorigrottaSports.PARKING);
     static int action(ServerPlayer p,String value){
         var parts=value.split("/");if(parts[0].equals("deposito")){CityCompanion.pin(p,new CityCompanion.Goal("garage",NapoliMunicipio.GARAGE,t("scooter.depot")));return menu(p);}
         if(parts[0].equals("parcheggi")){var rows=new ArrayList<CompanionBoard.Entry>();for(int i=0;i<PARKING.size();i++)rows.add(new CompanionBoard.Entry(t("scooter.parking_number",i+1),net.minecraft.network.chat.Component.literal(PARKING.get(i).toShortString()),"compagno motorino parcheggio/"+i));return CityCompanion.show(p,"parcheggi",t("scooter.parking"),rows);}

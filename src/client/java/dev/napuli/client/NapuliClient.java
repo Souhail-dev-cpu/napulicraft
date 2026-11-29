@@ -51,6 +51,9 @@ public class NapuliClient implements ClientModInitializer {
 		FootballScreen.register();
 		FootballMenuScreen.register();
 		FootballStatsScreen.register();
+		FootballCardsScreen.register();
+		FootballCalendarScreen.register();
+		FootballTrainingScreen.register();
 		FootballControlsClient.register();
 		FootballActionClient.register();
 		EmploymentScreen.register();

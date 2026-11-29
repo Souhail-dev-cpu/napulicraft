@@ -1,140 +1,92 @@
-# clip	duration_ticks	caller
-trash5_01	535	listener
-trash5_02	227	listener
-trash5_03	602	listener
-trash5_04	537	listener
-trash5_05	265	listener
-trash5_06	521	listener
-trash5_07	543	listener
-trash5_08	541	listener
-trash5_09	521	listener
-trash5_10	541	listener
-trash5_11	303	listener
-trash5_12	539	listener
-trash5_13	761	listener
-trash5_14	741	listener
-trash5_15	537	listener
-trash5_16	366	listener
-trash5_17	577	listener
-trash5_18	486	listener
-trash5_19	596	listener
-trash5_20	727	listener
-trash5_21	573	listener
-trash5_22	290	listener
-trash5_23	541	listener
-trash5_24	569	listener
-trash5_25	336	signora
-trash5_26	130	gennaro
-trash5_27	589	listener
-trash5_28	321	listener
-trash5_29	761	listener
-trash5_30	561	listener
-trash5_31	586	listener
-trash8_01	541	listener
-trash8_02	621	listener
-trash8_03	559	listener
-trash8_04	384	listener
-trash8_05	593	listener
-trash8_06	549	listener
-trash8_07	521	listener
-trash8_08	341	listener
-trash8_09	481	listener
-trash8_10	281	listener
-trash8_11	541	listener
-trash8_12	501	listener
-trash8_13	581	listener
-trash8_14	531	listener
-trash8_15	311	listener
-trash8_16	561	listener
-trash8_17	217	listener
-trash8_18	365	listener
-trash8_19	701	listener
-trash8_20	461	listener
-trash8_21	581	listener
-trash8_22	361	listener
-trash8_23	221	listener
-trash8_24	561	listener
-trash8_25	481	listener
-trash8_26	581	listener
-trash8_27	401	listener
-trash8_28	681	listener
-trash8_29	541	listener
-trash8_30	421	listener
-trash8_31	641	listener
-trash8_32	501	listener
-trash8_33	541	listener
-trash8_34	601	listener
-trash8_35	561	listener
-trash8_36	521	listener
-trash8_37	561	listener
-trash8_38	241	listener
-trash8_39	241	listener
-trash8_40	561	listener
-trash8_41	561	listener
-trash8_42	541	listener
-trash8_43	301	listener
-trash8_44	621	listener
-trash8_45	481	listener
-trash8_46	681	listener
-trash8_47	621	listener
-trash8_48	561	listener
-trash8_49	501	listener
-trash8_50	581	listener
-trash8_51	521	listener
-trash8_52	561	listener
-trash8_53	541	listener
-trash8_54	541	listener
-trash8_55	341	listener
-trash8_56	361	listener
-trash8_57	501	listener
-trash8_58	640	listener
-trash8_59	303	listener
-trash8_60	561	listener
-trash8_61	541	listener
-trash8_62	541	listener
-trash8_63	541	listener
-trash8_64	581	listener
-trash8_65	726	listener
-messaggi_01	541	listener
-messaggi_02	541	listener
-messaggi_03	541	listener
-messaggi_04	351	listener
-messaggi_05	391	listener
-messaggi_06	341	listener
-messaggi_07	541	maria
-messaggi_08	341	listener
-messaggi_09	401	listener
-messaggi_10	341	listener
-messaggi_11	541	listener
-messaggi_12	541	listener
-messaggi_13	521	listener
-messaggi_14	221	listener
-messaggi_15	341	listener
-messaggi_16	501	listener
-messaggi_17	553	listener
-messaggi_18	429	listener
-messaggi_19	661	listener
-messaggi_20	441	listener
-messaggi_21	401	listener
-messaggi_22	571	listener
-messaggi_23	431	listener
-messaggi_24	441	listener
-messaggi_25	441	listener
-messaggi_26	541	listener
-messaggi_27	321	listener
-messaggi_28	741	listener
-messaggi_29	541	listener
-messaggi_30	719	listener
-messaggi_31	363	listener
-messaggi_32	561	listener
-messaggi_33	461	listener
-messaggi_34	538	listener
-messaggi_35	245	listener
-messaggi_36	521	listener
-messaggi_37	501	listener
-messaggi_38	601	listener
-messaggi_39	521	listener
-messaggi_40	571	listener
-messaggi_41	352	listener
-messaggi_42	541	listener
-messaggi_43	281	listener
+# clip	duration_ticks	caller	source_start_seconds	source_end_seconds
+trash5_01	536	listener	0.0	26.7
+trash5_02	268	listener	26.7	39.992
+trash5_03	1892	listener	39.992	134.451
+trash5_04	533	listener	134.451	161
+trash5_05	542	listener	161	188
+trash5_06	522	listener	188	214
+trash5_07	577	listener	214	242.703
+trash5_08	271	listener	242.703	256.117
+trash5_09	540	gennaro	256.117	283
+trash5_10	740	listener	283	319.865
+trash5_11	772	listener	319.865	358.361
+trash5_12	895	listener	358.361	403
+trash5_13	1085	listener	403	457.139
+trash5_14	1317	listener	457.139	522.852
+trash5_15	845	listener	522.852	565
+trash5_16	542	listener	565	592
+trash5_17	568	listener	592	620.27
+trash5_18	954	signora	620.27	667.85
+trash5_19	352	listener	667.85	685.328
+trash5_20	809	listener	685.328	725.672
+trash5_21	589	listener	725.672	755
+trash5_22	587	listener	755	784.230748
+trash8_01	542	listener	0.0	27
+trash8_02	611	listener	27	57.416
+trash8_03	959	listener	57.416	105.262
+trash8_04	572	listener	105.262	133.735
+trash8_05	1088	listener	133.735	188
+trash8_06	349	listener	188	205.339
+trash8_07	488	listener	205.339	229.613
+trash8_08	1310	listener	229.613	295
+trash8_09	1112	listener	295	350.5
+trash8_10	312	listener	350.5	366
+trash8_11	778	listener	366	404.8
+trash8_12	352	listener	404.8	422.296
+trash8_13	717	listener	422.296	458
+trash8_14	479	listener	458	481.847
+trash8_15	909	listener	481.847	527.185
+trash8_16	239	listener	527.185	539
+trash8_17	1011	listener	539	589.442
+trash8_18	614	listener	589.442	620.034
+trash8_19	418	listener	620.034	640.82
+trash8_20	666	listener	640.82	674
+trash8_21	577	listener	674	702.737
+trash8_22	422	listener	702.737	723.703
+trash8_23	623	listener	723.703	754.738
+trash8_24	485	listener	754.738	778.885
+trash8_25	1145	listener	778.885	836
+trash8_26	1082	listener	836	890
+trash8_27	1040	listener	890	941.867
+trash8_28	565	listener	941.867	970
+trash8_29	552	listener	970	997.475
+trash8_30	537	listener	997.475	1024.22
+trash8_31	318	listener	1024.22	1040.015
+trash8_32	622	listener	1040.015	1071
+trash8_33	1139	listener	1071	1127.812
+trash8_34	597	listener	1127.812	1157.524
+trash8_35	1134	listener	1157.524	1214.12
+trash8_36	1083	listener	1214.12	1268.155
+trash8_37	1982	listener	1268.155	1367.153
+trash8_38	325	listener	1367.153	1383.293
+trash8_39	1477	listener	1383.293	1457
+trash8_40	3487	listener	1457	1631.210667
+messaggi_01	1105	listener	0.0	55.149
+messaggi_02	551	listener	55.149	82.562
+messaggi_03	331	listener	82.562	99.003
+messaggi_04	342	listener	99.003	115.967
+messaggi_05	383	listener	115.967	134.976
+messaggi_06	881	maria	134.976	178.884
+messaggi_07	405	listener	178.884	199
+messaggi_08	345	listener	199	216.116
+messaggi_09	1625	listener	216.116	297.266
+messaggi_10	198	listener	297.266	307.053
+messaggi_11	371	listener	307.053	325.47
+messaggi_12	496	listener	325.47	350.15
+messaggi_13	940	listener	350.15	397.034
+messaggi_14	682	listener	397.034	431
+messaggi_15	842	listener	431	473
+messaggi_16	594	listener	473	502.591
+messaggi_17	427	listener	502.591	523.798
+messaggi_18	867	listener	523.798	567
+messaggi_19	575	listener	567	595.614
+messaggi_20	1030	listener	595.614	647
+messaggi_21	549	listener	647	674.314
+messaggi_22	698	listener	674.314	709.095
+messaggi_23	402	listener	709.095	729.049
+messaggi_24	563	listener	729.049	757.099
+messaggi_25	417	listener	757.099	777.82
+messaggi_26	824	listener	777.82	818.899
+messaggi_27	3047	listener	818.899	971.129
+messaggi_28	540	listener	971.129	998
+messaggi_29	282	listener	998	1011.960979

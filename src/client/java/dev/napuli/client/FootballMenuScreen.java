@@ -26,7 +26,9 @@ final class FootballMenuScreen extends NapoliScreen {
         option("role.attack", "ruolo attaccante", left + 10, top + 114, third);
         option("role.midfield", "ruolo centrocampista", left + 14 + third, top + 114, third);
         option("role.defense", "ruolo difensore", left + 18 + 2 * third, top + 114, third);
-        option("league_option", "campionato", left + 10, top + 142, panelWidth - 20);
+        option("league_option", "campionato", left + 10, top + 142, third);
+        option("cards_option", "carte", left + 14 + third, top + 142, third);
+        option("ultimate_option", "ultimate", left + 18 + 2 * third, top + 142, third);
         if (menu.canReturn()) option("return_option", "torna", left + 10, top + 168, panelWidth - 20);
         button(left + 10, bottom - 26, panelWidth - 20, t("close"), this::onClose);
     }

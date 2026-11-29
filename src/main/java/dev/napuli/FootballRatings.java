@@ -23,6 +23,11 @@ final class FootballRatings {
         return Math.clamp(.88 + (defense - strength) * .007, .36, 1.24);
     }
 
+    static double passAlignment(int passing) { return .42 - passing * .0024; }
+    static double passRange(int passing) { return 19 + passing * .09; }
+    static int skillProtection(int dribbling) { return 1 + dribbling / 22; }
+    static double controlHeight(int dribbling) { return .53 + dribbling * .003; }
+
     static double staminaDrain(int speed, int stamina) {
         return Math.max(.22, .84 - speed * .002 - stamina * .004);
     }

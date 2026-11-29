@@ -1,5 +1,6 @@
 package dev.napuli;
 
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -14,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
@@ -236,6 +238,8 @@ public final class DistrictClientTest {
             });
         }
         if (!ready || mc.player.level().dimension() != NapoliMap.LEVEL) return;
+        if (Boolean.getBoolean("napuli.fuorigrottaUpgradeTest")) { fuorigrottaUpgrade(mc); return; }
+        if (Boolean.getBoolean("napuli.homeDetailsTest")) { homeDetails(mc); return; }
         if (Boolean.getBoolean("napuli.modelPhoneMeme")) { modelPhoneMeme(mc); return; }
         if (Boolean.getBoolean("napuli.legacyCivicQuarter")) { legacyCivicQuarter(mc); return; }
         if (Boolean.getBoolean("napuli.legacyDistrictLandmarks")) { legacyDistrictLandmarks(mc); return; }
@@ -244,6 +248,11 @@ public final class DistrictClientTest {
         if (Boolean.getBoolean("napuli.legacyPosillipo")) { legacyPosillipo(mc); return; }
         if (Boolean.getBoolean("napuli.legacySeafrontVoices")) { legacySeafrontVoices(mc); return; }
         if (Boolean.getBoolean("napuli.legacyWaterfront")) { legacyWaterfront(mc); return; }
+        if (Boolean.getBoolean("napuli.footballTrainingTest")) { footballTraining(mc); return; }
+        if (Boolean.getBoolean("napuli.continentalFootballTest")) { continentalFootball(mc); return; }
+        if (Boolean.getBoolean("napuli.ultimateSpecialsTest")) { ultimateSpecials(mc); return; }
+        if (Boolean.getBoolean("napuli.ultimateTeamTest")) { ultimateTeam(mc); return; }
+        if (Boolean.getBoolean("napuli.footballCardsTest")) { footballCards(mc); return; }
         if (LEGACY_FOOTBALL_STATS) { legacyFootballStats(mc); return; }
         if (LEGACY_GROUND_EVENTS) { legacyGroundAndEvents(mc); return; }
         if (LEGACY_HOUSES_MEMES) { legacyHousesAndMemes(mc); return; }
@@ -477,10 +486,15 @@ public final class DistrictClientTest {
                 p.setAttached(GiorgiaMeloni.NEXT_VISIT, Long.MAX_VALUE);
                 p.removeAttached(GiorgiaMeloni.APPROACH_DEADLINE);
                 p.setGameMode(GameType.ADVENTURE);
-                p.teleportTo(city, point.getX()+.5, point.getY(), point.getZ()+6.5, Set.of(), 180, 0, true);
+                p.teleportTo(city, point.getX()+.5, point.getY(), point.getZ()+35.5, Set.of(), 180, 0, true);
             });
         }
-        if (tick == 155) mc.getConnection().sendCommand("citta meme modello");
+        if (tick == 155) server(mc, p -> {
+            check(p.level().getEntitiesOfClass(NapoliResident.class, new net.minecraft.world.phys.AABB(point).inflate(12),
+                    NapoliStreetMemes::actor).isEmpty(), "The encounter waits outside the trigger radius");
+            check(point.getY() == 64, "The player teleport coordinates match the square");
+            p.teleportTo(p.level(), 550.5, 64, 48.5, Set.of(), 180, 0, true);
+        });
         if (tick == 170) server(mc, p -> {
             var city = p.level();
             for (int x = -6; x <= 6; x++)
@@ -488,7 +502,7 @@ public final class DistrictClientTest {
                         + " feet=" + city.getBlockState(point.east(x)) + " floor=" + city.getBlockState(point.east(x).below()));
             var actors = city.getEntitiesOfClass(NapoliResident.class, new net.minecraft.world.phys.AABB(point).inflate(12),
                     NapoliStreetMemes::actor);
-            check(actors.size() == 2, "The model command starts a two-person scene near " + p.blockPosition());
+            check(actors.size() == 2, "Entering the square starts a two-person scene near " + p.blockPosition());
         });
         if (tick >= 155 && tick <= 560 && modelVoice == null) {
             for (var entity : mc.level.entitiesForRendering()) {
@@ -520,11 +534,208 @@ public final class DistrictClientTest {
         }
         if (modelVoice != null && tick == modelRecordingTick + 42) {
             shot(mc, "napoli-modello-telefonata");
-            mc.getConnection().sendCommand("citta meme modello");
+
         }
-        if (modelVoice != null && tick >= modelRecordingTick + 405) {
+        if (modelVoice != null && tick == modelRecordingTick + 410)
+            check(modelVoices == 1 && mc.getSoundManager().isActive(modelVoice), "The original audio continues beyond the old cut");
+        if (modelVoice != null && tick >= modelRecordingTick + RadioTalk.MODEL_RECORDING_TICKS + 50) {
             check(modelVoices == 1 && !mc.getSoundManager().isActive(modelVoice), "The phone clip ends without looping");
-            Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: tall model, greeting and local phone audio");
+            Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: automatic Piazza Mercato encounter and full local phone audio");
+            done = true;
+        }
+    }
+
+    private static int beforeSportsWorkout;
+    private static volatile boolean sportsWorkoutStarted, sportsMatchStarted;
+
+    private static void fuorigrottaUpgrade(Minecraft mc) {
+        var home = DistrictLife.homes().stream()
+                .filter(h -> Math.floorMod(h.x(), 16) <= 3 && Math.floorMod(h.z(), 16) <= 3)
+                .findFirst().orElseThrow();
+        var origin = new BlockPos(home.x(), home.ground(), home.z());
+        if (++tick == 20) server(mc, p -> {
+            var city = p.level();
+            NapoliInteriors.upgrade(city);
+            p.setGameMode(GameType.CREATIVE);
+            p.getAbilities().flying = true;
+            p.onUpdateAbilities();
+            var pitch = new BlockPos(FootballGround.MID_X, 64, FootballGround.MID_Z);
+            check(CityAccessibility.walkable(city, pitch) && city.getBlockState(pitch.below()).is(Blocks.CALCITE),
+                    "The new pitch preserves the kickoff and surface");
+            for (int goal : new int[]{FootballGround.MIN_X, FootballGround.MAX_X}) {
+                check(CityAccessibility.walkable(city, new BlockPos(goal, 64, FootballGround.MID_Z))
+                                && city.getBlockState(new BlockPos(goal, 67, FootballGround.MID_Z)).is(Blocks.SMOOTH_QUARTZ),
+                        "Each goal entrance is clear under its crossbar");
+            }
+            check(CityAccessibility.walkable(city, new BlockPos(416, 64, 34))
+                            && city.getBlockEntity(FuorigrottaSports.PARKING.east(2).above())
+                            instanceof net.minecraft.world.level.block.entity.SignBlockEntity,
+                    "The old scooter sign is removed from the pitch and relocated outside");
+            check(CityAccessibility.walkable(city, FootballGround.STAND)
+                            && city.getBlockState(FootballGround.STAND.atY(77)).is(Blocks.SMOOTH_QUARTZ_SLAB),
+                    "The spectator point is accessible under the new canopy");
+            check(CityAccessibility.walkable(city, FootballGround.START_RUN)
+                            && CityAccessibility.walkable(city, FootballFacilities.reception()),
+                    "Reception and pitch-side training stay accessible");
+            for (var machine : PublicGym.Machine.values())
+                check(city.getBlockState(machine.station).is(machine.block), "The rebuilt gym retains " + machine.name());
+            check(CityAccessibility.walkable(city, new BlockPos(354, 64, 16))
+                            && CityAccessibility.walkable(city, new BlockPos(349, 64, 26)),
+                    "Gym and locker entries stay open");
+            p.teleportTo(city, 398.5, 91, 62.5, Set.of(), 180, 48, true);
+        });
+        if (tick == 75) shot(mc, "fuorigrotta-campo-v71");
+        if (tick == 80) server(mc, p -> p.teleportTo(p.level(), 352.5, 64, 14.5, Set.of(), 168, 1, true));
+        if (tick == 135) shot(mc, "fuorigrotta-palestra-v71");
+        if (tick == 140) server(mc, p -> p.teleportTo(p.level(), origin.getX() - 13.5, origin.getY() + 21,
+                origin.getZ() - 15.5, Set.of(), -39, 31, true));
+        if (tick == 205) server(mc, p -> {
+            var city = p.level();
+            var chunk = city.getChunkAt(origin);
+            var roof = origin.above(home.floors() * 5);
+            var roofHoles = List.of(roof.offset(5, 0, 4), roof.offset(5, 0, 5), roof.offset(5, 0, 6));
+            var wallHole = origin.offset(0, 3, 1);
+            for (var hole : roofHoles) city.setBlock(hole, Blocks.AIR.defaultBlockState(), 2 | 16);
+            city.setBlock(wallHole, Blocks.AIR.defaultBlockState(), 2 | 16);
+            chunk.removeAttached(NapoliExpansion.HOUSE_SECTIONS_FIXED);
+            check(NapoliExpansion.repairHouseSections(city, chunk) > 0, "A roof-only cut is also detected");
+            check(roofHoles.stream().noneMatch(city::isEmptyBlock) && !city.isEmptyBlock(wallHole),
+                    "The repair restores the roof and facade without replacing the home");
+            for (var pos : BlockPos.betweenClosed(origin, origin.offset(7, home.floors() * 5, 7)))
+                city.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
+            chunk.removeAttached(NapoliExpansion.HOUSE_SECTIONS_FIXED);
+            check(NapoliExpansion.repairHouseSections(city, chunk) > 0, "A missing full section is reconstructed");
+            check(!city.isEmptyBlock(origin.offset(0, 2, 1)) && !city.isEmptyBlock(origin.offset(5, 4, 6))
+                    && !city.isEmptyBlock(roof.offset(5, 0, 6)), "Wall, floor and roof are present after reconstruction");
+            var edit = new BlockPos(399, 63, 21);
+            city.setBlock(edit, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+            CityProperty.placed(city, edit);
+            FuorigrottaSports.upgrade(city);
+            check(city.getBlockState(edit).is(Blocks.DIAMOND_BLOCK), "The retrofit protects player placements");
+        });
+        if (tick == 245) {
+            shot(mc, "napoli-casa-ricostruita-v71");
+            server(mc, p -> {
+                var city = p.level();
+                var bike = PublicGym.Machine.BIKE.station;
+                p.setGameMode(GameType.SURVIVAL);
+                p.getAbilities().flying = false;
+                p.onUpdateAbilities();
+                p.getFoodData().setFoodLevel(20);
+                p.teleportTo(city, 354.5, 64, 9.5, Set.of(), 180, 0, true);
+                beforeSportsWorkout = PublicGym.sessions(p);
+                var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(bike),
+                        Direction.WEST, bike, false);
+                city.getBlockState(bike).useWithoutItem(city, p, hit);
+                check(p.isPassenger(), "The exercise bike is usable in the rebuilt room");
+                sportsWorkoutStarted = true;
+            });
+        }
+        if (sportsWorkoutStarted && !sportsMatchStarted && mc.player.isPassenger())
+            mc.options.keyUp.setDown(true);
+        if (sportsWorkoutStarted && !sportsMatchStarted && tick % 15 == 0) server(mc, p -> {
+            if (sportsMatchStarted || PublicGym.sessions(p) <= beforeSportsWorkout) return;
+            check(!p.isPassenger(), "Finishing a full cycling session dismounts the player");
+            var city = p.level();
+            var commands = city.getServer().getCommands();
+            commands.performPrefixedCommand(p.createCommandSourceStack(), "calcio guarda");
+            check(p.blockPosition().equals(FootballGround.STAND), "The match opens from the rebuilt stand");
+            sportsMatchStarted = true;
+        });
+        if (sportsMatchStarted) {
+            mc.options.keyUp.setDown(false);
+            if (tick % 20 == 0) server(mc, p -> {
+                var stats = FootballPractice.statistics(p.level());
+                if (stats.passes() == 0) return;
+                Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: saved-map reconstruction, full cycling session and live match");
+                done = true;
+            });
+        }
+        if (tick > 1200) {
+            mc.options.keyUp.setDown(false);
+            check(false, "Timed out waiting for the workout or football game");
+        }
+    }
+
+    private static void homeDetails(Minecraft mc) {
+        if (++tick == 20) server(mc, p -> {
+            var city = p.level();
+            NapoliInteriors.upgrade(city);
+            p.setGameMode(GameType.CREATIVE);
+            p.getAbilities().flying = true;
+            var houses = CityLivingHomes.PUBLIC_HOMES;
+            var variants = new java.util.HashSet<Block>();
+            int runners = 0;
+            for (var house : houses) {
+                var front = house.entrance().north();
+                if (city.getBlockState(front.north()).is(CityBlocks.vanilla("brown_carpet"))) runners++;
+                for (var pos : BlockPos.betweenClosed(
+                        new BlockPos(house.x() + 1, house.ground(), house.z() + 1),
+                        new BlockPos(house.x() + house.width() - 2, house.ground() + 8, house.z() + house.depth() - 2))) {
+                    var block = city.getBlockState(pos).getBlock();
+                    if (block == NapoliFurniture.LAUNDRY_BASKET || block == NapoliFurniture.COFFEE_TABLE
+                            || block == NapoliFurniture.SEDIA_SCRIVANIA || block == NapoliFurniture.RACCOLTA)
+                        variants.add(block);
+                }
+            }
+            check(runners >= 2 && variants.size() >= 2,
+                    "Old homes get repeated entrance details and distinct furnishings, found " + runners + " / " + variants.size());
+            var house = houses.stream().filter(h -> city.getBlockState(h.entrance().north(2))
+                    .is(CityBlocks.vanilla("brown_carpet"))).findFirst().orElseThrow();
+            var front = house.entrance();
+            check(CityAccessibility.walkable(city, front.north(2)), "The furnished entrance stays passable");
+            p.teleportTo(city, front.getX() + .5, front.getY() + 2.5, front.getZ() + 9.5, Set.of(), 180, 12, true);
+
+            var gate = NapoliDistrictLandmarks.site("capuana");
+            check(city.getBlockState(gate.offset(0, 11, 4)).is(Blocks.SMOOTH_QUARTZ)
+                    && CityAccessibility.walkable(city, gate), "Capuana has a marble arch over a walkable opening");
+            var fountain = NapoliDistrictLandmarks.site("sannazaro");
+            check(city.getBlockState(fountain.above(10)).is(Blocks.DIORITE_WALL),
+                    "Sannazaro has the new Siren sculpture");
+            var square = NapoliDistrictLandmarks.site("martiri");
+            for (var side : net.minecraft.core.Direction.Plane.HORIZONTAL)
+                check(city.getBlockState(square.relative(side, 6).above(2)).is(Blocks.CHISELED_SANDSTONE),
+                        "Piazza dei Martiri has four sculptures at its base");
+            for (String id : List.of("cavour", "carlo_iii", "nazionale")) {
+                var garden = NapoliDistrictLandmarks.site(id);
+                check(city.getBlockState(garden.below()).is(Blocks.POLISHED_ANDESITE)
+                        && CityAccessibility.walkable(city, garden), "The garden square has an open central walk: " + id);
+            }
+            var park = NapoliDistrictLandmarks.site("virgiliano");
+            check(CityAccessibility.walkable(city, park) && CityAccessibility.walkable(city, park.offset(32, 2, 0))
+                    && city.getBlockState(park.offset(23, 0, 0)).is(Blocks.POLISHED_TUFF_STAIRS),
+                    "The Virgiliano rotunda and accessible side terrace are connected");
+        });
+        if (tick == 80) shot(mc, "napoli-case-facciata-v70");
+        if (tick == 85) server(mc, p -> {
+            var house = CityLivingHomes.PUBLIC_HOMES.stream().filter(h -> p.level().getBlockState(h.entrance().north(2))
+                    .is(CityBlocks.vanilla("brown_carpet"))).findFirst().orElseThrow();
+            var front = house.entrance();
+            p.teleportTo(p.level(), front.getX() + .5, front.getY(), front.getZ() - 2.5, Set.of(), 180, 0, true);
+        });
+        if (tick == 135) shot(mc, "napoli-case-interno-v70");
+        if (tick == 140) server(mc, p -> {
+            var gate = NapoliDistrictLandmarks.site("capuana");
+            p.teleportTo(p.level(), gate.getX() + .5, gate.getY() + 8, gate.getZ() + 40.5, Set.of(), 180, 4, true);
+        });
+        if (tick == 205) {
+            shot(mc, "napoli-porta-capuana-v70");
+        }
+        if (tick == 210) server(mc, p -> {
+            var home = DistrictLife.homes().getFirst();
+            var front = home.entrance();
+            p.teleportTo(p.level(), front.getX() + .5, front.getY() + 4, front.getZ() + 16.5, Set.of(), 180, 8, true);
+        });
+        if (tick == 330) server(mc, p -> {
+            var home = DistrictLife.homes().getFirst();
+            var front = home.entrance();
+            check(p.level().getBlockState(front.north(2)).is(CityBlocks.vanilla("brown_carpet"))
+                    && CityAccessibility.walkable(p.level(), front.north(2)),
+                    "A streamed Atlas home gets the shared entrance and remains walkable");
+        });
+        if (tick == 340) {
+            shot(mc, "napoli-case-atlante-v70");
+            Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: furnished homes, distinct rooms and seven public sites on an existing save");
             done = true;
         }
     }
@@ -1120,6 +1331,445 @@ public final class DistrictClientTest {
     }
 
 
+    private static void footballTraining(Minecraft mc) {
+        try {
+            if (++tick == 1) server(mc, p -> {
+                p.setGameMode(GameType.SURVIVAL);
+                p.setAttached(FootballPractice.POSITION, FootballPractice.Position.CENTROCAMPISTA.name());
+                p.setAttached(CityLeague.MEMBER, new CityLeague.Member("napoli", 1));
+                FootballGym.menu(p);
+            });
+            if (tick == 45) {
+                check(mc.gui.screen().getClass().getSimpleName().equals("FootballTrainingScreen"),
+                        "The graphical training menu with club and season figures reaches the client");
+                shot(mc, "napoli-allenamento-stagionale");
+                mc.gui.screen().onClose();
+                mc.getConnection().sendCommand("calcio palestra");
+            }
+            if (tick == 70) {
+                pressCardButton(mc, "napuli.gym.passaggi");
+            }
+
+            var targets = FootballGym.Drill.PASSING.checkpoints;
+            if (tick >= 95 && tick < 95 + 12 * targets.size() && (tick - 95) % 12 == 0) {
+                int index = (tick - 95) / 12;
+                server(mc, p -> {
+                    var target = targets.get(index);
+                    var hit = new net.minecraft.world.phys.BlockHitResult(
+                            net.minecraft.world.phys.Vec3.atCenterOf(target), net.minecraft.core.Direction.NORTH, target, false);
+                    var result = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker()
+                            .interact(p, p.level(), net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                    check(result.consumesAction(), "The actual passing exercise accepts its highlighted target");
+                });
+            }
+            if (tick == 157) server(mc, p -> {
+                check(FootballGym.progressXp(p, "passing") == 67 && FootballGym.progressXp(p, "shooting") == 0,
+                        "A completed club passing drill awards the displayed XP to passing");
+                Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: training menu and a completed club passing drill");
+                done = true;
+            });
+        } catch (Throwable e) {
+            Napuli.LOGGER.error("[DISTRICTTEST] Football training at step {}", tick, e);
+            failed = true;
+        }
+    }
+
+    private static String specialYouth;
+    private static String specialRoad;
+    private static String acquiredYouth;
+    private static int initialYouthOverall;
+
+    private static String europeanFixture;
+
+    private static void continentalFootball(Minecraft mc) {
+        if (++tick == 1) server(mc, p -> {
+            var season = CityLeague.schedule(81, NapoliBroadcast.day(p.level()));
+            p.level().setAttached(CityLeague.SEASON, season);
+            var campaign = ContinentalFootball.current(p.level());
+            europeanFixture = campaign.matches().stream().filter(m -> m.cup() == 0
+                    && WorldLeagues.club(m.fixture().home()) != null && WorldLeagues.club(m.fixture().away()) != null)
+                    .findFirst().orElseThrow().fixture().id();
+        });
+        if (tick == 35) mc.getConnection().sendCommand("calcio estero premier precedente");
+        if (tick == 70) {
+            check(mc.gui.screen().getTitle().getString().equals("Premier League · Stagione 80"), "The client opens the prior English table");
+            shot(mc, "continental-premier-table");
+            mc.getConnection().sendCommand("calcio estero premier precedente giornata 38");
+        }
+        if (tick == 105) {
+            check(mc.gui.screen().getTitle().getString().equals("Premier League · Giornata 38"), "Historical results are navigable");
+            mc.getConnection().sendCommand("calcio europa");
+        }
+        if (tick == 135) {
+            check(mc.gui.screen().getTitle().getString().equals("Coppe europee · Stagione 81"), "The client opens the active continental bracket");
+            shot(mc, "continental-bracket");
+            mc.gui.setScreen(null);
+            mc.getConnection().sendCommand("calcio europa guarda " + europeanFixture);
+        }
+        if (tick == 380) {
+            var here = mc.player.position();
+            check(FootballPractice.Venue.stadiumBounds().contains(here), "Watch sends the client to the Maradona stand");
+            shot(mc, "continental-maradona");
+            server(mc, p -> {
+                var fixture = CityLeague.fixture(p.level(), europeanFixture);
+                check(fixture != null && fixture.state().equals("playing") && FootballPractice.activeFixture(p.level(), europeanFixture)
+                                && fixture.elapsed() >= 200,
+                        "The watched fixture advances and stores the clock");
+                var model = PhoneModel.values()[0];
+                p.getInventory().add(new net.minecraft.world.item.ItemStack(Phones.ITEMS.get(model)));
+                p.removeAttached(Phones.AIRPLANE);
+                Phones.open(p, model);
+            });
+        }
+        if (tick == 420) pressCardButton(mc, "napuli.ui.phone.sport");
+        if (tick == 450) {
+            check(mc.gui.screen().getTitle().getString().equals("Telenapoli · Calcio internazionale"), "The phone opens the international service");
+            shot(mc, "continental-phone");
+            mc.gui.setScreen(null);
+            server(mc, p -> {
+                var tv = new net.minecraft.core.BlockPos(-171, 65, 20);
+                var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(tv),
+                        net.minecraft.core.Direction.SOUTH, tv, false);
+                var handler = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker();
+                p.setShiftKeyDown(true);
+                for (int i = 0; i < NapoliBroadcast.Channel.values().length
+                        && NapoliBroadcast.channel(p.level(), tv) != NapoliBroadcast.Channel.EUROPA; i++)
+                    handler.interact(p, p.level(), net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                p.setShiftKeyDown(false);
+                check(NapoliBroadcast.channel(p.level(), tv) == NapoliBroadcast.Channel.EUROPA, "The TV can tune into international football");
+                handler.interact(p, p.level(), net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            });
+        }
+        if (tick == 490) {
+            check(mc.gui.screen().getTitle().getString().equals("Telenapoli · Calcio internazionale"), "The TV opens the international service");
+            Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: foreign standings, matchdays, live Maradona fixture, phone and TV");
+            done = true;
+        }
+    }
+
+    private static void ultimateSpecials(Minecraft mc) {
+        if (++tick == 1) server(mc, p -> {
+            var city = p.level();
+            var season = CityLeague.schedule(80, NapoliBroadcast.day(city));
+            var seeded = season.fixtures().stream().map(f -> {
+                if (f.day() > season.opened() + 1 || FootballDivisions.division(f.home()).ordinal() < 2) return f;
+                return new CityLeague.Fixture(f.id(), f.home(), f.away(), f.day(), 2, 1, 3000, "played", java.util.Map.of(), f.day());
+            }).toList();
+            city.setAttached(CityLeague.SEASON, new CityLeague.Season(season.number(), season.opened(), seeded));
+            p.setAttached(UltimateTeam.CLUB, UltimateTeam.Club.starter());
+            long day = UltimateSpecials.today();
+            var windows = UltimateSpecials.windows(city, day);
+            specialYouth = windows.stream().filter(w -> w.kind() == UltimateSpecials.Kind.FUTURE && w.active(day))
+                    .findFirst().orElseThrow().id();
+            specialRoad = windows.stream().filter(w -> w.kind() == UltimateSpecials.Kind.ROAD && w.active(day))
+                    .findFirst().orElseThrow().id();
+        });
+        if (tick == 45) mc.getConnection().sendCommand("ultimateteam eventi");
+        if (tick == 80) {
+            check(mc.gui.screen().getTitle().getString().equals("Eventi speciali"), "Special events use the Ultimate Team menu");
+            pressCardButton(mc, Component.literal("Future Stars"));
+        }
+        if (tick == 110) pressCardButton(mc, Component.literal("Sfoglia 20 carte"));
+        if (tick == 140) {
+            check(mc.gui.screen().getTitle().getString().equals("Future Stars"), "Twenty prospects open in the illustrated gallery");
+            shot(mc, "ultimate-future-stars");
+            mc.getConnection().sendCommand("ultimateteam offerta_evento " + specialYouth);
+        }
+        if (tick == 175) pressCardButton(mc, Component.literal("Compra e apri"));
+        if (tick == 208) server(mc, p -> {
+            var club = p.getAttached(UltimateTeam.CLUB);
+            var owned = club.collection().values().stream().filter(o -> o.edition().style().equals("future")).findFirst().orElseThrow();
+            check(club.credits() == 5 && owned.copies() == 1, "The special pack charged exactly 95 credits and granted a prospect");
+            acquiredYouth = owned.edition().id();
+            initialYouthOverall = owned.edition().card().overall();
+            var card = owned.edition().card();
+            String other = card.clubId().equals("napoli") ? "inter" : "napoli";
+            var row = new CityLeague.Participant(0, 3000, 3, 35, 10,
+                    new FootballCards.Profile(card.name(), card.role(), card.baseOverall(), 1, card.identity()));
+            long day = NapoliBroadcast.day(p.level());
+            var finished = new java.util.ArrayList<CityLeague.Fixture>();
+            for (int i = 0; i < 3; i++) finished.add(new CityLeague.Fixture("80/live-youth-" + i, card.clubId(), other,
+                    day, 4, 0, 3000, "played", java.util.Map.of("youth-profile", row), day));
+            UltimateSpecials.record(p.level(), finished);
+        });
+        if (tick == 235) mc.getConnection().sendCommand("ultimateteam collezione");
+        if (tick == 265) {
+            shot(mc, "ultimate-future-stars-live");
+            server(mc, p -> {
+                var owned = p.getAttached(UltimateTeam.CLUB).collection().get(acquiredYouth);
+                check(owned.edition().card().overall() > initialYouthOverall && owned.copies() == 1,
+                        "The purchased card gained OVR after league results and kept its original edition ID");
+            });
+            mc.getConnection().sendCommand("ultimateteam tabellone " + specialRoad);
+        }
+        if (tick == 308) {
+            check(mc.gui.screen().getTitle().getString().equals("Coppe europee · Stagione 80"), "Road to the Final opens the live European brackets");
+            shot(mc, "ultimate-road-to-the-final");
+            Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: special events, Future Stars purchase and live revaluation, European brackets");
+            done = true;
+        }
+    }
+
+    private static java.util.Map<Integer, net.minecraft.world.phys.Vec3> elevenKickoff = java.util.Map.of();
+
+    private static java.util.Map<Integer, net.minecraft.world.phys.Vec3> elevenActors(net.minecraft.server.level.ServerLevel level) {
+        var area = new net.minecraft.world.phys.AABB(358, 62, 2, FootballGround.MAX_X + 6, 79, FootballGround.MAX_Z + 6);
+        var actors = level.getEntitiesOfClass(NapoliResident.class, area, npc -> npc.entityTags().contains(FootballPractice.ACTOR));
+        return actors.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(NapoliResident::getId, NapoliResident::position));
+    }
+
+    private static void ultimateTeam(Minecraft mc) {
+        if (++tick == 1) server(mc, p -> {
+            var starters = UltimateTeam.Club.starter();
+            var oldLine = starters.lineup().subList(0, 5);
+            var oldCards = new java.util.HashMap<String, UltimateTeam.Owned>();
+            for (var id : oldLine) oldCards.put(id, starters.collection().get(id));
+            p.setAttached(UltimateTeam.CLUB, new UltimateTeam.Club(100, oldCards, oldLine, 0, 0, 0, -1, 0));
+            p.removeAttached(CityLeague.MEMBER);
+            var season = CityLeague.season(p.level());
+            check(season.fixtures().stream().anyMatch(f -> f.home().equals("nocerina")), "The existing world receives the new Serie D fixtures");
+            p.level().setAttached(CityLeague.SEASON, CityLeague.schedule(season.number() + 1, NapoliBroadcast.day(p.level())));
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, new FootballMenu(false));
+        });
+        if (tick == 40) pressCardButton(mc, "napuli.football.ultimate_option");
+        if (tick == 75) {
+            check(mc.gui.screen().getTitle().getString().equals("Ultimate Team"), "Football menu opens Ultimate Team");
+            shot(mc, "ultimate-team-club");
+            pressCardButton(mc, Component.literal("Tuono sul Golfo · Squadra 1"));
+        }
+        if (tick == 115) {
+            check(mc.gui.screen().getTitle().getString().contains("Tuono"), "Promo gallery opens with its own edition name");
+            shot(mc, "ultimate-team-promo");
+            mc.getConnection().sendCommand("ultimateteam offerta promo");
+        }
+        if (tick == 145) {
+            check(mc.gui.screen().getTitle().getString().contains("Tuono"), "Pack offer can be reviewed before spending");
+            pressCardButton(mc, Component.literal("Compra e apri"));
+        }
+        if (tick == 180) {
+            check(mc.gui.screen().getTitle().getString().equals("Pacchetto promo"), "Pack opens a card reveal gallery");
+            shot(mc, "ultimate-team-pacchetto");
+            server(mc, p -> {
+                var club = p.getAttached(UltimateTeam.CLUB);
+                check(club.credits() == 5 && club.collection().values().stream().mapToInt(UltimateTeam.Owned::copies).sum() == 15,
+                        "The real packet purchase charged exactly 95 credits and saved all four cards");
+            });
+            mc.getConnection().sendCommand("ultimateteam scegli 0");
+        }
+        if (tick == 215) {
+            check(mc.gui.screen().getTitle().getString().equals("Portiere"), "Position selection renders the available players");
+            mc.gui.screen().children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                    .filter(button -> button.getHeight() > 36).findFirst().orElseThrow().onPress(null);
+        }
+        if (tick == 250) {
+            check(mc.gui.screen().getTitle().getString().startsWith("Rosa titolare"), "A card selection saves through the server");
+            check(mc.gui.screen().children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                    .filter(button -> button.getMessage().getString().contains(" OVR · ")).count() == FootballLineup.SIZE,
+                    "The formation pitch has eleven editable starters");
+            shot(mc, "ultimate-team-rosa-undici");
+            pressCardButton(mc, Component.literal("Pubblica la rosa"));
+        }
+        if (tick == 275) {
+            server(mc, p -> {
+                var snapshots = new java.util.HashMap<>(p.level().getAttached(UltimateTeam.PUBLISHED));
+                check(snapshots.containsKey(p.getUUID().toString()), "The formation was published");
+                snapshots.put("00000000-0000-0000-0000-000000000052",
+                        new UltimateTeam.Published("Rosa di prova", UltimatePromotions.squad("bari")));
+                p.level().setAttached(UltimateTeam.PUBLISHED, java.util.Map.copyOf(snapshots));
+            });
+            mc.getConnection().sendCommand("ultimateteam partita npc napoli");
+        }
+        if (tick == 315) {
+            check(mc.gui.screen().getTitle().getString().equals("Risultato 11 contro 11"), "NPC match reached the result UI");
+            shot(mc, "ultimate-team-risultato");
+            server(mc, p -> {
+                var club = p.getAttached(UltimateTeam.CLUB);
+                check(club.wins() + club.draws() + club.losses() == 1 && club.credits() >= 20,
+                        "Match record and credit reward have been saved");
+            });
+            mc.getConnection().sendCommand("ultimateteam avversari player");
+        }
+        if (tick == 350) pressCardButton(mc, Component.literal("Rosa di prova"));
+        if (tick == 390) {
+            check(mc.gui.screen().getTitle().getString().equals("Risultato 11 contro 11"), "Published opponent reached the result UI");
+            shot(mc, "ultimate-team-rosa-pubblicata");
+            server(mc, p -> {
+                var club = p.getAttached(UltimateTeam.CLUB);
+                check(club.wins() + club.draws() + club.losses() == 2 && club.credits() >= 35,
+                        "The result against a saved opponent granted match credits");
+            });
+            mc.getConnection().sendCommand("calcio quartiere nocerina");
+        }
+        if (tick == 425) server(mc, p -> {
+            check(p.getAttached(CityLeague.MEMBER).team().equals("nocerina"), "A Serie D contract can be signed normally");
+            var club = p.getAttached(UltimateTeam.CLUB);
+            check(club.collection().values().stream().anyMatch(e -> e.edition().id().startsWith("career/")
+                    && e.edition().card().clubId().equals("nocerina")), "Signing grants the club-specific career card automatically");
+            var fixture = CityLeague.season(p.level()).fixtures().stream().filter(f -> CityLeague.side(p, f) >= 0 && !f.state().equals("played"))
+                    .min(java.util.Comparator.comparingLong(CityLeague.Fixture::day)).orElseThrow();
+            check(CityLeague.start(p, fixture.id()) == 1, "A real league match can start from the 2026/27 Serie D calendar");
+            var stats = FootballPractice.stats(p);
+            check(stats.lineup().size() == FootballLineup.TOTAL, "The real pitch sends twenty-two participants");
+            check(stats.lineup().stream().filter(row -> row.keeper() != null).count() == 2, "The two NPC goalkeepers use keeper ratings");
+            elevenKickoff = elevenActors(p.level());
+            check(elevenKickoff.size() == 21, "Twenty-one actors and the user are on the pitch");
+        });
+        if (tick == 470) {
+            server(mc, p -> {
+                var current = elevenActors(p.level());
+                check(current.entrySet().stream().filter(actor -> elevenKickoff.containsKey(actor.getKey())
+                        && actor.getValue().distanceToSqr(elevenKickoff.get(actor.getKey())) > .25).count() >= 6,
+                        "Both formations move in the active match");
+            });
+            shot(mc, "napoli-calcio-undici");
+            mc.getConnection().sendCommand("calcio campionato D calendario DH");
+        }
+        if (tick == 510) {
+            check(mc.gui.screen().getClass().getSimpleName().equals("FootballCalendarScreen"), "All nine Serie D fixtures fit the group calendar");
+            shot(mc, "napoli-calendario-girone-h");
+            Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: eleven-player Ultimate Team, old saves and real Serie D career");
+            done = true;
+        }
+    }
+
+    private static void footballCards(Minecraft mc) {
+        try {
+            if (++tick == 1) server(mc, p -> {
+                var city = p.level();
+                long today = NapoliBroadcast.day(city);
+                long week = Math.max(0, Math.floorDiv(today, 7) - 1);
+                var schedule = CityLeague.schedule(1, week * 7);
+                var fixtures = schedule.fixtures().stream().map(f -> new CityLeague.Fixture(f.id(), f.home(), f.away(),
+                        f.day(), 2, 1, 3000, "played", FootballCardBook.simulate(f, 2, 1, new java.util.Random(f.id().hashCode())),
+                        week * 7)).toList();
+                city.setAttached(CityLeague.ARCHIVE, java.util.Map.of());
+                city.setAttached(CityLeague.SEASON, new CityLeague.Season(1, schedule.opened(), fixtures));
+                net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, new FootballMenu(false));
+            });
+            if (tick == 45) pressCardButton(mc, "napuli.football.cards_option");
+            if (tick == 80) {
+                check(mc.gui.screen().getClass().getSimpleName().equals("FootballCardsScreen"), "The menu opens the catalog");
+                shot(mc, "napoli-carte-base");
+                mc.gui.screen().children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                        .filter(button -> button.getHeight() > 36).findFirst().orElseThrow().onPress(null);
+                check(mc.gui.screen().getTitle().equals(Component.translatable("napuli.football.stats.details")),
+                        "Selecting a card opens the shared attribute sheet");
+            }
+            if (tick == 86) shot(mc, "napoli-attributi-carta");
+            if (tick == 92) {
+                mc.gui.screen().onClose();
+                mc.gui.screen().children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                        .filter(button -> button.getHeight() > 36).skip(1).findFirst().orElseThrow().onPress(null);
+                check(mc.gui.screen().getTitle().equals(Component.translatable("napuli.football.stats.details")),
+                        "The base keeper card opens its detailed ratings");
+            }
+            if (tick == 99) shot(mc, "napoli-attributi-portiere");
+            if (tick == 103) {
+                mc.gui.screen().onClose();
+                pressCardButton(mc, "napuli.football.cards.next_page");
+            }
+            if (tick == 106) {
+                pressCardButton(mc, "napuli.football.cards.previous_page");
+                pressCardButton(mc, "napuli.football.cards.weekly");
+            }
+            if (tick == 130) {
+                check(mc.gui.screen().getTitle().equals(Component.translatable("napuli.football.cards.weekly")),
+                        "The weekly tab opens the server's selection");
+                shot(mc, "napoli-carte-squadra-settimana");
+                mc.gui.screen().children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                        .filter(button -> button.getHeight() > 36).findFirst().orElseThrow().onPress(null);
+                check(mc.gui.screen().getTitle().equals(Component.translatable("napuli.football.stats.details")),
+                        "A boosted weekly card opens its own attributes");
+            }
+            if (tick == 138) {
+                shot(mc, "napoli-attributi-squadra-settimana");
+                mc.gui.screen().onClose();
+                pressCardButton(mc, "napuli.football.cards.next_page");
+            }
+            if (tick == 145) {
+                mc.gui.screen().onClose();
+                server(mc, p -> {
+                    var city = p.level();
+                    var fixture = new CityLeague.Fixture("2/qa", "napoli", "inter", NapoliBroadcast.day(city),
+                            0, 0, 0, "scheduled", java.util.Map.of());
+                    city.setAttached(CityLeague.SEASON, new CityLeague.Season(2, fixture.day(), List.of(fixture)));
+                    p.setAttached(CityLeague.MEMBER, new CityLeague.Member("napoli", 2));
+                    check(FootballCardBook.setNationality(p, "ar") == 1 && FootballCardBook.nationality(p).equals("AR"),
+                            "Career nationality can be changed");
+                    check(FootballKits.collect(p, false) == 1 && FootballKits.collect(p, false) == 0
+                            && FootballKits.collect(p, true) == 1, "A player can collect both shirts, once per inventory");
+                    check(CityLeague.start(p, fixture.id()) == 1, "The official match can start");
+                    var area = new net.minecraft.world.phys.AABB(358, 62, 2, FootballGround.MAX_X + 6, 79, FootballGround.MAX_Z + 6);
+                    var players = city.getEntitiesOfClass(NapoliResident.class, area,
+                            npc -> npc.entityTags().contains(FootballPractice.ACTOR));
+                    var chest = net.minecraft.world.entity.EquipmentSlot.CHEST;
+                    check(players.stream().allMatch(npc -> npc.role() == NapoliResident.Role.FOOTBALL_PLAYER)
+                                    && players.stream().map(NapoliResident::variant).distinct().count() == players.size(),
+                            "Soccer NPCs use their own distinct roster skins");
+                    var matchStats = FootballPractice.stats(p);
+                    check(matchStats.lineup().stream().filter(row -> row.keeper() != null).count() == 2,
+                            "Both live keepers carry specialized rating sheets");
+                    check(players.stream().anyMatch(npc -> npc.getItemBySlot(chest).is(FootballKits.shirt("napoli", false, false).getItem()))
+                                    && players.stream().anyMatch(npc -> npc.getItemBySlot(chest).is(FootballKits.shirt("inter", true, false).getItem())),
+                            "Real match NPCs wear the correct home and away kits");
+                    p.setItemSlot(chest, FootballKits.shirt("napoli", false, false));
+                    p.setGameMode(GameType.CREATIVE);
+                    p.getAbilities().flying = true;
+                    p.onUpdateAbilities();
+                    p.teleportTo(city, FootballGround.MID_X + .5, 67, FootballGround.MID_Z + 8.5, Set.of(), 180, 15, true);
+                });
+            }
+            if (tick == 220) {
+                shot(mc, "napoli-maglia-campo");
+                mc.getConnection().sendCommand("calcio statistiche");
+            }
+            if (tick == 255) {
+                check(statsScreen(mc), "Live statistics reach the match client");
+                pressCardButton(mc, "napuli.football.stats.details");
+                check(mc.gui.screen().getTitle().equals(Component.translatable("napuli.football.stats.details")),
+                        "The match profile opens the same attribute sheet");
+            }
+            if (tick == 266) {
+                shot(mc, "napoli-attributi-partita");
+                mc.gui.screen().onClose();
+                server(mc, p -> {
+                    var city = p.level();
+                    var schedule = CityLeague.schedule(3, NapoliBroadcast.day(city) - 1);
+                    var results = schedule.fixtures().stream().map(f -> f.day() >= NapoliBroadcast.day(city) ? f
+                            : new CityLeague.Fixture(f.id(), f.home(), f.away(), f.day(), 2, 1, 3000, "played", java.util.Map.of()))
+                            .toList();
+                    city.setAttached(CityLeague.SEASON, new CityLeague.Season(3, schedule.opened(), results));
+                });
+            }
+            if (tick == 275) mc.getConnection().sendCommand("calcio campionato A");
+            if (tick == 300) {
+                check(mc.gui.screen().getClass().getSimpleName().equals("FootballCalendarScreen"), "The league calendar opens");
+                shot(mc, "napoli-calendario-serie-a");
+                pressCardButton(mc, Component.literal("‹"));
+            }
+            if (tick == 310) shot(mc, "napoli-calendario-risultati");
+            if (tick == 315) pressCardButton(mc, Component.translatable("napuli.football.calendar.division", "D"));
+            if (tick == 340) {
+                check(mc.gui.screen().getClass().getSimpleName().equals("FootballCalendarScreen"), "Changing league opens another calendar");
+                shot(mc, "napoli-calendario-serie-d");
+                Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: calendar navigation, card art, weekly selection and official match kits");
+                done = true;
+            }
+        } catch (Throwable e) {
+            Napuli.LOGGER.error("[DISTRICTTEST] Football cards at step {}", tick, e);
+            failed = true;
+        }
+    }
+
+    private static void pressCardButton(Minecraft mc, String key) {
+        pressCardButton(mc, Component.translatable(key));
+    }
+
+    private static void pressCardButton(Minecraft mc, Component label) {
+        mc.gui.screen().children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(button -> button.active && button.getMessage().equals(label)).findFirst().orElseThrow().onPress(null);
+    }
+
     private static void legacyFootballStats(Minecraft mc) {
         var point = NapoliStreetMemes.Scene.JUSTIN.point;
         if (++tick == 1) {
@@ -1146,10 +1796,10 @@ public final class DistrictClientTest {
             }
             if (tick == 255) server(mc, p -> {
                 var stats = FootballPractice.stats(p);
-                check(stats.live() && stats.lineup().size() == 10, "The live lineup includes the ten actual participants");
+                check(stats.live() && stats.lineup().size() == FootballLineup.TOTAL, "The live lineup includes all twenty-two participants");
                 check(stats.lineup().stream().anyMatch(row -> !row.npc() && row.name().equals(stats.profile().name())),
                         "The lineup contains the currently controlled player");
-                check(stats.lineup().stream().filter(row -> row.side() == 1).count() == 5,
+                check(stats.lineup().stream().filter(row -> row.side() == 1).count() == FootballLineup.SIZE,
                         "Opponents have their own full roster");
             });
             if (tick == 258) mc.getConnection().sendCommand("calcio statistiche");

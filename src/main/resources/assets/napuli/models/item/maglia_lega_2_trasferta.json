@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "napuli:item/maglia_lega_2_trasferta"
+  }
+}

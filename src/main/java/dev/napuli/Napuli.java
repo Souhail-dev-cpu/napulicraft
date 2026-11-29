@@ -142,6 +142,7 @@ public class Napuli implements ModInitializer {
 		CityLifeConfig.load();
 		NapoliKitchen.register();
 		CityMaterials.register();
+		FootballKits.register();
 		Radio.register();
 		Hud.register();
 		NapoliNotice.register();
@@ -171,6 +172,7 @@ public class Napuli implements ModInitializer {
 					out.accept(Phones.CHARGER);
 					out.accept(NapoliFurniture.WORKTOP);
 					CityMaterials.ALL.forEach(out::accept);
+					FootballKits.addCreativeItems(out);
 					for (var machine : PublicGym.Machine.values()) out.accept(machine.block);
 					out.accept(NapoliFurniture.SINK);
 					out.accept(NapoliFurniture.LAMP);
@@ -249,6 +251,7 @@ public class Napuli implements ModInitializer {
 		NapoliBroadcast.register();
 		FootballPractice.register();
 		CityLeague.register();
+		UltimateTeam.register();
 		FootballSports.register();
 		CityHeists.register();
 		NapoliCivicLife.register();

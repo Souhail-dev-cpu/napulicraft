@@ -1,8 +1,6 @@
 package dev.napuli;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -16,14 +14,14 @@ final class FootballGround {
 
     static void build(ServerLevel level) {
         clearOldFixtures(level);
-        Block green = colour("green_concrete"), light = colour("green_concrete_powder");
+        Block green = colour("green_concrete"), light = colour("green_terracotta");
         for (int x = 358; x <= MAX_X + 5; x++) for (int z = 7; z <= MAX_Z + 5; z++) {
             int goalDepth = Math.min(x - MIN_X, MAX_X - x);
             int fromCenter = Math.abs(z - MID_Z);
             boolean inside = goalDepth >= 0 && z >= MIN_Z && z <= MAX_Z;
             boolean line = inside && (goalDepth == 0 || z == MIN_Z || z == MAX_Z || x == MID_X
-                    || boxLine(goalDepth, fromCenter, 11, 13) || boxLine(goalDepth, fromCenter, 4, 7)
-                    || fromCenter == 0 && goalDepth == 8
+                    || goalDepth < 10 && Math.abs(Math.hypot(goalDepth, Math.max(0, fromCenter - 3)) - 9) < .5
+                    || fromCenter == 0 && (goalDepth == 6 || goalDepth == 11)
                     || Math.abs(Math.hypot(x - MID_X, z - MID_Z) - 6) < .5);
             boolean runoff = x >= MIN_X - 3 && x <= MAX_X + 3 && z >= MIN_Z - 2 && z <= MAX_Z + 2;
             set(level, new BlockPos(x, 63, z), line ? Blocks.CALCITE
@@ -56,10 +54,6 @@ final class FootballGround {
         }
     }
 
-    private static boolean boxLine(int depth, int width, int front, int side) {
-        return (depth == front && width <= side) || (width == side && depth <= front);
-    }
-
     private static void clearOldFixtures(ServerLevel level) {
         for (BlockPos p : BlockPos.betweenClosed(361, 64, 20, 407, 67, 26)) {
             if (p.getX() != 361 && p.getX() != 363 && p.getX() != 405 && p.getX() != 407) continue;
@@ -86,6 +80,7 @@ final class FootballGround {
     }
 
     private static void set(ServerLevel level, BlockPos at, Block block) {
-        level.setBlock(at, block.defaultBlockState(), Block.UPDATE_CLIENTS);
+        if (!CityProperty.playerPlaced(level, at) && level.getBlockEntity(at) == null)
+            level.setBlock(at, block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 }

@@ -551,10 +551,32 @@ public final class NapoliExpansion {
             if(pending!=null)pending.remove(chunk.getPos().pack(),chunk);
         });
         ServerTickEvents.START_SERVER_TICK.register(server->{var city=server.getLevel(NapoliMap.LEVEL);if(city==null)return;var pending=PENDING.get(city);if(pending==null||pending.isEmpty())return;
+            boolean busy = CityLoading.pressure();
+            if (busy && server.getTickCount() % 3 != 0) return;
+            int limit = busy ? 1 : 4;
             record Nearby(LevelChunk chunk,double distance){}
             var players=city.players().stream().map(p->p.blockPosition()).toList();
             var closest=new PriorityQueue<Nearby>(Comparator.comparingDouble(Nearby::distance).reversed());
-            for(var chunk:pending.values()){var at=chunk.getPos().getMiddleBlockPosition(64);double distance=Double.MAX_VALUE;for(var player:players)distance=Math.min(distance,player.distSqr(at));closest.add(new Nearby(chunk,distance));if(closest.size()>4)closest.poll();}
+            for (var chunk : pending.values()) {
+                if (players.isEmpty()) {
+                    closest.add(new Nearby(chunk, 0));
+                    if (closest.size() == limit) break;
+                    continue;
+                }
+                var pos = chunk.getPos();
+                double distance = Double.MAX_VALUE;
+                for (var player : players) {
+                    double dx = player.getX() - pos.getMiddleBlockX();
+                    double dy = player.getY() - 64;
+                    double dz = player.getZ() - pos.getMiddleBlockZ();
+                    distance = Math.min(distance, dx * dx + dy * dy + dz * dz);
+                }
+                if (closest.size() == limit) {
+                    if (distance >= closest.element().distance()) continue;
+                    closest.remove();
+                }
+                closest.add(new Nearby(chunk, distance));
+            }
             var batch=closest.stream().sorted(Comparator.comparingDouble(Nearby::distance)).map(Nearby::chunk).toList();long began=System.nanoTime();int processed=0;
             for(var chunk:batch){
                 if(processed>0&&System.nanoTime()-began>6_000_000)break;processed++;

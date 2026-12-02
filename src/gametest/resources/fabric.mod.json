@@ -10,6 +10,7 @@
       "dev.napuli.DistrictSoakTest",
       "dev.napuli.RealMultiplayerTest",
       "dev.napuli.CityAuditRun",
+      "dev.napuli.FirstLoginRun",
       "dev.napuli.StartupAttachmentGameTest"
     ],
     "fabric-gametest": [

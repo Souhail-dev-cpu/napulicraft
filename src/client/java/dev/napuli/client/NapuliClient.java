@@ -65,6 +65,9 @@ public class NapuliClient implements ClientModInitializer {
         dev.napuli.NightlifeClientTest.register();
         dev.napuli.MobilityClientTest.register();
         dev.napuli.ResidentSafetyClientTest.register();
+        dev.napuli.RosterLooksClientTest.register();
+        dev.napuli.StreetCrowdClientTest.register();
+        dev.napuli.RoofRepairClientTest.register();
         dev.napuli.PoliceVehicleClientTest.register();
         dev.napuli.VehicleTheftClientTest.register();
         dev.napuli.VehicleInteriorClientTest.register();
@@ -141,7 +144,11 @@ public class NapuliClient implements ClientModInitializer {
 		}
 
 		@Override public Identifier getTextureLocation(NapoliResidentModel.State state) {
-			if (state.alternateCivic && state.variant != 10) {
+			if (state.rosterLook>=0) {
+                String name="roster/"+dev.napuli.RosterAppearance.texture(state.rosterLook);
+                return TEXTURES.computeIfAbsent(name,n->Napuli.id("textures/entity/"+n+".png"));
+            }
+            if (state.alternateCivic && state.variant != 10) {
 				String prefix = state.role == dev.napuli.NapoliResident.Role.CIVIC_WOMAN ? "civic_woman_alt_" : "civic_man_alt_";
 				String name = prefix + Math.floorMod(state.variant, 10);
 				return TEXTURES.computeIfAbsent(name, n -> Napuli.id("textures/entity/" + n + ".png"));
@@ -160,7 +167,13 @@ public class NapuliClient implements ClientModInitializer {
 		}
 		@Override
 		protected void scale(NapoliResidentModel.State s, PoseStack pose) {
-			if (s.role == dev.napuli.NapoliResident.Role.SCUGNIZZO || s.role == dev.napuli.NapoliResident.Role.FAMILY_CHILD
+			if(s.rosterLook>=0){
+                int shape=NapoliResidentModel.shape(s.rosterLook);
+                float height=.90f+.025f*(shape%9);
+                float width=.89f+.035f*((shape/9)%7);
+                pose.scale(width,height,width);
+            }
+            if (s.role == dev.napuli.NapoliResident.Role.SCUGNIZZO || s.role == dev.napuli.NapoliResident.Role.FAMILY_CHILD
 					|| s.role == dev.napuli.NapoliResident.Role.FAMILY_CHILD_TWO) pose.scale(0.74f, 0.74f, 0.74f); // 'o scugnizzo is a kid
 		}
 		@Override
@@ -173,7 +186,8 @@ public class NapuliClient implements ClientModInitializer {
 			super.extractRenderState(npc, state, partialTick);
 			state.speech=NpcSpeechBubbles.extract(npc,partialTick);
 			state.role = npc.role();
-			state.variant = npc.variant();
+			state.rosterLook=npc.rosterLook();
+            state.variant = state.rosterLook<0 ? npc.variant() : dev.napuli.RosterAppearance.texture(state.rosterLook) % state.role.variants();
 			state.alternateCivic = (state.role == dev.napuli.NapoliResident.Role.CIVIC_WOMAN || state.role == dev.napuli.NapoliResident.Role.CIVIC_MAN) && (npc.getUUID().hashCode() & 1) == 0;
 			state.footballActor = npc.getId(); state.gesture=npc.gesture();state.mood=npc.mood();state.vitality=npc.vitality();state.animationOffset=Math.floorMod(npc.getUUID().hashCode(),97);
 			state.sleeping=npc.isSleeping();

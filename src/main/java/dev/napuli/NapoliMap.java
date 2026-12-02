@@ -49,7 +49,9 @@ public final class NapoliMap {
     static void buildHome(ServerLevel world, int x, int z, int index) { new NapoliMap(world).home(x, z, index); }
 
     static void upgradeIfBuilt(ServerLevel city) {
-        if (CityLifeConfig.settings.allowLegacyLandmarkRebuilds && city.getAttachedOrElse(BUILT, false)) NapoliInteriors.upgrade(city);
+        if (!city.getAttachedOrElse(BUILT, false)) return;
+        if (CityLifeConfig.settings.allowLegacyLandmarkRebuilds) NapoliInteriors.upgrade(city);
+        NapoliRoofRepairs.upgrade(city);
     }
 
     static void register(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> d) {
@@ -99,18 +101,36 @@ public final class NapoliMap {
     private static final AttachmentType<Boolean> WELCOMED = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("napoli_welcomed"));
 
-    /**
-     * You start in Napoli: the first time a player joins a world they are taken straight into the city,
-     * and after dying without a bed you wake up in Napoli again (not in the overworld).
-     */
-    /** players waiting to be taken to Napoli, and the server tick when it's safe to do it */
     private static final java.util.Map<java.util.UUID, Integer> SEND_TO_NAPOLI = new java.util.HashMap<>();
+    public static ServerPlayer.SavedPosition firstLoginPosition(net.minecraft.server.MinecraftServer server, java.util.UUID person) {
+        if (!server.isSameThread()) return server.submit(() -> firstLoginPosition(server,person)).join();
+        var city = server.getLevel(LEVEL);
+        if (city == null) return ServerPlayer.SavedPosition.EMPTY;
+        var home = StarterHomes.choose(city,person);
+        var position = home == null ? NapoliMergellina.familyHome().approach(2) : safeHomeSpawn(city,home);
+        return new ServerPlayer.SavedPosition(java.util.Optional.of(LEVEL),
+                java.util.Optional.of(net.minecraft.world.phys.Vec3.atBottomCenterOf(position)),
+                java.util.Optional.of(new net.minecraft.world.phys.Vec2(180, 0)));
+    }
+
+    public static void prepareInitialSpawn(net.minecraft.server.MinecraftServer server) {
+        var city = server.getLevel(LEVEL);
+        if (city != null && !city.getAttachedOrElse(BUILT, false)) CityLoading.build(city, () -> ensureBuilt(city));
+    }
 
     static void registerSpawn() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            SEND_TO_NAPOLI.clear();
+        });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            ServerPlayer player = handler.player;
-            if (player.getAttachedOrElse(WELCOMED, false)) return;
-            SEND_TO_NAPOLI.put(player.getUUID(), server.getTickCount() + 5);
+            var player = handler.player;
+            if (player.getAttachedOrElse(WELCOMED, false) || player.level().dimension() != LEVEL) return;
+            StarterHomes.arrived(player);
+            player.setAttached(WELCOMED, true);
+            var home = StarterHomes.home(player);
+            if (home == null) NapoliNotice.show(player,Component.translatable("napuli.mamma.waiting"));
+            else if (home.contains(player.blockPosition()))
+                NapoliNotice.show(player, Component.translatable("napuli.mamma.welcome",home.address()));
         });
         // after a death without a bed you wake up in Napoli. Wait a moment: teleporting while the respawn
         // is still being set up makes the server add the player twice ("UUID already exists").
@@ -139,7 +159,7 @@ public final class NapoliMap {
         var home = NapoliMergellina.PROPERTIES.stream()
                 .filter(house -> player.getUUID().equals(owners.get(house.id()))).findFirst().orElse(null);
         if (home == null && !player.getAttachedOrElse(Situazioni.FIRST_HOME_BOUGHT, false))
-            home = NapoliMergellina.familyHome();
+            home = StarterHomes.home(player);
         BlockPos at = home == null ? ENTRANCE : safeHomeSpawn(city, home);
         var origin = GlobalPos.of(player.level().dimension(), player.blockPosition());
         Music.stop(player);
@@ -147,8 +167,8 @@ public final class NapoliMap {
         if (origin.dimension() != LEVEL) player.setAttached(RETURN, origin);
         boolean first = !player.getAttachedOrElse(WELCOMED, false);
         player.setAttached(WELCOMED, true);
-        if (first && NapoliMergellina.familyHome().equals(home))
-            NapoliNotice.show(player, Component.translatable("napuli.mamma.welcome"));
+        if (first && home != null && home.equals(StarterHomes.home(player)))
+            NapoliNotice.show(player, Component.translatable("napuli.mamma.welcome",home.address()));
     }
 
     private static BlockPos safeHomeSpawn(ServerLevel city, NapoliMergellina.House house) {

@@ -15,16 +15,59 @@ import net.minecraft.world.phys.AABB;
 final class VirtualPopulation {
     private static final String VISITOR_TAG = "napuli_virtual_pedestrian";
     static final int CAPACITY = 5_000_000;
+    static final int ROSTER = RosterAppearance.CIVILIANS;
+    private static final int SERVICE = CAPACITY + 1000;
+    private static final int END = CAPACITY + 2*ROSTER;
+    private static final class FoodJobs {
+        static final int[] INDEX = java.util.stream.IntStream.range(0,CityJobCatalogue.size())
+                .filter(i -> switch(CityJobCatalogue.at(i).base().category) {case FOOD -> true; default -> false;})
+                .toArray();
+    }
+    private static final List<CityProfessions.Category> SECTORS=Arrays.stream(CityProfessions.Category.values())
+            .filter(c->c!=CityProfessions.Category.SECURITY).toList();
+    private static final class Sectors {
+        static final List<int[]> JOBS=SECTORS.stream().map(c->java.util.stream.IntStream.range(0,CityJobCatalogue.size())
+                .filter(i->CityJobCatalogue.at(i).base().category==c).toArray()).toList();
+    }
+    static int passerIndex(int n){return CAPACITY+n+(n>=1000?1000:0);}
+    static int serviceIndex(int n){return n<1000?SERVICE+n:CAPACITY+ROSTER+n;}
+    static boolean service(int index){return index>=SERVICE && index<SERVICE+1000 || index>=CAPACITY+ROSTER+1000;}
+    static int ordinal(int index){
+        if(service(index))return index< SERVICE+1000?index-SERVICE:index-CAPACITY-ROSTER;
+        return index-CAPACITY-(index>=SERVICE+1000?1000:0);
+    }
+    private record Site(BlockPos pos,int sector){}
+    private static List<Site> sites(ServerLevel city,BlockPos viewer,int radius){
+        var result=new ArrayList<Site>();
+        for(int i=0;i<SECTORS.size();i++){
+            var c=SECTORS.get(i);
+            String type=switch(c){
+                case FOOD->"ristorante"; case TRADE->"negozio"; case HEALTH->"ospedale"; case TRANSPORT->"stazione";
+                case BUILDING->"fabbrica"; case PUBLIC->"scuola"; default->"ufficio";
+            };
+            var marker=CityVenues.nearest(city,viewer,type,radius);
+            if(marker!=null)result.add(new Site(marker,i));
+            var entrance=c.site().offset(8,0,13);
+            if(entrance.distSqr(viewer)<radius*radius)result.add(new Site(entrance,i));
+        }
+        for(var pos:List.of(NapoliInteriors.PIZZERIA,NapoliMap.CAFE))
+            if(pos.distSqr(viewer)<radius*radius)result.add(new Site(pos,SECTORS.indexOf(CityProfessions.Category.FOOD)));
+        result.sort(Comparator.comparingDouble(site->site.pos().distSqr(viewer)));
+        return result;
+    }
+    private static boolean enabled(int index) {
+        return index >= 0 && (index < size() || size() > 0 && index >= CAPACITY && index < END);
+    }
     private static final long NAMESPACE = 0x4e4150554c494350L;
     private static final String[] MEN = {"Ciro","Salvatore","Alessandro","Alfonso","Luigi","Pasquale","Mario","Carlo","Domenico","Luca","Vincenzo","Antonio"};
     private static final String[] WOMEN = {"Lucia","Teresa","Bianca","Maria","Rita","Imma","Rosa","Anna","Paola","Carmela","Elena","Chiara"};
     private static final String[] SURNAMES = {"Amodio","Romano","Russo","Marino","Coppola","De Luca","Ferrara","Greco","Vitale","Caruso","Rizzo","Amato","Gallo","Santoro","Bruno","Ricci","Esposito","Palmieri"};
 
     private static final AttachmentType<Set<Integer>> DECEASED = AttachmentRegistry.<Set<Integer>>builder()
-            .persistent(Codec.intRange(0,CAPACITY-1).listOf().xmap(Set::copyOf,List::copyOf))
+            .persistent(Codec.intRange(0,END-1).listOf().xmap(Set::copyOf,List::copyOf))
             .buildAndRegister(Napuli.id("demographic_deaths"));
     static final AttachmentType<Set<Integer>> SETTLED = AttachmentRegistry.<Set<Integer>>builder()
-            .persistent(Codec.intRange(0,CAPACITY-1).listOf().xmap(Set::copyOf,List::copyOf))
+            .persistent(Codec.intRange(0,END-1).listOf().xmap(Set::copyOf,List::copyOf))
             .buildAndRegister(Napuli.id("demographic_settled"));
     private static final AttachmentType<Set<UUID>> ACTIVE = AttachmentRegistry.create(Napuli.id("demographic_visitors"));
 
@@ -41,17 +84,24 @@ final class VirtualPopulation {
     private static final AttachmentType<BlockPos> DESTINATION = AttachmentRegistry.create(Napuli.id("demographic_destination"));
     static int size() { return CityLifeConfig.settings.virtualPopulation; }
     static long remaining(ServerLevel city) {
-        return size()-city.getAttachedOrElse(SETTLED,Set.of()).stream().filter(i->i<size()).count()
-                -city.getAttachedOrElse(DECEASED,Set.of()).stream().filter(i->i<size()).count();
+        return size()+(size()>0?2*ROSTER:0)-city.getAttachedOrElse(SETTLED,Set.of()).stream().filter(VirtualPopulation::enabled).count()
+                -city.getAttachedOrElse(DECEASED,Set.of()).stream().filter(VirtualPopulation::enabled).count();
     }
     static int active(ServerLevel city) { return city.getAttachedOrElse(ACTIVE,Set.of()).size(); }
 
     static Profile profile(long seed,int index) {
-        if (index < 0 || index >= CAPACITY) throw new IllegalArgumentException("Invalid census index: "+index);
+        if (index < 0 || index >= END) throw new IllegalArgumentException("Invalid census index: "+index);
         var random = new SplittableRandom(seed ^ (index * 0x9e3779b97f4a7c15L));
         var names = random.nextBoolean() ? WOMEN : MEN;
         String name = names[random.nextInt(names.length)]+" "+SURNAMES[random.nextInt(SURNAMES.length)];
-        return new Profile(index,new UUID(NAMESPACE,index),name,random.nextInt(18,76),random.nextInt(CityJobCatalogue.size()),
+        int age=random.nextInt(18,76);
+        int occupation=random.nextInt(CityJobCatalogue.size());
+        if(service(index)){
+            int n=ordinal(index);
+            var jobs=n<1000?FoodJobs.INDEX:Sectors.JOBS.get((n-1000)%SECTORS.size());
+            occupation=jobs[(n<1000?n:(n-1000)/SECTORS.size())%jobs.length];
+        }
+        return new Profile(index,new UUID(NAMESPACE,index),name,age,occupation,
                 random.nextInt(15,301),random.nextInt(NapoliResident.Role.PASSERBY.variants()/2)*2+(names == WOMEN ? 1 : 0));
     }
 
@@ -73,7 +123,7 @@ final class VirtualPopulation {
     static int visitor(int zone,int zones,int capacity,long day,int seat) {
         if (zone < 0 || zone >= zones || zone >= capacity) return -1;
         int available=1+(capacity-1-zone)/zones;
-        return zone+zones*Math.floorMod(Math.floorMod(day,available)*8L+seat,available);
+        return zone+zones*Math.floorMod(Math.floorMod(day,available)*14L+seat,available);
     }
 
     static void greet(ServerPlayer player,NapoliResident resident) {
@@ -90,7 +140,7 @@ final class VirtualPopulation {
     }
 
     static boolean available(ServerLevel city,int index) {
-        return index>=0 && index<size() && !city.getAttachedOrElse(DECEASED,Set.of()).contains(index)
+        return enabled(index) && !city.getAttachedOrElse(DECEASED,Set.of()).contains(index)
                 && !city.getAttachedOrElse(SETTLED,Set.of()).contains(index);
     }
 
@@ -134,47 +184,91 @@ final class VirtualPopulation {
         return time>=13500?"discoteca":"mercato";
     }
 
-    /** Physical visitors follow marked entrances only within the loaded, walkable neighbourhood. */
-    static boolean followSchedule(ServerLevel city,NapoliResident npc) {
+    private static final Set<net.minecraft.world.level.block.Block> PAVING=Set.of(
+            net.minecraft.world.level.block.Blocks.STONE, net.minecraft.world.level.block.Blocks.SMOOTH_STONE,
+            net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE, net.minecraft.world.level.block.Blocks.ANDESITE,
+            net.minecraft.world.level.block.Blocks.STONE_BRICKS, net.minecraft.world.level.block.Blocks.POLISHED_DIORITE,
+            net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE, net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES,
+            net.minecraft.world.level.block.Blocks.COBBLESTONE, net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS);
+
+    static boolean street(ServerLevel city,BlockPos at){
+        return city.hasChunkAt(at) && PAVING.contains(city.getBlockState(at.below()).getBlock())
+                && NapoliResidentHomes.walkable(city,at) && city.canSeeSky(at);
+    }
+
+    private static final int[] HEIGHT_OFFSETS={0,1,-1,2,-2};
+    private static final List<net.minecraft.core.Direction> DIRECTIONS=net.minecraft.core.Direction.Plane.HORIZONTAL.stream().toList();
+
+    private static BlockPos pavement(ServerLevel city,int x,int z,int ground){
+        for(int dy:HEIGHT_OFFSETS){
+            var at=new BlockPos(x,ground+dy,z);
+            if(street(city,at))return at;
+        }
+        return null;
+    }
+
+    // Follow consecutive sidewalk blocks; never aim through a wall or across a lawn.
+    static boolean followSchedule(ServerLevel city,NapoliResident npc){
         if(!managed(npc))return false;
-        if((npc.tickCount+npc.getId())%100!=0)return npc.hasAttached(DESTINATION);
-        var where=npc.returnPost();
-        var profile=profile(city.getSeed(),(int)npc.getUUID().getLeastSignificantBits());
-        String type=venue(profile,NapoliBroadcast.time(city),NapoliBroadcast.day(city));
-        var target=CityVenues.nearest(city,where,type,40);
-        if(target==null) { npc.removeAttached(DESTINATION); return false; }
-        npc.setAttached(DESTINATION,target);
-        if(!city.hasChunkAt(target) || !HousingCapacity.canEnter(city,target,npc.getUUID()))return true;
-        if(target.distToCenterSqr(npc.position())>9) {
-            npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
-            npc.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,1.0);
-        } else {
-            npc.setActivity(switch(type) {
-                case "casa" -> NapoliHouseholds.Activity.REST;
-                case "mercato" -> NapoliHouseholds.Activity.SHOP;
-                case "discoteca" -> NapoliHouseholds.Activity.SOCIAL;
-                default -> NapoliHouseholds.Activity.WORK;
-            });
+        if(!npc.getNavigation().isDone() || (npc.tickCount+npc.getId())%30!=0)return true;
+        var start=npc.blockPosition();
+        int heading=npc.getRandom().nextInt(4);
+        var person=profile(city.getSeed(),(int)npc.getUUID().getLeastSignificantBits());
+        var type=venue(person,NapoliBroadcast.time(city),NapoliBroadcast.day(city));
+        var target=CityVenues.nearest(city,start,type,40);
+        if(target!=null && start.distSqr(target)>25 && npc.getRandom().nextBoolean()){
+            int dx=target.getX()-start.getX(),dz=target.getZ()-start.getZ();
+            var towards=Math.abs(dx)>Math.abs(dz)?(dx>0?net.minecraft.core.Direction.EAST:net.minecraft.core.Direction.WEST)
+                    :(dz>0?net.minecraft.core.Direction.SOUTH:net.minecraft.core.Direction.NORTH);
+            heading=DIRECTIONS.indexOf(towards);
+        }
+        for(int i=0;i<4;i++){
+            var dir=DIRECTIONS.get((heading+i)%4);
+            var end=start;
+            for(int step=0;step<10;step++){
+                var next=pavement(city,end.getX()+dir.getStepX(),end.getZ()+dir.getStepZ(),end.getY());
+                if(next==null)break;
+                end=next;
+            }
+            if(start.distSqr(end)<9)continue;
+            var path=npc.getNavigation().createPath(end,0);
+            if(path!=null && path.canReach() && npc.getNavigation().moveTo(path,.95)){
+                npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
+                break;
+            }
         }
         return true;
     }
 
     private record Zone(int id,int window,BlockPos entrance) {}
-    private static Zone zone(ServerPlayer viewer,int radius) {
+    private static Zone zone(ServerPlayer viewer,int radius){
         int x=viewer.getBlockX(),z=viewer.getBlockZ();
         if(!NapoliAtlas.EXPANDED.contains(x,z))return null;
-        var places=NapoliAtlas.PLACES;
         var place=NapoliAtlas.nearest(x,z);
-        var entrance=place.arrival();
-        if(entrance.distToCenterSqr(viewer.position())<=radius*radius)return new Zone(places.indexOf(place),0,entrance);
-        if(!NapoliExpansion.writable(x,z))return null;
-        int gx=Math.floorDiv(x,40),gz=Math.floorDiv(z,40);
-        int sx=gx*40+2,sz=gz*40+20;
-        if(!NapoliExpansion.writable(sx,sz)||NapoliExpansion.water(sx,sz))return null;
-        var sidewalk=new BlockPos(sx,NapoliExpansion.height(sx,sz)+1,sz);
-        // Secondary streets display a different cohort from the same neighbourhood registry.
-        int window=8*(1+Math.floorMod(gx*137+gz,4096));
-        return new Zone(places.indexOf(place),window,sidewalk);
+        var anchor=place.arrival();
+        boolean close=PolicePatrols.horizontal(anchor,viewer.blockPosition())<=radius*radius;
+        int cell=14*(1+Math.floorMod(Math.floorDiv(x,32)*137+Math.floorDiv(z,32),4096));
+        return new Zone(NapoliAtlas.PLACES.indexOf(place),close?0:cell,
+                close?anchor:new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z));
+    }
+
+    private static BlockPos streetArrival(ServerLevel city,BlockPos center,int seat,int phase){
+        // Spread the search through several blocks of the neighbourhood, even in the original city.
+        for(int probe=0;probe<24;probe++){
+            int n=seat*31+probe*17+phase*13;
+            int x=center.getX()+Math.floorMod(n*13,57)-28;
+            int z=center.getZ()+Math.floorMod(n*7+probe*probe,53)-26;
+            if(!city.hasChunkAt(new BlockPos(x,center.getY(),z)))continue;
+            var at=pavement(city,x,z,CityStreets.walkingHeight(x,z)+1);
+            if(at!=null && clearArrival(city,at))return at;
+        }
+        var at=pavement(city,center.getX(),center.getZ(),center.getY());
+        return at!=null && clearArrival(city,at)?at:null;
+    }
+
+    private static boolean clearArrival(ServerLevel city,BlockPos at){
+        return city.getEntitiesOfClass(NapoliResident.class,new AABB(at).inflate(3,1,3)).isEmpty()
+                && net.minecraft.core.Direction.Plane.HORIZONTAL.stream().anyMatch(dir->street(city,at.relative(dir)));
     }
 
     static void update(ServerLevel city,int freeSlots) {
@@ -190,7 +284,7 @@ final class VirtualPopulation {
             var e=city.getEntity(id);
             if (!(e instanceof NapoliResident)) { active.remove(id); continue; }
             long chunk=e.chunkPosition().pack();
-            if (id.getLeastSignificantBits() >= size() || active.size()>config.virtualResidentsMaximum
+            if (!enabled((int)id.getLeastSignificantBits()) || active.size()>config.virtualResidentsMaximum
                     || chunkCounts.getOrDefault(chunk,0)>=config.virtualResidentsPerChunk
                     || viewers.stream().noneMatch(p->p.distanceToSqr(e)<leaveRadius*leaveRadius)) {
                 active.remove(id);
@@ -200,31 +294,43 @@ final class VirtualPopulation {
         if(viewers.isEmpty() || size()==0 || active.size()>=config.virtualResidentsMaximum)return;
         long day=NapoliBroadcast.day(city),time=NapoliBroadcast.time(city);
         int zones=NapoliAtlas.PLACES.size();
-        int budget=Math.min(2,Math.min(freeSlots,config.virtualResidentsMaximum-active.size()));
+        int budget=Math.min(CityLoading.pressure() ? 1 : 4,Math.min(freeSlots,config.virtualResidentsMaximum-active.size()));
         int first=Math.floorMod(city.getServer().getTickCount()/20,viewers.size());
         for(int i=0;i<viewers.size();i++) {
             var player=viewers.get((first+i)%viewers.size());
             if(budget==0)break;
             var zone=zone(player,radius);
-            if(zone==null)continue;
-            var entrance=zone.entrance();
-            for(int seat=0;seat<8 && budget>0;seat++){
-                int index=visitor(zone.id(),zones,size(),day,zone.window()+seat);
+            var sites=sites(city,player.blockPosition(),radius);
+            if(zone==null && sites.isEmpty())continue;
+            var entrance=zone==null?sites.getFirst().pos():zone.entrance();
+            for(int seat=0;seat<14 && budget>0;seat++){
+                boolean worker=!sites.isEmpty() && seat%4==1;
+                Site site=worker?sites.get(Math.floorMod(day+seat/4,sites.size())):null;
+                if(zone==null && !worker)continue;
+                int index;
+                if(worker){
+                    long rotation=site.pos().asLong()+day+251L*(seat/4);
+                    int sector=site.sector(), count=1+(ROSTER-1001-sector)/SECTORS.size();
+                    int n=1000+sector+SECTORS.size()*Math.floorMod(rotation,count);
+                    if(SECTORS.get(sector)==CityProfessions.Category.FOOD && (seat/4)%2==0)n=Math.floorMod(rotation,1000);
+                    index=serviceIndex(n);
+                }
+                else if(seat%4!=3)index=passerIndex(Math.floorMod(zone.id()*1567L+zone.window()+day+251L*seat,ROSTER));
+                else index=visitor(zone.id(),zones,size(),day,zone.window()+seat);
                 if(!available(city,index))continue;
                 var profile=profile(city.getSeed(),index);
                 if(active.contains(profile.id()) || CityJourneys.known(city,profile.id()))continue;
-                String venue=venue(profile,time,day);
-                if(time>=13500 && seat>=2)continue;
-                var marker=CityVenues.nearest(city,entrance,venue,40);
-                var desired=marker == null ? entrance.offset((seat%4)*2-3,0,(seat/4)*3-1) : marker;
-                if(!city.hasChunkAt(desired) || desired.distToCenterSqr(player.position())>=radius*radius)continue;
-                var at=CityJourneys.spawn(city,desired);
-                if(at==null || !HousingCapacity.canEnter(city,at,profile.id()))continue;
+                if(time>=13500 && seat>=4)continue;
+                int phase=city.getServer().getTickCount()/20;
+                var center=worker?site.pos():seat==0?entrance:
+                        new BlockPos(player.getBlockX(),CityStreets.walkingHeight(player.getBlockX(),player.getBlockZ())+1,player.getBlockZ());
+                var at=streetArrival(city,center,seat,phase);
+                if(at==null || at.distToCenterSqr(player.position())>=radius*radius || !HousingCapacity.canEnter(city,at,profile.id()))continue;
                 var box=new AABB(at);
                 int chunkX=(at.getX()>>4)<<4,chunkZ=(at.getZ()>>4)<<4;
                 var chunkBox=new AABB(chunkX,city.getMinY(),chunkZ,chunkX+16,city.getMaxY()+1,chunkZ+16);
                 if(city.getEntitiesOfClass(NapoliResident.class,chunkBox,VirtualPopulation::managed).size()>=config.virtualResidentsPerChunk)continue;
-                if(city.getEntitiesOfClass(NapoliResident.class,box.inflate(96)).size()>=config.visibleResidentsPerPlayer)continue;
+                if(city.getEntitiesOfClass(NapoliResident.class,box.inflate(96),n->managed(n)||NapoliCivicLife.profile(city,n.getUUID())!=null).size()>=config.visibleResidentsPerPlayer)continue;
                 var npc=visitorEntity(city,profile,at,seat*45);
                 if(city.addFreshEntity(npc)){active.add(profile.id());budget--;}
             }
@@ -232,10 +338,12 @@ final class VirtualPopulation {
     }
 
     static NapoliResident visitorEntity(ServerLevel city,Profile profile,BlockPos at,float yaw) {
-        var npc=NapoliResident.create(city,NapoliResident.Role.PASSERBY,at,yaw);
+        var role=service(profile.index())?NapoliResident.Role.SHIFT_WORKER:NapoliResident.Role.PASSERBY;
+        var npc=NapoliResident.create(city,role,at,yaw);
         npc.setUUID(profile.id());
+        if(profile.index()>=CAPACITY)npc.setRosterLook(RosterAppearance.look(service(profile.index())?1:0,ordinal(profile.index())));
         npc.addTag(VISITOR_TAG);
-        npc.setEmploymentAppearance(NapoliResident.Role.PASSERBY,profile.appearance());
+        npc.setEmploymentAppearance(role,profile.appearance()%role.variants());
         npc.setCustomName(Component.literal(profile.name()));
         return npc;
     }

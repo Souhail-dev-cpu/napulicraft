@@ -72,6 +72,24 @@ loom {
             runDir '.gradle/mobility-client'
             programArgs '--width', '1280', '--height', '800'
         }
+        roofRepairTest {
+            client()
+            vmArg '-Dnapuli.roofRepairTest=true'
+            runDir '.gradle/roof-repair-client'
+            programArgs '--quickPlaySingleplayer','roof-test','--width','1280','--height','720'
+        }
+        streetCrowdTest {
+            client()
+            vmArg '-Dnapuli.streetCrowd=true'
+            runDir '.gradle/roster-looks-client'
+            programArgs '--width', '1280', '--height', '720'
+        }
+        rosterLooksTest {
+            client()
+            vmArg '-Dnapuli.rosterLooks=true'
+            runDir '.gradle/roster-looks-client'
+            programArgs '--width', '1280', '--height', '720'
+        }
         residentSafetyTest {
             client()
             vmArg '-Dnapuli.residentsafetytest=true'
@@ -734,4 +752,28 @@ loom.runs {
 tasks.named('runWorkCareerTest') {
     def log = layout.projectDirectory.file('run-autotest/logs/latest.log')
     doLast { if (!log.asFile.exists() || !log.asFile.text.contains('[WORKTEST] ALL PASSED')) throw new GradleException('The native work ecosystem test did not finish') }
+}
+
+def loginTestDirectory = providers.gradleProperty('freshLoginCheck').getOrElse('false') == 'true' ? '.gradle/first-login-adaptive' : '.gradle/first-login-check'
+loom.runs {
+    firstLogin {
+        server()
+        source sourceSets.gametest
+        runDir loginTestDirectory
+        vmArg '-Dnapuli.firstLoginTest=true'
+        vmArg '-Xms512m'
+        vmArg '-Xmx1536m'
+    }
+}
+tasks.named('runFirstLogin') {
+    def directory = layout.projectDirectory.dir(loginTestDirectory).asFile
+    doFirst {
+        directory.mkdirs()
+        new File(directory, 'eula.txt').text = 'eula=true\n'
+        new File(directory, 'server.properties').text = 'server-ip=127.0.0.1\nserver-port=0\nonline-mode=false\nview-distance=6\nsimulation-distance=4\n'
+    }
+    doLast {
+        if (!new File(directory, 'logs/latest.log').text.contains('[FIRSTLOGIN] PASS'))
+            throw new GradleException('First login check failed')
+    }
 }

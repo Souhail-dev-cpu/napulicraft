@@ -19,9 +19,9 @@ final class CityLifeConfig {
         int mobilityVersion = 0;
         int venueVersion = 0;
         int virtualPopulation = 5_000_000;
-        int virtualResidentsMaximum = 48;
+        int virtualResidentsMaximum = 72;
         int virtualActivationRadius = 64;
-        int virtualResidentsPerChunk = 4;
+        int virtualResidentsPerChunk = 6;
         int population = 120;
         int startingCash = 16;
         int marketPricePercent = 100;
@@ -69,8 +69,12 @@ final class CityLifeConfig {
             return false;
         }
         boolean upgraded = upgradePopulation(settings);
-        boolean venueUpgrade = settings.venueVersion < 1;
-        settings.venueVersion = 1;
+        boolean venueUpgrade = settings.venueVersion < 2;
+        if (settings.venueVersion < 2 && settings.virtualResidentsMaximum == 48 && settings.virtualResidentsPerChunk == 4) {
+            settings.virtualResidentsMaximum = 72;
+            settings.virtualResidentsPerChunk = 6;
+        }
+        settings.venueVersion = 2;
         boolean nightUpgrade=settings.nightVersion<1;settings.nightVersion=1;
         boolean mobilityUpgrade=settings.mobilityVersion<2;settings.mobilityVersion=2;
         settings.virtualPopulation = Math.clamp(settings.virtualPopulation, 0, 5_000_000);

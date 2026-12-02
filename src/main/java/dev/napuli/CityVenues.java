@@ -120,7 +120,7 @@ final class CityVenues {
             return reply(c.getSource(),"Anagrafe familiare: "+(census==null?0:census.people().size())+" · Abitanti virtuali: "+VirtualPopulation.remaining(city)+" · Virtuali presenti in strada: "+VirtualPopulation.active(city)+" · Giocatori: "+city.players().size());
         })));
         root.then(literal("debug").requires(admin).then(literal("performance").executes(c->{
-            var vm=Runtime.getRuntime();return reply(c.getSource(),"Heap usato: "+((vm.totalMemory()-vm.freeMemory())/1048576)+" MiB · CPU logiche: "+vm.availableProcessors()+" · Profilazione CSV: "+CityPerformance.enabled());
+            var vm=Runtime.getRuntime();return reply(c.getSource(),"Heap usato: "+((vm.totalMemory()-vm.freeMemory())/1048576)+" MiB · CPU logiche: "+vm.availableProcessors()+" · "+CityLoading.status()+" · Profilazione CSV: "+CityPerformance.enabled());
         })));
         root.then(literal("catalogo").requires(admin).executes(c->{
             try{return reply(c.getSource(),"Catalogo scritto in "+CityInventoryReport.write());}

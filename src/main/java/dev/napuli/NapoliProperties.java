@@ -35,6 +35,7 @@ final class NapoliProperties {
             .persistent(Codec.unboundedMap(Codec.STRING, UUIDUtil.CODEC)).buildAndRegister(Napuli.id("property_owners"));
 
     static void register() {
+        StarterHomes.register();
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (level.dimension() != NapoliMap.LEVEL)
                 return InteractionResult.PASS;
@@ -99,7 +100,12 @@ final class NapoliProperties {
                         .then(Commands.literal("famiglia").executes(c -> {
                             var p = c.getSource().getPlayerOrException();
                             if (!CityCompanion.inCity(p)) return 0;
-                            var home = NapoliMergellina.familyHome();
+                            var home = StarterHomes.home(p);
+                            if (home == null) {
+                                home = StarterHomes.choose(p.level(),p.getUUID());
+                                StarterHomes.arrived(p);
+                                if (home == null) { NapoliNotice.show(p,Component.literal("Tutte le case di famiglia sono occupate.")); return 0; }
+                            }
                             CityCompanion.pin(p, new CityCompanion.Goal(home.address(), home.approach(1)));
                             return 1;
                         }))
@@ -167,7 +173,7 @@ final class NapoliProperties {
         if (player.level().dimension() != NapoliMap.LEVEL || !player.isAlive() || player.isSpectator()) return 0;
         var house = find(id);
         if (house == null || house.sign().distToCenterSqr(player.position()) > 36) { say(player, "sign"); return 0; }
-        if (owner(player.level(), house) != null) { say(player, "sold"); return 0; }
+        if (owner(player.level(), house) != null || StarterHomes.reservedByOther(player.level(),id,player.getUUID())) { say(player, "sold"); return 0; }
         if (NapoliStreet.cash(player) < house.price()) { say(player, "poor"); return 0; }
         NapoliStreet.credit(player, -house.price(),"house_purchase",house.name());
         var owners = new HashMap<>(player.level().getAttachedOrElse(OWNERS, Map.of()));
@@ -208,6 +214,7 @@ final class NapoliProperties {
     }
 
     static boolean claimForResident(ServerLevel city, NapoliMergellina.House house, UUID resident) {
+        if (StarterHomes.reservedByOther(city,house.id(),resident)) return false;
         UUID existing = owner(city, house);
         if (existing != null) return existing.equals(resident);
         HouseGuests.clear(city,house.id());

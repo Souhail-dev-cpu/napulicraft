@@ -84,7 +84,7 @@ final class CityHousingFinance {
     static int acquire(ServerPlayer p,String id,boolean rental) {
         var h=CityLivingHomes.find(id);if(h==null||p.level().dimension()!=NapoliMap.LEVEL||p.isSpectator()||!p.isAlive()
                 ||Carabinieri.isJailed(p)||h.sign().distToCenterSqr(p.position())>36)return 0;
-        if(NapoliProperties.owner(p.level(),h)!=null)return 0;
+        if(NapoliProperties.owner(p.level(),h)!=null || StarterHomes.reservedByOther(p.level(),id,p.getUUID()))return 0;
         var terms=CompanionHousing.terms(h,rental);
         int deposit=terms.deposit();
         if(NapoliStreet.cash(p)<deposit) {p.sendSystemMessage(t("house.deposit_needed",deposit));return 0;}

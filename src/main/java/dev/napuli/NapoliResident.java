@@ -82,6 +82,10 @@ public final class NapoliResident extends PathfinderMob {
     private int commuteTicks;
     private long commuteDue;
 
+    private static final EntityDataAccessor<Integer> ROSTER_LOOK =
+            SynchedEntityData.defineId(NapoliResident.class, EntityDataSerializers.INT);
+    public int rosterLook() { return entityData.get(ROSTER_LOOK); }
+    void setRosterLook(int look) { entityData.set(ROSTER_LOOK, look >= 0 && look < RosterAppearance.TOTAL ? look : -1); }
     public int variant() { return entityData.get(VARIANT); }
     void setEmploymentAppearance(Role role, int look) {
         entityData.set(ROLE, role.ordinal());
@@ -122,6 +126,7 @@ public final class NapoliResident extends PathfinderMob {
         super.defineSynchedData(builder);
         builder.define(ROLE, Role.GENNARO.ordinal());
         builder.define(VARIANT, 0);
+        builder.define(ROSTER_LOOK,-1);
         builder.define(ACTIVITY, 0);
         builder.define(GESTURE, 0);builder.define(MOOD,70);builder.define(VITALITY,80);
     }
@@ -137,6 +142,7 @@ public final class NapoliResident extends PathfinderMob {
         out.putInt("napuli_role", role().ordinal());
         out.putInt("napuli_spirit_life", spiritLife);
         out.putInt("napuli_variant", variant());
+        if(rosterLook()>=0)out.putInt("napuli_roster_look",rosterLook());
         out.putBoolean("napuli_passers_v2", true);
         if (dayPost != null) out.store("napuli_day_post", BlockPos.CODEC, dayPost);
         out.putBoolean("napuli_return_home", returningHome);
@@ -152,6 +158,7 @@ public final class NapoliResident extends PathfinderMob {
         returningHome = in.getBooleanOr("napuli_return_home", false);
         commuteDue=in.getLongOr("napuli_commute_due",0);
         // old saves had no variant: give passers-by a random look instead of all the same one
+        setRosterLook(in.getIntOr("napuli_roster_look",-1));
         int v = in.getIntOr("napuli_variant", -1);
         if (role() == Role.PASSERBY && !in.getBooleanOr("napuli_passers_v2", false))
             v = Math.floorMod(getUUID().hashCode(), Role.PASSERBY.variants());

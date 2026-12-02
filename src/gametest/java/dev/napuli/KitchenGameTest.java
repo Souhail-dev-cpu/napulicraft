@@ -80,6 +80,11 @@ public final class KitchenGameTest {
         long grownDay=child.birth()+(long)NapoliCivicLife.ADULT_AGE*youthRate+1;
         while(NapoliCivicLife.census(level).day()<grownDay)NapoliCivicLife.advance(level,grownDay);
         var grown = NapoliCivicLife.profile(level, child.id());
+        // A newly employed adult may start on a day off or spend the first pay on groceries.
+        for (int day = 1; day <= 7 && (grown.profession() == null || grown.balance() == 0); day++) {
+            NapoliCivicLife.advance(level, grownDay + day);
+            grown = NapoliCivicLife.profile(level, child.id());
+        }
         helper.assertTrue(grown.profession() != null && grown.balance() > 0, "The same child grows up and earns a wage");
         helper.succeed();
     }

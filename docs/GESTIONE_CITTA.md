@@ -8,9 +8,9 @@ Prima di aggiornare un mondo di produzione, fermare il server. Dalla radice del 
 
 ## Popolazione e carico
 
-Il censimento di fondo ricava un'identità dal seme e dall'indice. Le presenze cambiano per luogo e giorno. Il server materializza fino a due nuovi passanti al secondo nei dintorni dei giocatori. Gli utenti che si incontrano condividono la stessa entità. Maiusc e interazione su un passante trasferiscono l'identità nel censimento familiare se esiste un posto disponibile. Da quel momento il cittadino può avere rapporti individuali e un contratto persistente.
+Il censimento di fondo ricava un'identità dal seme e dall'indice. Le presenze cambiano per luogo e giorno. Il server materializza fino a quattro nuovi passanti al secondo nei dintorni dei giocatori. Gli utenti che si incontrano condividono la stessa entità. Maiusc e interazione su un passante trasferiscono l'identità nel censimento familiare se esiste un posto disponibile. Da quel momento il cittadino può avere rapporti individuali e un contratto persistente.
 
-Il file `config/napulicraft-city.json` viene creato al primo avvio. Il preset di partenza prevede 5.000.000 identità virtuali, un massimo di 48 passanti virtuali contemporanei, 4 per chunk e un raggio di 64 blocchi. Il limite complessivo dei residenti visibili è configurato separatamente. Questi limiti riguardano il sistema dei cittadini. Le entità di missione, i veicoli e gli altri mob hanno cicli propri. Il valore zero di `virtualPopulation` disattiva la popolazione di fondo. `marketPricePercent` regola le quotazioni del mercato delle risorse dal 50% al 200%. `nightclubsEnabled` controlla la pista notturna. Gli operatori possono rileggere il file con `/napuli reload`. Un JSON illeggibile viene segnalato e mantiene in memoria le impostazioni correnti.
+Il file `config/napulicraft-city.json` viene creato al primo avvio. Il preset di partenza prevede 5.000.000 identità virtuali, un massimo di 72 passanti virtuali contemporanei, 6 per chunk e un raggio di 64 blocchi. Il limite complessivo dei residenti visibili è configurato separatamente. Questi limiti riguardano il sistema dei cittadini. Le entità di missione, i veicoli e gli altri mob hanno cicli propri. Il valore zero di `virtualPopulation` disattiva la popolazione di fondo. `marketPricePercent` regola le quotazioni del mercato delle risorse dal 50% al 200%. `nightclubsEnabled` controlla la pista notturna. Gli operatori possono rileggere il file con `/napuli reload`. Un JSON illeggibile viene segnalato e mantiene in memoria le impostazioni correnti.
 
 [Esempio di configurazione](napulicraft-city.example.json)
 
@@ -46,3 +46,20 @@ Con `-Dnapuli.performance=true` il server campiona i tempi dei tick e l'heap in 
 ## Estensioni possibili
 
 Per aggiungere una specializzazione con la stessa routine si può estendere il catalogo dei lavori. Per introdurre una nuova attività fisica serve anche una routine server con strumenti, orario e condizioni di pagamento. Gli amministratori possono associare nuovi luoghi agli edifici esistenti tramite i marker. Una futura prova di carico può variare il numero di client e i limiti di presenza usando gli stessi CSV per confrontare tick, heap e FPS.
+
+## Primo ingresso e server con 2–4 GB di RAM
+
+Al primo avvio viene preparato il nucleo di Napoli prima dell’ingresso dei giocatori. La connessione di un nuovo profilo prepara direttamente i chunk della casa di famiglia a Mergellina. I profili esistenti riprendono dalla posizione salvata. Gli edifici del nucleo già costruito vengono riutilizzati alla riapertura. I quartieri estesi continuano a essere rifiniti progressivamente nei chunk caricati.
+
+Per un server piccolo, un punto di partenza è `view-distance=6` e `simulation-distance=4` in `server.properties`. In un ambiente limitato a 2 GB complessivi, un heap da 1536 MiB lascia circa 512 MiB per JVM nativa e altri consumi del processo. Il margine reale dipende da sistema operativo, hosting e altre mod. Evitare di assegnare alla JVM tutta la RAM disponibile. Il primo avvio richiede più tempo delle riaperture perché scrive la città sul disco.
+
+Il task `gradlew.bat runFirstLogin` avvia un server locale isolato con `-Xms512m -Xmx1536m` e verifica la dimensione e le coordinate scelte dalla procedura di connessione vanilla. Ripetendo il task si prova lo stesso mondo già salvato.
+
+Nel collaudo dedicato del 2 dicembre 2026 il server ha dichiarato di essere pronto dopo 89,906 secondi sul mondo nuovo e 1,382 secondi riaprendo lo stesso salvataggio. I tempi escludono l’avvio della JVM. In entrambi i casi un nuovo profilo è entrato a Mergellina a (-168,5; 64; 19,5). Lo stesso profilo, trasferito e salvato nell’Overworld per la prova, vi è rientrato alle sue coordinate dopo la disconnessione. Sono prove di ingresso con connessione in memoria, non un benchmark con più client grafici.
+
+
+### Caricamento adattivo e casa di famiglia
+
+Il server campiona ogni mezzo secondo la CPU complessiva della macchina (in locale, quella del PC che ospita la partita). Dall’80% riduce il lavoro; torna al ritmo normale sotto il 75%. Durante la prima costruzione alterna scritture e brevi pause. A partita avviata riduce il lavoro sui quartieri da un massimo di quattro chunk a tick a uno ogni tre tick e le nuove presenze virtuali da quattro a una al secondo. Gli operatori possono vedere la misura con `/napuli debug performance`. Se la JVM non espone il carico della macchina, viene usato il carico del processo se disponibile. Le soglie regolano il lavoro della mod, non costituiscono un limite alla CPU totale.
+
+Ogni nuovo profilo pesca fra le abitazioni libere di Mergellina. L’assegnazione viene salvata separatamente dalla proprietà. La casa di famiglia si può usare fino all’acquisto della prima abitazione; le chiamate ai pasti e il percorso di `/casa famiglia` usano il suo indirizzo. Se le case sono esaurite si arriva all’esterno, da dove si può riprovare con lo stesso comando. I vecchi profili senza assegnazione mantengono il riferimento storico alla Casa del Sole.

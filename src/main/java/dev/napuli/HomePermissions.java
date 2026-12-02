@@ -36,6 +36,7 @@ final class HomePermissions {
     }
     static Grant grant(ServerLevel city,String house,UUID guest){return city.getAttachedOrElse(GRANTS,Map.of()).get(key(house,guest));}
     static boolean allows(ServerLevel city,NapoliMergellina.House house,UUID guest,Capability capability){
+        if(guest.equals(city.getAttachedOrElse(StarterHomes.FAMILIES,Map.of()).get(house.id())))return true;
         if(HouseGuests.host(city,house.id(),guest))return true;
         if(!HouseGuests.invited(city,house.id(),guest))return false;
         var grant=grant(city,house.id(),guest);

@@ -103,7 +103,7 @@ public final class Situazioni {
             if (manualDeadline != null && level.getGameTime() >= manualDeadline) {
                 MAMMA_DEADLINE.remove(p.getUUID());
                 finishMeal(p, level.dimension() == NapoliMap.LEVEL
-                        ? NapoliMergellina.familyHome().contains(p.blockPosition()) : isHome(p, level), false);
+                        ? StarterHomes.inside(p,p.blockPosition()) : isHome(p, level), false);
             }
 			if (server.getTickCount() % 800 == 0 && p.getVehicle() instanceof Motorino m && m.getFirstPassenger() == p) casco(p, level);
 		}
@@ -124,6 +124,7 @@ public final class Situazioni {
             .persistent(Meal.CODEC).copyOnDeath().buildAndRegister(Napuli.id("family_meal"));
 
     static void boughtHome(ServerPlayer player) {
+        StarterHomes.release(player);
         player.setAttached(FIRST_HOME_BOUGHT, true);
         player.removeAttached(FAMILY_MEAL);
     }
@@ -145,7 +146,7 @@ public final class Situazioni {
     }
 
     static void familyMeal(ServerPlayer p) {
-        if (!livesWithFamily(p) || Carabinieri.isJailed(p)) return;
+        if (!livesWithFamily(p) || Carabinieri.isJailed(p) || StarterHomes.home(p) == null) return;
         var level = p.level();
         long day = NapoliBroadcast.day(level), time = NapoliBroadcast.time(level), now = level.getGameTime();
         var meal = p.getAttachedOrElse(FAMILY_MEAL, new Meal(Long.MIN_VALUE, 0));
@@ -157,7 +158,7 @@ public final class Situazioni {
             NapoliNotice.show(p, Component.translatable("napuli.mamma.title").append(" · ").append(call));
         }
         if (meal.until() == 0) return;
-        boolean home = NapoliMergellina.familyHome().contains(p.blockPosition());
+        boolean home = StarterHomes.inside(p,p.blockPosition());
         if (!home && now < meal.until() && Math.floorDiv(meal.slot(), 2) == day) return;
         p.setAttached(FAMILY_MEAL, new Meal(meal.slot(), 0));
         if (Math.floorDiv(meal.slot(), 2) == day && now <= meal.until() + 40)

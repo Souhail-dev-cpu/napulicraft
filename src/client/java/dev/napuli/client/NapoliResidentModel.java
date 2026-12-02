@@ -22,13 +22,18 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 	static final ModelLayerLocation LAYER = new ModelLayerLocation(Napuli.id("residente"), "main");
 
 	private final ModelPart curls, ponytail, cap, scarf, fringe, bob, braid, curlsTop, earrings, hood, bag, waves, sidePart;
-	private final ModelPart peppePortrait;
+	private final ModelPart peppePortrait, nose, ears, apron, beltPouch, spectacles;
 	private final ModelPart browRight,browLeft,lidRight,lidLeft;
 	private final ModelPart toque, coppola, mandolin, headscarf, longHair, bun, hairband, skirt, ccCap, beret, bandana;
 
 	NapoliResidentModel(ModelPart root) {
 		super(root);
 		peppePortrait = head.getChild("peppe_portrait");
+        spectacles=head.getChild("spectacles");
+        nose=head.getChild("roster_nose");
+        ears=head.getChild("roster_ears");
+        apron=body.getChild("service_apron");
+        beltPouch=body.getChild("belt_pouch");
 		browRight=head.getChild("brow_right");browLeft=head.getChild("brow_left");lidRight=head.getChild("lid_right");lidLeft=head.getChild("lid_left");
 		curls = head.getChild("curls"); ponytail = head.getChild("ponytail"); cap = head.getChild("cap");
 		scarf = body.getChild("scarf"); fringe = head.getChild("fringe"); bob = head.getChild("bob");
@@ -44,7 +49,22 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		var mesh = HumanoidModel.createMesh(CubeDeformation.NONE, 0);
 		var head = mesh.getRoot().getChild("head");
 		var torso = mesh.getRoot().getChild("body");
-		head.addOrReplaceChild("brow_right",CubeListBuilder.create().texOffs(0,34).addBox(-.9f,0,0,1.8f,.22f,.08f),PartPose.offset(-2,-5.7f,-4.08f));
+		var glasses=CubeListBuilder.create().texOffs(0,20);
+        for(float left:new float[]{-3.65f,.45f}){
+            glasses.addBox(left,-5.1f,-4.28f,3.2f,.35f,.35f).addBox(left,-3.5f,-4.28f,3.2f,.32f,.35f)
+                    .addBox(left,-5,-4.28f,.32f,1.7f,.35f).addBox(left+2.9f,-5,-4.28f,.32f,1.7f,.35f);
+        }
+        glasses.addBox(-.6f,-4.8f,-4.28f,1.2f,.35f,.35f);
+        head.addOrReplaceChild("spectacles",glasses,PartPose.ZERO);
+        head.addOrReplaceChild("roster_nose", CubeListBuilder.create().texOffs(7,8)
+                .addBox(-.65f,-.5f,-1,1.3f,1.4f,1.25f),PartPose.offset(0,-3.3f,-3.95f));
+        head.addOrReplaceChild("roster_ears",CubeListBuilder.create().texOffs(7,8)
+                .addBox(-4.6f,-4.7f,-.65f,.7f,1.9f,1.3f).addBox(3.9f,-4.7f,-.65f,.7f,1.9f,1.3f),PartPose.ZERO);
+        torso.addOrReplaceChild("service_apron",CubeListBuilder.create().texOffs(18,19)
+                .addBox(-3,2,-2.36f,6,6,.45f).addBox(-4,8,-2.45f,8,5,.5f),PartPose.ZERO);
+        torso.addOrReplaceChild("belt_pouch",CubeListBuilder.create().texOffs(0,20)
+                .addBox(3,8.5f,-2.65f,2.4f,3,2),PartPose.ZERO);
+        head.addOrReplaceChild("brow_right",CubeListBuilder.create().texOffs(0,34).addBox(-.9f,0,0,1.8f,.22f,.08f),PartPose.offset(-2,-5.7f,-4.08f));
 		head.addOrReplaceChild("brow_left",CubeListBuilder.create().texOffs(0,34).addBox(-.9f,0,0,1.8f,.22f,.08f),PartPose.offset(2,-5.7f,-4.08f));
 		head.addOrReplaceChild("lid_right",CubeListBuilder.create().texOffs(8,8).addBox(-.9f,0,0,1.8f,1.1f,.08f),PartPose.offset(-2,-4.8f,-4.1f));
 		head.addOrReplaceChild("lid_left",CubeListBuilder.create().texOffs(8,8).addBox(-.9f,0,0,1.8f,1.1f,.08f),PartPose.offset(2,-4.8f,-4.1f));
@@ -217,7 +237,31 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		// girls: slimmer arms (scaled around the shoulder, they stay attached to the body)
 		float arm = female(state.role, state.variant) ? 0.75f : 1f;
 		rightArm.xScale = arm; leftArm.xScale = arm; rightArm.zScale = arm == 1f ? 1f : 0.9f; leftArm.zScale = rightArm.zScale;
-		if (state.isPassenger) {
+		spectacles.visible=false;
+        nose.visible=ears.visible=state.rosterLook>=0;
+        apron.visible=state.rosterLook>=1000 && state.rosterLook<2000;
+        beltPouch.visible=state.rosterLook>=0 && dev.napuli.RosterAppearance.group(state.rosterLook)==2;
+        if(state.rosterLook>=0){
+            int shape=shape(state.rosterLook);
+            int face=dev.napuli.RosterAppearance.faceShape(state.rosterLook);
+            if(face>0){
+                spectacles.visible=(face%4)==1;
+                if(dev.napuli.RosterAppearance.group(state.rosterLook)!=2){
+                    scarf.visible |= face%7==3;
+                    bag.visible |= face%5==2;
+                    hood.visible |= face%7==4;
+                }
+                nose.xScale=.68f+.16f*(face%5);
+                nose.yScale=.76f+.15f*((face/5)%5);
+                ears.xScale=.96f+.042f*(face/25);
+            }
+            nose.zScale=.65f+.2f*(shape%6);
+            ears.yScale=.9f+.08f*((shape/6)%3);
+            head.xScale=.86f+.055f*((shape/63)%6);
+            head.yScale=.9f+.03f*(shape/378);
+            body.zScale=.83f+.065f*((shape/9)%7);
+        }
+        if (state.isPassenger) {
 			rightLeg.xRot = -0.99f; leftLeg.xRot = -0.99f;
 			rightLeg.yRot = 0.23f; leftLeg.yRot = -0.23f;
 			rightLeg.zRot = 0.18f; leftLeg.zRot = -0.18f;
@@ -258,7 +302,10 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		}
 	}
 
-	static final class State extends HumanoidRenderState {
+	// Coprime stride distributes neighbouring census entries across different silhouettes.
+    static int shape(int look){return (dev.napuli.RosterAppearance.texture(look)*719+dev.napuli.RosterAppearance.faceShape(look)*457)%3000;}
+    static final class State extends HumanoidRenderState {
+        int rosterLook=-1;
 		NpcSpeechBubbles.Bubble speech;
 		Role role = Role.GENNARO;
 		int variant, footballActor;

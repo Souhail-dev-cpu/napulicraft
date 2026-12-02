@@ -33,6 +33,16 @@ final class PolicePatrols {
     }
     static double horizontal(BlockPos a,BlockPos b){double x=a.getX()-b.getX(),z=a.getZ()-b.getZ();return x*x+z*z;}
     static UUID identity(Zone zone,int slot){return UUID.nameUUIDFromBytes(("napuli:patrol:"+zone.id()+":"+slot).getBytes(StandardCharsets.UTF_8));}
+    static final int ROSTER=RosterAppearance.OFFICERS;
+    static int shiftSlot(int index,int slot,long day){
+        int quota=1+(ROSTER-1-index)/zones().size();
+        return Math.floorMod(day*PER_ZONE+slot,quota);
+    }
+    static UUID onDuty(Zone zone,int slot,long day){
+        int index=zones().indexOf(zone);
+        if(index<0)return identity(zone,slot);
+        return identity(zone,shiftSlot(index,slot,day));
+    }
     static boolean managed(NapoliResident npc){return npc.entityTags().contains(TAG);}
     static List<Zone> nearby(List<BlockPos> players){
         return zones().stream().filter(z->players.stream().anyMatch(p->horizontal(p,z.center())<=ACTIVE_RANGE*ACTIVE_RANGE))
@@ -43,7 +53,7 @@ final class PolicePatrols {
             if(r>0&&Math.abs(x)!=r&&Math.abs(z)!=r)continue;
             for(int dy:new int[]{0,1,-1,2,-2,3,-3}){
                 var at=center.offset(x,dy,z);
-                if(!city.hasChunkAt(at)||!city.canSeeSky(at)||!NapoliResidentHomes.walkable(city,at)
+                if(!city.hasChunkAt(at)||!VirtualPopulation.street(city,at)
                         ||CityProperty.home(city,at)||CityLivingHomes.all().stream().anyMatch(h->h.contains(at)))continue;
                 if(!city.getEntitiesOfClass(NapoliResident.class,new net.minecraft.world.phys.AABB(at).inflate(.8),n->n.isAlive()).isEmpty())continue;
                 return at;
@@ -57,15 +67,25 @@ final class PolicePatrols {
         var players=city.players().stream().filter(p->p.isAlive()&&!p.isSpectator()).map(p->p.blockPosition()).toList();
         var officers=new ArrayList<NapoliResident>();
         for(var entity:city.getAllEntities())if(entity instanceof NapoliResident npc&&managed(npc))officers.add(npc);
-        for(var npc:officers)if(!PoliceTactics.active(npc)&&players.stream().noneMatch(p->horizontal(p,npc.blockPosition())<192*192))npc.discard();
+        long day=NapoliBroadcast.day(city);
+        for(var npc:officers){
+            if(PoliceTactics.active(npc))continue;
+            var route=npc.getAttached(ROUTE);
+            boolean relieved=route!=null && !npc.getUUID().equals(onDuty(route.zone(),0,day))
+                    && !npc.getUUID().equals(onDuty(route.zone(),1,day));
+            if(relieved || players.stream().noneMatch(p->horizontal(p,npc.blockPosition())<192*192))npc.discard();
+        }
         int count=(int)officers.stream().filter(n->n.isAlive()&&!n.isRemoved()).count(),created=0;
         int limit=CityLifeConfig.settings.policePatrolLimit;
         for(var zone:activeZones)for(int slot=0;slot<PER_ZONE;slot++){
             if(count>=limit||created>=4)return;
-            if(city.getEntity(identity(zone,slot))!=null||CityResidentSafety.absent(city,identity(zone,slot)))continue;
+            var id=onDuty(zone,slot,day);
+            if(city.getEntity(id)!=null||CityResidentSafety.absent(city,id))continue;
             var at=street(city,zone.center().offset(slot*3,0,0),18);if(at==null)continue;
             if(!city.areEntitiesActuallyLoadedAndTicking(net.minecraft.world.level.ChunkPos.containing(at)))continue;
-            var npc=NapoliResident.create(city,NapoliResident.Role.CARABINIERE,at,0);npc.setUUID(identity(zone,slot));npc.addTag(TAG);
+            var npc=NapoliResident.create(city,NapoliResident.Role.CARABINIERE,at,0);npc.setUUID(id);npc.addTag(TAG);
+            int district=zones().indexOf(zone);
+            if(district>=0)npc.setRosterLook(RosterAppearance.look(2,district+zones().size()*shiftSlot(district,slot,day)));
             npc.setAttached(ROUTE,new Route(zone,slot*2,0,null));npc.setHomeTo(at,48);
             if(city.addFreshEntity(npc)){count++;created++;}
         }

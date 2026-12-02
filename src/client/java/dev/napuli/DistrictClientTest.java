@@ -1452,7 +1452,7 @@ public final class DistrictClientTest {
     private static void familyEconomy(Minecraft mc) {
         mc.options.pauseOnLostFocus = false;
         if (++tick == 20) server(mc, p -> {
-            check(NapoliMergellina.familyHome().contains(p.blockPosition()), "First connection starts inside the family home, found " + p.blockPosition());
+            check(StarterHomes.inside(p,p.blockPosition()), "First connection starts inside the family home, found " + p.blockPosition());
             check(CityProperty.sleepAllowed(p, p.blockPosition()), "Family accommodation permits sleeping");
             initialPizzas = p.getInventory().countItem(Napuli.PIZZA);
             familyClock(p, "7000");

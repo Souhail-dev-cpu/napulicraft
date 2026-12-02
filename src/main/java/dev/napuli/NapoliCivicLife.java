@@ -386,13 +386,14 @@ final class NapoliCivicLife {
     private static final Map<ServerLevel,Integer> ARRIVAL_CURSOR=new java.util.WeakHashMap<>();
     static int materializeNearby(ServerLevel city) {
         Census before = census(city);
-        if(before==null||before.people().isEmpty()||city.players().isEmpty())return 0;
+        if(before==null||city.players().isEmpty())return 0;
         var viewers=city.players().stream().filter(p->!p.isSpectator()).toList();
         if(viewers.isEmpty())return 0;
         int loaded=0;var local=new java.util.HashMap<UUID,Integer>();
         for(var entity:city.getAllEntities())if(entity instanceof NapoliResident npc&&(VirtualPopulation.managed(npc) || profile(city,npc.getUUID())!=null)){loaded++;for(var p:viewers)if(p.distanceToSqr(npc)<96*96)local.merge(p.getUUID(),1,Integer::sum);}
         int budget=Math.min(8,CityLifeConfig.settings.visibleResidentsMaximum-loaded);
         if(budget<=0)return 0;
+        if(before.people().isEmpty())return Math.max(0,CityLifeConfig.settings.visibleResidentsMaximum-loaded);
         var updated = new ArrayList<>(before.people());
         var arrivals = new java.util.HashSet<BlockPos>();
         boolean changed = false;

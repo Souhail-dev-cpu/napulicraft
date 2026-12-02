@@ -7,6 +7,41 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.BlockPos;
 
 public final class CityVividGameTest {
+    @GameTest public void residentsAndRotatingPatrolsHaveThreeDistinctRosters(GameTestHelper h) {
+        var people=new HashSet<UUID>();
+        for(int i=0;i<1000;i++){
+            var passer=VirtualPopulation.profile(42,VirtualPopulation.CAPACITY+i);
+            var worker=VirtualPopulation.profile(42,VirtualPopulation.CAPACITY+1000+i);
+            h.assertTrue(people.add(passer.id()) && people.add(worker.id()),"Each civilian has a unique identity");
+            h.assertTrue(worker.job().category==CityProfessions.Category.FOOD,"Service roster has food occupations");
+        }
+        var silhouettes=new HashSet<Integer>();
+        for(int group=0;group<3;group++)for(int n=0;n<(group==2?50_000:100_000);n++){
+            int look=RosterAppearance.look(group,n);
+            h.assertTrue(look>=0 && look<RosterAppearance.TOTAL && silhouettes.add(RosterAppearance.texture(look)*100+RosterAppearance.faceShape(look)),"Unique visible face");
+            if(group<2){
+                int index=group==0?VirtualPopulation.passerIndex(n):VirtualPopulation.serviceIndex(n);
+                h.assertTrue(VirtualPopulation.service(index)==(group==1) && VirtualPopulation.ordinal(index)==n,"Correct census slot");
+            }
+        }
+        var sectors=new HashSet<CityProfessions.Category>();
+        for(int n=1000;n<1020;n++)sectors.add(VirtualPopulation.profile(42,VirtualPopulation.serviceIndex(n)).job().category);
+        h.assertTrue(sectors.size()==9,"Workers represent nine sectors");
+        var officers=new HashSet<UUID>();
+        int days=(50_000+PolicePatrols.zones().size()-1)/PolicePatrols.zones().size();
+        for(var zone:PolicePatrols.zones())for(int day=0;day<days;day++)for(int slot=0;slot<2;slot++)
+            officers.add(PolicePatrols.onDuty(zone,slot,day));
+        h.assertTrue(officers.size()==50_000 && Collections.disjoint(people,officers),"Patrol shifts cover exactly 50000 officers");
+        h.succeed();
+    }
+
+    @GameTest public void loadingPressureHasSeparateEntryAndRecoveryThresholds(GameTestHelper h) {
+        h.assertTrue(!CityLoading.pressureAt(.79,false) && CityLoading.pressureAt(.80,false)
+                && CityLoading.pressureAt(.75,true) && !CityLoading.pressureAt(.74,true)
+                && !CityLoading.pressureAt(-1,true),"CPU pressure enters at 80%, recovers below 75% and tolerates missing measurements");
+        h.succeed();
+    }
+
     @GameTest public void demographicPopulationIsIndexedAndPartitionedAcrossDistricts(GameTestHelper h) {
         int count=VirtualPopulation.CAPACITY, zones=NapoliAtlas.PLACES.size();
         var last=VirtualPopulation.profile(447,count-1);
@@ -15,7 +50,7 @@ public final class CityVividGameTest {
         h.assertTrue(last.balance(0)==last.savings() && last.balance(7)>=last.balance(0)
                 && last.balance(Long.MAX_VALUE)<=2_000_000,"Unloaded citizens settle a week of wages and expenses in constant time");
         var seen=new HashSet<Integer>();
-        for(int zone=0;zone<zones;zone++)for(int day=0;day<2;day++)for(int seat=0;seat<8;seat++) {
+        for(int zone=0;zone<zones;zone++)for(int day=0;day<2;day++)for(int seat=0;seat<14;seat++) {
             int index=VirtualPopulation.visitor(zone,zones,count,day,seat);
             h.assertTrue(index>=0 && index<count && seen.add(index),"Cohorts at different landmarks or on consecutive days cannot duplicate a visitor");
         }

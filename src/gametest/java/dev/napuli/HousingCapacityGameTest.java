@@ -90,14 +90,14 @@ public final class HousingCapacityGameTest {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 200) public void legacyLodgingAndBorgoHomesAlsoRejectTheSixthNpc(GameTestHelper helper) {
+    @GameTest(maxTicks = 1200) public void legacyLodgingAndBorgoHomesAlsoRejectTheSixthNpc(GameTestHelper helper) {
         var city = helper.getLevel();
         var positions = List.of(NapoliWestQuarter.WORKER_HOME.inside(), new BlockPos(22, 68, 87));
         var forced = new ArrayList<net.minecraft.world.level.ChunkPos>();
         for (var inside : positions) {
             var chunk = new net.minecraft.world.level.ChunkPos(Math.floorDiv(inside.getX(), 16), Math.floorDiv(inside.getZ(), 16));
             if (city.setChunkForced(chunk.x(), chunk.z(), true)) forced.add(chunk);
-            city.getChunkAt(inside);
+            HousingTestChunks.loadNeighborhood(city, chunk);
         }
         // Chunk/entity loading is asynchronous, especially on a fresh CI world.
         // A fixed 20-tick delay also raced the default 20-tick test deadline.

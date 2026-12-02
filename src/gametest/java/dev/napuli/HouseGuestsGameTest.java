@@ -10,7 +10,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 
 public final class HouseGuestsGameTest {
-    @GameTest(maxTicks = 200) public void invitedFriendsAndNpcCanDineWithFiveResidents(GameTestHelper helper) {
+    @GameTest(maxTicks = 1200) public void invitedFriendsAndNpcCanDineWithFiveResidents(GameTestHelper helper) {
         loadedHouse(helper, house -> HousingCapacityGameTest.withPlayers(helper, 3, players -> state(helper, () -> {
             var city = helper.getLevel(); var owner = players.get(0); var friend = players.get(1); var stranger = players.get(2);
             city.setAttached(NapoliProperties.OWNERS, Map.of(house.id(), owner.getUUID()));
@@ -87,7 +87,7 @@ public final class HouseGuestsGameTest {
     private static void loadedHouse(GameTestHelper helper,Consumer<NapoliMergellina.House> body) {
         var city=helper.getLevel();var house=NapoliMergellina.PROPERTIES.get(7);
         var chunk=new ChunkPos(Math.floorDiv(house.inside().getX(),16),Math.floorDiv(house.inside().getZ(),16));
-        boolean forced=city.setChunkForced(chunk.x(),chunk.z(),true);city.getChunkAt(house.inside());
+        boolean forced=city.setChunkForced(chunk.x(),chunk.z(),true);HousingTestChunks.loadNeighborhood(city, chunk);
         for(var pos:BlockPos.betweenClosed(house.x()-2,63,house.z()-2,house.x()+house.width()+2,63,house.z()+house.depth()+3))city.setBlock(pos,Blocks.STONE.defaultBlockState(),2);
         helper.runBeforeTestEnd(()->{if(forced)city.setChunkForced(chunk.x(),chunk.z(),false);});
         helper.startSequence()

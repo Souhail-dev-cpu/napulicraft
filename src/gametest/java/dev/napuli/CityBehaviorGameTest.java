@@ -48,10 +48,10 @@ public final class CityBehaviorGameTest {
         h.succeed();
     }
 
-    @GameTest(maxTicks=200) public void dinnerConsumesIngredientsOnceAndRestoresHungerOnlyAtTable(GameTestHelper helper){
+    @GameTest(maxTicks=1200) public void dinnerConsumesIngredientsOnceAndRestoresHungerOnlyAtTable(GameTestHelper helper){
         var city=helper.getLevel();var h=NapoliMergellina.PROPERTIES.get(12);
         var chunk=new ChunkPos(Math.floorDiv(h.inside().getX(),16),Math.floorDiv(h.inside().getZ(),16));
-        boolean forced=city.setChunkForced(chunk.x(),chunk.z(),true);city.getChunkAt(h.inside());
+        boolean forced=city.setChunkForced(chunk.x(),chunk.z(),true);HousingTestChunks.loadNeighborhood(city, chunk);
         helper.runBeforeTestEnd(()->{if(forced)city.setChunkForced(chunk.x(),chunk.z(),false);});
         helper.startSequence().thenWaitUntil(()->helper.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),"The kitchen must be loaded"))
                 .thenExecute(()->{

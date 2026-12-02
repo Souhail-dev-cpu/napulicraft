@@ -49,7 +49,7 @@ public final class NapoliMap {
     static void buildHome(ServerLevel world, int x, int z, int index) { new NapoliMap(world).home(x, z, index); }
 
     static void upgradeIfBuilt(ServerLevel city) {
-        if (city.getAttachedOrElse(BUILT, false)) NapoliInteriors.upgrade(city);
+        if (CityLifeConfig.settings.allowLegacyLandmarkRebuilds && city.getAttachedOrElse(BUILT, false)) NapoliInteriors.upgrade(city);
     }
 
     static void register(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> d) {
@@ -110,7 +110,6 @@ public final class NapoliMap {
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.player;
             if (player.getAttachedOrElse(WELCOMED, false)) return;
-            player.setAttached(WELCOMED, true);
             SEND_TO_NAPOLI.put(player.getUUID(), server.getTickCount() + 5);
         });
         // after a death without a bed you wake up in Napoli. Wait a moment: teleporting while the respawn
@@ -127,9 +126,47 @@ public final class NapoliMap {
                 if (server.getTickCount() < e.getValue()) continue;
                 it.remove();
                 ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-                if (p != null && p.isAlive() && p.level().dimension() != LEVEL) visit(p);
+                if (p != null && p.isAlive() && (p.level().dimension() != LEVEL || !p.getAttachedOrElse(WELCOMED, false))) spawnAtHome(p);
             }
         });
+    }
+
+    static void spawnAtHome(ServerPlayer player) {
+        var city = player.level().getServer().getLevel(LEVEL);
+        if (city == null || player.isSpectator()) return;
+        ensureBuilt(city);
+        var owners = city.getAttachedOrElse(NapoliProperties.OWNERS, java.util.Map.of());
+        var home = NapoliMergellina.PROPERTIES.stream()
+                .filter(house -> player.getUUID().equals(owners.get(house.id()))).findFirst().orElse(null);
+        if (home == null && !player.getAttachedOrElse(Situazioni.FIRST_HOME_BOUGHT, false))
+            home = NapoliMergellina.familyHome();
+        BlockPos at = home == null ? ENTRANCE : safeHomeSpawn(city, home);
+        var origin = GlobalPos.of(player.level().dimension(), player.blockPosition());
+        Music.stop(player);
+        if (!player.teleportTo(city, at.getX() + .5, at.getY(), at.getZ() + .5, Set.of(), 180, 0, true)) return;
+        if (origin.dimension() != LEVEL) player.setAttached(RETURN, origin);
+        boolean first = !player.getAttachedOrElse(WELCOMED, false);
+        player.setAttached(WELCOMED, true);
+        if (first && NapoliMergellina.familyHome().equals(home))
+            NapoliNotice.show(player, Component.translatable("napuli.mamma.welcome"));
+    }
+
+    private static BlockPos safeHomeSpawn(ServerLevel city, NapoliMergellina.House house) {
+        BlockPos foyer = house.inside();
+        for (int radius = 0; radius <= 6; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                var pos = foyer.offset(dx, 0, dz);
+                if (pos.getX() <= house.x() || pos.getX() >= house.x() + house.width() - 1
+                        || pos.getZ() <= house.z() || pos.getZ() >= house.z() + house.depth() - 1) continue;
+                if (city.getFluidState(pos).isEmpty()
+                        && city.getBlockState(pos).getCollisionShape(city, pos).isEmpty()
+                        && city.getBlockState(pos.above()).getCollisionShape(city, pos.above()).isEmpty()
+                        && city.getBlockState(pos.below()).isFaceSturdy(city, pos.below(), net.minecraft.core.Direction.UP))
+                    return pos;
+            }
+        }
+        return house.approach(1);
     }
 
     static int leave(ServerPlayer player) {
@@ -163,7 +200,7 @@ public final class NapoliMap {
     }
 
     private void build() {
-        if (world.getAttachedOrElse(BUILT, false)) { NapoliInteriors.upgrade(world); return; }
+        if (world.getAttachedOrElse(BUILT, false)) { upgradeIfBuilt(world); return; }
         Napuli.LOGGER.info("Building Napoli");
         fill(-73, 63, -66, 73, 63, 56, Blocks.STONE_BRICKS);
         fill(-112, 60, 57, 112, 63, 161, Blocks.WATER);

@@ -21,6 +21,8 @@ final class CityNightlife {
     }
     static BlockPos destination(ServerLevel city,NapoliCivicLife.Citizen c){
         var d=DistrictLife.district(c);var home=NapoliCivicLife.home(c);BlockPos center=d==null?CityNeighborhood.cafe(home):d.business().approach(5);
+        var floor=CityVenues.nearest(city,home,"discoteca",80);
+        if(CityLifeConfig.settings.nightclubsEnabled && floor!=null && Math.floorMod(c.id().hashCode(),3)==0) return CityCharacter.meetingPoint(city,c,floor);
         if(Math.floorMod(c.id().hashCode()/17,3)==1){int[][] route={{-10,0},{0,8},{10,0},{0,-6}};int at=Math.floorMod(city.getGameTime()/500+c.id().hashCode(),route.length);var offset=route[at];var candidate=center.offset(offset[0],0,offset[1]);if(city.hasChunkAt(candidate)&&NapoliResidentHomes.walkable(city,candidate)&&!CityProperty.home(city,candidate))return candidate;}
         return CityCharacter.meetingPoint(city,c,center);
     }

@@ -25,11 +25,11 @@ final class CityHeists {
     private record Target(String id, BlockPos position, int payout, int seconds, boolean bank) {}
     private record Attempt(UUID player, Target target, long ends) {}
     private static final List<Target> TARGETS = List.of(
-            new Target("bank_west", new BlockPos(381, 64, -12), 90, 12, true),
-            new Target("bank_east", new BlockPos(397, 64, -12), 120, 16, true),
-            new Target("bar", NapoliMap.CAFE, 14, 5, false),
-            new Target("pizzeria", NapoliInteriors.PIZZERIA, 19, 6, false),
-            new Target("market", new BlockPos(72, 64, -125), 24, 7, false));
+            new Target("bank_west", new BlockPos(381, 64, -12), 65, 12, true),
+            new Target("bank_east", new BlockPos(397, 64, -12), 85, 16, true),
+            new Target("bar", NapoliMap.CAFE, 9, 5, false),
+            new Target("pizzeria", NapoliInteriors.PIZZERIA, 13, 6, false),
+            new Target("market", new BlockPos(72, 64, -125), 16, 7, false));
     private static final AttachmentType<Map<String, Long>> COOLDOWNS = AttachmentRegistry.<Map<String, Long>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING, Codec.LONG)).buildAndRegister(Napuli.id("heist_cooldowns"));
     private static final Map<ServerLevel, Map<String, Attempt>> RUNNING = new java.util.WeakHashMap<>();

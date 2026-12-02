@@ -30,7 +30,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  * the Carabinieri caserma with two cells, and the new girls. Runs once per world, also on cities built before.
  */
 final class NapoliInteriors {
-	static final int VERSION_NOW = 71;
+	static final int VERSION_NOW = 73;
 	private static final AttachmentType<Integer> VERSION = AttachmentRegistry.<Integer>builder()
 			.persistent(Codec.INT).buildAndRegister(Napuli.id("napoli_version"));
 	static final BlockPos PIZZERIA = new BlockPos(-64, 64, -20);
@@ -148,6 +148,8 @@ final class NapoliInteriors {
 			NapoliPublicPlaces.upgrade(world);
 		}
 		if (v < 71) FuorigrottaSports.upgrade(world);
+		if (v < 72) NapoliMergellina.refreshPrices(world);
+		if (v < 73) NapoliCityScale.completeStreetFronts(world);
 		world.setAttached(VERSION, VERSION_NOW);
 	}
 

@@ -1,0 +1,2965 @@
+blocco	napuli:appendiabiti
+blocco	napuli:asciugatrice
+blocco	napuli:aspirapolvere
+blocco	napuli:asse_stiro
+blocco	napuli:banca_caffe
+blocco	napuli:banca_frittura
+blocco	napuli:barbecue
+blocco	napuli:bidet
+blocco	napuli:bilancia
+blocco	napuli:bollitore
+blocco	napuli:cappa
+blocco	napuli:cesto_biancheria
+blocco	napuli:chest_press
+blocco	napuli:computer_scrivania
+blocco	napuli:coppi_napoletani
+blocco	napuli:cyclette
+blocco	napuli:divano
+blocco	napuli:enigma_sartu
+blocco	napuli:forno_legna_portatile
+blocco	napuli:frigorifero
+blocco	napuli:intonaco_corallo
+blocco	napuli:intonaco_ocra
+blocco	napuli:kit_bagno
+blocco	napuli:kit_pulizia
+blocco	napuli:kit_scrivania
+blocco	napuli:kit_tavola
+blocco	napuli:lampada_da_tavolo
+blocco	napuli:lastre_coppi
+blocco	napuli:lavabo_ceramica
+blocco	napuli:lavastoviglie
+blocco	napuli:lavatrice
+blocco	napuli:maiolica_napoletana
+blocco	napuli:microonde
+blocco	napuli:mobile_bagno
+blocco	napuli:ombrellone
+blocco	napuli:panca_pesi
+blocco	napuli:phon
+blocco	napuli:piano_da_lavoro
+blocco	napuli:plaid
+blocco	napuli:poltrona
+blocco	napuli:presa_multipla
+blocco	napuli:presepe_certosa
+blocco	napuli:raccolta
+blocco	napuli:scale_coppi
+blocco	napuli:sedia_imbottita
+blocco	napuli:sedia_scrivania
+blocco	napuli:shoulder_press
+blocco	napuli:shower_column
+blocco	napuli:shower_tray
+blocco	napuli:specchio
+blocco	napuli:stepper
+blocco	napuli:svuotatasche
+blocco	napuli:tavolino
+blocco	napuli:tavolo_pizzaiolo
+blocco	napuli:tenda
+blocco	napuli:termosifone
+blocco	napuli:tostapane
+blocco	napuli:utensili_cucina
+blocco	napuli:vasca
+blocco	napuli:vogatore
+blocco	napuli:wc
+bottega	amedeo	-711	-31
+bottega	artisti	-831	-431
+bottega	barra	1769	129
+bottega	direzionale	1089	-231
+bottega	donnanna	-1071	209
+bottega	duomo	369	-391
+bottega	garibaldi	689	-71
+bottega	mann	-31	-391
+bottega	mercato	489	49
+bottega	mostra	-1391	49
+bottega	nisida	-1711	249
+bottega	pianura	-1791	-431
+bottega	ponticelli	1569	-71
+bottega	san_gennaro	-111	-471
+bottega	san_giovanni	1409	129
+bottega	scampia	-671	-591
+bottega	secondigliano	249	-671
+bottega	soccavo	-1231	-431
+bottega	vanvitelli	-751	-231
+lavoro	accountant.bilanci	ACCOUNTANT	Bilanci
+lavoro	accountant.commercio	ACCOUNTANT	Commercio
+lavoro	accountant.contabilita_di_magazzino	ACCOUNTANT	Contabilità di magazzino
+lavoro	accountant.contabilita_generale	ACCOUNTANT	Contabilità generale
+lavoro	accountant.costi_di_produzione	ACCOUNTANT	Costi di produzione
+lavoro	accountant.enti_pubblici	ACCOUNTANT	Enti pubblici
+lavoro	accountant.fatture	ACCOUNTANT	Fatture
+lavoro	accountant.immobiliare	ACCOUNTANT	Immobiliare
+lavoro	accountant.paghe	ACCOUNTANT	Paghe
+lavoro	accountant.revisione	ACCOUNTANT	Revisione
+lavoro	accountant.tesoreria	ACCOUNTANT	Tesoreria
+lavoro	accountant.tributi	ACCOUNTANT	Tributi
+lavoro	actor.cinema	ACTOR	Cinema
+lavoro	actor.commedia	ACTOR	Commedia
+lavoro	actor.doppiaggio	ACTOR	Doppiaggio
+lavoro	actor.improvvisazione	ACTOR	Improvvisazione
+lavoro	actor.musical	ACTOR	Musical
+lavoro	actor.pantomima	ACTOR	Pantomima
+lavoro	actor.prosa	ACTOR	Prosa
+lavoro	actor.radiodramma	ACTOR	Radiodramma
+lavoro	actor.teatro_classico	ACTOR	Teatro classico
+lavoro	actor.teatro_di_figura	ACTOR	Teatro di figura
+lavoro	actor.teatro_dialettale	ACTOR	Teatro dialettale
+lavoro	actor.teatro_ragazzi	ACTOR	Teatro ragazzi
+lavoro	air_seller.articoli_umoristici	AIR_SELLER	Articoli umoristici
+lavoro	air_seller.bancarella_panoramica	AIR_SELLER	Bancarella panoramica
+lavoro	air_seller.barattoli_decorativi	AIR_SELLER	Barattoli decorativi
+lavoro	air_seller.bomboniere	AIR_SELLER	Bomboniere
+lavoro	air_seller.cartoline_illustrate	AIR_SELLER	Cartoline illustrate
+lavoro	air_seller.confezioni_regalo	AIR_SELLER	Confezioni regalo
+lavoro	air_seller.mercatini_turistici	AIR_SELLER	Mercatini turistici
+lavoro	air_seller.miniature	AIR_SELLER	Miniature
+lavoro	air_seller.ricordi_del_golfo	AIR_SELLER	Ricordi del Golfo
+lavoro	air_seller.ricordi_di_viaggio	AIR_SELLER	Ricordi di viaggio
+lavoro	air_seller.souvenir_da_passeggio	AIR_SELLER	Souvenir da passeggio
+lavoro	air_seller.stampe_del_vesuvio	AIR_SELLER	Stampe del Vesuvio
+lavoro	antique_dealer.cornici_dorate	ANTIQUE_DEALER	Cornici dorate
+lavoro	antique_dealer.dipinti	ANTIQUE_DEALER	Dipinti
+lavoro	antique_dealer.fotografie_d_epoca	ANTIQUE_DEALER	Fotografie d'epoca
+lavoro	antique_dealer.libri_rari	ANTIQUE_DEALER	Libri rari
+lavoro	antique_dealer.mobili_antichi	ANTIQUE_DEALER	Mobili antichi
+lavoro	antique_dealer.monete	ANTIQUE_DEALER	Monete
+lavoro	antique_dealer.orologi	ANTIQUE_DEALER	Orologi
+lavoro	antique_dealer.porcellane	ANTIQUE_DEALER	Porcellane
+lavoro	antique_dealer.stampe	ANTIQUE_DEALER	Stampe
+lavoro	antique_dealer.strumenti_musicali	ANTIQUE_DEALER	Strumenti musicali
+lavoro	antique_dealer.tessuti_storici	ANTIQUE_DEALER	Tessuti storici
+lavoro	antique_dealer.vetri_antichi	ANTIQUE_DEALER	Vetri antichi
+lavoro	architect.accessibilita	ARCHITECT	Accessibilità
+lavoro	architect.edilizia_abitativa	ARCHITECT	Edilizia abitativa
+lavoro	architect.edilizia_sostenibile	ARCHITECT	Edilizia sostenibile
+lavoro	architect.interni	ARCHITECT	Interni
+lavoro	architect.museografia	ARCHITECT	Museografia
+lavoro	architect.paesaggio	ARCHITECT	Paesaggio
+lavoro	architect.restauro	ARCHITECT	Restauro
+lavoro	architect.rilievo_architettonico	ARCHITECT	Rilievo architettonico
+lavoro	architect.scuole	ARCHITECT	Scuole
+lavoro	architect.spazi_pubblici	ARCHITECT	Spazi pubblici
+lavoro	architect.teatri	ARCHITECT	Teatri
+lavoro	architect.urbanistica	ARCHITECT	Urbanistica
+lavoro	baker.ciabatte	BAKER	Ciabatte
+lavoro	baker.focacce	BAKER	Focacce
+lavoro	baker.grissini	BAKER	Grissini
+lavoro	baker.lievito_madre	BAKER	Lievito madre
+lavoro	baker.pagnotte_di_semola	BAKER	Pagnotte di semola
+lavoro	baker.pane_ai_cereali	BAKER	Pane ai cereali
+lavoro	baker.pane_cafone	BAKER	Pane cafone
+lavoro	baker.pane_integrale	BAKER	Pane integrale
+lavoro	baker.pani_da_festa	BAKER	Pani da festa
+lavoro	baker.panini_al_latte	BAKER	Panini al latte
+lavoro	baker.rosette	BAKER	Rosette
+lavoro	baker.taralli	BAKER	Taralli
+lavoro	barber.baffi	BARBER	Baffi
+lavoro	barber.barba_classica	BARBER	Barba classica
+lavoro	barber.barba_lunga	BARBER	Barba lunga
+lavoro	barber.disegno_basette	BARBER	Disegno basette
+lavoro	barber.rasatura	BARBER	Rasatura
+lavoro	barber.sagomatura	BARBER	Sagomatura
+lavoro	barber.sfumature	BARBER	Sfumature
+lavoro	barber.taglio_a_forbice	BARBER	Taglio a forbice
+lavoro	barber.taglio_a_macchinetta	BARBER	Taglio a macchinetta
+lavoro	barber.taglio_per_bambini	BARBER	Taglio per bambini
+lavoro	barber.taglio_tradizionale	BARBER	Taglio tradizionale
+lavoro	barber.trattamenti_viso	BARBER	Trattamenti viso
+lavoro	barista.aperitivi	BARISTA	Aperitivi
+lavoro	barista.bancone_pasticceria	BARISTA	Bancone pasticceria
+lavoro	barista.bibite_fresche	BARISTA	Bibite fresche
+lavoro	barista.caffe_freddi	BARISTA	Caffè freddi
+lavoro	barista.caffetteria_filtro	BARISTA	Caffetteria filtro
+lavoro	barista.cappuccini	BARISTA	Cappuccini
+lavoro	barista.centrifughe	BARISTA	Centrifughe
+lavoro	barista.cioccolata_calda	BARISTA	Cioccolata calda
+lavoro	barista.espresso	BARISTA	Espresso
+lavoro	barista.frullati	BARISTA	Frullati
+lavoro	barista.servizio_al_banco	BARISTA	Servizio al banco
+lavoro	barista.tisane	BARISTA	Tisane
+lavoro	beautician.consulenza_cosmetica	BEAUTICIAN	Consulenza cosmetica
+lavoro	beautician.cosmesi_naturale	BEAUTICIAN	Cosmesi naturale
+lavoro	beautician.cura_del_viso	BEAUTICIAN	Cura del viso
+lavoro	beautician.manicure	BEAUTICIAN	Manicure
+lavoro	beautician.massaggio_estetico	BEAUTICIAN	Massaggio estetico
+lavoro	beautician.nail_art	BEAUTICIAN	Nail art
+lavoro	beautician.pedicure	BEAUTICIAN	Pedicure
+lavoro	beautician.sopracciglia	BEAUTICIAN	Sopracciglia
+lavoro	beautician.trattamenti_corpo	BEAUTICIAN	Trattamenti corpo
+lavoro	beautician.trucco_cerimonia	BEAUTICIAN	Trucco cerimonia
+lavoro	beautician.trucco_di_scena	BEAUTICIAN	Trucco di scena
+lavoro	beautician.trucco_fotografico	BEAUTICIAN	Trucco fotografico
+lavoro	bookseller.arte	BOOKSELLER	Arte
+lavoro	bookseller.fumetti	BOOKSELLER	Fumetti
+lavoro	bookseller.guide_turistiche	BOOKSELLER	Guide turistiche
+lavoro	bookseller.infanzia	BOOKSELLER	Infanzia
+lavoro	bookseller.letteratura	BOOKSELLER	Letteratura
+lavoro	bookseller.libri_antichi	BOOKSELLER	Libri antichi
+lavoro	bookseller.libri_in_lingua	BOOKSELLER	Libri in lingua
+lavoro	bookseller.manualistica	BOOKSELLER	Manualistica
+lavoro	bookseller.musica	BOOKSELLER	Musica
+lavoro	bookseller.saggistica	BOOKSELLER	Saggistica
+lavoro	bookseller.scienze	BOOKSELLER	Scienze
+lavoro	bookseller.scolastica	BOOKSELLER	Scolastica
+lavoro	bricklayer.consolidamenti	BRICKLAYER	Consolidamenti
+lavoro	bricklayer.coperture	BRICKLAYER	Coperture
+lavoro	bricklayer.facciate	BRICKLAYER	Facciate
+lavoro	bricklayer.intonaci	BRICKLAYER	Intonaci
+lavoro	bricklayer.lastricati	BRICKLAYER	Lastricati
+lavoro	bricklayer.manutenzione_condominiale	BRICKLAYER	Manutenzione condominiale
+lavoro	bricklayer.muratura_in_tufo	BRICKLAYER	Muratura in tufo
+lavoro	bricklayer.pavimentazioni	BRICKLAYER	Pavimentazioni
+lavoro	bricklayer.restauro_murario	BRICKLAYER	Restauro murario
+lavoro	bricklayer.rivestimenti	BRICKLAYER	Rivestimenti
+lavoro	bricklayer.tramezzi	BRICKLAYER	Tramezzi
+lavoro	bricklayer.volte	BRICKLAYER	Volte
+lavoro	bus_driver.bus_elettrici	BUS_DRIVER	Bus elettrici
+lavoro	bus_driver.linee_collinari	BUS_DRIVER	Linee collinari
+lavoro	bus_driver.linee_festive	BUS_DRIVER	Linee festive
+lavoro	bus_driver.linee_suburbane	BUS_DRIVER	Linee suburbane
+lavoro	bus_driver.linee_urbane	BUS_DRIVER	Linee urbane
+lavoro	bus_driver.navette_aeroportuali	BUS_DRIVER	Navette aeroportuali
+lavoro	bus_driver.navette_portuali	BUS_DRIVER	Navette portuali
+lavoro	bus_driver.navette_scolastiche	BUS_DRIVER	Navette scolastiche
+lavoro	bus_driver.navette_stadio	BUS_DRIVER	Navette stadio
+lavoro	bus_driver.servizi_accessibili	BUS_DRIVER	Servizi accessibili
+lavoro	bus_driver.servizi_sostitutivi	BUS_DRIVER	Servizi sostitutivi
+lavoro	bus_driver.servizio_turistico	BUS_DRIVER	Servizio turistico
+lavoro	butcher.banco_gastronomia	BUTCHER	Banco gastronomia
+lavoro	butcher.carni_suine	BUTCHER	Carni suine
+lavoro	butcher.disosso	BUTCHER	Disosso
+lavoro	butcher.frollatura	BUTCHER	Frollatura
+lavoro	butcher.insaccati	BUTCHER	Insaccati
+lavoro	butcher.pollame	BUTCHER	Pollame
+lavoro	butcher.porzionatura	BUTCHER	Porzionatura
+lavoro	butcher.preparati_da_forno	BUTCHER	Preparati da forno
+lavoro	butcher.selezione_tagli	BUTCHER	Selezione tagli
+lavoro	butcher.spiedini	BUTCHER	Spiedini
+lavoro	butcher.taglio_bovino	BUTCHER	Taglio bovino
+lavoro	butcher.taglio_ovino	BUTCHER	Taglio ovino
+lavoro	carabiniere.assistenza_alla_viabilita	CARABINIERE	Assistenza alla viabilità
+lavoro	carabiniere.educazione_civica	CARABINIERE	Educazione civica
+lavoro	carabiniere.ordine_pubblico	CARABINIERE	Ordine pubblico
+lavoro	carabiniere.pattuglia_di_quartiere	CARABINIERE	Pattuglia di quartiere
+lavoro	carabiniere.presidio_turistico	CARABINIERE	Presidio turistico
+lavoro	carabiniere.servizio_cinofilo	CARABINIERE	Servizio cinofilo
+lavoro	carabiniere.servizio_ippomontato	CARABINIERE	Servizio ippomontato
+lavoro	carabiniere.servizio_navale	CARABINIERE	Servizio navale
+lavoro	carabiniere.soccorso	CARABINIERE	Soccorso
+lavoro	carabiniere.stazione	CARABINIERE	Stazione
+lavoro	carabiniere.tutela_ambientale	CARABINIERE	Tutela ambientale
+lavoro	carabiniere.tutela_del_patrimonio	CARABINIERE	Tutela del patrimonio
+lavoro	caretaker.biblioteche	CARETAKER	Biblioteche
+lavoro	caretaker.condomini	CARETAKER	Condomini
+lavoro	caretaker.giardini	CARETAKER	Giardini
+lavoro	caretaker.magazzini	CARETAKER	Magazzini
+lavoro	caretaker.mercati	CARETAKER	Mercati
+lavoro	caretaker.palazzi_storici	CARETAKER	Palazzi storici
+lavoro	caretaker.parcheggi	CARETAKER	Parcheggi
+lavoro	caretaker.residenze	CARETAKER	Residenze
+lavoro	caretaker.scuole	CARETAKER	Scuole
+lavoro	caretaker.stadi	CARETAKER	Stadi
+lavoro	caretaker.teatri	CARETAKER	Teatri
+lavoro	caretaker.uffici	CARETAKER	Uffici
+lavoro	carpenter.arredi_nautici	CARPENTER	Arredi nautici
+lavoro	carpenter.boiserie	CARPENTER	Boiserie
+lavoro	carpenter.cornici	CARPENTER	Cornici
+lavoro	carpenter.infissi_storici	CARPENTER	Infissi storici
+lavoro	carpenter.librerie	CARPENTER	Librerie
+lavoro	carpenter.mobili_su_misura	CARPENTER	Mobili su misura
+lavoro	carpenter.parquet	CARPENTER	Parquet
+lavoro	carpenter.persiane	CARPENTER	Persiane
+lavoro	carpenter.restauro_mobili	CARPENTER	Restauro mobili
+lavoro	carpenter.scale_in_legno	CARPENTER	Scale in legno
+lavoro	carpenter.serramenti	CARPENTER	Serramenti
+lavoro	carpenter.tavoli	CARPENTER	Tavoli
+lavoro	cashier.biglietteria_turistica	CASHIER	Biglietteria turistica
+lavoro	cashier.cinema	CASHIER	Cinema
+lavoro	cashier.fiera	CASHIER	Fiera
+lavoro	cashier.mensa	CASHIER	Mensa
+lavoro	cashier.mercato	CASHIER	Mercato
+lavoro	cashier.museo	CASHIER	Museo
+lavoro	cashier.parcheggio	CASHIER	Parcheggio
+lavoro	cashier.piscina	CASHIER	Piscina
+lavoro	cashier.ristorante	CASHIER	Ristorante
+lavoro	cashier.stadio	CASHIER	Stadio
+lavoro	cashier.supermercato	CASHIER	Supermercato
+lavoro	cashier.teatro	CASHIER	Teatro
+lavoro	cleaner.banchine	CLEANER	Banchine
+lavoro	cleaner.biblioteche	CLEANER	Biblioteche
+lavoro	cleaner.condomini	CLEANER	Condomini
+lavoro	cleaner.igiene_ospedaliera	CLEANER	Igiene ospedaliera
+lavoro	cleaner.lavaggio_strade	CLEANER	Lavaggio strade
+lavoro	cleaner.mercati_coperti	CLEANER	Mercati coperti
+lavoro	cleaner.palazzetti	CLEANER	Palazzetti
+lavoro	cleaner.palestre	CLEANER	Palestre
+lavoro	cleaner.sale_cinematografiche	CLEANER	Sale cinematografiche
+lavoro	cleaner.teatri	CLEANER	Teatri
+lavoro	cleaner.uffici	CLEANER	Uffici
+lavoro	cleaner.vetrate	CLEANER	Vetrate
+lavoro	clerk.acquisti	CLERK	Acquisti
+lavoro	clerk.anagrafe	CLERK	Anagrafe
+lavoro	clerk.archivio	CLERK	Archivio
+lavoro	clerk.assistenza_clienti	CLERK	Assistenza clienti
+lavoro	clerk.fatturazione	CLERK	Fatturazione
+lavoro	clerk.front_office	CLERK	Front office
+lavoro	clerk.logistica	CLERK	Logistica
+lavoro	clerk.prenotazioni	CLERK	Prenotazioni
+lavoro	clerk.protocollo	CLERK	Protocollo
+lavoro	clerk.segreteria_didattica	CLERK	Segreteria didattica
+lavoro	clerk.spedizioni	CLERK	Spedizioni
+lavoro	clerk.ufficio_tecnico	CLERK	Ufficio tecnico
+lavoro	cobbler.calzature_sportive	COBBLER	Calzature sportive
+lavoro	cobbler.calzature_su_misura	COBBLER	Calzature su misura
+lavoro	cobbler.cuciture	COBBLER	Cuciture
+lavoro	cobbler.fodere	COBBLER	Fodere
+lavoro	cobbler.lucidatura	COBBLER	Lucidatura
+lavoro	cobbler.pellami	COBBLER	Pellami
+lavoro	cobbler.sandali	COBBLER	Sandali
+lavoro	cobbler.scarpe_da_ballo	COBBLER	Scarpe da ballo
+lavoro	cobbler.scarpe_eleganti	COBBLER	Scarpe eleganti
+lavoro	cobbler.stivali	COBBLER	Stivali
+lavoro	cobbler.suole	COBBLER	Suole
+lavoro	cobbler.tacchi	COBBLER	Tacchi
+lavoro	cook.antipasti	COOK	Antipasti
+lavoro	cook.banqueting	COOK	Banqueting
+lavoro	cook.contorni	COOK	Contorni
+lavoro	cook.cucina_alberghiera	COOK	Cucina alberghiera
+lavoro	cook.cucina_di_bordo	COOK	Cucina di bordo
+lavoro	cook.cucina_di_mensa	COOK	Cucina di mensa
+lavoro	cook.cucina_scolastica	COOK	Cucina scolastica
+lavoro	cook.cucina_vegetariana	COOK	Cucina vegetariana
+lavoro	cook.primi_piatti	COOK	Primi piatti
+lavoro	cook.secondi_di_carne	COOK	Secondi di carne
+lavoro	cook.secondi_di_pesce	COOK	Secondi di pesce
+lavoro	cook.zuppe	COOK	Zuppe
+lavoro	courier.biancheria	COURIER	Biancheria
+lavoro	courier.collettame	COURIER	Collettame
+lavoro	courier.consegne_alimentari	COURIER	Consegne alimentari
+lavoro	courier.documenti_notarili	COURIER	Documenti notarili
+lavoro	courier.fiori	COURIER	Fiori
+lavoro	courier.libri_scolastici	COURIER	Libri scolastici
+lavoro	courier.medicinali	COURIER	Medicinali
+lavoro	courier.plichi_urgenti	COURIER	Plichi urgenti
+lavoro	courier.prodotti_freschi	COURIER	Prodotti freschi
+lavoro	courier.recapito_urbano	COURIER	Recapito urbano
+lavoro	courier.ricambi_auto	COURIER	Ricambi auto
+lavoro	courier.strumenti_musicali	COURIER	Strumenti musicali
+lavoro	delivery_rider.colazioni	DELIVERY_RIDER	Colazioni
+lavoro	delivery_rider.consegne_in_bici	DELIVERY_RIDER	Consegne in bici
+lavoro	delivery_rider.documenti	DELIVERY_RIDER	Documenti
+lavoro	delivery_rider.fiori	DELIVERY_RIDER	Fiori
+lavoro	delivery_rider.gelateria	DELIVERY_RIDER	Gelateria
+lavoro	delivery_rider.medicinali	DELIVERY_RIDER	Medicinali
+lavoro	delivery_rider.panetteria	DELIVERY_RIDER	Panetteria
+lavoro	delivery_rider.pasti_caldi	DELIVERY_RIDER	Pasti caldi
+lavoro	delivery_rider.pasticceria	DELIVERY_RIDER	Pasticceria
+lavoro	delivery_rider.pizze	DELIVERY_RIDER	Pizze
+lavoro	delivery_rider.pranzi_aziendali	DELIVERY_RIDER	Pranzi aziendali
+lavoro	delivery_rider.spesa	DELIVERY_RIDER	Spesa
+lavoro	dentist.chirurgia_orale	DENTIST	Chirurgia orale
+lavoro	dentist.conservativa	DENTIST	Conservativa
+lavoro	dentist.endodonzia	DENTIST	Endodonzia
+lavoro	dentist.gnatologia	DENTIST	Gnatologia
+lavoro	dentist.odontoiatria_generale	DENTIST	Odontoiatria generale
+lavoro	dentist.odontoiatria_geriatrica	DENTIST	Odontoiatria geriatrica
+lavoro	dentist.odontoiatria_sportiva	DENTIST	Odontoiatria sportiva
+lavoro	dentist.ortodonzia	DENTIST	Ortodonzia
+lavoro	dentist.parodontologia	DENTIST	Parodontologia
+lavoro	dentist.pedodonzia	DENTIST	Pedodonzia
+lavoro	dentist.protesi	DENTIST	Protesi
+lavoro	dentist.radiologia_dentale	DENTIST	Radiologia dentale
+lavoro	dock_worker.attrezzature_di_banchina	DOCK_WORKER	Attrezzature di banchina
+lavoro	dock_worker.bagagli	DOCK_WORKER	Bagagli
+lavoro	dock_worker.container	DOCK_WORKER	Container
+lavoro	dock_worker.controllo_carichi	DOCK_WORKER	Controllo carichi
+lavoro	dock_worker.imbarco_passeggeri	DOCK_WORKER	Imbarco passeggeri
+lavoro	dock_worker.imbracatura	DOCK_WORKER	Imbracatura
+lavoro	dock_worker.magazzino_portuale	DOCK_WORKER	Magazzino portuale
+lavoro	dock_worker.movimentazione_gru	DOCK_WORKER	Movimentazione gru
+lavoro	dock_worker.ormeggio	DOCK_WORKER	Ormeggio
+lavoro	dock_worker.rifornimento_navi	DOCK_WORKER	Rifornimento navi
+lavoro	dock_worker.sbarco_auto	DOCK_WORKER	Sbarco auto
+lavoro	dock_worker.smistamento_merci	DOCK_WORKER	Smistamento merci
+lavoro	doctor.allergologia	DOCTOR	Allergologia
+lavoro	doctor.cardiologia	DOCTOR	Cardiologia
+lavoro	doctor.dermatologia	DOCTOR	Dermatologia
+lavoro	doctor.endocrinologia	DOCTOR	Endocrinologia
+lavoro	doctor.geriatria	DOCTOR	Geriatria
+lavoro	doctor.medicina_generale	DOCTOR	Medicina generale
+lavoro	doctor.medicina_sportiva	DOCTOR	Medicina sportiva
+lavoro	doctor.neurologia	DOCTOR	Neurologia
+lavoro	doctor.oculistica	DOCTOR	Oculistica
+lavoro	doctor.ortopedia	DOCTOR	Ortopedia
+lavoro	doctor.pediatria	DOCTOR	Pediatria
+lavoro	doctor.pneumologia	DOCTOR	Pneumologia
+lavoro	electrician.cablaggio_dati	ELECTRICIAN	Cablaggio dati
+lavoro	electrician.citofoni	ELECTRICIAN	Citofoni
+lavoro	electrician.domotica	ELECTRICIAN	Domotica
+lavoro	electrician.fotovoltaico	ELECTRICIAN	Fotovoltaico
+lavoro	electrician.gruppi_di_continuita	ELECTRICIAN	Gruppi di continuità
+lavoro	electrician.illuminazione_pubblica	ELECTRICIAN	Illuminazione pubblica
+lavoro	electrician.illuminazione_teatrale	ELECTRICIAN	Illuminazione teatrale
+lavoro	electrician.impianti_domestici	ELECTRICIAN	Impianti domestici
+lavoro	electrician.impianti_industriali	ELECTRICIAN	Impianti industriali
+lavoro	electrician.manutenzione_scolastica	ELECTRICIAN	Manutenzione scolastica
+lavoro	electrician.quadri_elettrici	ELECTRICIAN	Quadri elettrici
+lavoro	electrician.segnaletica_luminosa	ELECTRICIAN	Segnaletica luminosa
+lavoro	engineer.ambiente	ENGINEER	Ambiente
+lavoro	engineer.energia	ENGINEER	Energia
+lavoro	engineer.geotecnica	ENGINEER	Geotecnica
+lavoro	engineer.idraulica	ENGINEER	Idraulica
+lavoro	engineer.impianti_elettrici	ENGINEER	Impianti elettrici
+lavoro	engineer.informatica	ENGINEER	Informatica
+lavoro	engineer.meccanica	ENGINEER	Meccanica
+lavoro	engineer.processi_industriali	ENGINEER	Processi industriali
+lavoro	engineer.sicurezza_cantieri	ENGINEER	Sicurezza cantieri
+lavoro	engineer.strutture	ENGINEER	Strutture
+lavoro	engineer.telecomunicazioni	ENGINEER	Telecomunicazioni
+lavoro	engineer.trasporti	ENGINEER	Trasporti
+lavoro	estate_agent.alloggi_studenti	ESTATE_AGENT	Alloggi studenti
+lavoro	estate_agent.case_storiche	ESTATE_AGENT	Case storiche
+lavoro	estate_agent.case_vacanza	ESTATE_AGENT	Case vacanza
+lavoro	estate_agent.compravendite	ESTATE_AGENT	Compravendite
+lavoro	estate_agent.immobili_industriali	ESTATE_AGENT	Immobili industriali
+lavoro	estate_agent.locali_commerciali	ESTATE_AGENT	Locali commerciali
+lavoro	estate_agent.locazioni	ESTATE_AGENT	Locazioni
+lavoro	estate_agent.magazzini	ESTATE_AGENT	Magazzini
+lavoro	estate_agent.negozi	ESTATE_AGENT	Negozi
+lavoro	estate_agent.periferia	ESTATE_AGENT	Periferia
+lavoro	estate_agent.uffici	ESTATE_AGENT	Uffici
+lavoro	estate_agent.valutazioni	ESTATE_AGENT	Valutazioni
+lavoro	firefighter.aeroporto	FIREFIGHTER	Aeroporto
+lavoro	firefighter.centrale_operativa	FIREFIGHTER	Centrale operativa
+lavoro	firefighter.eventi_pubblici	FIREFIGHTER	Eventi pubblici
+lavoro	firefighter.formazione	FIREFIGHTER	Formazione
+lavoro	firefighter.manutenzione_mezzi	FIREFIGHTER	Manutenzione mezzi
+lavoro	firefighter.prevenzione_incendi	FIREFIGHTER	Prevenzione incendi
+lavoro	firefighter.sicurezza_teatri	FIREFIGHTER	Sicurezza teatri
+lavoro	firefighter.soccorso_acquatico	FIREFIGHTER	Soccorso acquatico
+lavoro	firefighter.soccorso_in_quota	FIREFIGHTER	Soccorso in quota
+lavoro	firefighter.soccorso_portuale	FIREFIGHTER	Soccorso portuale
+lavoro	firefighter.soccorso_urbano	FIREFIGHTER	Soccorso urbano
+lavoro	firefighter.verifiche_impianti	FIREFIGHTER	Verifiche impianti
+lavoro	fisher.alici	FISHER	Alici
+lavoro	fisher.cefali	FISHER	Cefali
+lavoro	fisher.orate	FISHER	Orate
+lavoro	fisher.palamite	FISHER	Palamite
+lavoro	fisher.pesca_costiera	FISHER	Pesca costiera
+lavoro	fisher.polpi	FISHER	Polpi
+lavoro	fisher.sardine	FISHER	Sardine
+lavoro	fisher.seppie	FISHER	Seppie
+lavoro	fisher.sgombri	FISHER	Sgombri
+lavoro	fisher.spigole	FISHER	Spigole
+lavoro	fisher.totani	FISHER	Totani
+lavoro	fisher.triglie	FISHER	Triglie
+lavoro	fishmonger.asta_del_pesce	FISHMONGER	Asta del pesce
+lavoro	fishmonger.baccala	FISHMONGER	Baccalà
+lavoro	fishmonger.conservazione_in_ghiaccio	FISHMONGER	Conservazione in ghiaccio
+lavoro	fishmonger.crostacei	FISHMONGER	Crostacei
+lavoro	fishmonger.marinati	FISHMONGER	Marinati
+lavoro	fishmonger.molluschi	FISHMONGER	Molluschi
+lavoro	fishmonger.pesce_azzurro	FISHMONGER	Pesce azzurro
+lavoro	fishmonger.pesce_bianco	FISHMONGER	Pesce bianco
+lavoro	fishmonger.preparati_di_mare	FISHMONGER	Preparati di mare
+lavoro	fishmonger.pulizia_del_pescato	FISHMONGER	Pulizia del pescato
+lavoro	fishmonger.selezione_del_pescato	FISHMONGER	Selezione del pescato
+lavoro	fishmonger.sfilettatura	FISHMONGER	Sfilettatura
+lavoro	florist.allestimenti_teatrali	FLORIST	Allestimenti teatrali
+lavoro	florist.bouquet	FLORIST	Bouquet
+lavoro	florist.bulbi	FLORIST	Bulbi
+lavoro	florist.centrotavola	FLORIST	Centrotavola
+lavoro	florist.composizioni_da_cerimonia	FLORIST	Composizioni da cerimonia
+lavoro	florist.corone	FLORIST	Corone
+lavoro	florist.decorazioni_natalizie	FLORIST	Decorazioni natalizie
+lavoro	florist.fiori_recisi	FLORIST	Fiori recisi
+lavoro	florist.fiori_secchi	FLORIST	Fiori secchi
+lavoro	florist.ghirlande	FLORIST	Ghirlande
+lavoro	florist.giardini_in_vaso	FLORIST	Giardini in vaso
+lavoro	florist.piante_da_interno	FLORIST	Piante da interno
+lavoro	fry_cook.arancini	FRY_COOK	Arancini
+lavoro	fry_cook.baccala_fritto	FRY_COOK	Baccalà fritto
+lavoro	fry_cook.crocche	FRY_COOK	Crocchè
+lavoro	fry_cook.cuoppi_di_mare	FRY_COOK	Cuoppi di mare
+lavoro	fry_cook.fiori_di_zucca	FRY_COOK	Fiori di zucca
+lavoro	fry_cook.frittatine	FRY_COOK	Frittatine
+lavoro	fry_cook.mozzarelle_in_carrozza	FRY_COOK	Mozzarelle in carrozza
+lavoro	fry_cook.panzarotti	FRY_COOK	Panzarotti
+lavoro	fry_cook.patatine	FRY_COOK	Patatine
+lavoro	fry_cook.polenta_fritta	FRY_COOK	Polenta fritta
+lavoro	fry_cook.verdure_in_pastella	FRY_COOK	Verdure in pastella
+lavoro	fry_cook.zeppoline	FRY_COOK	Zeppoline
+lavoro	gardener.alberi_stradali	GARDENER	Alberi stradali
+lavoro	gardener.aranceti	GARDENER	Aranceti
+lavoro	gardener.floricoltura	GARDENER	Floricoltura
+lavoro	gardener.giardini_pensili	GARDENER	Giardini pensili
+lavoro	gardener.giardini_storici	GARDENER	Giardini storici
+lavoro	gardener.irrigazione	GARDENER	Irrigazione
+lavoro	gardener.orti_urbani	GARDENER	Orti urbani
+lavoro	gardener.potature	GARDENER	Potature
+lavoro	gardener.prati_sportivi	GARDENER	Prati sportivi
+lavoro	gardener.roseti	GARDENER	Roseti
+lavoro	gardener.siepi	GARDENER	Siepi
+lavoro	gardener.vivai	GARDENER	Vivai
+lavoro	grocer.agrumi	GROCER	Agrumi
+lavoro	grocer.ceste_stagionali	GROCER	Ceste stagionali
+lavoro	grocer.conserve	GROCER	Conserve
+lavoro	grocer.erbe_aromatiche	GROCER	Erbe aromatiche
+lavoro	grocer.frutta_estiva	GROCER	Frutta estiva
+lavoro	grocer.frutta_secca	GROCER	Frutta secca
+lavoro	grocer.frutti_di_bosco	GROCER	Frutti di bosco
+lavoro	grocer.funghi	GROCER	Funghi
+lavoro	grocer.legumi	GROCER	Legumi
+lavoro	grocer.ortaggi_da_radice	GROCER	Ortaggi da radice
+lavoro	grocer.pomodori	GROCER	Pomodori
+lavoro	grocer.verdure_a_foglia	GROCER	Verdure a foglia
+lavoro	guard.banca	GUARD	Banca
+lavoro	guard.cantiere	GUARD	Cantiere
+lavoro	guard.centro_commerciale	GUARD	Centro commerciale
+lavoro	guard.fiera	GUARD	Fiera
+lavoro	guard.magazzino	GUARD	Magazzino
+lavoro	guard.museo	GUARD	Museo
+lavoro	guard.ospedale	GUARD	Ospedale
+lavoro	guard.portineria	GUARD	Portineria
+lavoro	guard.porto	GUARD	Porto
+lavoro	guard.stadio	GUARD	Stadio
+lavoro	guard.stazione	GUARD	Stazione
+lavoro	guard.teatro	GUARD	Teatro
+lavoro	hairdresser.acconciature_da_sposa	HAIRDRESSER	Acconciature da sposa
+lavoro	hairdresser.acconciature_di_scena	HAIRDRESSER	Acconciature di scena
+lavoro	hairdresser.capelli_mossi	HAIRDRESSER	Capelli mossi
+lavoro	hairdresser.capelli_ricci	HAIRDRESSER	Capelli ricci
+lavoro	hairdresser.colorazione	HAIRDRESSER	Colorazione
+lavoro	hairdresser.extension	HAIRDRESSER	Extension
+lavoro	hairdresser.piega	HAIRDRESSER	Piega
+lavoro	hairdresser.raccolti	HAIRDRESSER	Raccolti
+lavoro	hairdresser.taglio_corto	HAIRDRESSER	Taglio corto
+lavoro	hairdresser.taglio_lungo	HAIRDRESSER	Taglio lungo
+lavoro	hairdresser.trattamenti	HAIRDRESSER	Trattamenti
+lavoro	hairdresser.trecce	HAIRDRESSER	Trecce
+lavoro	ice_cream_maker.biscotti_gelato	ICE_CREAM_MAKER	Biscotti gelato
+lavoro	ice_cream_maker.coppe	ICE_CREAM_MAKER	Coppe
+lavoro	ice_cream_maker.gelati_al_cioccolato	ICE_CREAM_MAKER	Gelati al cioccolato
+lavoro	ice_cream_maker.gelati_alla_frutta	ICE_CREAM_MAKER	Gelati alla frutta
+lavoro	ice_cream_maker.gelati_alle_creme	ICE_CREAM_MAKER	Gelati alle creme
+lavoro	ice_cream_maker.gelati_senza_latte	ICE_CREAM_MAKER	Gelati senza latte
+lavoro	ice_cream_maker.ghiaccioli	ICE_CREAM_MAKER	Ghiaccioli
+lavoro	ice_cream_maker.granite	ICE_CREAM_MAKER	Granite
+lavoro	ice_cream_maker.semifreddi	ICE_CREAM_MAKER	Semifreddi
+lavoro	ice_cream_maker.sorbetti	ICE_CREAM_MAKER	Sorbetti
+lavoro	ice_cream_maker.stecchi	ICE_CREAM_MAKER	Stecchi
+lavoro	ice_cream_maker.torte_gelato	ICE_CREAM_MAKER	Torte gelato
+lavoro	influencer.arte	INFLUENCER	Arte
+lavoro	influencer.artigianato	INFLUENCER	Artigianato
+lavoro	influencer.cucina	INFLUENCER	Cucina
+lavoro	influencer.cultura_locale	INFLUENCER	Cultura locale
+lavoro	influencer.eventi	INFLUENCER	Eventi
+lavoro	influencer.fotografia	INFLUENCER	Fotografia
+lavoro	influencer.mercati	INFLUENCER	Mercati
+lavoro	influencer.moda	INFLUENCER	Moda
+lavoro	influencer.musica	INFLUENCER	Musica
+lavoro	influencer.sport	INFLUENCER	Sport
+lavoro	influencer.tecnologia	INFLUENCER	Tecnologia
+lavoro	influencer.viaggi	INFLUENCER	Viaggi
+lavoro	journalist.ambiente	JOURNALIST	Ambiente
+lavoro	journalist.cronaca_locale	JOURNALIST	Cronaca locale
+lavoro	journalist.cultura	JOURNALIST	Cultura
+lavoro	journalist.economia	JOURNALIST	Economia
+lavoro	journalist.fotogiornalismo	JOURNALIST	Fotogiornalismo
+lavoro	journalist.interviste	JOURNALIST	Interviste
+lavoro	journalist.istruzione	JOURNALIST	Istruzione
+lavoro	journalist.mobilita	JOURNALIST	Mobilità
+lavoro	journalist.radio	JOURNALIST	Radio
+lavoro	journalist.scienza	JOURNALIST	Scienza
+lavoro	journalist.spettacoli	JOURNALIST	Spettacoli
+lavoro	journalist.sport	JOURNALIST	Sport
+lavoro	launderer.abiti_da_cerimonia	LAUNDERER	Abiti da cerimonia
+lavoro	launderer.biancheria_alberghiera	LAUNDERER	Biancheria alberghiera
+lavoro	launderer.biancheria_da_letto	LAUNDERER	Biancheria da letto
+lavoro	launderer.biancheria_sanitaria	LAUNDERER	Biancheria sanitaria
+lavoro	launderer.divise	LAUNDERER	Divise
+lavoro	launderer.lana	LAUNDERER	Lana
+lavoro	launderer.lavaggio_a_secco	LAUNDERER	Lavaggio a secco
+lavoro	launderer.lino	LAUNDERER	Lino
+lavoro	launderer.seta	LAUNDERER	Seta
+lavoro	launderer.stireria	LAUNDERER	Stireria
+lavoro	launderer.tappeti	LAUNDERER	Tappeti
+lavoro	launderer.tendaggi	LAUNDERER	Tendaggi
+lavoro	lawyer.ambiente	LAWYER	Ambiente
+lavoro	lawyer.amministrativo	LAWYER	Amministrativo
+lavoro	lawyer.commercio	LAWYER	Commercio
+lavoro	lawyer.contratti	LAWYER	Contratti
+lavoro	lawyer.diritti_d_autore	LAWYER	Diritti d'autore
+lavoro	lawyer.famiglia	LAWYER	Famiglia
+lavoro	lawyer.immobiliare	LAWYER	Immobiliare
+lavoro	lawyer.lavoro	LAWYER	Lavoro
+lavoro	lawyer.societa	LAWYER	Società
+lavoro	lawyer.sport	LAWYER	Sport
+lavoro	lawyer.successioni	LAWYER	Successioni
+lavoro	lawyer.trasporti	LAWYER	Trasporti
+lavoro	librarian.archivi_digitali	LIBRARIAN	Archivi digitali
+lavoro	librarian.bibliografia_locale	LIBRARIAN	Bibliografia locale
+lavoro	librarian.catalogazione	LIBRARIAN	Catalogazione
+lavoro	librarian.collezioni_musicali	LIBRARIAN	Collezioni musicali
+lavoro	librarian.conservazione	LIBRARIAN	Conservazione
+lavoro	librarian.emeroteca	LIBRARIAN	Emeroteca
+lavoro	librarian.fondi_antichi	LIBRARIAN	Fondi antichi
+lavoro	librarian.manoscritti	LIBRARIAN	Manoscritti
+lavoro	librarian.prestiti	LIBRARIAN	Prestiti
+lavoro	librarian.sala_ragazzi	LIBRARIAN	Sala ragazzi
+lavoro	librarian.sala_studio	LIBRARIAN	Sala studio
+lavoro	librarian.servizi_scolastici	LIBRARIAN	Servizi scolastici
+lavoro	manager.acquisti	MANAGER	Acquisti
+lavoro	manager.albergo	MANAGER	Albergo
+lavoro	manager.eventi	MANAGER	Eventi
+lavoro	manager.magazzino	MANAGER	Magazzino
+lavoro	manager.museo	MANAGER	Museo
+lavoro	manager.produzione	MANAGER	Produzione
+lavoro	manager.punto_vendita	MANAGER	Punto vendita
+lavoro	manager.ristorante	MANAGER	Ristorante
+lavoro	manager.servizi_sportivi	MANAGER	Servizi sportivi
+lavoro	manager.stabilimento	MANAGER	Stabilimento
+lavoro	manager.teatro	MANAGER	Teatro
+lavoro	manager.trasporti	MANAGER	Trasporti
+lavoro	market_trader.abbigliamento	MARKET_TRADER	Abbigliamento
+lavoro	market_trader.artigianato	MARKET_TRADER	Artigianato
+lavoro	market_trader.attrezzi	MARKET_TRADER	Attrezzi
+lavoro	market_trader.fiori	MARKET_TRADER	Fiori
+lavoro	market_trader.formaggi	MARKET_TRADER	Formaggi
+lavoro	market_trader.libri_usati	MARKET_TRADER	Libri usati
+lavoro	market_trader.mobili_usati	MARKET_TRADER	Mobili usati
+lavoro	market_trader.ortofrutta	MARKET_TRADER	Ortofrutta
+lavoro	market_trader.pesce_fresco	MARKET_TRADER	Pesce fresco
+lavoro	market_trader.prodotti_da_forno	MARKET_TRADER	Prodotti da forno
+lavoro	market_trader.salumi	MARKET_TRADER	Salumi
+lavoro	market_trader.stoffe	MARKET_TRADER	Stoffe
+lavoro	mechanic.autobus	MECHANIC	Autobus
+lavoro	mechanic.biciclette	MECHANIC	Biciclette
+lavoro	mechanic.diagnostica	MECHANIC	Diagnostica
+lavoro	mechanic.freni	MECHANIC	Freni
+lavoro	mechanic.motori_elettrici	MECHANIC	Motori elettrici
+lavoro	mechanic.motori_marini	MECHANIC	Motori marini
+lavoro	mechanic.pneumatici	MECHANIC	Pneumatici
+lavoro	mechanic.restauro_moto	MECHANIC	Restauro moto
+lavoro	mechanic.scooter	MECHANIC	Scooter
+lavoro	mechanic.sospensioni	MECHANIC	Sospensioni
+lavoro	mechanic.trasmissioni	MECHANIC	Trasmissioni
+lavoro	mechanic.veicoli_commerciali	MECHANIC	Veicoli commerciali
+lavoro	merchant.biancheria	MERCHANT	Biancheria
+lavoro	merchant.cartoleria	MERCHANT	Cartoleria
+lavoro	merchant.casalinghi	MERCHANT	Casalinghi
+lavoro	merchant.ceramiche	MERCHANT	Ceramiche
+lavoro	merchant.ferramenta	MERCHANT	Ferramenta
+lavoro	merchant.giocattoli	MERCHANT	Giocattoli
+lavoro	merchant.merceria	MERCHANT	Merceria
+lavoro	merchant.pelletteria	MERCHANT	Pelletteria
+lavoro	merchant.prodotti_agricoli	MERCHANT	Prodotti agricoli
+lavoro	merchant.spezie	MERCHANT	Spezie
+lavoro	merchant.tessuti	MERCHANT	Tessuti
+lavoro	merchant.vasellame	MERCHANT	Vasellame
+lavoro	museum_keeper.accoglienza	MUSEUM_KEEPER	Accoglienza
+lavoro	museum_keeper.allestimenti	MUSEUM_KEEPER	Allestimenti
+lavoro	museum_keeper.archivio_storico	MUSEUM_KEEPER	Archivio storico
+lavoro	museum_keeper.collezioni_archeologiche	MUSEUM_KEEPER	Collezioni archeologiche
+lavoro	museum_keeper.depositi	MUSEUM_KEEPER	Depositi
+lavoro	museum_keeper.fototeca	MUSEUM_KEEPER	Fototeca
+lavoro	museum_keeper.gipsoteca	MUSEUM_KEEPER	Gipsoteca
+lavoro	museum_keeper.mostre_temporanee	MUSEUM_KEEPER	Mostre temporanee
+lavoro	museum_keeper.pinacoteca	MUSEUM_KEEPER	Pinacoteca
+lavoro	museum_keeper.prestiti	MUSEUM_KEEPER	Prestiti
+lavoro	museum_keeper.sale_espositive	MUSEUM_KEEPER	Sale espositive
+lavoro	museum_keeper.visite_scolastiche	MUSEUM_KEEPER	Visite scolastiche
+lavoro	musician.chitarra	MUSICIAN	Chitarra
+lavoro	musician.clarinetto	MUSICIAN	Clarinetto
+lavoro	musician.contrabbasso	MUSICIAN	Contrabbasso
+lavoro	musician.fisarmonica	MUSICIAN	Fisarmonica
+lavoro	musician.flauto	MUSICIAN	Flauto
+lavoro	musician.mandolino	MUSICIAN	Mandolino
+lavoro	musician.percussioni	MUSICIAN	Percussioni
+lavoro	musician.pianoforte	MUSICIAN	Pianoforte
+lavoro	musician.sassofono	MUSICIAN	Sassofono
+lavoro	musician.tromba	MUSICIAN	Tromba
+lavoro	musician.violino	MUSICIAN	Violino
+lavoro	musician.violoncello	MUSICIAN	Violoncello
+lavoro	newsagent.abbonamenti	NEWSAGENT	Abbonamenti
+lavoro	newsagent.arretrati	NEWSAGENT	Arretrati
+lavoro	newsagent.collezionabili	NEWSAGENT	Collezionabili
+lavoro	newsagent.enigmistica	NEWSAGENT	Enigmistica
+lavoro	newsagent.fumetti	NEWSAGENT	Fumetti
+lavoro	newsagent.periodici_culturali	NEWSAGENT	Periodici culturali
+lavoro	newsagent.periodici_scientifici	NEWSAGENT	Periodici scientifici
+lavoro	newsagent.pubblicazioni_locali	NEWSAGENT	Pubblicazioni locali
+lavoro	newsagent.quotidiani	NEWSAGENT	Quotidiani
+lavoro	newsagent.riviste_di_viaggio	NEWSAGENT	Riviste di viaggio
+lavoro	newsagent.riviste_sportive	NEWSAGENT	Riviste sportive
+lavoro	newsagent.stampa_estera	NEWSAGENT	Stampa estera
+lavoro	night_doctor.accettazione	NIGHT_DOCTOR	Accettazione
+lavoro	night_doctor.assistenza_domiciliare	NIGHT_DOCTOR	Assistenza domiciliare
+lavoro	night_doctor.guardia_anestesiologica	NIGHT_DOCTOR	Guardia anestesiologica
+lavoro	night_doctor.guardia_cardiologica	NIGHT_DOCTOR	Guardia cardiologica
+lavoro	night_doctor.guardia_chirurgica	NIGHT_DOCTOR	Guardia chirurgica
+lavoro	night_doctor.guardia_geriatrica	NIGHT_DOCTOR	Guardia geriatrica
+lavoro	night_doctor.guardia_medica	NIGHT_DOCTOR	Guardia medica
+lavoro	night_doctor.guardia_neurologica	NIGHT_DOCTOR	Guardia neurologica
+lavoro	night_doctor.guardia_pediatrica	NIGHT_DOCTOR	Guardia pediatrica
+lavoro	night_doctor.medicina_interna	NIGHT_DOCTOR	Medicina interna
+lavoro	night_doctor.pronto_soccorso	NIGHT_DOCTOR	Pronto soccorso
+lavoro	night_doctor.urgenze_ortopediche	NIGHT_DOCTOR	Urgenze ortopediche
+lavoro	night_driver.consegne_notturne	NIGHT_DRIVER	Consegne notturne
+lavoro	night_driver.eventi_serali	NIGHT_DRIVER	Eventi serali
+lavoro	night_driver.linee_notturne	NIGHT_DRIVER	Linee notturne
+lavoro	night_driver.navetta_notturna	NIGHT_DRIVER	Navetta notturna
+lavoro	night_driver.navette_aeroporto	NIGHT_DRIVER	Navette aeroporto
+lavoro	night_driver.personale_ospedaliero	NIGHT_DRIVER	Personale ospedaliero
+lavoro	night_driver.rientro_concerti	NIGHT_DRIVER	Rientro concerti
+lavoro	night_driver.rientro_teatri	NIGHT_DRIVER	Rientro teatri
+lavoro	night_driver.servizio_alberghiero	NIGHT_DRIVER	Servizio alberghiero
+lavoro	night_driver.taxi_notturno	NIGHT_DRIVER	Taxi notturno
+lavoro	night_driver.trasferimenti_ferroviari	NIGHT_DRIVER	Trasferimenti ferroviari
+lavoro	night_driver.turni_portuali	NIGHT_DRIVER	Turni portuali
+lavoro	night_nurse.assistenza_intensiva	NIGHT_NURSE	Assistenza intensiva
+lavoro	night_nurse.assistenza_postoperatoria	NIGHT_NURSE	Assistenza postoperatoria
+lavoro	night_nurse.guardia_cardiologica	NIGHT_NURSE	Guardia cardiologica
+lavoro	night_nurse.guardia_geriatrica	NIGHT_NURSE	Guardia geriatrica
+lavoro	night_nurse.guardia_neurologica	NIGHT_NURSE	Guardia neurologica
+lavoro	night_nurse.guardia_pediatrica	NIGHT_NURSE	Guardia pediatrica
+lavoro	night_nurse.medicina_interna	NIGHT_NURSE	Medicina interna
+lavoro	night_nurse.osservazione_breve	NIGHT_NURSE	Osservazione breve
+lavoro	night_nurse.pronto_soccorso	NIGHT_NURSE	Pronto soccorso
+lavoro	night_nurse.ricoveri_notturni	NIGHT_NURSE	Ricoveri notturni
+lavoro	night_nurse.sorveglianza_reparto	NIGHT_NURSE	Sorveglianza reparto
+lavoro	night_nurse.triage	NIGHT_NURSE	Triage
+lavoro	nurse.accoglienza	NURSE	Accoglienza
+lavoro	nurse.ambulatorio	NURSE	Ambulatorio
+lavoro	nurse.assistenza_domiciliare	NURSE	Assistenza domiciliare
+lavoro	nurse.cardiologia	NURSE	Cardiologia
+lavoro	nurse.chirurgia	NURSE	Chirurgia
+lavoro	nurse.dialisi	NURSE	Dialisi
+lavoro	nurse.geriatria	NURSE	Geriatria
+lavoro	nurse.medicina_generale	NURSE	Medicina generale
+lavoro	nurse.ortopedia	NURSE	Ortopedia
+lavoro	nurse.pediatria	NURSE	Pediatria
+lavoro	nurse.riabilitazione	NURSE	Riabilitazione
+lavoro	nurse.terapia_intensiva	NURSE	Terapia intensiva
+lavoro	painter.affreschi	PAINTER	Affreschi
+lavoro	painter.carta_da_parati	PAINTER	Carta da parati
+lavoro	painter.decorazione	PAINTER	Decorazione
+lavoro	painter.facciate	PAINTER	Facciate
+lavoro	painter.finiture_minerali	PAINTER	Finiture minerali
+lavoro	painter.restauro_cromatico	PAINTER	Restauro cromatico
+lavoro	painter.scenografia	PAINTER	Scenografia
+lavoro	painter.segnaletica	PAINTER	Segnaletica
+lavoro	painter.stucchi	PAINTER	Stucchi
+lavoro	painter.tinteggiatura_interna	PAINTER	Tinteggiatura interna
+lavoro	painter.verniciatura_legno	PAINTER	Verniciatura legno
+lavoro	painter.verniciatura_metallo	PAINTER	Verniciatura metallo
+lavoro	pasta_maker.cannelloni	PASTA_MAKER	Cannelloni
+lavoro	pasta_maker.fusilli	PASTA_MAKER	Fusilli
+lavoro	pasta_maker.gnocchi	PASTA_MAKER	Gnocchi
+lavoro	pasta_maker.lasagne	PASTA_MAKER	Lasagne
+lavoro	pasta_maker.paccheri	PASTA_MAKER	Paccheri
+lavoro	pasta_maker.pasta_integrale	PASTA_MAKER	Pasta integrale
+lavoro	pasta_maker.pasta_ripiena	PASTA_MAKER	Pasta ripiena
+lavoro	pasta_maker.pasta_trafilata	PASTA_MAKER	Pasta trafilata
+lavoro	pasta_maker.ravioli	PASTA_MAKER	Ravioli
+lavoro	pasta_maker.scialatielli	PASTA_MAKER	Scialatielli
+lavoro	pasta_maker.tagliatelle	PASTA_MAKER	Tagliatelle
+lavoro	pasta_maker.tortelloni	PASTA_MAKER	Tortelloni
+lavoro	pastry_chef.baba	PASTRY_CHEF	Babà
+lavoro	pastry_chef.biscotteria	PASTRY_CHEF	Biscotteria
+lavoro	pastry_chef.cioccolateria	PASTRY_CHEF	Cioccolateria
+lavoro	pastry_chef.confetteria	PASTRY_CHEF	Confetteria
+lavoro	pastry_chef.crostate	PASTRY_CHEF	Crostate
+lavoro	pastry_chef.dolci_al_cucchiaio	PASTRY_CHEF	Dolci al cucchiaio
+lavoro	pastry_chef.lievitati	PASTRY_CHEF	Lievitati
+lavoro	pastry_chef.pasticceria_mignon	PASTRY_CHEF	Pasticceria mignon
+lavoro	pastry_chef.pastiere	PASTRY_CHEF	Pastiere
+lavoro	pastry_chef.sfogliatelle	PASTRY_CHEF	Sfogliatelle
+lavoro	pastry_chef.torte_nuziali	PASTRY_CHEF	Torte nuziali
+lavoro	pastry_chef.zeppole	PASTRY_CHEF	Zeppole
+lavoro	pharmacist.analisi_di_laboratorio	PHARMACIST	Analisi di laboratorio
+lavoro	pharmacist.dermocosmesi	PHARMACIST	Dermocosmesi
+lavoro	pharmacist.dispositivi_medici	PHARMACIST	Dispositivi medici
+lavoro	pharmacist.educazione_sanitaria	PHARMACIST	Educazione sanitaria
+lavoro	pharmacist.farmaci_veterinari	PHARMACIST	Farmaci veterinari
+lavoro	pharmacist.farmacia_ospedaliera	PHARMACIST	Farmacia ospedaliera
+lavoro	pharmacist.farmacia_territoriale	PHARMACIST	Farmacia territoriale
+lavoro	pharmacist.farmacovigilanza	PHARMACIST	Farmacovigilanza
+lavoro	pharmacist.magazzino	PHARMACIST	Magazzino
+lavoro	pharmacist.nutrizione	PHARMACIST	Nutrizione
+lavoro	pharmacist.preparazioni_galeniche	PHARMACIST	Preparazioni galeniche
+lavoro	pharmacist.servizi_domiciliari	PHARMACIST	Servizi domiciliari
+lavoro	photographer.architettura	PHOTOGRAPHER	Architettura
+lavoro	photographer.eventi	PHOTOGRAPHER	Eventi
+lavoro	photographer.fotogiornalismo	PHOTOGRAPHER	Fotogiornalismo
+lavoro	photographer.fotografia_d_archivio	PHOTOGRAPHER	Fotografia d'archivio
+lavoro	photographer.fotografia_di_scena	PHOTOGRAPHER	Fotografia di scena
+lavoro	photographer.matrimonio	PHOTOGRAPHER	Matrimonio
+lavoro	photographer.moda	PHOTOGRAPHER	Moda
+lavoro	photographer.natura	PHOTOGRAPHER	Natura
+lavoro	photographer.paesaggio	PHOTOGRAPHER	Paesaggio
+lavoro	photographer.prodotti	PHOTOGRAPHER	Prodotti
+lavoro	photographer.ritratto	PHOTOGRAPHER	Ritratto
+lavoro	photographer.sport	PHOTOGRAPHER	Sport
+lavoro	physiotherapist.geriatria	PHYSIOTHERAPIST	Geriatria
+lavoro	physiotherapist.pediatria	PHYSIOTHERAPIST	Pediatria
+lavoro	physiotherapist.postura	PHYSIOTHERAPIST	Postura
+lavoro	physiotherapist.recupero_postoperatorio	PHYSIOTHERAPIST	Recupero postoperatorio
+lavoro	physiotherapist.riabilitazione_del_ginocchio	PHYSIOTHERAPIST	Riabilitazione del ginocchio
+lavoro	physiotherapist.riabilitazione_della_mano	PHYSIOTHERAPIST	Riabilitazione della mano
+lavoro	physiotherapist.riabilitazione_della_spalla	PHYSIOTHERAPIST	Riabilitazione della spalla
+lavoro	physiotherapist.riabilitazione_motoria	PHYSIOTHERAPIST	Riabilitazione motoria
+lavoro	physiotherapist.riabilitazione_neurologica	PHYSIOTHERAPIST	Riabilitazione neurologica
+lavoro	physiotherapist.riabilitazione_respiratoria	PHYSIOTHERAPIST	Riabilitazione respiratoria
+lavoro	physiotherapist.riabilitazione_sportiva	PHYSIOTHERAPIST	Riabilitazione sportiva
+lavoro	physiotherapist.terapia_manuale	PHYSIOTHERAPIST	Terapia manuale
+lavoro	pizza_maker.calzoni	PIZZA_MAKER	Calzoni
+lavoro	pizza_maker.forno_a_legna	PIZZA_MAKER	Forno a legna
+lavoro	pizza_maker.impasti_a_lunga_lievitazione	PIZZA_MAKER	Impasti a lunga lievitazione
+lavoro	pizza_maker.impasti_integrali	PIZZA_MAKER	Impasti integrali
+lavoro	pizza_maker.montanare	PIZZA_MAKER	Montanare
+lavoro	pizza_maker.pizza_a_portafoglio	PIZZA_MAKER	Pizza a portafoglio
+lavoro	pizza_maker.pizza_al_ruoto	PIZZA_MAKER	Pizza al ruoto
+lavoro	pizza_maker.pizza_fritta	PIZZA_MAKER	Pizza fritta
+lavoro	pizza_maker.pizza_in_teglia	PIZZA_MAKER	Pizza in teglia
+lavoro	pizza_maker.pizze_bianche	PIZZA_MAKER	Pizze bianche
+lavoro	pizza_maker.pizze_senza_glutine	PIZZA_MAKER	Pizze senza glutine
+lavoro	pizza_maker.ripieni_al_forno	PIZZA_MAKER	Ripieni al forno
+lavoro	plumber.autoclavi	PLUMBER	Autoclavi
+lavoro	plumber.caldaie	PLUMBER	Caldaie
+lavoro	plumber.colonne_condominiali	PLUMBER	Colonne condominiali
+lavoro	plumber.impianti_sanitari	PLUMBER	Impianti sanitari
+lavoro	plumber.impianti_solari_termici	PLUMBER	Impianti solari termici
+lavoro	plumber.irrigazione	PLUMBER	Irrigazione
+lavoro	plumber.pompe	PLUMBER	Pompe
+lavoro	plumber.ricerca_perdite	PLUMBER	Ricerca perdite
+lavoro	plumber.riscaldamento	PLUMBER	Riscaldamento
+lavoro	plumber.rubinetteria	PLUMBER	Rubinetteria
+lavoro	plumber.scarichi	PLUMBER	Scarichi
+lavoro	plumber.tubazioni_industriali	PLUMBER	Tubazioni industriali
+lavoro	porter.bagagli	PORTER	Bagagli
+lavoro	porter.carico_ortofrutta	PORTER	Carico ortofrutta
+lavoro	porter.deposito_valigie	PORTER	Deposito valigie
+lavoro	porter.facchinaggio_portuale	PORTER	Facchinaggio portuale
+lavoro	porter.magazzino	PORTER	Magazzino
+lavoro	porter.merci_fragili	PORTER	Merci fragili
+lavoro	porter.montaggio_eventi	PORTER	Montaggio eventi
+lavoro	porter.movimentazione_arredi	PORTER	Movimentazione arredi
+lavoro	porter.ricevimento_merci	PORTER	Ricevimento merci
+lavoro	porter.scarico_ittico	PORTER	Scarico ittico
+lavoro	porter.traslochi	PORTER	Traslochi
+lavoro	porter.trasporto_strumenti	PORTER	Trasporto strumenti
+lavoro	postal_clerk.caselle_postali	POSTAL_CLERK	Caselle postali
+lavoro	postal_clerk.consegne_urgenti	POSTAL_CLERK	Consegne urgenti
+lavoro	postal_clerk.corrispondenza_commerciale	POSTAL_CLERK	Corrispondenza commerciale
+lavoro	postal_clerk.fermo_posta	POSTAL_CLERK	Fermo posta
+lavoro	postal_clerk.filatelia	POSTAL_CLERK	Filatelia
+lavoro	postal_clerk.pacchi	POSTAL_CLERK	Pacchi
+lavoro	postal_clerk.raccomandate	POSTAL_CLERK	Raccomandate
+lavoro	postal_clerk.resi	POSTAL_CLERK	Resi
+lavoro	postal_clerk.smistamento	POSTAL_CLERK	Smistamento
+lavoro	postal_clerk.spedizioni_estere	POSTAL_CLERK	Spedizioni estere
+lavoro	postal_clerk.sportello	POSTAL_CLERK	Sportello
+lavoro	postal_clerk.tracciamento	POSTAL_CLERK	Tracciamento
+lavoro	postman.consegna_lettere	POSTMAN	Consegna lettere
+lavoro	postman.consegne_espresse	POSTMAN	Consegne espresse
+lavoro	postman.consegne_ospedaliere	POSTMAN	Consegne ospedaliere
+lavoro	postman.corriere_ciclista	POSTMAN	Corriere ciclista
+lavoro	postman.giro_commerciale	POSTMAN	Giro commerciale
+lavoro	postman.notifiche	POSTMAN	Notifiche
+lavoro	postman.pacchi_leggeri	POSTMAN	Pacchi leggeri
+lavoro	postman.raccomandate	POSTMAN	Raccomandate
+lavoro	postman.ritiro_corrispondenza	POSTMAN	Ritiro corrispondenza
+lavoro	postman.stampa_periodica	POSTMAN	Stampa periodica
+lavoro	postman.uffici_pubblici	POSTMAN	Uffici pubblici
+lavoro	postman.zone_collinari	POSTMAN	Zone collinari
+lavoro	programmer.accessibilita	PROGRAMMER	Accessibilità
+lavoro	programmer.app_mobili	PROGRAMMER	App mobili
+lavoro	programmer.applicazioni_web	PROGRAMMER	Applicazioni web
+lavoro	programmer.automazione	PROGRAMMER	Automazione
+lavoro	programmer.basi_dati	PROGRAMMER	Basi dati
+lavoro	programmer.gestionali	PROGRAMMER	Gestionali
+lavoro	programmer.grafica_digitale	PROGRAMMER	Grafica digitale
+lavoro	programmer.reti	PROGRAMMER	Reti
+lavoro	programmer.sistemi_embedded	PROGRAMMER	Sistemi embedded
+lavoro	programmer.software_scientifico	PROGRAMMER	Software scientifico
+lavoro	programmer.test_software	PROGRAMMER	Test software
+lavoro	programmer.videogiochi	PROGRAMMER	Videogiochi
+lavoro	radio_host.cultura	RADIO_HOST	Cultura
+lavoro	radio_host.dediche	RADIO_HOST	Dediche
+lavoro	radio_host.eventi_cittadini	RADIO_HOST	Eventi cittadini
+lavoro	radio_host.interviste	RADIO_HOST	Interviste
+lavoro	radio_host.musica_dal_vivo	RADIO_HOST	Musica dal vivo
+lavoro	radio_host.notiziario	RADIO_HOST	Notiziario
+lavoro	radio_host.programma_mattutino	RADIO_HOST	Programma mattutino
+lavoro	radio_host.programma_serale	RADIO_HOST	Programma serale
+lavoro	radio_host.radio_teatro	RADIO_HOST	Radio teatro
+lavoro	radio_host.rassegna_stampa	RADIO_HOST	Rassegna stampa
+lavoro	radio_host.sport	RADIO_HOST	Sport
+lavoro	radio_host.viabilita	RADIO_HOST	Viabilità
+lavoro	receptionist.centro_congressi	RECEPTIONIST	Centro congressi
+lavoro	receptionist.centro_sportivo	RECEPTIONIST	Centro sportivo
+lavoro	receptionist.hotel	RECEPTIONIST	Hotel
+lavoro	receptionist.museo	RECEPTIONIST	Museo
+lavoro	receptionist.ostello	RECEPTIONIST	Ostello
+lavoro	receptionist.palestra	RECEPTIONIST	Palestra
+lavoro	receptionist.residence	RECEPTIONIST	Residence
+lavoro	receptionist.scuola_di_lingue	RECEPTIONIST	Scuola di lingue
+lavoro	receptionist.studio_medico	RECEPTIONIST	Studio medico
+lavoro	receptionist.teatro	RECEPTIONIST	Teatro
+lavoro	receptionist.ufficio	RECEPTIONIST	Ufficio
+lavoro	receptionist.villaggio_turistico	RECEPTIONIST	Villaggio turistico
+lavoro	sailor.aliscafi	SAILOR	Aliscafi
+lavoro	sailor.barche_a_vela	SAILOR	Barche a vela
+lavoro	sailor.battelli_turistici	SAILOR	Battelli turistici
+lavoro	sailor.cabotaggio	SAILOR	Cabotaggio
+lavoro	sailor.manutenzione_di_coperta	SAILOR	Manutenzione di coperta
+lavoro	sailor.navigazione_costiera	SAILOR	Navigazione costiera
+lavoro	sailor.ormeggio	SAILOR	Ormeggio
+lavoro	sailor.porticciolo	SAILOR	Porticciolo
+lavoro	sailor.rimorchiatori	SAILOR	Rimorchiatori
+lavoro	sailor.servizio_passeggeri	SAILOR	Servizio passeggeri
+lavoro	sailor.traghetti	SAILOR	Traghetti
+lavoro	sailor.trasporti_merci	SAILOR	Trasporti merci
+lavoro	secretary.agenda_medica	SECRETARY	Agenda medica
+lavoro	secretary.archivio	SECRETARY	Archivio
+lavoro	secretary.corrispondenza	SECRETARY	Corrispondenza
+lavoro	secretary.direzione	SECRETARY	Direzione
+lavoro	secretary.gestione_pratiche	SECRETARY	Gestione pratiche
+lavoro	secretary.prenotazioni	SECRETARY	Prenotazioni
+lavoro	secretary.ricevimento	SECRETARY	Ricevimento
+lavoro	secretary.segreteria_eventi	SECRETARY	Segreteria eventi
+lavoro	secretary.segreteria_legale	SECRETARY	Segreteria legale
+lavoro	secretary.segreteria_scolastica	SECRETARY	Segreteria scolastica
+lavoro	secretary.studio_tecnico	SECRETARY	Studio tecnico
+lavoro	secretary.verbali	SECRETARY	Verbali
+lavoro	shop_assistant.abbigliamento	SHOP_ASSISTANT	Abbigliamento
+lavoro	shop_assistant.arredamento	SHOP_ASSISTANT	Arredamento
+lavoro	shop_assistant.calzature	SHOP_ASSISTANT	Calzature
+lavoro	shop_assistant.casalinghi	SHOP_ASSISTANT	Casalinghi
+lavoro	shop_assistant.ciclismo	SHOP_ASSISTANT	Ciclismo
+lavoro	shop_assistant.elettronica	SHOP_ASSISTANT	Elettronica
+lavoro	shop_assistant.fotografia	SHOP_ASSISTANT	Fotografia
+lavoro	shop_assistant.giocattoli	SHOP_ASSISTANT	Giocattoli
+lavoro	shop_assistant.informatica	SHOP_ASSISTANT	Informatica
+lavoro	shop_assistant.libreria	SHOP_ASSISTANT	Libreria
+lavoro	shop_assistant.profumeria	SHOP_ASSISTANT	Profumeria
+lavoro	shop_assistant.sport	SHOP_ASSISTANT	Sport
+lavoro	social_worker.accoglienza	SOCIAL_WORKER	Accoglienza
+lavoro	social_worker.anziani	SOCIAL_WORKER	Anziani
+lavoro	social_worker.comunita_educative	SOCIAL_WORKER	Comunità educative
+lavoro	social_worker.disabilita	SOCIAL_WORKER	Disabilità
+lavoro	social_worker.famiglie	SOCIAL_WORKER	Famiglie
+lavoro	social_worker.inserimento_lavorativo	SOCIAL_WORKER	Inserimento lavorativo
+lavoro	social_worker.mediazione_territoriale	SOCIAL_WORKER	Mediazione territoriale
+lavoro	social_worker.minori	SOCIAL_WORKER	Minori
+lavoro	social_worker.orientamento	SOCIAL_WORKER	Orientamento
+lavoro	social_worker.scuola	SOCIAL_WORKER	Scuola
+lavoro	social_worker.servizi_domiciliari	SOCIAL_WORKER	Servizi domiciliari
+lavoro	social_worker.sostegno_abitativo	SOCIAL_WORKER	Sostegno abitativo
+lavoro	souvenir_seller.calamite	SOUVENIR_SELLER	Calamite
+lavoro	souvenir_seller.cartoline	SOUVENIR_SELLER	Cartoline
+lavoro	souvenir_seller.ceramiche	SOUVENIR_SELLER	Ceramiche
+lavoro	souvenir_seller.magliette	SOUVENIR_SELLER	Magliette
+lavoro	souvenir_seller.miniature	SOUVENIR_SELLER	Miniature
+lavoro	souvenir_seller.portachiavi	SOUVENIR_SELLER	Portachiavi
+lavoro	souvenir_seller.poster	SOUVENIR_SELLER	Poster
+lavoro	souvenir_seller.presepi	SOUVENIR_SELLER	Presepi
+lavoro	souvenir_seller.ricami	SOUVENIR_SELLER	Ricami
+lavoro	souvenir_seller.stampe	SOUVENIR_SELLER	Stampe
+lavoro	souvenir_seller.statuine	SOUVENIR_SELLER	Statuine
+lavoro	souvenir_seller.tazze	SOUVENIR_SELLER	Tazze
+lavoro	street_artist.acrobatica	STREET_ARTIST	Acrobatica
+lavoro	street_artist.danza_urbana	STREET_ARTIST	Danza urbana
+lavoro	street_artist.disegno_su_gesso	STREET_ARTIST	Disegno su gesso
+lavoro	street_artist.giocoleria	STREET_ARTIST	Giocoleria
+lavoro	street_artist.improvvisazione	STREET_ARTIST	Improvvisazione
+lavoro	street_artist.magia_di_scena	STREET_ARTIST	Magia di scena
+lavoro	street_artist.marionette	STREET_ARTIST	Marionette
+lavoro	street_artist.mimo	STREET_ARTIST	Mimo
+lavoro	street_artist.murales	STREET_ARTIST	Murales
+lavoro	street_artist.ritratto_dal_vivo	STREET_ARTIST	Ritratto dal vivo
+lavoro	street_artist.scultura_dal_vivo	STREET_ARTIST	Scultura dal vivo
+lavoro	street_artist.teatro_di_strada	STREET_ARTIST	Teatro di strada
+lavoro	tailor.abiti_da_sera	TAILOR	Abiti da sera
+lavoro	tailor.abiti_da_sposa	TAILOR	Abiti da sposa
+lavoro	tailor.abiti_per_bambini	TAILOR	Abiti per bambini
+lavoro	tailor.camicie	TAILOR	Camicie
+lavoro	tailor.cappotti	TAILOR	Cappotti
+lavoro	tailor.costumi_teatrali	TAILOR	Costumi teatrali
+lavoro	tailor.cravatte	TAILOR	Cravatte
+lavoro	tailor.divise	TAILOR	Divise
+lavoro	tailor.giacche	TAILOR	Giacche
+lavoro	tailor.pantaloni	TAILOR	Pantaloni
+lavoro	tailor.ricami	TAILOR	Ricami
+lavoro	tailor.riparazioni	TAILOR	Riparazioni
+lavoro	tattoo_artist.acquerello	TATTOO_ARTIST	Acquerello
+lavoro	tattoo_artist.bianco_e_nero	TATTOO_ARTIST	Bianco e nero
+lavoro	tattoo_artist.botanico	TATTOO_ARTIST	Botanico
+lavoro	tattoo_artist.geometrico	TATTOO_ARTIST	Geometrico
+lavoro	tattoo_artist.illustrazione	TATTOO_ARTIST	Illustrazione
+lavoro	tattoo_artist.lettering	TATTOO_ARTIST	Lettering
+lavoro	tattoo_artist.linee_sottili	TATTOO_ARTIST	Linee sottili
+lavoro	tattoo_artist.microrealismo	TATTOO_ARTIST	Microrealismo
+lavoro	tattoo_artist.ornamentale	TATTOO_ARTIST	Ornamentale
+lavoro	tattoo_artist.realismo	TATTOO_ARTIST	Realismo
+lavoro	tattoo_artist.ritratto	TATTOO_ARTIST	Ritratto
+lavoro	tattoo_artist.tradizionale	TATTOO_ARTIST	Tradizionale
+lavoro	taxi_driver.aeroporto	TAXI_DRIVER	Aeroporto
+lavoro	taxi_driver.centro_storico	TAXI_DRIVER	Centro storico
+lavoro	taxi_driver.corse_serali	TAXI_DRIVER	Corse serali
+lavoro	taxi_driver.lungomare	TAXI_DRIVER	Lungomare
+lavoro	taxi_driver.porto	TAXI_DRIVER	Porto
+lavoro	taxi_driver.servizio_collinare	TAXI_DRIVER	Servizio collinare
+lavoro	taxi_driver.servizio_prenotato	TAXI_DRIVER	Servizio prenotato
+lavoro	taxi_driver.stazione	TAXI_DRIVER	Stazione
+lavoro	taxi_driver.taxi_accessibile	TAXI_DRIVER	Taxi accessibile
+lavoro	taxi_driver.taxi_collettivo	TAXI_DRIVER	Taxi collettivo
+lavoro	taxi_driver.trasferimenti_alberghieri	TAXI_DRIVER	Trasferimenti alberghieri
+lavoro	taxi_driver.trasferimenti_congressuali	TAXI_DRIVER	Trasferimenti congressuali
+lavoro	teacher.arte	TEACHER	Arte
+lavoro	teacher.educazione_fisica	TEACHER	Educazione fisica
+lavoro	teacher.fisica	TEACHER	Fisica
+lavoro	teacher.geografia	TEACHER	Geografia
+lavoro	teacher.informatica	TEACHER	Informatica
+lavoro	teacher.inglese	TEACHER	Inglese
+lavoro	teacher.italiano	TEACHER	Italiano
+lavoro	teacher.matematica	TEACHER	Matematica
+lavoro	teacher.musica	TEACHER	Musica
+lavoro	teacher.scienze	TEACHER	Scienze
+lavoro	teacher.storia	TEACHER	Storia
+lavoro	teacher.tecnologia	TEACHER	Tecnologia
+lavoro	tour_guide.archeologia	TOUR_GUIDE	Archeologia
+lavoro	tour_guide.architettura	TOUR_GUIDE	Architettura
+lavoro	tour_guide.arte_sacra	TOUR_GUIDE	Arte sacra
+lavoro	tour_guide.centro_storico	TOUR_GUIDE	Centro storico
+lavoro	tour_guide.costa	TOUR_GUIDE	Costa
+lavoro	tour_guide.enogastronomia	TOUR_GUIDE	Enogastronomia
+lavoro	tour_guide.itinerari_letterari	TOUR_GUIDE	Itinerari letterari
+lavoro	tour_guide.musei	TOUR_GUIDE	Musei
+lavoro	tour_guide.musica_napoletana	TOUR_GUIDE	Musica napoletana
+lavoro	tour_guide.passeggiate_naturalistiche	TOUR_GUIDE	Passeggiate naturalistiche
+lavoro	tour_guide.rioni_storici	TOUR_GUIDE	Rioni storici
+lavoro	tour_guide.storia_del_porto	TOUR_GUIDE	Storia del porto
+lavoro	traffic_officer.centrale_operativa	TRAFFIC_OFFICER	Centrale operativa
+lavoro	traffic_officer.eventi_sportivi	TRAFFIC_OFFICER	Eventi sportivi
+lavoro	traffic_officer.mercati	TRAFFIC_OFFICER	Mercati
+lavoro	traffic_officer.pattuglia_ciclista	TRAFFIC_OFFICER	Pattuglia ciclista
+lavoro	traffic_officer.segnaletica	TRAFFIC_OFFICER	Segnaletica
+lavoro	traffic_officer.sosta	TRAFFIC_OFFICER	Sosta
+lavoro	traffic_officer.strisce_pedonali	TRAFFIC_OFFICER	Strisce pedonali
+lavoro	traffic_officer.traffico_portuale	TRAFFIC_OFFICER	Traffico portuale
+lavoro	traffic_officer.trasporto_pubblico	TRAFFIC_OFFICER	Trasporto pubblico
+lavoro	traffic_officer.viabilita_scolastica	TRAFFIC_OFFICER	Viabilità scolastica
+lavoro	traffic_officer.viabilita_turistica	TRAFFIC_OFFICER	Viabilità turistica
+lavoro	traffic_officer.zone_pedonali	TRAFFIC_OFFICER	Zone pedonali
+lavoro	train_driver.collaudo_convogli	TRAIN_DRIVER	Collaudo convogli
+lavoro	train_driver.convogli_merci	TRAIN_DRIVER	Convogli merci
+lavoro	train_driver.convogli_storici	TRAIN_DRIVER	Convogli storici
+lavoro	train_driver.elettrotreni	TRAIN_DRIVER	Elettrotreni
+lavoro	train_driver.locomotive_diesel	TRAIN_DRIVER	Locomotive diesel
+lavoro	train_driver.manovra	TRAIN_DRIVER	Manovra
+lavoro	train_driver.metropolitana	TRAIN_DRIVER	Metropolitana
+lavoro	train_driver.navette_ferroviarie	TRAIN_DRIVER	Navette ferroviarie
+lavoro	train_driver.treni_cantiere	TRAIN_DRIVER	Treni cantiere
+lavoro	train_driver.treni_di_servizio	TRAIN_DRIVER	Treni di servizio
+lavoro	train_driver.treni_regionali	TRAIN_DRIVER	Treni regionali
+lavoro	train_driver.treni_suburbani	TRAIN_DRIVER	Treni suburbani
+lavoro	tram_driver.collaudo	TRAM_DRIVER	Collaudo
+lavoro	tram_driver.corsa_scolastica	TRAM_DRIVER	Corsa scolastica
+lavoro	tram_driver.deposito	TRAM_DRIVER	Deposito
+lavoro	tram_driver.istruzione_conducenti	TRAM_DRIVER	Istruzione conducenti
+lavoro	tram_driver.linea_centrale	TRAM_DRIVER	Linea centrale
+lavoro	tram_driver.manovra	TRAM_DRIVER	Manovra
+lavoro	tram_driver.navetta_eventi	TRAM_DRIVER	Navetta eventi
+lavoro	tram_driver.servizio_di_linea	TRAM_DRIVER	Servizio di linea
+lavoro	tram_driver.servizio_festivo	TRAM_DRIVER	Servizio festivo
+lavoro	tram_driver.servizio_storico	TRAM_DRIVER	Servizio storico
+lavoro	tram_driver.tratta_portuale	TRAM_DRIVER	Tratta portuale
+lavoro	tram_driver.vetture_articolate	TRAM_DRIVER	Vetture articolate
+lavoro	waiter.banchetti	WAITER	Banchetti
+lavoro	waiter.buffet	WAITER	Buffet
+lavoro	waiter.caffetteria	WAITER	Caffetteria
+lavoro	waiter.catering	WAITER	Catering
+lavoro	waiter.ricevimenti	WAITER	Ricevimenti
+lavoro	waiter.sala_da_te	WAITER	Sala da tè
+lavoro	waiter.sala_pizzeria	WAITER	Sala pizzeria
+lavoro	waiter.sala_ristorante	WAITER	Sala ristorante
+lavoro	waiter.servizio_bevande	WAITER	Servizio bevande
+lavoro	waiter.servizio_colazioni	WAITER	Servizio colazioni
+lavoro	waiter.servizio_in_camera	WAITER	Servizio in camera
+lavoro	waiter.terrazza	WAITER	Terrazza
+lavoro	worker.assemblaggio	WORKER	Assemblaggio
+lavoro	worker.finiture	WORKER	Finiture
+lavoro	worker.imballaggio	WORKER	Imballaggio
+lavoro	worker.manutenzione	WORKER	Manutenzione
+lavoro	worker.movimentazione	WORKER	Movimentazione
+lavoro	worker.produzione_alimentare	WORKER	Produzione alimentare
+lavoro	worker.produzione_ceramica	WORKER	Produzione ceramica
+lavoro	worker.produzione_metallica	WORKER	Produzione metallica
+lavoro	worker.produzione_tessile	WORKER	Produzione tessile
+lavoro	worker.spedizioni	WORKER	Spedizioni
+lavoro	worker.stampaggio	WORKER	Stampaggio
+lavoro	worker.verifica_qualita	WORKER	Verifica qualità
+luogo	albergo	Real Albergo dei Poveri	San Lorenzo	510	-590
+luogo	amedeo	Piazza Amedeo	Chiaia	-650	-50
+luogo	artisti	Piazza degli Artisti	Arenella	-865	-425
+luogo	barra	Piazza De Franchis	Barra	1820	70
+luogo	capodimonte	Museo e Real Bosco di Capodimonte	San Carlo all’Arena	-10	-650
+luogo	capuana	Porta Capuana	San Lorenzo	575	-335
+luogo	carlo_iii	Piazza Carlo III	San Lorenzo	510	-470
+luogo	carmine	Piazza del Carmine e Basilica	Mercato	650	85
+luogo	castel_nuovo	Castel Nuovo · Maschio Angioino	Porto	243	35
+luogo	castel_ovo	Castel dell’Ovo	San Ferdinando	0	98
+luogo	cavour	Piazza Cavour	Stella	130	-320
+luogo	dante	Piazza Dante	Avvocata	0	-181
+luogo	direzionale	Centro Direzionale	Poggioreale	1040	-310
+luogo	donnanna	Palazzo Donn’Anna	Posillipo	-1160	245
+luogo	duomo	Duomo di Napoli	San Lorenzo	375	-310
+luogo	floridiana	Villa Floridiana	Vomero	-850	-165
+luogo	fontanelle	Cimitero delle Fontanelle	Stella	-330	-465
+luogo	galleria_umberto	Galleria Umberto I	San Ferdinando	118	-40
+luogo	garibaldi	Piazza Garibaldi e Napoli Centrale	Vicaria	680	-195
+luogo	mann	Museo Archeologico Nazionale · MANN	Stella	-20	-310
+luogo	maradona	Stadio Diego Armando Maradona	Fuorigrotta	-1450	-240
+luogo	marechiaro	Marechiaro · Calata Ponticello	Posillipo	-1400	385
+luogo	martiri	Piazza dei Martiri	Chiaia	-585	65
+luogo	medaglie	Piazza Medaglie d’Oro	Arenella	-850	-545
+luogo	mercato	Piazza Mercato	Mercato	550	25
+luogo	mergellina	Mergellina · nucleo esistente	Chiaia	-285	49
+luogo	mostra	Mostra d’Oltremare	Fuorigrotta	-1400	-50
+luogo	municipio	Piazza Municipio	Porto	215	3
+luogo	nazionale	Piazza Nazionale	Vicaria	790	-385
+luogo	nisida	Nisida · belvedere esterno	Bagnoli	-1870	365
+luogo	orto	Orto Botanico di Napoli	San Carlo all’Arena	350	-450
+luogo	pausilypon	Parco archeologico del Pausilypon	Posillipo	-1670	405
+luogo	pianura	Pianura · Piazza San Giorgio	Pianura	-1830	-485
+luogo	pietrarsa	Museo Nazionale Ferroviario di Pietrarsa	San Giovanni a Teduccio	1780	355
+luogo	plebiscito	Piazza del Plebiscito	San Ferdinando	0	26
+luogo	ponticelli	Piazza Vincenzo Aprea	Ponticelli	1600	-150
+luogo	pontile	Pontile nord di Bagnoli	Bagnoli	-1920	70
+luogo	san_gennaro	Catacombe di San Gennaro	San Carlo all’Arena	-140	-545
+luogo	san_giovanni	Piazza Giambattista Pacichelli	San Giovanni a Teduccio	1390	225
+luogo	san_martino	Certosa di San Martino	Vomero	-625	-210
+luogo	sanita	Basilica di Santa Maria della Sanità	Stella	-125	-410
+luogo	sannazaro	Piazza Sannazaro	Chiaia	-970	150
+luogo	santelmo	Castel Sant’Elmo	Vomero	-655	-315
+luogo	scampia	Parco Ciro Esposito	Scampia	-650	-680
+luogo	scienza	Città della Scienza	Bagnoli	-1795	170
+luogo	secondigliano	Corso Secondigliano	Secondigliano	200	-690
+luogo	soccavo	Soccavo · Piazza Giovanni XXIII	Soccavo	-1280	-445
+luogo	teatro_san_carlo	Teatro San Carlo	San Ferdinando	99	-102
+luogo	tecchio	Piazzale Vincenzo Tecchio	Fuorigrotta	-1260	-125
+luogo	vanvitelli	Piazza Vanvitelli	Vomero	-790	-300
+luogo	villa_comunale	Villa Comunale	Chiaia	-790	145
+luogo	virgiliano	Parco Virgiliano	Posillipo	-1550	260
+luogo	vittoria	Piazza Vittoria	Chiaia	-670	155
+merce	abandoned_camp_map	Emporio	8
+merce	acacia_boat	Falegnameria	3
+merce	acacia_button	Falegnameria	3
+merce	acacia_chest_boat	Falegnameria	3
+merce	acacia_door	Falegnameria	3
+merce	acacia_fence	Falegnameria	3
+merce	acacia_fence_gate	Falegnameria	3
+merce	acacia_hanging_sign	Falegnameria	3
+merce	acacia_leaves	Ortofrutta	3
+merce	acacia_log	Falegnameria	8
+merce	acacia_planks	Falegnameria	3
+merce	acacia_pressure_plate	Falegnameria	3
+merce	acacia_sapling	Ortofrutta	3
+merce	acacia_shelf	Falegnameria	3
+merce	acacia_sign	Falegnameria	3
+merce	acacia_slab	Falegnameria	3
+merce	acacia_stairs	Falegnameria	3
+merce	acacia_trapdoor	Falegnameria	3
+merce	acacia_wood	Falegnameria	8
+merce	activator_rail	Ferramenta	8
+merce	allium	Edilizia	3
+merce	amethyst_block	Minerali e metalli	48
+merce	amethyst_cluster	Edilizia	3
+merce	amethyst_shard	Minerali e metalli	8
+merce	ancient_debris	Minerali e metalli	100
+merce	andesite	Edilizia	3
+merce	andesite_slab	Edilizia	3
+merce	andesite_stairs	Edilizia	3
+merce	andesite_wall	Edilizia	3
+merce	angler_pottery_sherd	Colori e decorazioni	6
+merce	anvil	Ferramenta	8
+merce	apple	Ortofrutta	3
+merce	archer_pottery_sherd	Colori e decorazioni	6
+merce	armadillo_scute	Emporio	8
+merce	armor_stand	Emporio	8
+merce	arms_up_pottery_sherd	Colori e decorazioni	6
+merce	arrow	Emporio	8
+merce	axolotl_bucket	Ferramenta	8
+merce	azalea	Ortofrutta	3
+merce	azalea_leaves	Ortofrutta	3
+merce	azure_bluet	Edilizia	3
+merce	baked_potato	Alimentari	4
+merce	bamboo	Falegnameria	3
+merce	bamboo_block	Falegnameria	12
+merce	bamboo_button	Falegnameria	3
+merce	bamboo_chest_raft	Falegnameria	3
+merce	bamboo_door	Falegnameria	3
+merce	bamboo_fence	Falegnameria	3
+merce	bamboo_fence_gate	Falegnameria	3
+merce	bamboo_hanging_sign	Falegnameria	3
+merce	bamboo_mosaic	Falegnameria	3
+merce	bamboo_mosaic_slab	Falegnameria	3
+merce	bamboo_mosaic_stairs	Falegnameria	3
+merce	bamboo_planks	Falegnameria	3
+merce	bamboo_pressure_plate	Falegnameria	3
+merce	bamboo_raft	Falegnameria	3
+merce	bamboo_shelf	Falegnameria	3
+merce	bamboo_sign	Falegnameria	3
+merce	bamboo_slab	Falegnameria	3
+merce	bamboo_stairs	Falegnameria	3
+merce	bamboo_trapdoor	Falegnameria	3
+merce	barrel	Falegnameria	3
+merce	basalt	Edilizia	3
+merce	beacon	Edilizia	1500
+merce	bee_nest	Edilizia	3
+merce	beef	Alimentari	4
+merce	beehive	Edilizia	3
+merce	beetroot	Ortofrutta	3
+merce	beetroot_seeds	Ortofrutta	3
+merce	beetroot_soup	Alimentari	4
+merce	bell	Ferramenta	8
+merce	big_dripleaf	Ortofrutta	3
+merce	birch_boat	Falegnameria	3
+merce	birch_button	Falegnameria	3
+merce	birch_chest_boat	Falegnameria	3
+merce	birch_door	Falegnameria	3
+merce	birch_fence	Falegnameria	3
+merce	birch_fence_gate	Falegnameria	3
+merce	birch_hanging_sign	Falegnameria	3
+merce	birch_leaves	Ortofrutta	3
+merce	birch_log	Falegnameria	8
+merce	birch_planks	Falegnameria	3
+merce	birch_pressure_plate	Falegnameria	3
+merce	birch_sapling	Ortofrutta	3
+merce	birch_shelf	Falegnameria	3
+merce	birch_sign	Falegnameria	3
+merce	birch_slab	Falegnameria	3
+merce	birch_stairs	Falegnameria	3
+merce	birch_trapdoor	Falegnameria	3
+merce	birch_wood	Falegnameria	8
+merce	black_banner	Colori e decorazioni	6
+merce	black_bed	Colori e decorazioni	6
+merce	black_bundle	Emporio	8
+merce	black_candle	Colori e decorazioni	6
+merce	black_carpet	Colori e decorazioni	6
+merce	black_concrete	Edilizia	3
+merce	black_concrete_powder	Edilizia	3
+merce	black_concrete_slab	Edilizia	3
+merce	black_concrete_stairs	Edilizia	3
+merce	black_cushion	Emporio	8
+merce	black_dye	Colori e decorazioni	6
+merce	black_glazed_terracotta	Colori e decorazioni	6
+merce	black_harness	Emporio	8
+merce	black_shulker_box	Edilizia	100
+merce	black_stained_glass	Colori e decorazioni	6
+merce	black_stained_glass_pane	Colori e decorazioni	6
+merce	black_terracotta	Edilizia	3
+merce	black_wool	Colori e decorazioni	6
+merce	black_wool_slab	Colori e decorazioni	6
+merce	black_wool_stairs	Colori e decorazioni	6
+merce	blackstone	Edilizia	3
+merce	blackstone_slab	Edilizia	3
+merce	blackstone_stairs	Edilizia	3
+merce	blackstone_wall	Edilizia	3
+merce	blade_pottery_sherd	Colori e decorazioni	6
+merce	blast_furnace	Ferramenta	8
+merce	blaze_powder	Emporio	8
+merce	blaze_rod	Emporio	8
+merce	blue_banner	Colori e decorazioni	6
+merce	blue_bed	Colori e decorazioni	6
+merce	blue_bundle	Emporio	8
+merce	blue_candle	Colori e decorazioni	6
+merce	blue_carpet	Colori e decorazioni	6
+merce	blue_concrete	Edilizia	3
+merce	blue_concrete_powder	Edilizia	3
+merce	blue_concrete_slab	Edilizia	3
+merce	blue_concrete_stairs	Edilizia	3
+merce	blue_cushion	Emporio	8
+merce	blue_dye	Colori e decorazioni	6
+merce	blue_egg	Alimentari	4
+merce	blue_glazed_terracotta	Colori e decorazioni	6
+merce	blue_harness	Emporio	8
+merce	blue_ice	Edilizia	3
+merce	blue_orchid	Edilizia	3
+merce	blue_shulker_box	Edilizia	100
+merce	blue_stained_glass	Colori e decorazioni	6
+merce	blue_stained_glass_pane	Colori e decorazioni	6
+merce	blue_terracotta	Edilizia	3
+merce	blue_wool	Colori e decorazioni	6
+merce	blue_wool_slab	Colori e decorazioni	6
+merce	blue_wool_stairs	Colori e decorazioni	6
+merce	bolt_armor_trim_smithing_template	Ferramenta	8
+merce	bone	Emporio	8
+merce	bone_block	Edilizia	72
+merce	bone_meal	Emporio	8
+merce	book	Emporio	8
+merce	bookshelf	Falegnameria	3
+merce	bordure_indented_banner_pattern	Colori e decorazioni	6
+merce	bow	Ferramenta	24
+merce	bowl	Emporio	8
+merce	brain_coral	Pescheria	4
+merce	brain_coral_block	Pescheria	12
+merce	brain_coral_fan	Pescheria	4
+merce	bread	Alimentari	4
+merce	breeze_rod	Emporio	8
+merce	brewer_pottery_sherd	Colori e decorazioni	6
+merce	brewing_stand	Edilizia	3
+merce	brick	Emporio	8
+merce	brick_slab	Edilizia	3
+merce	brick_stairs	Edilizia	3
+merce	brick_wall	Edilizia	3
+merce	bricks	Edilizia	3
+merce	brown_banner	Colori e decorazioni	6
+merce	brown_bed	Colori e decorazioni	6
+merce	brown_bundle	Emporio	8
+merce	brown_candle	Colori e decorazioni	6
+merce	brown_carpet	Colori e decorazioni	6
+merce	brown_concrete	Edilizia	3
+merce	brown_concrete_powder	Edilizia	3
+merce	brown_concrete_slab	Edilizia	3
+merce	brown_concrete_stairs	Edilizia	3
+merce	brown_cushion	Emporio	8
+merce	brown_dye	Colori e decorazioni	6
+merce	brown_egg	Alimentari	4
+merce	brown_glazed_terracotta	Colori e decorazioni	6
+merce	brown_harness	Emporio	8
+merce	brown_mushroom	Ortofrutta	3
+merce	brown_mushroom_block	Ortofrutta	12
+merce	brown_shulker_box	Edilizia	100
+merce	brown_stained_glass	Colori e decorazioni	6
+merce	brown_stained_glass_pane	Colori e decorazioni	6
+merce	brown_terracotta	Edilizia	3
+merce	brown_wool	Colori e decorazioni	6
+merce	brown_wool_slab	Colori e decorazioni	6
+merce	brown_wool_stairs	Colori e decorazioni	6
+merce	brush	Ferramenta	24
+merce	bubble_coral	Pescheria	4
+merce	bubble_coral_block	Pescheria	12
+merce	bubble_coral_fan	Pescheria	4
+merce	bucket	Ferramenta	8
+merce	bundle	Emporio	8
+merce	buried_ancient_city_map	Emporio	8
+merce	buried_mineshaft_map	Emporio	8
+merce	buried_treasure_map	Emporio	8
+merce	buried_trial_chambers_map	Emporio	8
+merce	burn_pottery_sherd	Colori e decorazioni	6
+merce	bush	Ortofrutta	3
+merce	cactus	Ortofrutta	3
+merce	cactus_flower	Ortofrutta	3
+merce	cake	Alimentari	4
+merce	calcite	Edilizia	3
+merce	calibrated_sculk_sensor	Edilizia	3
+merce	campfire	Edilizia	3
+merce	candle	Colori e decorazioni	6
+merce	carrot	Ortofrutta	3
+merce	carrot_on_a_stick	Ferramenta	24
+merce	cartography_table	Falegnameria	3
+merce	carved_pumpkin	Ortofrutta	3
+merce	cauldron	Edilizia	3
+merce	chainmail_boots	Ferramenta	24
+merce	chainmail_chestplate	Ferramenta	24
+merce	chainmail_helmet	Ferramenta	24
+merce	chainmail_leggings	Ferramenta	24
+merce	charcoal	Minerali e metalli	8
+merce	cherry_boat	Falegnameria	3
+merce	cherry_button	Falegnameria	3
+merce	cherry_chest_boat	Falegnameria	3
+merce	cherry_door	Falegnameria	3
+merce	cherry_fence	Falegnameria	3
+merce	cherry_fence_gate	Falegnameria	3
+merce	cherry_hanging_sign	Falegnameria	3
+merce	cherry_leaves	Ortofrutta	3
+merce	cherry_log	Falegnameria	8
+merce	cherry_planks	Falegnameria	3
+merce	cherry_pressure_plate	Falegnameria	3
+merce	cherry_sapling	Ortofrutta	3
+merce	cherry_shelf	Falegnameria	3
+merce	cherry_sign	Falegnameria	3
+merce	cherry_slab	Falegnameria	3
+merce	cherry_stairs	Falegnameria	3
+merce	cherry_trapdoor	Falegnameria	3
+merce	cherry_wood	Falegnameria	8
+merce	chest	Falegnameria	3
+merce	chest_minecart	Falegnameria	3
+merce	chicken	Alimentari	4
+merce	chipped_anvil	Ferramenta	8
+merce	chiseled_bookshelf	Falegnameria	3
+merce	chiseled_cinnabar	Edilizia	3
+merce	chiseled_copper	Ferramenta	4
+merce	chiseled_deepslate	Edilizia	3
+merce	chiseled_nether_bricks	Edilizia	3
+merce	chiseled_polished_blackstone	Edilizia	3
+merce	chiseled_quartz_block	Edilizia	12
+merce	chiseled_red_sandstone	Edilizia	3
+merce	chiseled_resin_bricks	Edilizia	3
+merce	chiseled_sandstone	Edilizia	3
+merce	chiseled_stone_bricks	Edilizia	3
+merce	chiseled_sulfur	Edilizia	3
+merce	chiseled_tuff	Edilizia	3
+merce	chiseled_tuff_bricks	Edilizia	3
+merce	chorus_flower	Ortofrutta	3
+merce	chorus_fruit	Ortofrutta	3
+merce	chorus_plant	Ortofrutta	3
+merce	cinnabar	Edilizia	3
+merce	cinnabar_brick_slab	Edilizia	3
+merce	cinnabar_brick_stairs	Edilizia	3
+merce	cinnabar_brick_wall	Edilizia	3
+merce	cinnabar_bricks	Edilizia	3
+merce	cinnabar_slab	Edilizia	3
+merce	cinnabar_stairs	Edilizia	3
+merce	cinnabar_wall	Edilizia	3
+merce	clay	Edilizia	3
+merce	clay_ball	Emporio	8
+merce	clock	Ferramenta	8
+merce	closed_eyeblossom	Edilizia	3
+merce	coal	Minerali e metalli	8
+merce	coal_block	Minerali e metalli	72
+merce	coal_ore	Minerali e metalli	16
+merce	coarse_dirt	Edilizia	3
+merce	coast_armor_trim_smithing_template	Ferramenta	8
+merce	cobbled_deepslate	Edilizia	3
+merce	cobbled_deepslate_slab	Edilizia	3
+merce	cobbled_deepslate_stairs	Edilizia	3
+merce	cobbled_deepslate_wall	Edilizia	3
+merce	cobblestone	Edilizia	3
+merce	cobblestone_slab	Edilizia	3
+merce	cobblestone_stairs	Edilizia	3
+merce	cobblestone_wall	Edilizia	3
+merce	cobweb	Edilizia	3
+merce	cocoa_beans	Ortofrutta	3
+merce	cod	Pescheria	4
+merce	cod_bucket	Pescheria	4
+merce	comparator	Ferramenta	8
+merce	compass	Ferramenta	8
+merce	composter	Falegnameria	3
+merce	conduit	Edilizia	260
+merce	cooked_beef	Alimentari	4
+merce	cooked_chicken	Alimentari	4
+merce	cooked_cod	Pescheria	4
+merce	cooked_mutton	Alimentari	4
+merce	cooked_porkchop	Alimentari	4
+merce	cooked_rabbit	Alimentari	4
+merce	cooked_salmon	Pescheria	4
+merce	cookie	Alimentari	4
+merce	copper_axe	Ferramenta	12
+merce	copper_bars	Ferramenta	4
+merce	copper_block	Minerali e metalli	108
+merce	copper_boots	Ferramenta	12
+merce	copper_bulb	Ferramenta	4
+merce	copper_chain	Ferramenta	4
+merce	copper_chest	Falegnameria	4
+merce	copper_chestplate	Ferramenta	12
+merce	copper_door	Ferramenta	4
+merce	copper_golem_statue	Ferramenta	4
+merce	copper_grate	Ferramenta	4
+merce	copper_helmet	Ferramenta	12
+merce	copper_hoe	Ferramenta	12
+merce	copper_horse_armor	Ferramenta	4
+merce	copper_ingot	Minerali e metalli	12
+merce	copper_lantern	Colori e decorazioni	4
+merce	copper_leggings	Ferramenta	12
+merce	copper_nautilus_armor	Pescheria	4
+merce	copper_nugget	Minerali e metalli	2
+merce	copper_ore	Minerali e metalli	64
+merce	copper_pickaxe	Ferramenta	12
+merce	copper_shovel	Ferramenta	12
+merce	copper_spear	Ferramenta	12
+merce	copper_sword	Ferramenta	12
+merce	copper_torch	Ferramenta	4
+merce	copper_trapdoor	Ferramenta	4
+merce	cornflower	Ortofrutta	3
+merce	cracked_deepslate_bricks	Edilizia	3
+merce	cracked_deepslate_tiles	Edilizia	3
+merce	cracked_nether_bricks	Edilizia	3
+merce	cracked_polished_blackstone_bricks	Edilizia	3
+merce	cracked_stone_bricks	Edilizia	3
+merce	crafter	Ferramenta	8
+merce	crafting_table	Falegnameria	3
+merce	creaking_heart	Edilizia	3
+merce	creeper_banner_pattern	Colori e decorazioni	6
+merce	creeper_head	Colori e decorazioni	6
+merce	crimson_button	Falegnameria	3
+merce	crimson_door	Falegnameria	3
+merce	crimson_fence	Falegnameria	3
+merce	crimson_fence_gate	Falegnameria	3
+merce	crimson_fungus	Falegnameria	3
+merce	crimson_hanging_sign	Falegnameria	3
+merce	crimson_hyphae	Falegnameria	8
+merce	crimson_nylium	Falegnameria	3
+merce	crimson_planks	Falegnameria	3
+merce	crimson_pressure_plate	Falegnameria	3
+merce	crimson_roots	Ortofrutta	3
+merce	crimson_shelf	Falegnameria	3
+merce	crimson_sign	Falegnameria	3
+merce	crimson_slab	Falegnameria	3
+merce	crimson_stairs	Falegnameria	3
+merce	crimson_stem	Falegnameria	8
+merce	crimson_trapdoor	Falegnameria	3
+merce	crossbow	Ferramenta	24
+merce	crying_obsidian	Edilizia	3
+merce	cut_copper	Ferramenta	4
+merce	cut_copper_slab	Ferramenta	4
+merce	cut_copper_stairs	Ferramenta	4
+merce	cut_red_sandstone	Edilizia	3
+merce	cut_red_sandstone_slab	Edilizia	3
+merce	cut_sandstone	Edilizia	3
+merce	cut_sandstone_slab	Edilizia	3
+merce	cyan_banner	Colori e decorazioni	6
+merce	cyan_bed	Colori e decorazioni	6
+merce	cyan_bundle	Emporio	8
+merce	cyan_candle	Colori e decorazioni	6
+merce	cyan_carpet	Colori e decorazioni	6
+merce	cyan_concrete	Edilizia	3
+merce	cyan_concrete_powder	Edilizia	3
+merce	cyan_concrete_slab	Edilizia	3
+merce	cyan_concrete_stairs	Edilizia	3
+merce	cyan_cushion	Emporio	8
+merce	cyan_dye	Colori e decorazioni	6
+merce	cyan_glazed_terracotta	Colori e decorazioni	6
+merce	cyan_harness	Emporio	8
+merce	cyan_shulker_box	Edilizia	100
+merce	cyan_stained_glass	Colori e decorazioni	6
+merce	cyan_stained_glass_pane	Colori e decorazioni	6
+merce	cyan_terracotta	Edilizia	3
+merce	cyan_wool	Colori e decorazioni	6
+merce	cyan_wool_slab	Colori e decorazioni	6
+merce	cyan_wool_stairs	Colori e decorazioni	6
+merce	damaged_anvil	Ferramenta	8
+merce	dandelion	Edilizia	3
+merce	danger_pottery_sherd	Colori e decorazioni	6
+merce	dark_oak_boat	Falegnameria	3
+merce	dark_oak_button	Falegnameria	3
+merce	dark_oak_chest_boat	Falegnameria	3
+merce	dark_oak_door	Falegnameria	3
+merce	dark_oak_fence	Falegnameria	3
+merce	dark_oak_fence_gate	Falegnameria	3
+merce	dark_oak_hanging_sign	Falegnameria	3
+merce	dark_oak_leaves	Ortofrutta	3
+merce	dark_oak_log	Falegnameria	8
+merce	dark_oak_planks	Falegnameria	3
+merce	dark_oak_pressure_plate	Falegnameria	3
+merce	dark_oak_sapling	Ortofrutta	3
+merce	dark_oak_shelf	Falegnameria	3
+merce	dark_oak_sign	Falegnameria	3
+merce	dark_oak_slab	Falegnameria	3
+merce	dark_oak_stairs	Falegnameria	3
+merce	dark_oak_trapdoor	Falegnameria	3
+merce	dark_oak_wood	Falegnameria	8
+merce	dark_prismarine	Pescheria	4
+merce	dark_prismarine_slab	Pescheria	4
+merce	dark_prismarine_stairs	Pescheria	4
+merce	daylight_detector	Ferramenta	8
+merce	dead_brain_coral	Pescheria	4
+merce	dead_brain_coral_block	Pescheria	12
+merce	dead_brain_coral_fan	Pescheria	4
+merce	dead_bubble_coral	Pescheria	4
+merce	dead_bubble_coral_block	Pescheria	12
+merce	dead_bubble_coral_fan	Pescheria	4
+merce	dead_bush	Ortofrutta	3
+merce	dead_fire_coral	Pescheria	4
+merce	dead_fire_coral_block	Pescheria	12
+merce	dead_fire_coral_fan	Pescheria	4
+merce	dead_horn_coral	Pescheria	4
+merce	dead_horn_coral_block	Pescheria	12
+merce	dead_horn_coral_fan	Pescheria	4
+merce	dead_tube_coral	Pescheria	4
+merce	dead_tube_coral_block	Pescheria	12
+merce	dead_tube_coral_fan	Pescheria	4
+merce	decorated_pot	Edilizia	3
+merce	deepslate	Edilizia	3
+merce	deepslate_brick_slab	Edilizia	3
+merce	deepslate_brick_stairs	Edilizia	3
+merce	deepslate_brick_wall	Edilizia	3
+merce	deepslate_bricks	Edilizia	3
+merce	deepslate_coal_ore	Minerali e metalli	16
+merce	deepslate_copper_ore	Minerali e metalli	64
+merce	deepslate_diamond_ore	Minerali e metalli	84
+merce	deepslate_emerald_ore	Minerali e metalli	60
+merce	deepslate_gold_ore	Minerali e metalli	30
+merce	deepslate_iron_ore	Minerali e metalli	14
+merce	deepslate_lapis_ore	Minerali e metalli	120
+merce	deepslate_redstone_ore	Minerali e metalli	120
+merce	deepslate_tile_slab	Edilizia	3
+merce	deepslate_tile_stairs	Edilizia	3
+merce	deepslate_tile_wall	Edilizia	3
+merce	deepslate_tiles	Edilizia	3
+merce	desert_pyramid_map	Emporio	8
+merce	desert_village_map	Emporio	8
+merce	detector_rail	Ferramenta	8
+merce	diamond	Minerali e metalli	42
+merce	diamond_axe	Ferramenta	126
+merce	diamond_block	Minerali e metalli	378
+merce	diamond_boots	Ferramenta	126
+merce	diamond_chestplate	Ferramenta	126
+merce	diamond_helmet	Ferramenta	126
+merce	diamond_hoe	Ferramenta	126
+merce	diamond_horse_armor	Emporio	42
+merce	diamond_leggings	Ferramenta	126
+merce	diamond_nautilus_armor	Pescheria	42
+merce	diamond_ore	Minerali e metalli	84
+merce	diamond_pickaxe	Ferramenta	126
+merce	diamond_shovel	Ferramenta	126
+merce	diamond_spear	Ferramenta	126
+merce	diamond_sword	Ferramenta	126
+merce	diorite	Edilizia	3
+merce	diorite_slab	Edilizia	3
+merce	diorite_stairs	Edilizia	3
+merce	diorite_wall	Edilizia	3
+merce	dirt	Edilizia	3
+merce	dirt_path	Edilizia	3
+merce	disc_fragment_5	Emporio	8
+merce	dispenser	Ferramenta	8
+merce	dragon_breath	Emporio	8
+merce	dragon_egg	Emporio	1500
+merce	dragon_head	Colori e decorazioni	6
+merce	dried_ghast	Edilizia	3
+merce	dried_kelp	Pescheria	4
+merce	dried_kelp_block	Pescheria	12
+merce	dripstone_block	Edilizia	12
+merce	dropper	Ferramenta	8
+merce	dune_armor_trim_smithing_template	Ferramenta	8
+merce	echo_shard	Emporio	8
+merce	egg	Alimentari	4
+merce	elytra	Ferramenta	1500
+merce	emerald	Minerali e metalli	30
+merce	emerald_block	Minerali e metalli	270
+merce	emerald_ore	Minerali e metalli	60
+merce	enchanted_book	Emporio	8
+merce	enchanted_golden_apple	Alimentari	1500
+merce	enchanting_table	Edilizia	3
+merce	end_crystal	Emporio	36
+merce	end_rod	Edilizia	3
+merce	end_stone	Edilizia	3
+merce	end_stone_brick_slab	Edilizia	3
+merce	end_stone_brick_stairs	Edilizia	3
+merce	end_stone_brick_wall	Edilizia	3
+merce	end_stone_bricks	Edilizia	3
+merce	ender_chest	Falegnameria	3
+merce	ender_eye	Emporio	8
+merce	ender_pearl	Emporio	8
+merce	experience_bottle	Emporio	8
+merce	explorer_pottery_sherd	Colori e decorazioni	6
+merce	exposed_chiseled_copper	Ferramenta	4
+merce	exposed_copper	Ferramenta	108
+merce	exposed_copper_bars	Ferramenta	4
+merce	exposed_copper_bulb	Ferramenta	4
+merce	exposed_copper_chain	Ferramenta	4
+merce	exposed_copper_chest	Falegnameria	4
+merce	exposed_copper_door	Ferramenta	4
+merce	exposed_copper_golem_statue	Ferramenta	4
+merce	exposed_copper_grate	Ferramenta	4
+merce	exposed_copper_lantern	Colori e decorazioni	4
+merce	exposed_copper_trapdoor	Ferramenta	4
+merce	exposed_cut_copper	Ferramenta	4
+merce	exposed_cut_copper_slab	Ferramenta	4
+merce	exposed_cut_copper_stairs	Ferramenta	4
+merce	exposed_lightning_rod	Ferramenta	8
+merce	eye_armor_trim_smithing_template	Ferramenta	8
+merce	farmland	Edilizia	3
+merce	feather	Emporio	8
+merce	fermented_spider_eye	Emporio	8
+merce	fern	Ortofrutta	3
+merce	field_masoned_banner_pattern	Colori e decorazioni	6
+merce	filled_map	Emporio	8
+merce	fire_charge	Emporio	8
+merce	fire_coral	Pescheria	4
+merce	fire_coral_block	Pescheria	12
+merce	fire_coral_fan	Pescheria	4
+merce	firefly_bush	Ortofrutta	3
+merce	firework_rocket	Emporio	8
+merce	firework_star	Emporio	8
+merce	fishing_rod	Ferramenta	24
+merce	fletching_table	Edilizia	3
+merce	flint	Ferramenta	8
+merce	flint_and_steel	Ferramenta	24
+merce	flow_armor_trim_smithing_template	Ferramenta	8
+merce	flow_banner_pattern	Colori e decorazioni	6
+merce	flow_pottery_sherd	Colori e decorazioni	6
+merce	flower_banner_pattern	Colori e decorazioni	6
+merce	flower_pot	Colori e decorazioni	6
+merce	flowering_azalea	Ortofrutta	3
+merce	flowering_azalea_leaves	Ortofrutta	3
+merce	friend_pottery_sherd	Colori e decorazioni	6
+merce	furnace	Ferramenta	8
+merce	furnace_minecart	Ferramenta	8
+merce	ghast_tear	Emporio	8
+merce	gilded_blackstone	Edilizia	3
+merce	glass	Edilizia	3
+merce	glass_bottle	Emporio	8
+merce	glass_pane	Edilizia	3
+merce	glistering_melon_slice	Ortofrutta	3
+merce	globe_banner_pattern	Colori e decorazioni	6
+merce	glow_berries	Ortofrutta	3
+merce	glow_ink_sac	Colori e decorazioni	6
+merce	glow_item_frame	Colori e decorazioni	6
+merce	glow_lichen	Edilizia	3
+merce	glowstone	Edilizia	32
+merce	glowstone_dust	Emporio	8
+merce	goat_horn	Emporio	8
+merce	gold_block	Minerali e metalli	135
+merce	gold_ingot	Minerali e metalli	15
+merce	gold_nugget	Minerali e metalli	2
+merce	gold_ore	Minerali e metalli	30
+merce	golden_apple	Alimentari	15
+merce	golden_axe	Ferramenta	45
+merce	golden_boots	Ferramenta	45
+merce	golden_carrot	Alimentari	15
+merce	golden_chestplate	Ferramenta	45
+merce	golden_dandelion	Edilizia	15
+merce	golden_helmet	Ferramenta	45
+merce	golden_hoe	Ferramenta	45
+merce	golden_horse_armor	Emporio	15
+merce	golden_leggings	Ferramenta	45
+merce	golden_nautilus_armor	Pescheria	15
+merce	golden_pickaxe	Ferramenta	45
+merce	golden_shovel	Ferramenta	45
+merce	golden_spear	Ferramenta	45
+merce	golden_sword	Ferramenta	45
+merce	granite	Edilizia	3
+merce	granite_slab	Edilizia	3
+merce	granite_stairs	Edilizia	3
+merce	granite_wall	Edilizia	3
+merce	grass_block	Edilizia	12
+merce	gravel	Edilizia	3
+merce	gray_banner	Colori e decorazioni	6
+merce	gray_bed	Colori e decorazioni	6
+merce	gray_bundle	Emporio	8
+merce	gray_candle	Colori e decorazioni	6
+merce	gray_carpet	Colori e decorazioni	6
+merce	gray_concrete	Edilizia	3
+merce	gray_concrete_powder	Edilizia	3
+merce	gray_concrete_slab	Edilizia	3
+merce	gray_concrete_stairs	Edilizia	3
+merce	gray_cushion	Emporio	8
+merce	gray_dye	Colori e decorazioni	6
+merce	gray_glazed_terracotta	Colori e decorazioni	6
+merce	gray_harness	Emporio	8
+merce	gray_shulker_box	Edilizia	100
+merce	gray_stained_glass	Colori e decorazioni	6
+merce	gray_stained_glass_pane	Colori e decorazioni	6
+merce	gray_terracotta	Edilizia	3
+merce	gray_wool	Colori e decorazioni	6
+merce	gray_wool_slab	Colori e decorazioni	6
+merce	gray_wool_stairs	Colori e decorazioni	6
+merce	green_banner	Colori e decorazioni	6
+merce	green_bed	Colori e decorazioni	6
+merce	green_bundle	Emporio	8
+merce	green_candle	Colori e decorazioni	6
+merce	green_carpet	Colori e decorazioni	6
+merce	green_concrete	Edilizia	3
+merce	green_concrete_powder	Edilizia	3
+merce	green_concrete_slab	Edilizia	3
+merce	green_concrete_stairs	Edilizia	3
+merce	green_cushion	Emporio	8
+merce	green_dye	Colori e decorazioni	6
+merce	green_glazed_terracotta	Colori e decorazioni	6
+merce	green_harness	Emporio	8
+merce	green_shulker_box	Edilizia	100
+merce	green_stained_glass	Colori e decorazioni	6
+merce	green_stained_glass_pane	Colori e decorazioni	6
+merce	green_terracotta	Edilizia	3
+merce	green_wool	Colori e decorazioni	6
+merce	green_wool_slab	Colori e decorazioni	6
+merce	green_wool_stairs	Colori e decorazioni	6
+merce	grindstone	Ferramenta	8
+merce	gunpowder	Emporio	8
+merce	guster_banner_pattern	Colori e decorazioni	6
+merce	guster_pottery_sherd	Colori e decorazioni	6
+merce	hanging_roots	Ortofrutta	3
+merce	hay_block	Edilizia	12
+merce	heart_of_the_sea	Emporio	260
+merce	heart_pottery_sherd	Colori e decorazioni	6
+merce	heartbreak_pottery_sherd	Colori e decorazioni	6
+merce	heavy_core	Edilizia	1500
+merce	heavy_weighted_pressure_plate	Ferramenta	8
+merce	honey_block	Edilizia	12
+merce	honey_bottle	Alimentari	4
+merce	honeycomb	Emporio	8
+merce	honeycomb_block	Edilizia	12
+merce	hopper	Ferramenta	8
+merce	hopper_minecart	Ferramenta	8
+merce	horn_coral	Pescheria	4
+merce	horn_coral_block	Pescheria	12
+merce	horn_coral_fan	Pescheria	4
+merce	host_armor_trim_smithing_template	Ferramenta	8
+merce	howl_pottery_sherd	Colori e decorazioni	6
+merce	ice	Edilizia	3
+merce	ink_sac	Emporio	8
+merce	iron_axe	Ferramenta	21
+merce	iron_bars	Ferramenta	7
+merce	iron_block	Minerali e metalli	108
+merce	iron_boots	Ferramenta	21
+merce	iron_chain	Ferramenta	7
+merce	iron_chestplate	Ferramenta	21
+merce	iron_door	Ferramenta	7
+merce	iron_helmet	Ferramenta	21
+merce	iron_hoe	Ferramenta	21
+merce	iron_horse_armor	Ferramenta	7
+merce	iron_ingot	Minerali e metalli	12
+merce	iron_leggings	Ferramenta	21
+merce	iron_nautilus_armor	Pescheria	7
+merce	iron_nugget	Minerali e metalli	2
+merce	iron_ore	Minerali e metalli	14
+merce	iron_pickaxe	Ferramenta	21
+merce	iron_shovel	Ferramenta	21
+merce	iron_spear	Ferramenta	21
+merce	iron_sword	Ferramenta	21
+merce	iron_trapdoor	Ferramenta	7
+merce	item_frame	Colori e decorazioni	6
+merce	jack_o_lantern	Colori e decorazioni	6
+merce	jukebox	Edilizia	3
+merce	jungle_boat	Falegnameria	3
+merce	jungle_button	Falegnameria	3
+merce	jungle_chest_boat	Falegnameria	3
+merce	jungle_door	Falegnameria	3
+merce	jungle_fence	Falegnameria	3
+merce	jungle_fence_gate	Falegnameria	3
+merce	jungle_hanging_sign	Falegnameria	3
+merce	jungle_leaves	Ortofrutta	3
+merce	jungle_log	Falegnameria	8
+merce	jungle_planks	Falegnameria	3
+merce	jungle_pressure_plate	Falegnameria	3
+merce	jungle_pyramid_map	Falegnameria	3
+merce	jungle_sapling	Ortofrutta	3
+merce	jungle_shelf	Falegnameria	3
+merce	jungle_sign	Falegnameria	3
+merce	jungle_slab	Falegnameria	3
+merce	jungle_stairs	Falegnameria	3
+merce	jungle_trapdoor	Falegnameria	3
+merce	jungle_wood	Falegnameria	8
+merce	kelp	Pescheria	4
+merce	ladder	Falegnameria	3
+merce	lantern	Colori e decorazioni	6
+merce	lapis_block	Minerali e metalli	72
+merce	lapis_lazuli	Minerali e metalli	8
+merce	lapis_ore	Minerali e metalli	120
+merce	large_amethyst_bud	Edilizia	3
+merce	large_fern	Ortofrutta	3
+merce	lava_bucket	Ferramenta	8
+merce	lead	Emporio	8
+merce	leaf_litter	Edilizia	3
+merce	leather	Colori e decorazioni	6
+merce	leather_boots	Ferramenta	24
+merce	leather_chestplate	Ferramenta	24
+merce	leather_helmet	Ferramenta	24
+merce	leather_horse_armor	Colori e decorazioni	6
+merce	leather_leggings	Ferramenta	24
+merce	lectern	Falegnameria	3
+merce	lever	Ferramenta	8
+merce	light_blue_banner	Colori e decorazioni	6
+merce	light_blue_bed	Colori e decorazioni	6
+merce	light_blue_bundle	Emporio	8
+merce	light_blue_candle	Colori e decorazioni	6
+merce	light_blue_carpet	Colori e decorazioni	6
+merce	light_blue_concrete	Edilizia	3
+merce	light_blue_concrete_powder	Edilizia	3
+merce	light_blue_concrete_slab	Edilizia	3
+merce	light_blue_concrete_stairs	Edilizia	3
+merce	light_blue_cushion	Emporio	8
+merce	light_blue_dye	Colori e decorazioni	6
+merce	light_blue_glazed_terracotta	Colori e decorazioni	6
+merce	light_blue_harness	Emporio	8
+merce	light_blue_shulker_box	Edilizia	100
+merce	light_blue_stained_glass	Colori e decorazioni	6
+merce	light_blue_stained_glass_pane	Colori e decorazioni	6
+merce	light_blue_terracotta	Edilizia	3
+merce	light_blue_wool	Colori e decorazioni	6
+merce	light_blue_wool_slab	Colori e decorazioni	6
+merce	light_blue_wool_stairs	Colori e decorazioni	6
+merce	light_gray_banner	Colori e decorazioni	6
+merce	light_gray_bed	Colori e decorazioni	6
+merce	light_gray_bundle	Emporio	8
+merce	light_gray_candle	Colori e decorazioni	6
+merce	light_gray_carpet	Colori e decorazioni	6
+merce	light_gray_concrete	Edilizia	3
+merce	light_gray_concrete_powder	Edilizia	3
+merce	light_gray_concrete_slab	Edilizia	3
+merce	light_gray_concrete_stairs	Edilizia	3
+merce	light_gray_cushion	Emporio	8
+merce	light_gray_dye	Colori e decorazioni	6
+merce	light_gray_glazed_terracotta	Colori e decorazioni	6
+merce	light_gray_harness	Emporio	8
+merce	light_gray_shulker_box	Edilizia	100
+merce	light_gray_stained_glass	Colori e decorazioni	6
+merce	light_gray_stained_glass_pane	Colori e decorazioni	6
+merce	light_gray_terracotta	Edilizia	3
+merce	light_gray_wool	Colori e decorazioni	6
+merce	light_gray_wool_slab	Colori e decorazioni	6
+merce	light_gray_wool_stairs	Colori e decorazioni	6
+merce	light_weighted_pressure_plate	Ferramenta	8
+merce	lightning_rod	Ferramenta	8
+merce	lilac	Edilizia	3
+merce	lily_of_the_valley	Edilizia	3
+merce	lily_pad	Ortofrutta	3
+merce	lime_banner	Colori e decorazioni	6
+merce	lime_bed	Colori e decorazioni	6
+merce	lime_bundle	Emporio	8
+merce	lime_candle	Colori e decorazioni	6
+merce	lime_carpet	Colori e decorazioni	6
+merce	lime_concrete	Edilizia	3
+merce	lime_concrete_powder	Edilizia	3
+merce	lime_concrete_slab	Edilizia	3
+merce	lime_concrete_stairs	Edilizia	3
+merce	lime_cushion	Emporio	8
+merce	lime_dye	Colori e decorazioni	6
+merce	lime_glazed_terracotta	Colori e decorazioni	6
+merce	lime_harness	Emporio	8
+merce	lime_shulker_box	Edilizia	100
+merce	lime_stained_glass	Colori e decorazioni	6
+merce	lime_stained_glass_pane	Colori e decorazioni	6
+merce	lime_terracotta	Edilizia	3
+merce	lime_wool	Colori e decorazioni	6
+merce	lime_wool_slab	Colori e decorazioni	6
+merce	lime_wool_stairs	Colori e decorazioni	6
+merce	lingering_potion	Emporio	8
+merce	lodestone	Edilizia	3
+merce	loom	Falegnameria	3
+merce	mace	Ferramenta	1500
+merce	magenta_banner	Colori e decorazioni	6
+merce	magenta_bed	Colori e decorazioni	6
+merce	magenta_bundle	Emporio	8
+merce	magenta_candle	Colori e decorazioni	6
+merce	magenta_carpet	Colori e decorazioni	6
+merce	magenta_concrete	Edilizia	3
+merce	magenta_concrete_powder	Edilizia	3
+merce	magenta_concrete_slab	Edilizia	3
+merce	magenta_concrete_stairs	Edilizia	3
+merce	magenta_cushion	Emporio	8
+merce	magenta_dye	Colori e decorazioni	6
+merce	magenta_glazed_terracotta	Colori e decorazioni	6
+merce	magenta_harness	Emporio	8
+merce	magenta_shulker_box	Edilizia	100
+merce	magenta_stained_glass	Colori e decorazioni	6
+merce	magenta_stained_glass_pane	Colori e decorazioni	6
+merce	magenta_terracotta	Edilizia	3
+merce	magenta_wool	Colori e decorazioni	6
+merce	magenta_wool_slab	Colori e decorazioni	6
+merce	magenta_wool_stairs	Colori e decorazioni	6
+merce	magma_block	Edilizia	12
+merce	magma_cream	Emporio	8
+merce	mangrove_boat	Falegnameria	3
+merce	mangrove_button	Falegnameria	3
+merce	mangrove_chest_boat	Falegnameria	3
+merce	mangrove_door	Falegnameria	3
+merce	mangrove_fence	Falegnameria	3
+merce	mangrove_fence_gate	Falegnameria	3
+merce	mangrove_hanging_sign	Falegnameria	3
+merce	mangrove_leaves	Ortofrutta	3
+merce	mangrove_log	Falegnameria	8
+merce	mangrove_planks	Falegnameria	3
+merce	mangrove_pressure_plate	Falegnameria	3
+merce	mangrove_propagule	Ortofrutta	3
+merce	mangrove_roots	Ortofrutta	3
+merce	mangrove_shelf	Falegnameria	3
+merce	mangrove_sign	Falegnameria	3
+merce	mangrove_slab	Falegnameria	3
+merce	mangrove_stairs	Falegnameria	3
+merce	mangrove_trapdoor	Falegnameria	3
+merce	mangrove_wood	Falegnameria	8
+merce	map	Emporio	8
+merce	medium_amethyst_bud	Edilizia	3
+merce	melon	Ortofrutta	3
+merce	melon_seeds	Ortofrutta	3
+merce	melon_slice	Ortofrutta	3
+merce	milk_bucket	Alimentari	4
+merce	minecart	Ferramenta	8
+merce	miner_pottery_sherd	Colori e decorazioni	6
+merce	mojang_banner_pattern	Colori e decorazioni	6
+merce	moss_block	Ortofrutta	12
+merce	moss_carpet	Ortofrutta	3
+merce	mossy_cobblestone	Edilizia	3
+merce	mossy_cobblestone_slab	Edilizia	3
+merce	mossy_cobblestone_stairs	Edilizia	3
+merce	mossy_cobblestone_wall	Edilizia	3
+merce	mossy_stone_brick_slab	Ortofrutta	3
+merce	mossy_stone_brick_stairs	Ortofrutta	3
+merce	mossy_stone_brick_wall	Ortofrutta	3
+merce	mossy_stone_bricks	Edilizia	3
+merce	mourner_pottery_sherd	Colori e decorazioni	6
+merce	mud	Edilizia	3
+merce	mud_brick_slab	Edilizia	3
+merce	mud_brick_stairs	Edilizia	3
+merce	mud_brick_wall	Edilizia	3
+merce	mud_bricks	Edilizia	3
+merce	muddy_mangrove_roots	Ortofrutta	3
+merce	mushroom_stem	Ortofrutta	3
+merce	mushroom_stew	Alimentari	4
+merce	music_disc_11	Colori e decorazioni	6
+merce	music_disc_13	Colori e decorazioni	6
+merce	music_disc_5	Colori e decorazioni	6
+merce	music_disc_blocks	Colori e decorazioni	6
+merce	music_disc_bounce	Colori e decorazioni	6
+merce	music_disc_cat	Colori e decorazioni	6
+merce	music_disc_chirp	Colori e decorazioni	6
+merce	music_disc_creator	Colori e decorazioni	6
+merce	music_disc_creator_music_box	Colori e decorazioni	6
+merce	music_disc_far	Colori e decorazioni	6
+merce	music_disc_lava_chicken	Colori e decorazioni	6
+merce	music_disc_mall	Colori e decorazioni	6
+merce	music_disc_mellohi	Colori e decorazioni	6
+merce	music_disc_otherside	Colori e decorazioni	6
+merce	music_disc_pigstep	Colori e decorazioni	6
+merce	music_disc_precipice	Colori e decorazioni	6
+merce	music_disc_relic	Colori e decorazioni	6
+merce	music_disc_stal	Colori e decorazioni	6
+merce	music_disc_strad	Colori e decorazioni	6
+merce	music_disc_tears	Colori e decorazioni	6
+merce	music_disc_wait	Colori e decorazioni	6
+merce	music_disc_ward	Colori e decorazioni	6
+merce	mutton	Alimentari	4
+merce	mycelium	Edilizia	3
+merce	name_tag	Emporio	8
+merce	nautilus_shell	Pescheria	4
+merce	nether_brick	Emporio	8
+merce	nether_brick_fence	Edilizia	3
+merce	nether_brick_slab	Edilizia	3
+merce	nether_brick_stairs	Edilizia	3
+merce	nether_brick_wall	Edilizia	3
+merce	nether_bricks	Edilizia	3
+merce	nether_gold_ore	Minerali e metalli	32
+merce	nether_quartz_ore	Minerali e metalli	16
+merce	nether_sprouts	Edilizia	3
+merce	nether_star	Emporio	1500
+merce	nether_wart	Edilizia	3
+merce	nether_wart_block	Edilizia	12
+merce	netherite_axe	Ferramenta	300
+merce	netherite_block	Minerali e metalli	900
+merce	netherite_boots	Ferramenta	300
+merce	netherite_chestplate	Ferramenta	300
+merce	netherite_helmet	Ferramenta	300
+merce	netherite_hoe	Ferramenta	300
+merce	netherite_horse_armor	Emporio	100
+merce	netherite_ingot	Minerali e metalli	100
+merce	netherite_leggings	Ferramenta	300
+merce	netherite_nautilus_armor	Pescheria	100
+merce	netherite_pickaxe	Ferramenta	300
+merce	netherite_scrap	Minerali e metalli	100
+merce	netherite_shovel	Ferramenta	300
+merce	netherite_spear	Ferramenta	300
+merce	netherite_sword	Ferramenta	300
+merce	netherite_upgrade_smithing_template	Ferramenta	260
+merce	netherrack	Edilizia	3
+merce	note_block	Edilizia	12
+merce	oak_boat	Falegnameria	3
+merce	oak_button	Falegnameria	3
+merce	oak_chest_boat	Falegnameria	3
+merce	oak_door	Falegnameria	3
+merce	oak_fence	Falegnameria	3
+merce	oak_fence_gate	Falegnameria	3
+merce	oak_hanging_sign	Falegnameria	3
+merce	oak_leaves	Ortofrutta	3
+merce	oak_log	Falegnameria	8
+merce	oak_planks	Falegnameria	3
+merce	oak_pressure_plate	Falegnameria	3
+merce	oak_sapling	Ortofrutta	3
+merce	oak_shelf	Falegnameria	3
+merce	oak_sign	Falegnameria	3
+merce	oak_slab	Falegnameria	3
+merce	oak_stairs	Falegnameria	3
+merce	oak_trapdoor	Falegnameria	3
+merce	oak_wood	Falegnameria	8
+merce	observer	Ferramenta	8
+merce	obsidian	Edilizia	3
+merce	ocean_monument_map	Emporio	8
+merce	ochre_froglight	Edilizia	3
+merce	ominous_bottle	Emporio	8
+merce	ominous_trial_key	Emporio	8
+merce	open_eyeblossom	Edilizia	3
+merce	orange_banner	Colori e decorazioni	6
+merce	orange_bed	Colori e decorazioni	6
+merce	orange_bundle	Emporio	8
+merce	orange_candle	Colori e decorazioni	6
+merce	orange_carpet	Colori e decorazioni	6
+merce	orange_concrete	Edilizia	3
+merce	orange_concrete_powder	Edilizia	3
+merce	orange_concrete_slab	Edilizia	3
+merce	orange_concrete_stairs	Edilizia	3
+merce	orange_cushion	Emporio	8
+merce	orange_dye	Colori e decorazioni	6
+merce	orange_glazed_terracotta	Colori e decorazioni	6
+merce	orange_harness	Emporio	8
+merce	orange_poplar_leaves	Ortofrutta	3
+merce	orange_shulker_box	Edilizia	100
+merce	orange_stained_glass	Colori e decorazioni	6
+merce	orange_stained_glass_pane	Colori e decorazioni	6
+merce	orange_terracotta	Edilizia	3
+merce	orange_tulip	Ortofrutta	3
+merce	orange_wool	Colori e decorazioni	6
+merce	orange_wool_slab	Colori e decorazioni	6
+merce	orange_wool_stairs	Colori e decorazioni	6
+merce	oxeye_daisy	Ortofrutta	3
+merce	oxidized_chiseled_copper	Ferramenta	4
+merce	oxidized_copper	Ferramenta	108
+merce	oxidized_copper_bars	Ferramenta	4
+merce	oxidized_copper_bulb	Ferramenta	4
+merce	oxidized_copper_chain	Ferramenta	4
+merce	oxidized_copper_chest	Falegnameria	4
+merce	oxidized_copper_door	Ferramenta	4
+merce	oxidized_copper_golem_statue	Ferramenta	4
+merce	oxidized_copper_grate	Ferramenta	4
+merce	oxidized_copper_lantern	Colori e decorazioni	4
+merce	oxidized_copper_trapdoor	Ferramenta	4
+merce	oxidized_cut_copper	Ferramenta	4
+merce	oxidized_cut_copper_slab	Ferramenta	4
+merce	oxidized_cut_copper_stairs	Ferramenta	4
+merce	oxidized_lightning_rod	Ferramenta	8
+merce	packed_ice	Edilizia	3
+merce	packed_mud	Edilizia	3
+merce	painting	Colori e decorazioni	6
+merce	pale_hanging_moss	Ortofrutta	3
+merce	pale_moss_block	Ortofrutta	12
+merce	pale_moss_carpet	Ortofrutta	3
+merce	pale_oak_boat	Falegnameria	3
+merce	pale_oak_button	Falegnameria	3
+merce	pale_oak_chest_boat	Falegnameria	3
+merce	pale_oak_door	Falegnameria	3
+merce	pale_oak_fence	Falegnameria	3
+merce	pale_oak_fence_gate	Falegnameria	3
+merce	pale_oak_hanging_sign	Falegnameria	3
+merce	pale_oak_leaves	Ortofrutta	3
+merce	pale_oak_log	Falegnameria	8
+merce	pale_oak_planks	Falegnameria	3
+merce	pale_oak_pressure_plate	Falegnameria	3
+merce	pale_oak_sapling	Ortofrutta	3
+merce	pale_oak_shelf	Falegnameria	3
+merce	pale_oak_sign	Falegnameria	3
+merce	pale_oak_slab	Falegnameria	3
+merce	pale_oak_stairs	Falegnameria	3
+merce	pale_oak_trapdoor	Falegnameria	3
+merce	pale_oak_wood	Falegnameria	8
+merce	paper	Emporio	8
+merce	pearlescent_froglight	Edilizia	3
+merce	peony	Edilizia	3
+merce	phantom_membrane	Emporio	8
+merce	piglin_banner_pattern	Colori e decorazioni	6
+merce	piglin_head	Colori e decorazioni	6
+merce	pink_banner	Colori e decorazioni	6
+merce	pink_bed	Colori e decorazioni	6
+merce	pink_bundle	Emporio	8
+merce	pink_candle	Colori e decorazioni	6
+merce	pink_carpet	Colori e decorazioni	6
+merce	pink_concrete	Edilizia	3
+merce	pink_concrete_powder	Edilizia	3
+merce	pink_concrete_slab	Edilizia	3
+merce	pink_concrete_stairs	Edilizia	3
+merce	pink_cushion	Emporio	8
+merce	pink_dye	Colori e decorazioni	6
+merce	pink_glazed_terracotta	Colori e decorazioni	6
+merce	pink_harness	Emporio	8
+merce	pink_petals	Edilizia	3
+merce	pink_shulker_box	Edilizia	100
+merce	pink_stained_glass	Colori e decorazioni	6
+merce	pink_stained_glass_pane	Colori e decorazioni	6
+merce	pink_terracotta	Edilizia	3
+merce	pink_tulip	Ortofrutta	3
+merce	pink_wool	Colori e decorazioni	6
+merce	pink_wool_slab	Colori e decorazioni	6
+merce	pink_wool_stairs	Colori e decorazioni	6
+merce	piston	Ferramenta	8
+merce	pitcher_plant	Edilizia	3
+merce	pitcher_pod	Edilizia	3
+merce	plains_village_map	Emporio	8
+merce	plenty_pottery_sherd	Colori e decorazioni	6
+merce	podzol	Edilizia	3
+merce	pointed_dripstone	Edilizia	3
+merce	poisonous_potato	Ortofrutta	3
+merce	polished_andesite	Edilizia	3
+merce	polished_andesite_slab	Edilizia	3
+merce	polished_andesite_stairs	Edilizia	3
+merce	polished_basalt	Edilizia	3
+merce	polished_blackstone	Edilizia	3
+merce	polished_blackstone_brick_slab	Edilizia	3
+merce	polished_blackstone_brick_stairs	Edilizia	3
+merce	polished_blackstone_brick_wall	Edilizia	3
+merce	polished_blackstone_bricks	Edilizia	3
+merce	polished_blackstone_button	Ferramenta	8
+merce	polished_blackstone_pressure_plate	Ferramenta	8
+merce	polished_blackstone_slab	Edilizia	3
+merce	polished_blackstone_stairs	Edilizia	3
+merce	polished_blackstone_wall	Edilizia	3
+merce	polished_cinnabar	Edilizia	3
+merce	polished_cinnabar_slab	Edilizia	3
+merce	polished_cinnabar_stairs	Edilizia	3
+merce	polished_cinnabar_wall	Edilizia	3
+merce	polished_deepslate	Edilizia	3
+merce	polished_deepslate_slab	Edilizia	3
+merce	polished_deepslate_stairs	Edilizia	3
+merce	polished_deepslate_wall	Edilizia	3
+merce	polished_diorite	Edilizia	3
+merce	polished_diorite_slab	Edilizia	3
+merce	polished_diorite_stairs	Edilizia	3
+merce	polished_granite	Edilizia	3
+merce	polished_granite_slab	Edilizia	3
+merce	polished_granite_stairs	Edilizia	3
+merce	polished_sulfur	Edilizia	3
+merce	polished_sulfur_slab	Edilizia	3
+merce	polished_sulfur_stairs	Edilizia	3
+merce	polished_sulfur_wall	Edilizia	3
+merce	polished_tuff	Edilizia	3
+merce	polished_tuff_slab	Edilizia	3
+merce	polished_tuff_stairs	Edilizia	3
+merce	polished_tuff_wall	Edilizia	3
+merce	poplar_boat	Falegnameria	3
+merce	poplar_button	Ferramenta	8
+merce	poplar_chest_boat	Falegnameria	3
+merce	poplar_door	Edilizia	3
+merce	poplar_fence	Edilizia	3
+merce	poplar_fence_gate	Edilizia	3
+merce	poplar_hanging_sign	Edilizia	3
+merce	poplar_log	Falegnameria	8
+merce	poplar_planks	Falegnameria	3
+merce	poplar_pressure_plate	Ferramenta	8
+merce	poplar_sapling	Ortofrutta	3
+merce	poplar_shelf	Edilizia	3
+merce	poplar_sign	Edilizia	3
+merce	poplar_slab	Edilizia	3
+merce	poplar_stairs	Edilizia	3
+merce	poplar_trapdoor	Edilizia	3
+merce	poplar_wood	Falegnameria	8
+merce	popped_chorus_fruit	Ortofrutta	3
+merce	poppy	Ortofrutta	3
+merce	porkchop	Alimentari	4
+merce	potato	Ortofrutta	3
+merce	potent_sulfur	Edilizia	3
+merce	potion	Emporio	8
+merce	powder_snow_bucket	Ferramenta	8
+merce	powered_rail	Ferramenta	8
+merce	prismarine	Pescheria	4
+merce	prismarine_brick_slab	Pescheria	4
+merce	prismarine_brick_stairs	Pescheria	4
+merce	prismarine_bricks	Pescheria	4
+merce	prismarine_crystals	Pescheria	4
+merce	prismarine_shard	Pescheria	4
+merce	prismarine_slab	Pescheria	4
+merce	prismarine_stairs	Pescheria	4
+merce	prismarine_wall	Pescheria	4
+merce	prize_pottery_sherd	Colori e decorazioni	6
+merce	pufferfish	Pescheria	4
+merce	pufferfish_bucket	Pescheria	4
+merce	pumpkin	Ortofrutta	3
+merce	pumpkin_pie	Alimentari	4
+merce	pumpkin_seeds	Ortofrutta	3
+merce	purple_banner	Colori e decorazioni	6
+merce	purple_bed	Colori e decorazioni	6
+merce	purple_bundle	Emporio	8
+merce	purple_candle	Colori e decorazioni	6
+merce	purple_carpet	Colori e decorazioni	6
+merce	purple_concrete	Edilizia	3
+merce	purple_concrete_powder	Edilizia	3
+merce	purple_concrete_slab	Edilizia	3
+merce	purple_concrete_stairs	Edilizia	3
+merce	purple_cushion	Emporio	8
+merce	purple_dye	Colori e decorazioni	6
+merce	purple_glazed_terracotta	Colori e decorazioni	6
+merce	purple_harness	Emporio	8
+merce	purple_shulker_box	Edilizia	100
+merce	purple_stained_glass	Colori e decorazioni	6
+merce	purple_stained_glass_pane	Colori e decorazioni	6
+merce	purple_terracotta	Edilizia	3
+merce	purple_wool	Colori e decorazioni	6
+merce	purple_wool_slab	Colori e decorazioni	6
+merce	purple_wool_stairs	Colori e decorazioni	6
+merce	purpur_block	Edilizia	12
+merce	purpur_pillar	Edilizia	3
+merce	purpur_slab	Edilizia	3
+merce	purpur_stairs	Edilizia	3
+merce	quartz	Minerali e metalli	8
+merce	quartz_block	Minerali e metalli	48
+merce	quartz_bricks	Edilizia	3
+merce	quartz_pillar	Edilizia	3
+merce	quartz_slab	Edilizia	3
+merce	quartz_stairs	Edilizia	3
+merce	rabbit	Alimentari	4
+merce	rabbit_foot	Emporio	8
+merce	rabbit_hide	Emporio	8
+merce	rabbit_stew	Alimentari	4
+merce	rail	Ferramenta	8
+merce	raiser_armor_trim_smithing_template	Ferramenta	8
+merce	raw_copper	Minerali e metalli	12
+merce	raw_copper_block	Minerali e metalli	108
+merce	raw_gold	Minerali e metalli	15
+merce	raw_gold_block	Minerali e metalli	135
+merce	raw_iron	Minerali e metalli	12
+merce	raw_iron_block	Minerali e metalli	108
+merce	recovery_compass	Ferramenta	8
+merce	red_banner	Colori e decorazioni	6
+merce	red_bed	Colori e decorazioni	6
+merce	red_bundle	Emporio	8
+merce	red_candle	Colori e decorazioni	6
+merce	red_carpet	Colori e decorazioni	6
+merce	red_concrete	Edilizia	3
+merce	red_concrete_powder	Edilizia	3
+merce	red_concrete_slab	Edilizia	3
+merce	red_concrete_stairs	Edilizia	3
+merce	red_cushion	Emporio	8
+merce	red_dye	Colori e decorazioni	6
+merce	red_glazed_terracotta	Colori e decorazioni	6
+merce	red_harness	Emporio	8
+merce	red_mushroom	Ortofrutta	3
+merce	red_mushroom_block	Ortofrutta	12
+merce	red_nether_brick_slab	Edilizia	3
+merce	red_nether_brick_stairs	Edilizia	3
+merce	red_nether_brick_wall	Edilizia	3
+merce	red_nether_bricks	Edilizia	3
+merce	red_poplar_leaves	Ortofrutta	3
+merce	red_sand	Edilizia	3
+merce	red_sandstone	Edilizia	3
+merce	red_sandstone_slab	Edilizia	3
+merce	red_sandstone_stairs	Edilizia	3
+merce	red_sandstone_wall	Edilizia	3
+merce	red_shrub	Edilizia	3
+merce	red_shulker_box	Edilizia	100
+merce	red_stained_glass	Colori e decorazioni	6
+merce	red_stained_glass_pane	Colori e decorazioni	6
+merce	red_terracotta	Edilizia	3
+merce	red_tulip	Ortofrutta	3
+merce	red_wool	Colori e decorazioni	6
+merce	red_wool_slab	Colori e decorazioni	6
+merce	red_wool_stairs	Colori e decorazioni	6
+merce	redstone	Ferramenta	8
+merce	redstone_block	Ferramenta	72
+merce	redstone_lamp	Ferramenta	8
+merce	redstone_ore	Minerali e metalli	120
+merce	redstone_torch	Ferramenta	8
+merce	repeater	Ferramenta	8
+merce	resin_block	Edilizia	12
+merce	resin_brick	Emporio	8
+merce	resin_brick_slab	Edilizia	3
+merce	resin_brick_stairs	Edilizia	3
+merce	resin_brick_wall	Edilizia	3
+merce	resin_bricks	Edilizia	3
+merce	resin_clump	Edilizia	3
+merce	respawn_anchor	Edilizia	3
+merce	rib_armor_trim_smithing_template	Ferramenta	8
+merce	rooted_dirt	Edilizia	3
+merce	rose_bush	Ortofrutta	3
+merce	rotten_flesh	Alimentari	4
+merce	saddle	Emporio	8
+merce	salmon	Pescheria	4
+merce	salmon_bucket	Pescheria	4
+merce	sand	Edilizia	3
+merce	sandstone	Edilizia	3
+merce	sandstone_slab	Edilizia	3
+merce	sandstone_stairs	Edilizia	3
+merce	sandstone_wall	Edilizia	3
+merce	savanna_village_map	Emporio	8
+merce	scaffolding	Falegnameria	3
+merce	scrape_pottery_sherd	Colori e decorazioni	6
+merce	sculk	Edilizia	3
+merce	sculk_catalyst	Edilizia	3
+merce	sculk_sensor	Edilizia	3
+merce	sculk_shrieker	Edilizia	3
+merce	sculk_vein	Edilizia	3
+merce	sea_lantern	Pescheria	4
+merce	sea_pickle	Pescheria	4
+merce	seagrass	Pescheria	4
+merce	sentry_armor_trim_smithing_template	Ferramenta	8
+merce	shaper_armor_trim_smithing_template	Ferramenta	8
+merce	sheaf_pottery_sherd	Colori e decorazioni	6
+merce	shears	Ferramenta	24
+merce	shelf_mushroom	Ortofrutta	3
+merce	shelter_pottery_sherd	Colori e decorazioni	6
+merce	shield	Ferramenta	24
+merce	short_dry_grass	Ortofrutta	3
+merce	short_grass	Ortofrutta	3
+merce	shroomlight	Edilizia	3
+merce	shulker_box	Edilizia	100
+merce	shulker_shell	Emporio	48
+merce	silence_armor_trim_smithing_template	Ferramenta	8
+merce	skeleton_skull	Colori e decorazioni	6
+merce	skull_banner_pattern	Colori e decorazioni	6
+merce	skull_pottery_sherd	Colori e decorazioni	6
+merce	slime_ball	Emporio	8
+merce	slime_block	Edilizia	12
+merce	small_amethyst_bud	Edilizia	3
+merce	small_dripleaf	Ortofrutta	3
+merce	smithing_table	Ferramenta	8
+merce	smoker	Edilizia	3
+merce	smooth_basalt	Edilizia	3
+merce	smooth_quartz	Edilizia	3
+merce	smooth_quartz_slab	Edilizia	3
+merce	smooth_quartz_stairs	Edilizia	3
+merce	smooth_red_sandstone	Edilizia	3
+merce	smooth_red_sandstone_slab	Edilizia	3
+merce	smooth_red_sandstone_stairs	Edilizia	3
+merce	smooth_sandstone	Edilizia	3
+merce	smooth_sandstone_slab	Edilizia	3
+merce	smooth_sandstone_stairs	Edilizia	3
+merce	smooth_stone	Edilizia	3
+merce	smooth_stone_slab	Edilizia	3
+merce	sniffer_egg	Alimentari	4
+merce	snort_pottery_sherd	Colori e decorazioni	6
+merce	snout_armor_trim_smithing_template	Ferramenta	8
+merce	snow	Edilizia	3
+merce	snow_block	Edilizia	12
+merce	snowball	Emporio	8
+merce	snowy_village_map	Emporio	8
+merce	soul_campfire	Edilizia	3
+merce	soul_lantern	Colori e decorazioni	6
+merce	soul_sand	Edilizia	3
+merce	soul_soil	Edilizia	3
+merce	soul_torch	Ferramenta	8
+merce	spectral_arrow	Emporio	8
+merce	spider_eye	Alimentari	4
+merce	spire_armor_trim_smithing_template	Ferramenta	8
+merce	splash_potion	Emporio	8
+merce	sponge	Pescheria	4
+merce	spore_blossom	Edilizia	3
+merce	spruce_boat	Falegnameria	3
+merce	spruce_button	Falegnameria	3
+merce	spruce_chest_boat	Falegnameria	3
+merce	spruce_door	Falegnameria	3
+merce	spruce_fence	Falegnameria	3
+merce	spruce_fence_gate	Falegnameria	3
+merce	spruce_hanging_sign	Falegnameria	3
+merce	spruce_leaves	Ortofrutta	3
+merce	spruce_log	Falegnameria	8
+merce	spruce_planks	Falegnameria	3
+merce	spruce_pressure_plate	Falegnameria	3
+merce	spruce_sapling	Ortofrutta	3
+merce	spruce_shelf	Falegnameria	3
+merce	spruce_sign	Falegnameria	3
+merce	spruce_slab	Falegnameria	3
+merce	spruce_stairs	Falegnameria	3
+merce	spruce_trapdoor	Falegnameria	3
+merce	spruce_wood	Falegnameria	8
+merce	spyglass	Ferramenta	8
+merce	stick	Falegnameria	3
+merce	sticky_piston	Falegnameria	3
+merce	stone	Edilizia	3
+merce	stone_axe	Ferramenta	24
+merce	stone_brick_slab	Edilizia	3
+merce	stone_brick_stairs	Edilizia	3
+merce	stone_brick_wall	Edilizia	3
+merce	stone_bricks	Edilizia	3
+merce	stone_button	Ferramenta	8
+merce	stone_hoe	Ferramenta	24
+merce	stone_pickaxe	Ferramenta	24
+merce	stone_pressure_plate	Ferramenta	8
+merce	stone_shovel	Ferramenta	24
+merce	stone_slab	Edilizia	3
+merce	stone_spear	Ferramenta	24
+merce	stone_stairs	Edilizia	3
+merce	stone_sword	Ferramenta	24
+merce	stonecutter	Ferramenta	8
+merce	straw_bed	Colori e decorazioni	6
+merce	string	Edilizia	3
+merce	stripped_acacia_log	Falegnameria	8
+merce	stripped_acacia_wood	Falegnameria	8
+merce	stripped_bamboo_block	Falegnameria	12
+merce	stripped_birch_log	Falegnameria	8
+merce	stripped_birch_wood	Falegnameria	8
+merce	stripped_cherry_log	Falegnameria	8
+merce	stripped_cherry_wood	Falegnameria	8
+merce	stripped_crimson_hyphae	Falegnameria	8
+merce	stripped_crimson_stem	Falegnameria	8
+merce	stripped_dark_oak_log	Falegnameria	8
+merce	stripped_dark_oak_wood	Falegnameria	8
+merce	stripped_jungle_log	Falegnameria	8
+merce	stripped_jungle_wood	Falegnameria	8
+merce	stripped_mangrove_log	Falegnameria	8
+merce	stripped_mangrove_wood	Falegnameria	8
+merce	stripped_oak_log	Falegnameria	8
+merce	stripped_oak_wood	Falegnameria	8
+merce	stripped_pale_oak_log	Falegnameria	8
+merce	stripped_pale_oak_wood	Falegnameria	8
+merce	stripped_poplar_log	Falegnameria	8
+merce	stripped_poplar_wood	Falegnameria	8
+merce	stripped_spruce_log	Falegnameria	8
+merce	stripped_spruce_wood	Falegnameria	8
+merce	stripped_warped_hyphae	Falegnameria	8
+merce	stripped_warped_stem	Falegnameria	8
+merce	sugar	Alimentari	4
+merce	sugar_cane	Ortofrutta	3
+merce	sulfur	Edilizia	3
+merce	sulfur_brick_slab	Edilizia	3
+merce	sulfur_brick_stairs	Edilizia	3
+merce	sulfur_brick_wall	Edilizia	3
+merce	sulfur_bricks	Edilizia	3
+merce	sulfur_cube_bucket	Ferramenta	8
+merce	sulfur_slab	Edilizia	3
+merce	sulfur_spike	Edilizia	3
+merce	sulfur_stairs	Edilizia	3
+merce	sulfur_wall	Edilizia	3
+merce	sunflower	Ortofrutta	3
+merce	suspicious_stew	Alimentari	4
+merce	swamp_hut_map	Emporio	8
+merce	sweet_berries	Ortofrutta	3
+merce	tadpole_bucket	Ferramenta	8
+merce	taiga_village_map	Emporio	8
+merce	tall_dry_grass	Ortofrutta	3
+merce	tall_grass	Ortofrutta	3
+merce	target	Edilizia	3
+merce	terracotta	Edilizia	3
+merce	tide_armor_trim_smithing_template	Ferramenta	8
+merce	tinted_glass	Edilizia	3
+merce	tipped_arrow	Emporio	8
+merce	tnt	Edilizia	3
+merce	tnt_minecart	Ferramenta	8
+merce	torch	Ferramenta	8
+merce	torchflower	Ortofrutta	3
+merce	torchflower_seeds	Ortofrutta	3
+merce	totem_of_undying	Emporio	260
+merce	trapped_chest	Falegnameria	3
+merce	trial_key	Emporio	8
+merce	trident	Ferramenta	260
+merce	tripwire_hook	Ferramenta	8
+merce	tropical_fish	Pescheria	4
+merce	tropical_fish_bucket	Pescheria	4
+merce	tube_coral	Pescheria	4
+merce	tube_coral_block	Pescheria	12
+merce	tube_coral_fan	Pescheria	4
+merce	tuff	Edilizia	3
+merce	tuff_brick_slab	Edilizia	3
+merce	tuff_brick_stairs	Edilizia	3
+merce	tuff_brick_wall	Edilizia	3
+merce	tuff_bricks	Edilizia	3
+merce	tuff_slab	Edilizia	3
+merce	tuff_stairs	Edilizia	3
+merce	tuff_wall	Edilizia	3
+merce	turtle_egg	Pescheria	4
+merce	turtle_helmet	Ferramenta	24
+merce	turtle_scute	Pescheria	4
+merce	twisting_vines	Ortofrutta	3
+merce	verdant_froglight	Edilizia	3
+merce	vex_armor_trim_smithing_template	Ferramenta	8
+merce	vine	Ortofrutta	3
+merce	ward_armor_trim_smithing_template	Ferramenta	8
+merce	warm_ocean_ruins_map	Emporio	8
+merce	warped_button	Falegnameria	3
+merce	warped_door	Falegnameria	3
+merce	warped_fence	Falegnameria	3
+merce	warped_fence_gate	Falegnameria	3
+merce	warped_fungus	Falegnameria	3
+merce	warped_fungus_on_a_stick	Ferramenta	24
+merce	warped_hanging_sign	Falegnameria	3
+merce	warped_hyphae	Falegnameria	8
+merce	warped_nylium	Falegnameria	3
+merce	warped_planks	Falegnameria	3
+merce	warped_pressure_plate	Falegnameria	3
+merce	warped_roots	Ortofrutta	3
+merce	warped_shelf	Falegnameria	3
+merce	warped_sign	Falegnameria	3
+merce	warped_slab	Falegnameria	3
+merce	warped_stairs	Falegnameria	3
+merce	warped_stem	Falegnameria	8
+merce	warped_trapdoor	Falegnameria	3
+merce	warped_wart_block	Falegnameria	12
+merce	water_bucket	Pescheria	4
+merce	waxed_chiseled_copper	Ferramenta	4
+merce	waxed_copper_bars	Ferramenta	4
+merce	waxed_copper_block	Ferramenta	108
+merce	waxed_copper_bulb	Ferramenta	4
+merce	waxed_copper_chain	Ferramenta	4
+merce	waxed_copper_chest	Falegnameria	4
+merce	waxed_copper_door	Ferramenta	4
+merce	waxed_copper_golem_statue	Ferramenta	4
+merce	waxed_copper_grate	Ferramenta	4
+merce	waxed_copper_lantern	Colori e decorazioni	4
+merce	waxed_copper_trapdoor	Ferramenta	4
+merce	waxed_cut_copper	Ferramenta	4
+merce	waxed_cut_copper_slab	Ferramenta	4
+merce	waxed_cut_copper_stairs	Ferramenta	4
+merce	waxed_exposed_chiseled_copper	Ferramenta	4
+merce	waxed_exposed_copper	Ferramenta	108
+merce	waxed_exposed_copper_bars	Ferramenta	4
+merce	waxed_exposed_copper_bulb	Ferramenta	4
+merce	waxed_exposed_copper_chain	Ferramenta	4
+merce	waxed_exposed_copper_chest	Falegnameria	4
+merce	waxed_exposed_copper_door	Ferramenta	4
+merce	waxed_exposed_copper_golem_statue	Ferramenta	4
+merce	waxed_exposed_copper_grate	Ferramenta	4
+merce	waxed_exposed_copper_lantern	Colori e decorazioni	4
+merce	waxed_exposed_copper_trapdoor	Ferramenta	4
+merce	waxed_exposed_cut_copper	Ferramenta	4
+merce	waxed_exposed_cut_copper_slab	Ferramenta	4
+merce	waxed_exposed_cut_copper_stairs	Ferramenta	4
+merce	waxed_exposed_lightning_rod	Ferramenta	8
+merce	waxed_lightning_rod	Ferramenta	8
+merce	waxed_oxidized_chiseled_copper	Ferramenta	4
+merce	waxed_oxidized_copper	Ferramenta	108
+merce	waxed_oxidized_copper_bars	Ferramenta	4
+merce	waxed_oxidized_copper_bulb	Ferramenta	4
+merce	waxed_oxidized_copper_chain	Ferramenta	4
+merce	waxed_oxidized_copper_chest	Falegnameria	4
+merce	waxed_oxidized_copper_door	Ferramenta	4
+merce	waxed_oxidized_copper_golem_statue	Ferramenta	4
+merce	waxed_oxidized_copper_grate	Ferramenta	4
+merce	waxed_oxidized_copper_lantern	Colori e decorazioni	4
+merce	waxed_oxidized_copper_trapdoor	Ferramenta	4
+merce	waxed_oxidized_cut_copper	Ferramenta	4
+merce	waxed_oxidized_cut_copper_slab	Ferramenta	4
+merce	waxed_oxidized_cut_copper_stairs	Ferramenta	4
+merce	waxed_oxidized_lightning_rod	Ferramenta	8
+merce	waxed_weathered_chiseled_copper	Ferramenta	4
+merce	waxed_weathered_copper	Ferramenta	108
+merce	waxed_weathered_copper_bars	Ferramenta	4
+merce	waxed_weathered_copper_bulb	Ferramenta	4
+merce	waxed_weathered_copper_chain	Ferramenta	4
+merce	waxed_weathered_copper_chest	Falegnameria	4
+merce	waxed_weathered_copper_door	Ferramenta	4
+merce	waxed_weathered_copper_golem_statue	Ferramenta	4
+merce	waxed_weathered_copper_grate	Ferramenta	4
+merce	waxed_weathered_copper_lantern	Colori e decorazioni	4
+merce	waxed_weathered_copper_trapdoor	Ferramenta	4
+merce	waxed_weathered_cut_copper	Ferramenta	4
+merce	waxed_weathered_cut_copper_slab	Ferramenta	4
+merce	waxed_weathered_cut_copper_stairs	Ferramenta	4
+merce	waxed_weathered_lightning_rod	Ferramenta	8
+merce	wayfinder_armor_trim_smithing_template	Ferramenta	8
+merce	weathered_chiseled_copper	Ferramenta	4
+merce	weathered_copper	Ferramenta	108
+merce	weathered_copper_bars	Ferramenta	4
+merce	weathered_copper_bulb	Ferramenta	4
+merce	weathered_copper_chain	Ferramenta	4
+merce	weathered_copper_chest	Falegnameria	4
+merce	weathered_copper_door	Ferramenta	4
+merce	weathered_copper_golem_statue	Ferramenta	4
+merce	weathered_copper_grate	Ferramenta	4
+merce	weathered_copper_lantern	Colori e decorazioni	4
+merce	weathered_copper_trapdoor	Ferramenta	4
+merce	weathered_cut_copper	Ferramenta	4
+merce	weathered_cut_copper_slab	Ferramenta	4
+merce	weathered_cut_copper_stairs	Ferramenta	4
+merce	weathered_lightning_rod	Ferramenta	8
+merce	weeping_vines	Ortofrutta	3
+merce	wet_sponge	Pescheria	4
+merce	wheat	Ortofrutta	3
+merce	wheat_seeds	Ortofrutta	3
+merce	white_banner	Colori e decorazioni	6
+merce	white_bed	Colori e decorazioni	6
+merce	white_bundle	Emporio	8
+merce	white_candle	Colori e decorazioni	6
+merce	white_carpet	Colori e decorazioni	6
+merce	white_concrete	Edilizia	3
+merce	white_concrete_powder	Edilizia	3
+merce	white_concrete_slab	Edilizia	3
+merce	white_concrete_stairs	Edilizia	3
+merce	white_cushion	Emporio	8
+merce	white_dye	Colori e decorazioni	6
+merce	white_glazed_terracotta	Colori e decorazioni	6
+merce	white_harness	Emporio	8
+merce	white_shulker_box	Edilizia	100
+merce	white_stained_glass	Colori e decorazioni	6
+merce	white_stained_glass_pane	Colori e decorazioni	6
+merce	white_terracotta	Edilizia	3
+merce	white_tulip	Ortofrutta	3
+merce	white_wool	Colori e decorazioni	6
+merce	white_wool_slab	Colori e decorazioni	6
+merce	white_wool_stairs	Colori e decorazioni	6
+merce	wild_armor_trim_smithing_template	Ferramenta	8
+merce	wildflowers	Ortofrutta	3
+merce	wind_charge	Emporio	8
+merce	wither_rose	Edilizia	3
+merce	wither_skeleton_skull	Colori e decorazioni	260
+merce	wolf_armor	Ferramenta	24
+merce	wooden_axe	Ferramenta	24
+merce	wooden_hoe	Ferramenta	24
+merce	wooden_pickaxe	Ferramenta	24
+merce	wooden_shovel	Ferramenta	24
+merce	wooden_spear	Ferramenta	24
+merce	wooden_sword	Ferramenta	24
+merce	woodland_mansion_map	Emporio	8
+merce	writable_book	Emporio	8
+merce	written_book	Emporio	8
+merce	yellow_banner	Colori e decorazioni	6
+merce	yellow_bed	Colori e decorazioni	6
+merce	yellow_bundle	Emporio	8
+merce	yellow_candle	Colori e decorazioni	6
+merce	yellow_carpet	Colori e decorazioni	6
+merce	yellow_concrete	Edilizia	3
+merce	yellow_concrete_powder	Edilizia	3
+merce	yellow_concrete_slab	Edilizia	3
+merce	yellow_concrete_stairs	Edilizia	3
+merce	yellow_cushion	Emporio	8
+merce	yellow_dye	Colori e decorazioni	6
+merce	yellow_glazed_terracotta	Colori e decorazioni	6
+merce	yellow_harness	Emporio	8
+merce	yellow_poplar_leaves	Ortofrutta	3
+merce	yellow_shulker_box	Edilizia	100
+merce	yellow_stained_glass	Colori e decorazioni	6
+merce	yellow_stained_glass_pane	Colori e decorazioni	6
+merce	yellow_terracotta	Edilizia	3
+merce	yellow_wool	Colori e decorazioni	6
+merce	yellow_wool_slab	Colori e decorazioni	6
+merce	yellow_wool_stairs	Colori e decorazioni	6
+merce	zombie_head	Colori e decorazioni	6
+npc	ada	1 aspetti
+npc	anima	1 aspetti
+npc	antonio	1 aspetti
+npc	armorer	1 aspetti
+npc	bucato	1 aspetti
+npc	busker	1 aspetti
+npc	carabiniere	2 aspetti
+npc	carmela	1 aspetti
+npc	cartomante	1 aspetti
+npc	certosa_guide	1 aspetti
+npc	certosa_restorer	1 aspetti
+npc	ciro	1 aspetti
+npc	civic_man	12 aspetti
+npc	civic_woman	12 aspetti
+npc	custode_tunnel	1 aspetti
+npc	employment_clerk	1 aspetti
+npc	enzo	1 aspetti
+npc	family_child	1 aspetti
+npc	family_child_two	1 aspetti
+npc	family_father	1 aspetti
+npc	family_mother	1 aspetti
+npc	football_clerk	1 aspetti
+npc	football_coach	1 aspetti
+npc	football_player	216 aspetti
+npc	gennaro	1 aspetti
+npc	giorgia_meloni	1 aspetti
+npc	giusy	1 aspetti
+npc	guardiano_presepe	1 aspetti
+npc	lucia	1 aspetti
+npc	mbriana	1 aspetti
+npc	mercatante	1 aspetti
+npc	michele	1 aspetti
+npc	modello_190	1 aspetti
+npc	motor_dealer	1 aspetti
+npc	musicista	1 aspetti
+npc	nico	1 aspetti
+npc	nonna	1 aspetti
+npc	parcheggiatore	1 aspetti
+npc	partenope	1 aspetti
+npc	passerby	24 aspetti
+npc	peppe_fetish	1 aspetti
+npc	pescatore	1 aspetti
+npc	pizzaiolo	1 aspetti
+npc	porter	1 aspetti
+npc	presepaio	1 aspetti
+npc	rosa	1 aspetti
+npc	salvatore	1 aspetti
+npc	scugnizzo	1 aspetti
+npc	shift_lead	3 aspetti
+npc	shift_worker	3 aspetti
+npc	signora_telefonata	1 aspetti
+npc	sofia	1 aspetti
+npc	tailor	1 aspetti
+npc	teresa	1 aspetti
+npc	tifoso	1 aspetti
+npc	turista	1 aspetti
+npc	vendor	1 aspetti
+oggetto	napuli:acqua_calda
+oggetto	napuli:acqua_cocomero
+oggetto	napuli:acqua_influencer
+oggetto	napuli:aglianico
+oggetto	napuli:amaro_napoletano
+oggetto	napuli:ampolla_aria_napoli
+oggetto	napuli:appendiabiti
+oggetto	napuli:asciugatrice
+oggetto	napuli:aspirapolvere
+oggetto	napuli:asse_stiro
+oggetto	napuli:baba_rum
+oggetto	napuli:baba_rum_crudo
+oggetto	napuli:baccala
+oggetto	napuli:baccala_napoletana
+oggetto	napuli:baccala_napoletana_crudo
+oggetto	napuli:banca_caffe
+oggetto	napuli:banca_frittura
+oggetto	napuli:barbecue
+oggetto	napuli:bidet
+oggetto	napuli:bilancia
+oggetto	napuli:bollitore
+oggetto	napuli:bomba_carta
+oggetto	napuli:borsa_fritto
+oggetto	napuli:cafe
+oggetto	napuli:calzini_sporchi
+oggetto	napuli:capitone
+oggetto	napuli:capitone_fritto
+oggetto	napuli:capitone_fritto_crudo
+oggetto	napuli:cappa
+oggetto	napuli:caricatore_usb_c
+oggetto	napuli:casatiello
+oggetto	napuli:casatiello_crudo
+oggetto	napuli:casco
+oggetto	napuli:cesto_biancheria
+oggetto	napuli:champagne
+oggetto	napuli:chest_press
+oggetto	napuli:chiacchiere
+oggetto	napuli:chiacchiere_crudo
+oggetto	napuli:chicchi_caffe
+oggetto	napuli:ciabatta
+oggetto	napuli:coltello
+oggetto	napuli:computer_scrivania
+oggetto	napuli:coppi_napoletani
+oggetto	napuli:cornicello
+oggetto	napuli:crema_limone
+oggetto	napuli:cyclette
+oggetto	napuli:divano
+oggetto	napuli:enigma_sartu
+oggetto	napuli:falanghina
+oggetto	napuli:farina
+oggetto	napuli:formaggio_piede
+oggetto	napuli:forno_legna_portatile
+oggetto	napuli:friarielli
+oggetto	napuli:frigorifero
+oggetto	napuli:fritto_misto
+oggetto	napuli:fritto_misto_crudo
+oggetto	napuli:gatto_patate
+oggetto	napuli:gatto_patate_crudo
+oggetto	napuli:grappa
+oggetto	napuli:impasto
+oggetto	napuli:insalata_rinforzo
+oggetto	napuli:intonaco_corallo
+oggetto	napuli:intonaco_ocra
+oggetto	napuli:iqoo_15
+oggetto	napuli:iqoo_16
+oggetto	napuli:kit_bagno
+oggetto	napuli:kit_pulizia
+oggetto	napuli:kit_scrivania
+oggetto	napuli:kit_tavola
+oggetto	napuli:lampada_da_tavolo
+oggetto	napuli:lasagne_carnevale
+oggetto	napuli:lasagne_carnevale_crudo
+oggetto	napuli:lastre_coppi
+oggetto	napuli:lavabo_ceramica
+oggetto	napuli:lavastoviglie
+oggetto	napuli:lavatrice
+oggetto	napuli:lievito
+oggetto	napuli:limoncello
+oggetto	napuli:limone
+oggetto	napuli:liquore_finocchietto
+oggetto	napuli:liquore_liquirizia
+oggetto	napuli:liquore_mandorla
+oggetto	napuli:maglia_avellino_casa
+oggetto	napuli:maglia_avellino_trasferta
+oggetto	napuli:maglia_bari_casa
+oggetto	napuli:maglia_bari_trasferta
+oggetto	napuli:maglia_benevento_casa
+oggetto	napuli:maglia_benevento_trasferta
+oggetto	napuli:maglia_casertana_casa
+oggetto	napuli:maglia_casertana_trasferta
+oggetto	napuli:maglia_centro_casa
+oggetto	napuli:maglia_centro_trasferta
+oggetto	napuli:maglia_fuorigrotta_casa
+oggetto	napuli:maglia_fuorigrotta_trasferta
+oggetto	napuli:maglia_inter_casa
+oggetto	napuli:maglia_inter_trasferta
+oggetto	napuli:maglia_juventus_casa
+oggetto	napuli:maglia_juventus_trasferta
+oggetto	napuli:maglia_lazio_casa
+oggetto	napuli:maglia_lazio_trasferta
+oggetto	napuli:maglia_lega_0_casa
+oggetto	napuli:maglia_lega_0_trasferta
+oggetto	napuli:maglia_lega_1_casa
+oggetto	napuli:maglia_lega_1_trasferta
+oggetto	napuli:maglia_lega_2_casa
+oggetto	napuli:maglia_lega_2_trasferta
+oggetto	napuli:maglia_lega_3_casa
+oggetto	napuli:maglia_lega_3_trasferta
+oggetto	napuli:maglia_lega_4_casa
+oggetto	napuli:maglia_lega_4_trasferta
+oggetto	napuli:maglia_lega_5_casa
+oggetto	napuli:maglia_lega_5_trasferta
+oggetto	napuli:maglia_lega_6_casa
+oggetto	napuli:maglia_lega_6_trasferta
+oggetto	napuli:maglia_lega_7_casa
+oggetto	napuli:maglia_lega_7_trasferta
+oggetto	napuli:maglia_mergellina_casa
+oggetto	napuli:maglia_mergellina_trasferta
+oggetto	napuli:maglia_milan_casa
+oggetto	napuli:maglia_milan_trasferta
+oggetto	napuli:maglia_napoli_casa
+oggetto	napuli:maglia_napoli_trasferta
+oggetto	napuli:maglia_palermo_casa
+oggetto	napuli:maglia_palermo_trasferta
+oggetto	napuli:maglia_partenope_casa
+oggetto	napuli:maglia_partenope_trasferta
+oggetto	napuli:maglia_portiere
+oggetto	napuli:maglia_roma_casa
+oggetto	napuli:maglia_roma_trasferta
+oggetto	napuli:maglia_sorrento_casa
+oggetto	napuli:maglia_sorrento_trasferta
+oggetto	napuli:maglia_spezia_casa
+oggetto	napuli:maglia_spezia_trasferta
+oggetto	napuli:maglia_venezia_casa
+oggetto	napuli:maglia_venezia_trasferta
+oggetto	napuli:maiolica_napoletana
+oggetto	napuli:manganello
+oggetto	napuli:microonde
+oggetto	napuli:minestra_maritata
+oggetto	napuli:minestra_maritata_crudo
+oggetto	napuli:mobile_bagno
+oggetto	napuli:moneta
+oggetto	napuli:motorino
+oggetto	napuli:mozzarella
+oggetto	napuli:munaciello_gigante_spawn_egg
+oggetto	napuli:munaciello_spawn_egg
+oggetto	napuli:mustaccioli
+oggetto	napuli:mustaccioli_crudo
+oggetto	napuli:napuletano_spawn_egg
+oggetto	napuli:olio
+oggetto	napuli:ombrellone
+oggetto	napuli:oneplus_15
+oggetto	napuli:oneplus_16
+oggetto	napuli:panca_pesi
+oggetto	napuli:pane_tostato
+oggetto	napuli:pasta
+oggetto	napuli:pastiera
+oggetto	napuli:pastiera_crudo
+oggetto	napuli:phon
+oggetto	napuli:piano_da_lavoro
+oggetto	napuli:piatto_pulito
+oggetto	napuli:piatto_sporco
+oggetto	napuli:pistola
+oggetto	napuli:pizza
+oggetto	napuli:pizza_cruda
+oggetto	napuli:pizza_portafoglio
+oggetto	napuli:pizza_portafoglio_crudo
+oggetto	napuli:plaid
+oggetto	napuli:poltrona
+oggetto	napuli:pomodoro
+oggetto	napuli:presa_multipla
+oggetto	napuli:presepe_certosa
+oggetto	napuli:prosecco
+oggetto	napuli:raccolta
+oggetto	napuli:ricotta
+oggetto	napuli:riso
+oggetto	napuli:roccoco
+oggetto	napuli:roccoco_crudo
+oggetto	napuli:rum
+oggetto	napuli:sale
+oggetto	napuli:salsiccia
+oggetto	napuli:salsiccia_friarielli
+oggetto	napuli:salsiccia_friarielli_crudo
+oggetto	napuli:sartu_riso
+oggetto	napuli:sartu_riso_crudo
+oggetto	napuli:scale_coppi
+oggetto	napuli:sedia_imbottita
+oggetto	napuli:sedia_scrivania
+oggetto	napuli:sfogliatella_frolla
+oggetto	napuli:sfogliatella_frolla_crudo
+oggetto	napuli:sfogliatella_riccia
+oggetto	napuli:sfogliatella_riccia_crudo
+oggetto	napuli:shoulder_press
+oggetto	napuli:spaghetti_vongole
+oggetto	napuli:spaghetti_vongole_crudo
+oggetto	napuli:specchio
+oggetto	napuli:spumante
+oggetto	napuli:stepper
+oggetto	napuli:strofinaccio_bagnato
+oggetto	napuli:strofinaccio_pulito
+oggetto	napuli:strofinaccio_sporco
+oggetto	napuli:struffoli
+oggetto	napuli:struffoli_crudo
+oggetto	napuli:svuotatasche
+oggetto	napuli:tavolino
+oggetto	napuli:tavolo_pizzaiolo
+oggetto	napuli:tenda
+oggetto	napuli:termosifone
+oggetto	napuli:tirapugni
+oggetto	napuli:tostapane
+oggetto	napuli:utensili_cucina
+oggetto	napuli:vasca
+oggetto	napuli:vivo_x500_pro_max
+oggetto	napuli:vogatore
+oggetto	napuli:vongole
+oggetto	napuli:wc
+oggetto	napuli:zeppole
+oggetto	napuli:zeppole_crudo

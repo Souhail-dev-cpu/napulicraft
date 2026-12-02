@@ -47,7 +47,7 @@ public final class NapoliResident extends PathfinderMob {
         /** slimmer arms, girl faces and hairstyles in the model */
         public boolean female() { return social() || this == GIORGIA_MELONI || this == NONNA || this == PORTER || this == ADA || this == ROSA || this == MBRIANA || this == PARTENOPE || this == BUCATO || this == CARTOMANTE || this == FAMILY_MOTHER || this == FAMILY_CHILD_TWO || this == CIVIC_WOMAN || this == EMPLOYMENT_CLERK || this == CERTOSA_GUIDE || this == SIGNORA_TELEFONATA; }
         /** how many different looks this role has (passers-by are many, they must not all look the same) */
-        public int variants() { return civic() ? 12 : this == PASSERBY ? 18 : this == FOOTBALL_PLAYER ? 216 : this == SHIFT_LEAD || this == SHIFT_WORKER ? 3 : this == CARABINIERE ? 2 : 1; }
+        public int variants() { return civic() ? 12 : this == PASSERBY ? 24 : this == FOOTBALL_PLAYER ? 216 : this == SHIFT_LEAD || this == SHIFT_WORKER ? 3 : this == CARABINIERE ? 2 : 1; }
         Component displayName() { return Component.translatable("napuli.resident." + id()); }
     }
 
@@ -128,8 +128,8 @@ public final class NapoliResident extends PathfinderMob {
 
     public Role role() { return Role.values()[entityData.get(ROLE)]; }
     BlockPos returnPost(){return dayPost==null?blockPosition():dayPost;}
-    @Override public boolean shouldBeSaved() { return !NapoliStreetMemes.actor(this)&&!PolicePatrols.managed(this)&&!PhoneServices.temporary(this)&&!CityJourneys.managed(this)&&super.shouldBeSaved(); }
-    @Override public boolean saveAsPassenger(ValueOutput out) { return !NapoliStreetMemes.actor(this)&&!PolicePatrols.managed(this)&&!PhoneServices.temporary(this)&&!CityJourneys.managed(this)&&super.saveAsPassenger(out); }
+    @Override public boolean shouldBeSaved() { return !entityTags().contains(CityDanceFloor.DJ)&&!VirtualPopulation.managed(this)&&!NapoliStreetMemes.actor(this)&&!PolicePatrols.managed(this)&&!PhoneServices.temporary(this)&&!CityJourneys.managed(this)&&super.shouldBeSaved(); }
+    @Override public boolean saveAsPassenger(ValueOutput out) { return !entityTags().contains(CityDanceFloor.DJ)&&!VirtualPopulation.managed(this)&&!NapoliStreetMemes.actor(this)&&!PolicePatrols.managed(this)&&!PhoneServices.temporary(this)&&!CityJourneys.managed(this)&&super.saveAsPassenger(out); }
 
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
@@ -162,7 +162,15 @@ public final class NapoliResident extends PathfinderMob {
         NapoliResident npc = Napuli.RESIDENT.create(level, EntitySpawnReason.EVENT);
         if (npc == null) throw new IllegalStateException("Cannot create " + role);
         npc.entityData.set(ROLE, role.ordinal());
-        npc.entityData.set(VARIANT, level.getRandom().nextInt(role.variants()));
+        int look = level.getRandom().nextInt(role.variants());
+        if (role == Role.PASSERBY) {
+            var used = new boolean[role.variants()];
+            for (var neighbour : level.getEntitiesOfClass(NapoliResident.class,
+                    new net.minecraft.world.phys.AABB(pos).inflate(40), n -> n.role() == role))
+                used[Math.floorMod(neighbour.variant(), used.length)] = true;
+            for (int i = 0; i < used.length && used[look]; i++) look = (look + 1) % used.length;
+        }
+        npc.entityData.set(VARIANT, look);
         npc.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0);
         npc.setCustomName(role.displayName());
         npc.setHomeTo(pos, npc.wanderRadius());
@@ -211,6 +219,7 @@ public final class NapoliResident extends PathfinderMob {
             if(CityPublicOrder.tickEntity(this,city))return;
             if(PolicePatrols.tick(this,city))return;
             if(CityThieves.tick(this,city))return;
+            if(VirtualPopulation.followSchedule(city,this))return;
             if (role().civic() || NapoliCivicLife.profile(city,getUUID())!=null) { NapoliCivicLife.commute(this, city); return; }
             if (NapoliHouseholds.family(role())) { NapoliHouseholds.tick(this, city); return; }
             if (runResidentialSchedule(city)) return;
@@ -355,6 +364,10 @@ public final class NapoliResident extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand == InteractionHand.MAIN_HAND && VirtualPopulation.managed(this)) {
+            if (player instanceof ServerPlayer visitor) VirtualPopulation.greet(visitor, this);
+            return InteractionResult.SUCCESS;
+        }
         if (NapoliStreetMemes.actor(this)) {
             if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer viewer)
                 NapoliStreetMemes.reply(viewer, this);

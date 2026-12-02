@@ -1,0 +1,85 @@
+PORTER|Bagagli|Facchinaggio portuale|Traslochi|Magazzino|Ricevimento merci|Deposito valigie|Montaggio eventi|Carico ortofrutta|Scarico ittico|Merci fragili|Trasporto strumenti|Movimentazione arredi
+BAKER|Pane cafone|Rosette|Ciabatte|Focacce|Taralli|Grissini|Pane integrale|Pane ai cereali|Pagnotte di semola|Panini al latte|Pani da festa|Lievito madre
+MERCHANT|Tessuti|Vasellame|Prodotti agricoli|Spezie|Ferramenta|Pelletteria|Cartoleria|Casalinghi|Giocattoli|Ceramiche|Biancheria|Merceria
+CLEANER|Lavaggio strade|Vetrate|Sale cinematografiche|Condomini|Palestre|Palazzetti|Banchine|Mercati coperti|Biblioteche|Teatri|Uffici|Igiene ospedaliera
+GARDENER|Giardini storici|Floricoltura|Potature|Vivai|Aranceti|Roseti|Irrigazione|Siepi|Prati sportivi|Orti urbani|Alberi stradali|Giardini pensili
+FISHER|Pesca costiera|Alici|Polpi|Totani|Seppie|Sgombri|Sardine|Spigole|Orate|Triglie|Palamite|Cefali
+COURIER|Plichi urgenti|Consegne alimentari|Medicinali|Documenti notarili|Fiori|Ricambi auto|Biancheria|Strumenti musicali|Collettame|Libri scolastici|Prodotti freschi|Recapito urbano
+CARPENTER|Serramenti|Mobili su misura|Restauro mobili|Cornici|Parquet|Infissi storici|Librerie|Arredi nautici|Persiane|Boiserie|Scale in legno|Tavoli
+PIZZA_MAKER|Pizza a portafoglio|Pizza fritta|Pizza in teglia|Pizza al ruoto|Impasti integrali|Calzoni|Pizze senza glutine|Ripieni al forno|Impasti a lunga lievitazione|Pizze bianche|Montanare|Forno a legna
+COOK|Antipasti|Primi piatti|Secondi di pesce|Secondi di carne|Contorni|Zuppe|Cucina vegetariana|Cucina di mensa|Banqueting|Cucina di bordo|Cucina alberghiera|Cucina scolastica
+WAITER|Sala ristorante|Banchetti|Terrazza|Servizio colazioni|Servizio bevande|Sala pizzeria|Caffetteria|Ricevimenti|Servizio in camera|Buffet|Catering|Sala da tè
+PASTRY_CHEF|Sfogliatelle|Babà|Pastiere|Zeppole|Torte nuziali|Biscotteria|Cioccolateria|Pasticceria mignon|Lievitati|Dolci al cucchiaio|Crostate|Confetteria
+ICE_CREAM_MAKER|Sorbetti|Gelati alle creme|Granite|Torte gelato|Semifreddi|Stecchi|Gelati alla frutta|Biscotti gelato|Gelati senza latte|Gelati al cioccolato|Coppe|Ghiaccioli
+BARISTA|Espresso|Cappuccini|Aperitivi|Caffetteria filtro|Tisane|Bancone pasticceria|Bibite fresche|Cioccolata calda|Frullati|Centrifughe|Caffè freddi|Servizio al banco
+BUTCHER|Taglio bovino|Taglio ovino|Pollame|Disosso|Insaccati|Carni suine|Preparati da forno|Spiedini|Porzionatura|Selezione tagli|Banco gastronomia|Frollatura
+FISHMONGER|Sfilettatura|Molluschi|Crostacei|Pesce azzurro|Pesce bianco|Baccalà|Marinati|Pulizia del pescato|Conservazione in ghiaccio|Asta del pesce|Preparati di mare|Selezione del pescato
+PASTA_MAKER|Ravioli|Gnocchi|Scialatielli|Fusilli|Paccheri|Lasagne|Tagliatelle|Cannelloni|Tortelloni|Pasta trafilata|Pasta integrale|Pasta ripiena
+FRY_COOK|Crocchè|Arancini|Zeppoline|Frittatine|Cuoppi di mare|Fiori di zucca|Patatine|Verdure in pastella|Baccalà fritto|Panzarotti|Mozzarelle in carrozza|Polenta fritta
+GROCER|Agrumi|Erbe aromatiche|Frutta estiva|Verdure a foglia|Legumi|Ortaggi da radice|Frutta secca|Frutti di bosco|Funghi|Pomodori|Conserve|Ceste stagionali
+SHOP_ASSISTANT|Abbigliamento|Calzature|Elettronica|Sport|Arredamento|Libreria|Profumeria|Giocattoli|Casalinghi|Fotografia|Ciclismo|Informatica
+CASHIER|Supermercato|Cinema|Teatro|Museo|Parcheggio|Mensa|Mercato|Stadio|Piscina|Fiera|Ristorante|Biglietteria turistica
+BOOKSELLER|Letteratura|Scolastica|Fumetti|Libri antichi|Infanzia|Saggistica|Guide turistiche|Arte|Manualistica|Musica|Scienze|Libri in lingua
+FLORIST|Bouquet|Fiori recisi|Composizioni da cerimonia|Corone|Centrotavola|Piante da interno|Bulbi|Fiori secchi|Allestimenti teatrali|Ghirlande|Decorazioni natalizie|Giardini in vaso
+NEWSAGENT|Quotidiani|Riviste sportive|Periodici culturali|Enigmistica|Fumetti|Collezionabili|Periodici scientifici|Riviste di viaggio|Pubblicazioni locali|Arretrati|Abbonamenti|Stampa estera
+ANTIQUE_DEALER|Mobili antichi|Stampe|Porcellane|Orologi|Dipinti|Libri rari|Monete|Strumenti musicali|Cornici dorate|Vetri antichi|Tessuti storici|Fotografie d'epoca
+AIR_SELLER|Ricordi del Golfo|Souvenir da passeggio|Confezioni regalo|Cartoline illustrate|Barattoli decorativi|Bancarella panoramica|Articoli umoristici|Stampe del Vesuvio|Miniature|Bomboniere|Ricordi di viaggio|Mercatini turistici
+SOUVENIR_SELLER|Cartoline|Calamite|Miniature|Statuine|Stampe|Ceramiche|Portachiavi|Magliette|Tazze|Poster|Presepi|Ricami
+MARKET_TRADER|Ortofrutta|Pesce fresco|Stoffe|Fiori|Attrezzi|Artigianato|Abbigliamento|Formaggi|Salumi|Libri usati|Mobili usati|Prodotti da forno
+HAIRDRESSER|Taglio corto|Taglio lungo|Colorazione|Acconciature da sposa|Piega|Capelli ricci|Trattamenti|Extension|Trecce|Raccolti|Acconciature di scena|Capelli mossi
+BARBER|Barba classica|Sagomatura|Rasatura|Taglio a forbice|Sfumature|Baffi|Barba lunga|Taglio tradizionale|Trattamenti viso|Taglio per bambini|Taglio a macchinetta|Disegno basette
+MECHANIC|Scooter|Biciclette|Autobus|Motori marini|Freni|Trasmissioni|Pneumatici|Diagnostica|Sospensioni|Motori elettrici|Veicoli commerciali|Restauro moto
+RECEPTIONIST|Hotel|Ostello|Centro congressi|Palestra|Studio medico|Museo|Ufficio|Residence|Scuola di lingue|Teatro|Centro sportivo|Villaggio turistico
+CARETAKER|Condomini|Scuole|Uffici|Stadi|Magazzini|Residenze|Giardini|Palazzi storici|Teatri|Biblioteche|Mercati|Parcheggi
+LAUNDERER|Biancheria da letto|Tendaggi|Abiti da cerimonia|Divise|Tappeti|Lino|Seta|Lana|Biancheria alberghiera|Biancheria sanitaria|Lavaggio a secco|Stireria
+TAILOR|Abiti da sera|Camicie|Cappotti|Abiti da sposa|Costumi teatrali|Pantaloni|Giacche|Divise|Riparazioni|Cravatte|Ricami|Abiti per bambini
+COBBLER|Suole|Tacchi|Calzature sportive|Stivali|Scarpe eleganti|Sandali|Scarpe da ballo|Cuciture|Pellami|Fodere|Lucidatura|Calzature su misura
+BEAUTICIAN|Manicure|Pedicure|Trucco cerimonia|Trucco di scena|Cura del viso|Sopracciglia|Nail art|Massaggio estetico|Trattamenti corpo|Consulenza cosmetica|Trucco fotografico|Cosmesi naturale
+PLUMBER|Impianti sanitari|Caldaie|Scarichi|Rubinetteria|Riscaldamento|Irrigazione|Pompe|Autoclavi|Ricerca perdite|Colonne condominiali|Tubazioni industriali|Impianti solari termici
+TEACHER|Italiano|Matematica|Storia|Geografia|Musica|Arte|Scienze|Informatica|Tecnologia|Inglese|Educazione fisica|Fisica
+LIBRARIAN|Catalogazione|Prestiti|Fondi antichi|Sala ragazzi|Archivi digitali|Emeroteca|Collezioni musicali|Manoscritti|Bibliografia locale|Conservazione|Servizi scolastici|Sala studio
+POSTAL_CLERK|Raccomandate|Pacchi|Filatelia|Sportello|Smistamento|Fermo posta|Spedizioni estere|Resi|Consegne urgenti|Tracciamento|Corrispondenza commerciale|Caselle postali
+SOCIAL_WORKER|Minori|Anziani|Disabilità|Scuola|Sostegno abitativo|Inserimento lavorativo|Accoglienza|Servizi domiciliari|Comunità educative|Famiglie|Orientamento|Mediazione territoriale
+TOUR_GUIDE|Centro storico|Musei|Archeologia|Costa|Architettura|Musica napoletana|Arte sacra|Enogastronomia|Rioni storici|Passeggiate naturalistiche|Itinerari letterari|Storia del porto
+MUSEUM_KEEPER|Sale espositive|Depositi|Accoglienza|Prestiti|Allestimenti|Fototeca|Visite scolastiche|Gipsoteca|Collezioni archeologiche|Pinacoteca|Archivio storico|Mostre temporanee
+BUS_DRIVER|Linee urbane|Navette scolastiche|Navette portuali|Navette aeroportuali|Linee collinari|Servizio turistico|Linee suburbane|Servizi sostitutivi|Bus elettrici|Linee festive|Navette stadio|Servizi accessibili
+TAXI_DRIVER|Stazione|Aeroporto|Porto|Centro storico|Servizio prenotato|Trasferimenti alberghieri|Corse serali|Taxi accessibile|Taxi collettivo|Lungomare|Trasferimenti congressuali|Servizio collinare
+TRAIN_DRIVER|Treni regionali|Treni suburbani|Metropolitana|Manovra|Convogli merci|Elettrotreni|Convogli storici|Treni di servizio|Locomotive diesel|Navette ferroviarie|Collaudo convogli|Treni cantiere
+TRAM_DRIVER|Servizio di linea|Deposito|Manovra|Servizio storico|Collaudo|Tratta portuale|Servizio festivo|Corsa scolastica|Linea centrale|Navetta eventi|Vetture articolate|Istruzione conducenti
+SAILOR|Traghetti|Aliscafi|Ormeggio|Navigazione costiera|Cabotaggio|Porticciolo|Barche a vela|Rimorchiatori|Servizio passeggeri|Trasporti merci|Manutenzione di coperta|Battelli turistici
+DOCK_WORKER|Imbarco passeggeri|Sbarco auto|Container|Ormeggio|Magazzino portuale|Controllo carichi|Rifornimento navi|Bagagli|Smistamento merci|Imbracatura|Movimentazione gru|Attrezzature di banchina
+POSTMAN|Consegna lettere|Raccomandate|Pacchi leggeri|Giro commerciale|Uffici pubblici|Consegne ospedaliere|Corriere ciclista|Ritiro corrispondenza|Stampa periodica|Zone collinari|Consegne espresse|Notifiche
+DELIVERY_RIDER|Pizze|Pasti caldi|Spesa|Medicinali|Fiori|Colazioni|Documenti|Panetteria|Pasticceria|Consegne in bici|Gelateria|Pranzi aziendali
+NIGHT_DRIVER|Taxi notturno|Navetta notturna|Personale ospedaliero|Turni portuali|Linee notturne|Eventi serali|Rientro concerti|Trasferimenti ferroviari|Navette aeroporto|Consegne notturne|Servizio alberghiero|Rientro teatri
+INFLUENCER|Cultura locale|Cucina|Sport|Musica|Arte|Artigianato|Moda|Mercati|Tecnologia|Viaggi|Fotografia|Eventi
+JOURNALIST|Cronaca locale|Cultura|Sport|Economia|Scienza|Spettacoli|Ambiente|Mobilità|Istruzione|Interviste|Radio|Fotogiornalismo
+MUSICIAN|Chitarra|Pianoforte|Mandolino|Violino|Violoncello|Contrabbasso|Flauto|Clarinetto|Sassofono|Tromba|Fisarmonica|Percussioni
+TATTOO_ARTIST|Linee sottili|Tradizionale|Realismo|Illustrazione|Geometrico|Botanico|Lettering|Acquerello|Bianco e nero|Microrealismo|Ornamentale|Ritratto
+PHOTOGRAPHER|Ritratto|Matrimonio|Sport|Architettura|Eventi|Paesaggio|Fotografia di scena|Moda|Prodotti|Fotogiornalismo|Natura|Fotografia d'archivio
+STREET_ARTIST|Murales|Ritratto dal vivo|Giocoleria|Teatro di strada|Mimo|Acrobatica|Marionette|Disegno su gesso|Magia di scena|Scultura dal vivo|Danza urbana|Improvvisazione
+ACTOR|Prosa|Commedia|Teatro dialettale|Musical|Cinema|Doppiaggio|Radiodramma|Teatro ragazzi|Improvvisazione|Pantomima|Teatro di figura|Teatro classico
+RADIO_HOST|Notiziario|Sport|Musica dal vivo|Interviste|Cultura|Dediche|Viabilità|Programma serale|Rassegna stampa|Radio teatro|Eventi cittadini|Programma mattutino
+BRICKLAYER|Muratura in tufo|Intonaci|Tramezzi|Consolidamenti|Pavimentazioni|Facciate|Volte|Rivestimenti|Lastricati|Coperture|Restauro murario|Manutenzione condominiale
+ELECTRICIAN|Impianti domestici|Illuminazione pubblica|Quadri elettrici|Impianti industriali|Citofoni|Fotovoltaico|Illuminazione teatrale|Cablaggio dati|Domotica|Gruppi di continuità|Manutenzione scolastica|Segnaletica luminosa
+PAINTER|Tinteggiatura interna|Facciate|Decorazione|Stucchi|Affreschi|Verniciatura legno|Verniciatura metallo|Restauro cromatico|Carta da parati|Scenografia|Finiture minerali|Segnaletica
+WORKER|Assemblaggio|Imballaggio|Manutenzione|Movimentazione|Verifica qualità|Produzione alimentare|Produzione tessile|Produzione ceramica|Produzione metallica|Finiture|Stampaggio|Spedizioni
+ARCHITECT|Restauro|Edilizia abitativa|Paesaggio|Urbanistica|Interni|Museografia|Teatri|Scuole|Edilizia sostenibile|Spazi pubblici|Accessibilità|Rilievo architettonico
+ENGINEER|Strutture|Idraulica|Trasporti|Energia|Informatica|Meccanica|Impianti elettrici|Geotecnica|Ambiente|Telecomunicazioni|Processi industriali|Sicurezza cantieri
+CLERK|Protocollo|Anagrafe|Archivio|Acquisti|Spedizioni|Front office|Prenotazioni|Fatturazione|Segreteria didattica|Ufficio tecnico|Assistenza clienti|Logistica
+ACCOUNTANT|Contabilità generale|Bilanci|Paghe|Fatture|Tributi|Revisione|Contabilità di magazzino|Tesoreria|Costi di produzione|Immobiliare|Commercio|Enti pubblici
+LAWYER|Lavoro|Famiglia|Commercio|Amministrativo|Ambiente|Trasporti|Immobiliare|Sport|Diritti d'autore|Società|Successioni|Contratti
+SECRETARY|Agenda medica|Segreteria scolastica|Segreteria legale|Studio tecnico|Segreteria eventi|Direzione|Ricevimento|Gestione pratiche|Verbali|Prenotazioni|Corrispondenza|Archivio
+MANAGER|Punto vendita|Albergo|Ristorante|Trasporti|Produzione|Magazzino|Teatro|Museo|Eventi|Stabilimento|Acquisti|Servizi sportivi
+PROGRAMMER|Applicazioni web|Gestionali|Videogiochi|Sistemi embedded|Automazione|Basi dati|App mobili|Accessibilità|Software scientifico|Reti|Grafica digitale|Test software
+ESTATE_AGENT|Locazioni|Compravendite|Locali commerciali|Uffici|Case storiche|Periferia|Alloggi studenti|Case vacanza|Magazzini|Negozi|Immobili industriali|Valutazioni
+DOCTOR|Medicina generale|Pediatria|Cardiologia|Dermatologia|Geriatria|Oculistica|Ortopedia|Neurologia|Endocrinologia|Medicina sportiva|Pneumologia|Allergologia
+NURSE|Accoglienza|Ambulatorio|Medicina generale|Pediatria|Assistenza domiciliare|Geriatria|Ortopedia|Riabilitazione|Chirurgia|Cardiologia|Dialisi|Terapia intensiva
+PHARMACIST|Farmacia territoriale|Farmacia ospedaliera|Preparazioni galeniche|Magazzino|Dermocosmesi|Farmaci veterinari|Dispositivi medici|Educazione sanitaria|Analisi di laboratorio|Farmacovigilanza|Nutrizione|Servizi domiciliari
+DENTIST|Odontoiatria generale|Ortodonzia|Protesi|Parodontologia|Endodonzia|Pedodonzia|Chirurgia orale|Gnatologia|Radiologia dentale|Odontoiatria sportiva|Conservativa|Odontoiatria geriatrica
+PHYSIOTHERAPIST|Riabilitazione sportiva|Riabilitazione motoria|Postura|Recupero postoperatorio|Geriatria|Pediatria|Riabilitazione neurologica|Terapia manuale|Riabilitazione respiratoria|Riabilitazione della mano|Riabilitazione della spalla|Riabilitazione del ginocchio
+NIGHT_DOCTOR|Guardia medica|Pronto soccorso|Guardia pediatrica|Guardia cardiologica|Guardia chirurgica|Medicina interna|Urgenze ortopediche|Assistenza domiciliare|Guardia neurologica|Guardia geriatrica|Accettazione|Guardia anestesiologica
+NIGHT_NURSE|Triage|Pronto soccorso|Sorveglianza reparto|Assistenza postoperatoria|Osservazione breve|Guardia pediatrica|Ricoveri notturni|Guardia cardiologica|Guardia neurologica|Medicina interna|Guardia geriatrica|Assistenza intensiva
+CARABINIERE|Pattuglia di quartiere|Stazione|Tutela del patrimonio|Soccorso|Servizio ippomontato|Servizio navale|Tutela ambientale|Educazione civica|Ordine pubblico|Servizio cinofilo|Presidio turistico|Assistenza alla viabilità
+TRAFFIC_OFFICER|Viabilità scolastica|Traffico portuale|Mercati|Segnaletica|Pattuglia ciclista|Centrale operativa|Eventi sportivi|Strisce pedonali|Zone pedonali|Trasporto pubblico|Viabilità turistica|Sosta
+GUARD|Museo|Stazione|Banca|Teatro|Magazzino|Fiera|Centro commerciale|Portineria|Stadio|Cantiere|Ospedale|Porto
+FIREFIGHTER|Soccorso urbano|Soccorso portuale|Prevenzione incendi|Soccorso acquatico|Aeroporto|Formazione|Centrale operativa|Eventi pubblici|Verifiche impianti|Soccorso in quota|Sicurezza teatri|Manutenzione mezzi

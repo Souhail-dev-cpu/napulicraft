@@ -31,11 +31,11 @@ final class NapoliLocalJobs {
     private NapoliLocalJobs() {}
 
     enum Job {
-        PIZZA(NapoliResident.Role.PIZZAIOLO, 10, 2),
-        BUCATO(NapoliResident.Role.BUCATO, 9, 0),
-        TOURIST(NapoliResident.Role.TURISTA, 5, 0),
-        FISH(NapoliResident.Role.PESCATORE, 12, 3),
-        TUNNEL(NapoliResident.Role.CUSTODE_TUNNEL, 12, 0),
+        PIZZA(NapoliResident.Role.PIZZAIOLO, 16, 2),
+        BUCATO(NapoliResident.Role.BUCATO, 7, 0),
+        TOURIST(NapoliResident.Role.TURISTA, 4, 0),
+        FISH(NapoliResident.Role.PESCATORE, 11, 3),
+        TUNNEL(NapoliResident.Role.CUSTODE_TUNNEL, 10, 0),
         CARDS(NapoliResident.Role.CARTOMANTE, 11, 1),
         MARKET(NapoliResident.Role.MERCATANTE, 0, 0),
         MUSIC(NapoliResident.Role.MUSICISTA, 9, 0),
@@ -311,9 +311,9 @@ final class NapoliLocalJobs {
 
     private static Offer offer(String action) {
         return switch (action) {
-            case "pizza" -> new Offer(Napuli.PIZZA, 1, 5);
-            case "bread" -> new Offer(Items.BREAD, 2, 3);
-            case "firewood" -> new Offer(Items.OAK_LOG, 4, 3);
+            case "pizza" -> new Offer(Napuli.PIZZA, 1, NapoliStreet.PIZZA_PRICE);
+            case "bread" -> new Offer(Items.BREAD, 2, 2 * NapoliStreet.BREAD_PRICE);
+            case "firewood" -> new Offer(Items.OAK_LOG, 4, 5);
             case "beetroot" -> new Offer(Items.BEETROOT, 4, 4);
             case "milk" -> new Offer(Items.MILK_BUCKET, 1, 5);
             case "candle" -> new Offer(Items.CANDLE, 3, 5);

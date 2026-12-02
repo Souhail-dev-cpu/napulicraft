@@ -21,6 +21,8 @@ final class CityRailway {
     private static final AttachmentType<Boolean> PREVIOUS_STOP_PROPS=AttachmentRegistry.<Boolean>builder().persistent(Codec.BOOL).buildAndRegister(Napuli.id("transport_stop_props_v1"));
     static final AttachmentType<Boolean> STOP_PROPS=AttachmentRegistry.<Boolean>builder().persistent(Codec.BOOL).buildAndRegister(Napuli.id("transport_stop_props_v2"));
     static final AttachmentType<Boolean> COACH_CLEARANCE=AttachmentRegistry.<Boolean>builder().persistent(Codec.BOOL).buildAndRegister(Napuli.id("transport_coach_clearance_v1"));
+    static final AttachmentType<Boolean> PLATFORM_HEADROOM=AttachmentRegistry.<Boolean>builder()
+            .persistent(Codec.BOOL).buildAndRegister(Napuli.id("metro_platform_headroom_v1"));
     // Register the saved marker before any existing chunks are deserialized.
     static void register() {}
     record Track(CityNetwork.Line line,Vec3 from,Vec3 to){}
@@ -30,7 +32,7 @@ final class CityRailway {
         var stations=CityNetwork.stops().stream().filter(s->CityNetwork.lines().stream().anyMatch(l->l.mode()==CityNetwork.Mode.METRO&&l.stops().contains(s.id()))).map(CityNetwork.Stop::street).toList();
         for(var line:CityNetwork.lines())if(line.mode()==CityNetwork.Mode.METRO)for(var frame:CityNetwork.plan(line).frames()){
             var corner=BlockPos.containing(frame.to());
-            // Existing platforms already accommodate a longitudinal coach; do not excavate their lift shafts.
+            // Station manoeuvres have their own narrower clearance, to preserve the lift and platforms.
             if(stations.stream().anyMatch(s->Math.hypot(corner.getX()-s.getX(),corner.getZ()-s.getZ())<20))continue;
             for(int x=(corner.getX()-9)>>4;x<=(corner.getX()+9)>>4;x++)for(int z=(corner.getZ()-9)>>4;z<=(corner.getZ()+9)>>4;z++)all.computeIfAbsent(ChunkPos.pack(x,z),key->new HashSet<>()).add(corner);
         }
@@ -47,13 +49,42 @@ final class CityRailway {
         }
         chunk.setAttached(COACH_CLEARANCE,true);
     }
+    /**
+     * A coach keeps its arriving heading while changing lane at a station. The 1.35 m lateral
+     * offset plus its 6 m overhang crosses the old end wall seven blocks from the centre.
+     * Extend the two axes only. The lift and platform fittings sit outside these pockets.
+     */
+    private static void repairPlatformHeadroom(ServerLevel city,LevelChunk chunk) {
+        if(chunk.getAttachedOrElse(PLATFORM_HEADROOM,false))return;
+        var w=new Writer(city,chunk);
+        for(var line:CityNetwork.lines()) {
+            if(line.mode()!=CityNetwork.Mode.METRO)continue;
+            for(var id:line.stops()) {
+                var station=CityNetwork.stop(id).street();
+                int cx=station.getX(), cz=station.getZ(), floor=line.level();
+                if(cx+9<w.minX || cx-9>w.maxX || cz+9<w.minZ || cz-9>w.maxZ)continue;
+                for(int x=Math.max(w.minX,cx-9);x<=Math.min(w.maxX,cx+9);x++)
+                    for(int z=Math.max(w.minZ,cz-9);z<=Math.min(w.maxZ,cz+9);z++) {
+                        int dx=Math.abs(x-cx), dz=Math.abs(z-cz);
+                        if(Math.max(dx,dz)<7 || Math.min(dx,dz)>3)continue;
+                        for(int y=floor+1;y<=floor+4;y++) {
+                            var at=new BlockPos(x,y,z);
+                            var old=chunk.getBlockState(at);
+                            if(old.is(Blocks.STONE_BRICKS)||old.is(Blocks.STONE)||old.is(Blocks.TUFF)
+                                    ||old.is(Blocks.SANDSTONE))w.put(x,y,z,Blocks.AIR,false);
+                        }
+                    }
+            }
+        }
+        chunk.setAttached(PLATFORM_HEADROOM,true);
+    }
     private static Map<Long,List<Track>> index(){var result=new HashMap<Long,List<Track>>();var seen=new HashSet<String>();for(var l:CityNetwork.lines())for(var f:CityNetwork.plan(l).frames()){
         if(f.from().distanceTo(f.to())<.01)continue;String key=l.id()+"/"+f.from()+"/"+f.to();if(!seen.add(key))continue;int radius=l.mode()==CityNetwork.Mode.METRO?6:4;
         for(int x=((int)Math.floor(Math.min(f.from().x,f.to().x))-radius)>>4;x<=((int)Math.ceil(Math.max(f.from().x,f.to().x))+radius)>>4;x++)for(int z=((int)Math.floor(Math.min(f.from().z,f.to().z))-radius)>>4;z<=((int)Math.ceil(Math.max(f.from().z,f.to().z))+radius)>>4;z++)result.computeIfAbsent(ChunkPos.pack(x,z),k->new ArrayList<>()).add(new Track(l,f.from(),f.to()));
     }var all=new HashMap<Long,List<Track>>();result.forEach((k,v)->all.put(k,List.copyOf(v)));return Map.copyOf(all);}
     private static double distance(int x,int z,Vec3 a,Vec3 b){double dx=b.x-a.x,dz=b.z-a.z;double t=Math.clamp(((x+.5-a.x)*dx+(z+.5-a.z)*dz)/Math.max(.001,dx*dx+dz*dz),0,1);return Math.hypot(x+.5-a.x-t*dx,z+.5-a.z-t*dz);}
     private static boolean natural(BlockState s){return s.isAir()||s.is(Blocks.WATER)||s.is(Blocks.STONE)||s.is(Blocks.SANDSTONE)||s.is(Blocks.TUFF)||s.is(Blocks.DIRT)||s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.SAND);}
-    static void fit(ServerLevel city,LevelChunk chunk){NapoliExpansion.generate(city,chunk);if(((AttachmentTarget)chunk).getAttachedOrElse(FITTED,0)>=4){CityStreets.fit(city,chunk);repairCoachClearance(city,chunk);repairExits(city,chunk);repairStopProps(city,chunk);return;}CityStreets.fit(city,chunk);var w=new Writer(city,chunk);for(var t:Index.TRACKS.getOrDefault(chunk.getPos().pack(),List.of()))for(int x=w.minX;x<=w.maxX;x++)for(int z=w.minZ;z<=w.maxZ;z++){
+    static void fit(ServerLevel city,LevelChunk chunk){NapoliExpansion.generate(city,chunk);if(((AttachmentTarget)chunk).getAttachedOrElse(FITTED,0)>=4){CityStreets.fit(city,chunk);repairCoachClearance(city,chunk);repairPlatformHeadroom(city,chunk);repairExits(city,chunk);repairStopProps(city,chunk);return;}CityStreets.fit(city,chunk);var w=new Writer(city,chunk);for(var t:Index.TRACKS.getOrDefault(chunk.getPos().pack(),List.of()))for(int x=w.minX;x<=w.maxX;x++)for(int z=w.minZ;z<=w.maxZ;z++){
         double d=distance(x,z,t.from(),t.to());if(t.line().mode()==CityNetwork.Mode.METRO){if(d>5.1)continue;int floor=t.line().level();w.put(x,floor,z,Blocks.STONE_BRICKS,false);for(int y=floor+1;y<=floor+5;y++)w.put(x,y,z,d<4.1||insideTunnel(chunk,t.line().level(),x,z)?Blocks.AIR:Blocks.STONE_BRICKS,false);w.put(x,floor+6,z,Math.floorMod(x+z,20)==0?Blocks.GLOWSTONE:Blocks.STONE_BRICKS,false);if(d<.55)w.rail(x,floor+1,z,Math.abs(t.to().x-t.from().x)>Math.abs(t.to().z-t.from().z));}
         else if(d<3.6&&NapoliExpansion.writable(x,z)&&!NapoliExpansion.water(x,z)){int floor=CityStreets.walkingHeight(x,z);var paving=CityStreets.paving(x,z);if(!(paving.getBlock() instanceof StairBlock))paving=Blocks.POLISHED_DEEPSLATE.defaultBlockState();w.state(x,floor,z,paving,true);for(int y=floor+1;y<=floor+3;y++)if(natural(chunk.getBlockState(new BlockPos(x,y,z))))w.put(x,y,z,Blocks.AIR,true);if(t.line().mode()==CityNetwork.Mode.TRAM&&d<.5)w.rail(x,floor+1,z,Math.abs(t.to().x-t.from().x)>Math.abs(t.to().z-t.from().z));}
     }
@@ -64,6 +95,7 @@ final class CityRailway {
         }
         ((AttachmentTarget)chunk).setAttached(FITTED,4);
         repairCoachClearance(city,chunk);
+        repairPlatformHeadroom(city,chunk);
         repairExits(city,chunk);
         repairStopProps(city,chunk);
     }

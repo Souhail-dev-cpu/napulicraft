@@ -15,6 +15,9 @@ final class CompanionHousing {
     static int menu(ServerPlayer p){
         if(!CityCompanion.inCity(p))return CityCompanion.fail(p,t("error.city"));
         var entries=new ArrayList<CompanionBoard.Entry>();
+        if (Situazioni.livesWithFamily(p))
+            entries.add(new CompanionBoard.Entry(net.minecraft.network.chat.Component.translatable("napuli.mamma.home"),
+                    net.minecraft.network.chat.Component.translatable("napuli.mamma.welcome"), "casa famiglia"));
         for(var h:NapoliMergellina.PROPERTIES){boolean own=mine(p,h);var owner=NapoliProperties.owner(p.level(),h);
             if(own||owner==null)entries.add(new CompanionBoard.Entry(t(own?"house.mine":"house.available",h.address()),t("house.list",h.price(),(int)Math.sqrt(h.entrance().distSqr(p.blockPosition()))),"compagno casa "+h.id()));}
         return CityCompanion.show(p,"case",t("house.title"),entries);

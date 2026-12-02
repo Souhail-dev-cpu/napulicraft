@@ -11,6 +11,22 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 public final class NightlifeGameTest {
+    @GameTest public void cityCommandsKeepOperatorBranchesPrivateAndCanExportCatalog(GameTestHelper h) {
+        HousingCapacityGameTest.withPlayers(h,1,players->{
+            var p=players.getFirst();var source=p.createCommandSourceStack();
+            var dispatcher=p.level().getServer().getCommands().getDispatcher();
+            for(String cmd:List.of("napuli job list","napuli economy balance","napuli shop open","napuli map analyze"))
+                h.assertTrue(!dispatcher.parse(cmd,source).getReader().canRead(),"Player command visible: "+cmd);
+            for(String cmd:List.of("napuli motorino","napuli carabinieri furto","napuli map register discoteca","napuli npc remove 8","napuli reload"))
+                h.assertTrue(dispatcher.parse(cmd,source).getReader().canRead(),"Operator command protected: "+cmd);
+            try {
+                var report=java.nio.file.Files.readAllLines(CityInventoryReport.write());
+                h.assertTrue(report.stream().filter(row->row.startsWith("lavoro\t")).count()==CityJobCatalogue.size(),"Every specialty is exported separately");
+                h.assertTrue(report.stream().anyMatch(row->row.startsWith("blocco\tnapuli:")),"Native blocks exported");
+            }catch(java.io.IOException e){throw new AssertionError(e);}
+        });h.succeed();
+    }
+
     @GameTest public void morningSchoolCareDoesNotWakeTheParentReturningFromANightShift(GameTestHelper h){
         var city=h.getLevel();var saved=city.removeAttached(NapoliCivicLife.CENSUS);var agreements=city.removeAttached(CityRelationships.AGREEMENTS);
         try{var night=citizen(city,new UUID(0,1),30,NapoliCivicLife.Job.NIGHT_DOCTOR.ordinal());var parent=citizen(city,new UUID(0,2),30,NapoliCivicLife.Job.TEACHER.ordinal());city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of(night,parent)));

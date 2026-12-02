@@ -140,6 +140,10 @@ public class Napuli implements ModInitializer {
 				.component(net.minecraft.core.component.DataComponents.EQUIPPABLE, net.minecraft.world.item.equipment.Equippable.builder(net.minecraft.world.entity.EquipmentSlot.HEAD)
 						.setEquipSound(net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_TURTLE).setAsset(net.minecraft.resources.ResourceKey.create(net.minecraft.world.item.equipment.EquipmentAssets.ROOT_ID, id("casco"))).build()));
 		CityLifeConfig.load();
+        CityVenues.register();
+        Music.registerLifecycle();
+        CityJobCatalogue.register();
+        CityResourceMarket.register();
 		NapoliKitchen.register();
 		CityMaterials.register();
 		FootballKits.register();

@@ -147,7 +147,7 @@ L'[atlante della città](docs/MAPPA_NAPOLI.md) raccoglie dimensioni, luoghi e fo
 
 Le botteghe e le case dei quartieri ricevono palette, tende, piante e dettagli diversi secondo costa, colline, centro storico e zona orientale. Il paesaggio sonoro locale segue orari e presenza dei giocatori. I percorsi distinguono il livello del terreno dal piano del pontile e del lungomare; gli accessi alla metro hanno aperture verso tutte le banchine servite.
 
-Gli operatori possono avviare **`/citta verifica`**: controlla nei chunk reali gli accessi di case, botteghe, incroci, luoghi dell'atlante e metro. Il rapporto `napulicraft/reports/accessibilita.csv` distingue passaggi validi, blocchi e personalizzazioni. L'audit completo carica molte zone: eseguilo durante una finestra di manutenzione.
+Gli operatori possono avviare **`/citta verifica`**: controlla nei chunk reali gli accessi di case, botteghe, incroci, luoghi dell'atlante e metro. Il rapporto `napulicraft/reports/accessibilita.csv` distingue passaggi validi, blocchi e personalizzazioni. Nel mondo in uso la verifica legge i chunk caricati e segnala le altre aree come NON_CARICATO. Il task runCityAudit visita tutti i bersagli nel mondo di prova.
 
 ## Come funzionano gli NPC
 
@@ -695,3 +695,5 @@ La versione include numero di esecuzione e tentativo, per esempio `1.1.0-beta.42
 Codice e texture del progetto sono distribuiti con [licenza MIT](LICENSE). Il JAR include **JLayer 1.0.1**, distribuito con licenza **LGPL-2.1**, per decodificare i file MP3.
 
 Napulicraft è un progetto indipendente a carattere parodistico. Luoghi reali, istituzioni e personaggi pubblici sono rappresentati in un contesto di finzione; calendario sportivo, attività, economia e trasporti seguono le regole della mod.
+
+La [guida alla gestione della città](docs/GESTIONE_CITTA.md) descrive il censimento virtuale, i locali, le attività private, il mercato e i permessi amministrativi.

@@ -50,6 +50,22 @@ public final class VehicleCabinGameTest {
         finally{city.setBlock(protectedAt,old,2);city.setBlock(shaft,oldShaft,2);if(!marked)CityProperty.forget(city,protectedAt);}
         h.succeed();
     }
+    @GameTest public void savedSannazaroPlatformAllowsTheCoachToChangeTracks(GameTestHelper h){
+        var city=h.getLevel();var stop=CityNetwork.stop("sannazaro").street();
+        var center=new BlockPos(stop.getX(),CityNetwork.line("M6").level(),stop.getZ());
+        var wall=center.offset(0,2,7);var lift=center.offset(4,2,5);
+        var chunk=city.getChunkAt(wall);CityRailway.fit(city,chunk);
+        var oldLift=city.getBlockState(lift);
+        city.setBlock(wall,net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState(),2);
+        city.setBlock(lift,net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState(),2);
+        try{
+            chunk.removeAttached(CityRailway.PLATFORM_HEADROOM);
+            CityRailway.fit(city,chunk);
+            h.assertTrue(city.getBlockState(wall).isAir(),"Old platform wall clears the coach overhang");
+            h.assertTrue(city.getBlockState(lift).is(net.minecraft.world.level.block.Blocks.GLASS),"The lift stays intact");
+        }finally{city.setBlock(lift,oldLift,2);}
+        h.succeed();
+    }
     @GameTest public void metroDimensionsAndKindSurviveActualEntitySerialization(GameTestHelper h){
         var city=h.getLevel();var car=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);car.configureNetwork("",3);
         var out=TagValueOutput.createWithContext(ProblemReporter.DISCARDING,city.registryAccess());car.saveWithoutId(out);var restored=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);restored.load(TagValueInput.create(ProblemReporter.DISCARDING,city.registryAccess(),out.buildResult()));

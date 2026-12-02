@@ -97,6 +97,7 @@ final class CityHousingFinance {
         var accounts=new HashMap<>(p.level().getAttachedOrElse(ACCOUNTS,Map.of()));
         accounts.put(id,new Account(p.getUUID(),principal,installment,rental?-1:12,0,0,NapoliBroadcast.day(p.level()),rental));
         p.level().setAttached(ACCOUNTS,Map.copyOf(accounts));
+        if (!rental) Situazioni.boughtHome(p);
         p.sendSystemMessage(t("house.acquired",t(rental?"house.rental":"house.mortgage"),h.name(),deposit,installment));return 1;
     }
     static int leave(ServerPlayer p,String id) {
@@ -143,6 +144,7 @@ final class CityHousingFinance {
         if(proceeds>0&&!NapoliStreet.canCredit(p,proceeds)) {
             p.sendSystemMessage(t("wallet.full",NapoliStreet.MAX_CASH));return 0;
         }
+        Situazioni.boughtHome(p);
         remove(p.level(),id,true);NapoliStreet.credit(p,proceeds,"house_sale",h.name());p.sendSystemMessage(t("house.sold",proceeds));return 1;
     }
     private static void remove(ServerLevel city,String id,boolean ownership) {

@@ -8,7 +8,7 @@ final class FootballEmployment {
     static final String OBJECTIVE = "qol.work:football";
 
     enum Terms {
-        D("amateur", 12), C("semi_pro", 22), B("professional", 38), A("top_flight", 60);
+        D("amateur", 18), C("semi_pro", 26), B("professional", 38), A("top_flight", 54);
 
         final String key;
         final int appearancePay;

@@ -2,6 +2,28 @@
 
 Questa guida descrive gli otto contratti del giocatore e il loro collegamento con magazzini, botteghe e mestieri degli abitanti. Le 85 professioni dell'anagrafe NPC restano un catalogo distinto: alcune hanno una filiera materiale più approfondita delle altre.
 
+## Mestieri dei residenti e attività private
+
+Gli 85 mestieri del censimento comprendono 1.020 specializzazioni. Il fornaio, ad esempio, può lavorare il pane cafone, i taralli o il lievito madre. La specializzazione compare quando si parla con il residente. Il mestiere di base determina mansioni simulate, strumenti, idoneità, orari e stipendio. Il file `src/main/resources/data/napuli/city/jobs.txt` elenca tutte le specializzazioni nell'ordine del catalogo. Il salvataggio conserva l'identificativo testuale.
+
+| Comando | Uso |
+| --- | --- |
+| `/napuli job list` | Sfoglia il catalogo. Aggiungi un numero di pagina oppure un filtro, ad esempio `/napuli job list baker 2`. |
+| `/napuli job info baker.pane_cafone` | Mostra reparto, orario, strumento e stipendio base del mestiere. |
+| `/napuli job nearby` | Mostra nome e UUID dei residenti vicini. |
+| `/napuli job hire <uuid> <mansione> <turni>` | Assume un adulto idoneo entro otto blocchi e anticipa da uno a sette turni. |
+| `/napuli job contracts` | Elenca gli incarichi finanziati dal giocatore, i turni completati e il saldo in turni. |
+| `/napuli job fire <uuid>` | Chiude il contratto, restituisce gli anticipi inutilizzati e consegna eventuale produzione ancora da ritirare. |
+| `/napuli job assign <uuid> <mansione>` | Permette a un operatore di assegnare una specializzazione al censimento. Un contratto privato attivo deve prima essere chiuso dal titolare. |
+| `/napuli business open` | Apre una bottega davanti a una casa acquistata dal giocatore. Ripetuto a un'altra proprietà trasferisce sede, scorte e cassa. |
+| `/napuli business stock` | Mostra merci, disponibilità e prezzi presso il banco più vicino. |
+| `/napuli business buy <articolo>` | Acquista un'unità dal banco, se disponibile. |
+| `/napuli business collect` | Versa l'incasso della propria attività nel portafoglio. |
+
+Un datore di lavoro può restare offline durante il contratto. Lo stipendio concordato viene trasferito per un turno frequentato dal residente e contabilizzato alla successiva elaborazione giornaliera. Una firma successiva all'inizio del turno vale dal giorno seguente. Quando l'ultimo turno è stato retribuito, il residente può riprendere la professione precedente. La chiusura del contratto rimane a disposizione del titolare per il ritiro finale.
+
+I dipendenti addetti a pane, pizza, caffè, pesca, legname, fiori, ortaggi e sartoria riforniscono le botteghe private in lotti. I clienti possono acquistare il lotto un pezzo per volta. Il limite è di 512 pezzi per articolo. I lotti che non entrano nel banco sono ritirabili alla chiusura del contratto. La vendita della casa disattiva il banco al vecchio indirizzo e il proprietario dell'attività può trasferirlo in un altro immobile.
+
 ## Iniziare un mestiere
 
 1. Apri `/lavoro`, attiva `/lavoro segui` e raggiungi il collocamento durante l'orario di apertura.

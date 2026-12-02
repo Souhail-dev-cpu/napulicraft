@@ -30,17 +30,17 @@ final class NapoliMergellina {
 
     private static List<House> properties() {
         var houses = new java.util.ArrayList<>(List.of(
-            new House("leone", "Casa del Leone", -157, 28, 55, Blocks.SMOOTH_SANDSTONE),
-            new House("chiara", "Casa delle Terrazze", -182, 28, 85, Blocks.CUT_SANDSTONE),
-            new House("golfo", "Casa sul Golfo", -214, 28, 120, Blocks.BRICKS),
-            new House("limoni", "Casa dei Limoni", -232, 10, 70, Blocks.SMOOTH_SANDSTONE),
-            new House("approdo", "Casa dell’Approdo", -272, 28, 95, Blocks.CUT_SANDSTONE),
-            new House("giardini", "Casa dei Giardini", -294, 9, 110, Blocks.BRICKS),
-            new House("ponente", "Casa di Ponente", -315, 28, 130, Blocks.SMOOTH_SANDSTONE)));
+            new House("leone", "Casa del Leone", -157, 28, 240, Blocks.SMOOTH_SANDSTONE),
+            new House("chiara", "Casa delle Terrazze", -182, 28, 360, Blocks.CUT_SANDSTONE),
+            new House("golfo", "Casa sul Golfo", -214, 28, 490, Blocks.BRICKS),
+            new House("limoni", "Casa dei Limoni", -232, 10, 295, Blocks.SMOOTH_SANDSTONE),
+            new House("approdo", "Casa dell’Approdo", -272, 28, 410, Blocks.CUT_SANDSTONE),
+            new House("giardini", "Casa dei Giardini", -294, 9, 455, Blocks.BRICKS),
+            new House("ponente", "Casa di Ponente", -315, 28, 540, Blocks.SMOOTH_SANDSTONE)));
         String[] names = {"Vico Azzurro", "Casa del Glicine", "Villa Partenope", "Corte dei Musicisti", "Loft del Porto", "Attico Vesuvio", "Casa del Corno"};
         Block[] walls = {Blocks.BRICKS, Blocks.SMOOTH_SANDSTONE, Blocks.TERRACOTTA, Blocks.CALCITE};
         for (int i = 0; i < 28; i++) houses.add(new House("viva_" + (i + 1), names[i % 7] + " " + (i / 7 + 1),
-                -534 + i % 7 * 27, -196 + i / 7 * 35, 145 + i * 13, walls[i % walls.length],
+                -534 + i % 7 * 27, -196 + i / 7 * 35, 590 + i * 45, walls[i % walls.length],
                 15 + i % 4 * 2, 16 + i / 4 % 3 * 2, 2 + i % 3 / 2, i));
         return List.copyOf(houses);
     }
@@ -58,6 +58,29 @@ final class NapoliMergellina {
 
     static List<House> allHouses() {
         return java.util.stream.Stream.concat(PROPERTIES.stream(), RESIDENCES.stream()).toList();
+    }
+
+    static House familyHome() {
+        return RESIDENCES.stream().filter(house -> house.id().equals("sole")).findFirst().orElseThrow();
+    }
+
+    static void refreshPrices(ServerLevel city) {
+        for (var house : PROPERTIES) {
+            var pos = house.sign();
+            if (!(city.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign)
+                    || CityProperty.playerPlaced(city, pos)) continue;
+            for (var side : net.minecraft.world.level.block.entity.SignTextSlot.values()) {
+                var old = sign.getText(side);
+                if (!old.getMessages(false).getFirst().getString().equals(house.name())
+                        || !old.getMessages(false).get(1).getString().matches("€ [0-9]+")) continue;
+                var text = old.asMutable();
+                text.setLine(1, Component.literal("€ " + house.price()));
+                sign.setText(text.asImmutable(), side);
+            }
+            sign.setChanged();
+            var state = city.getBlockState(pos);
+            city.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+        }
     }
 
     static List<BlockPos> homes() { return RESIDENCES.stream().map(House::inside).toList(); }

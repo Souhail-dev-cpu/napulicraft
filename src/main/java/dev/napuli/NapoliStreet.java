@@ -27,6 +27,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
 public final class NapoliStreet {
+    static final int PIZZA_PRICE = 6, BREAD_PRICE = 2, COFFEE_PRICE = 2;
     static final int MAX_CASH = 99999;
     private static final AttachmentType<Integer> CASH = saved("cash", Codec.INT);
     private static final AttachmentType<Integer> FULLNESS = saved("fullness", Codec.INT);
@@ -71,6 +72,11 @@ public final class NapoliStreet {
     private static final List<Spot> ALL_SPOTS = new java.util.ArrayList<>(SPOTS);
     static {
         for (Object[] o : NapoliCentro.SPOTS) ALL_SPOTS.add(new Spot((NapoliResident.Role) o[0], (BlockPos) o[1], (Float) o[2]));
+        // Pairs are spaced along opposite approaches to the square, promenade and market.
+        for (int x : new int[]{-38, -14, 33, 65})
+            ALL_SPOTS.add(new Spot(NapoliResident.Role.PASSERBY, new BlockPos(x, 64, 53), 90));
+        for (int x : new int[]{-40, -13, 27, 49})
+            ALL_SPOTS.add(new Spot(NapoliResident.Role.PASSERBY, new BlockPos(x, 64, NapoliCentro.SPACCA_Z), 0));
         ALL_SPOTS.add(new Spot(NapoliResident.Role.MOTOR_DEALER, NapoliMunicipio.GARAGE, 0));
         ALL_SPOTS.add(new Spot(NapoliResident.Role.ARMORER, NapoliMunicipio.ARMORY, 180));
         ALL_SPOTS.add(new Spot(NapoliResident.Role.CARABINIERE, new BlockPos(208, 64, 7), 180));
@@ -159,7 +165,7 @@ public final class NapoliStreet {
             long time=NapoliBroadcast.time(level);
             if(spot.role()!=NapoliResident.Role.CARABINIERE&&(time<1000||time>=12600))continue;
             var around = new AABB(spot.pos()).inflate(10, 3, 10);
-            var existing=level.getEntitiesOfClass(NapoliResident.class,around,npc->npc.role()==spot.role()&&!staff.containsValue(npc.getUUID()));
+            var existing=level.getEntitiesOfClass(NapoliResident.class,around,npc->npc.role()==spot.role()&&!VirtualPopulation.managed(npc)&&!staff.containsValue(npc.getUUID()));
             var employee=existing.isEmpty()?NapoliResident.spawn(level,spot.role(),spot.pos(),spot.yaw())
                     :existing.stream().min(java.util.Comparator.comparingDouble(npc->npc.blockPosition().distSqr(spot.pos()))).orElseThrow();
             staff.put(key,employee.getUUID());
@@ -301,7 +307,7 @@ public final class NapoliStreet {
         var actions = options.stream().map(action -> {
             Offer offer = offer(action);
             Component label = offer == null ? Component.translatable(key(action))
-                    : Component.translatable("napuli.street.price", offer.stack().getHoverName(), NeighbourMemory.price(player, npc, action==Action.BREAD?2*offer.stack().getCount():offer.cost()));
+                    : Component.translatable("napuli.street.price", offer.stack().getHoverName(), NeighbourMemory.price(player, npc, offer.cost()));
             return new ActionButton(new CommonButtonData(label, 220),
                 Optional.of(new StaticAction(new ClickEvent.RunCommand("/napulistrada " + token + " " + action.name()))));
         }).toList();
@@ -348,17 +354,17 @@ public final class NapoliStreet {
         return switch (action) {
             case SOCKS -> new Offer(new ItemStack(Napuli.CALZINI_SPORCHI), PeppeFetish.SOCKS_PRICE);
             case CHEESE -> new Offer(new ItemStack(Napuli.FORMAGGIO_PIEDE), PeppeFetish.CHEESE_PRICE);
-            case PIZZA -> new Offer(new ItemStack(Napuli.PIZZA), 5);
-            case BREAD -> new Offer(new ItemStack(Items.BREAD, 2), 3);
-            case COFFEE -> new Offer(new ItemStack(Napuli.CAFE), 3);
+            case PIZZA -> new Offer(new ItemStack(Napuli.PIZZA), PIZZA_PRICE);
+            case BREAD -> new Offer(new ItemStack(Items.BREAD, 2), 2 * BREAD_PRICE);
+            case COFFEE -> new Offer(new ItemStack(Napuli.CAFE), COFFEE_PRICE);
             case SWORD -> new Offer(new ItemStack(Items.IRON_SWORD), 14);
             case BOMBA_CARTA -> new Offer(new ItemStack(Napuli.BOMBA_CARTA), 9);
             case KNUCKLES -> new Offer(new ItemStack(Napuli.KNUCKLES), 11);
             case KNIFE -> new Offer(new ItemStack(Napuli.KNIFE), 15);
             case PISTOL -> new Offer(new ItemStack(Napuli.PISTOL), 24);
             case BATON -> new Offer(new ItemStack(Napuli.BATON), 16);
-            case HELMET -> new Offer(new ItemStack(Napuli.CASCO), 12);
-            case SCOOTER -> new Offer(new ItemStack(Napuli.MOTORINO_ITEM), 42);
+            case HELMET -> new Offer(new ItemStack(Napuli.CASCO), 18);
+            case SCOOTER -> new Offer(new ItemStack(Napuli.MOTORINO_ITEM), 140);
             case COAT -> new Offer(new ItemStack(Items.LEATHER_CHESTPLATE), 11);
             case CHARM -> new Offer(new ItemStack(Napuli.CORNICELLO), 18);
             default -> null;
@@ -375,7 +381,7 @@ public final class NapoliStreet {
         Offer offer = offer(action);
         if (offer != null) {
             if(CitySocial.bond(player.level(),session.npc().getUUID(),player.getUUID()).trust()<15)return 0;
-            int price = NeighbourMemory.price(player, session.npc(), action==Action.BREAD?2*offer.stack().getCount():offer.cost());
+            int price = NeighbourMemory.price(player, session.npc(), offer.cost());
             if (cash(player) < price) { reply(player,session.npc(), "poor"); return 0; }
             if (action == Action.BREAD && !BakeryStock.reserveBread(player.level(), offer.stack().getCount())) {
                 reply(player,session.npc(), BakeryStock.needsDelivery(player.level()) ? "bread_delivery" : "bread_wait");

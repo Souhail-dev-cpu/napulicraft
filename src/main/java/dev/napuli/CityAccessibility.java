@@ -93,14 +93,19 @@ final class CityAccessibility {
         return new Search(false, seen.size());
     }
     static Result inspect(ServerLevel city, Target target) {
+        return inspect(city,target,true);
+    }
+    private static Result inspect(ServerLevel city, Target target, boolean prepareTestWorld) {
         int minX = Math.min(target.outside().getX(), target.inside().getX()) - 10;
         int maxX = Math.max(target.outside().getX(), target.inside().getX()) + 10;
         int minZ = Math.min(target.outside().getZ(), target.inside().getZ()) - 10;
         int maxZ = Math.max(target.outside().getZ(), target.inside().getZ()) + 10;
         boolean custom = false;
         for (int x = minX >> 4; x <= maxX >> 4; x++) for (int z = minZ >> 4; z <= maxZ >> 4; z++) {
-            var chunk = city.getChunk(x, z);
+            var chunk = prepareTestWorld ? city.getChunk(x,z) : city.getChunkSource().getChunkNow(x,z);
+            if(chunk==null)return new Result(target.id(),"NON_CARICATO",target.inside(),0);
             custom |= CityProperty.playerBuiltInChunk(city, chunk.getPos());
+            if(!prepareTestWorld)continue;
             NapoliExpansion.generate(city, chunk); NapoliExpansion.repairEntrances(city, chunk);
             CityStreets.fit(city, chunk); NapoliExpansion.upgradeArchitecture(city, chunk);
             NapoliExpansion.upgradeInteriors(city, chunk); DistrictLife.fit(city, chunk); CityRailway.fit(city, chunk);
@@ -119,7 +124,7 @@ final class CityAccessibility {
     static List<Result> results(ServerLevel city) { return List.copyOf(RESULTS.getOrDefault(city, List.of())); }
     private static void tick(ServerLevel city) {
         var queue = QUEUES.get(city); if (queue == null) return;
-        var target = queue.poll(); if (target != null) RESULTS.get(city).add(inspect(city, target));
+        var target = queue.poll(); if (target != null) RESULTS.get(city).add(inspect(city,target,Boolean.getBoolean("napuli.accessaudit")));
         if (queue.isEmpty()) {
             QUEUES.remove(city);
             var report = new StringBuilder("id,stato,x,y,z,nodi\n");

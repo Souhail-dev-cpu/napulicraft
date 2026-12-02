@@ -55,6 +55,7 @@ public final class CityProperty {
 
     static boolean sleepAllowed(ServerPlayer player,BlockPos bed){
         if(player.level().dimension()!=NapoliMap.LEVEL)return true;
+        if (NapoliMergellina.familyHome().contains(bed) && Situazioni.livesWithFamily(player)) return true;
         return sleepAllowed(player.level(),player.getUUID(),bed,player.hasAttached(NapoliEmployment.WORK));
     }
     static boolean sleepAllowed(ServerLevel city,java.util.UUID player,BlockPos bed,boolean employed){

@@ -11,6 +11,43 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 
 public final class CityBehaviorGameTest {
+    @GameTest public void catalogueAndPrivateContractsUseRealEscrow(GameTestHelper h) {
+        h.assertTrue(CityJobCatalogue.size()==1020,"85 professions each have twelve authored specialties");
+        var ids=new HashSet<String>();
+        for(int i=0;i<CityJobCatalogue.size();i++)ids.add(CityJobCatalogue.at(i).id());
+        h.assertTrue(ids.size()==CityJobCatalogue.size(),"Every specialty has a unique save ID");
+        h.assertTrue(CityJobCatalogue.page("baker",2).size()==2,"Filtered catalogues paginate without truncation");
+        var city=h.getLevel();var previous=city.getAttached(NapoliCivicLife.CENSUS);var attendance=city.getAttached(CityRoutines.WORK);
+        HousingCapacityGameTest.withPlayers(h,2,players->{
+            var owner=players.getFirst();var guest=players.getLast();var location=h.absolutePos(new BlockPos(0,2,0));
+            owner.snapTo(location.getX()+.5,location.getY(),location.getZ()+.5,0,0);
+            var npc=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,location,0);
+            npc.setNoAi(true);
+            var c=citizen(city,npc.getUUID(),"public_0");String id=c.id().toString();
+            city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of(c)));
+            try {
+                NapoliStreet.credit(owner,100);int initial=NapoliStreet.cash(owner);
+                var src=owner.createCommandSourceStack();
+                h.assertTrue(CityJobCatalogue.set(src,city,id,"baker.pane_cafone",2,true)==1,"A nearby employer can fund two baker shifts");
+                var deal=CityJobCatalogue.contract(city,c.id());int price=deal.wage();
+                h.assertTrue(NapoliStreet.cash(owner)==initial-2*price&&CityJobCatalogue.specialty(city,NapoliCivicLife.profile(city,c.id())).id().equals("baker.pane_cafone"),"Assignment and debit use the same contract");
+                h.assertTrue(CityJobCatalogue.set(src,city,id,"baker.rosette",1,true)==0&&NapoliStreet.cash(owner)==initial-2*price,"Duplicate hire never charges twice");
+                h.assertTrue(CityJobCatalogue.close(guest.createCommandSourceStack(),city,id)==0,"A second player cannot cancel someone else's contract");
+                long workDay=deal.firstDay();while(Math.floorMod(workDay,7)>=5)workDay++;
+                var employed=NapoliCivicLife.profile(city,c.id());
+                city.setAttached(CityRoutines.WORK,Map.of(c.id().toString(),new CityRoutines.Work(workDay,3)));
+                var paid=CitySimulation.daily(city,employed,workDay+1,employed.profession().wage);
+                h.assertTrue(CityJobCatalogue.contract(city,c.id()).worked()==1&&paid.balance()==employed.balance()+price-3,"A completed weekday transfers exactly one wage");
+                CitySimulation.daily(city,employed,workDay+1,employed.profession().wage);
+                h.assertTrue(CityJobCatalogue.contract(city,c.id()).worked()==1,"Replaying the settlement date leaves the contract unchanged");
+                h.assertTrue(CityJobCatalogue.close(src,city,id)==1&&NapoliStreet.cash(owner)==initial-price,"Unused shifts are refunded once");
+                h.assertTrue(CityJobCatalogue.close(src,city,id)==0&&NapoliStreet.cash(owner)==initial-price,"A closed contract cannot pay out twice");
+            } catch(com.mojang.brigadier.exceptions.CommandSyntaxException ex){throw new AssertionError(ex);}
+            finally{npc.discard();restore(city,NapoliCivicLife.CENSUS,previous);restore(city,CityRoutines.WORK,attendance);}
+        });
+        h.succeed();
+    }
+
     @GameTest(maxTicks=200) public void dinnerConsumesIngredientsOnceAndRestoresHungerOnlyAtTable(GameTestHelper helper){
         var city=helper.getLevel();var h=NapoliMergellina.PROPERTIES.get(12);
         var chunk=new ChunkPos(Math.floorDiv(h.inside().getX(),16),Math.floorDiv(h.inside().getZ(),16));

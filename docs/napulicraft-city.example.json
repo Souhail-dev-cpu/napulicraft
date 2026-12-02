@@ -1,0 +1,39 @@
+{
+  "populationVersion": 1,
+  "nightVersion": 1,
+  "mobilityVersion": 2,
+  "venueVersion": 1,
+  "virtualPopulation": 5000000,
+  "virtualResidentsMaximum": 48,
+  "virtualActivationRadius": 64,
+  "virtualResidentsPerChunk": 4,
+  "population": 120,
+  "startingCash": 16,
+  "marketPricePercent": 100,
+  "nightclubsEnabled": true,
+  "allowLegacyLandmarkRebuilds": false,
+  "maximumPopulation": 1024,
+  "districtPopulation": 456,
+  "visibleResidentsPerPlayer": 96,
+  "visibleResidentsMaximum": 256,
+  "policePatrolLimit": 32,
+  "nightActivityPercent": 40,
+  "nightThieves": 8,
+  "citizenVehicleLimit": 24,
+  "policeVehicleLimit": 12,
+  "needsIntervalTicks": 600,
+  "daysPerYear": 7,
+  "retirementAge": 70,
+  "maximumAge": 95,
+  "fixtures": [
+    {
+      "opponent": "Juventus",
+      "everyDays": 7,
+      "dayOffset": 0,
+      "kickoff": 13000,
+      "fullTime": 15000,
+      "napoliGoals": -1,
+      "opponentGoals": -1
+    }
+  ]
+}

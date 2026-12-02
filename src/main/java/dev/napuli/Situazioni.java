@@ -1,6 +1,10 @@
 package dev.napuli;
 
 import dev.napuli.Music.Situation;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -93,34 +97,88 @@ public final class Situazioni {
 			if (level.dimension() == Level.OVERWORLD) {
 				long day = level.getOverworldClockTime() % 24000;
 				if (day >= 13000 && day < 13020) Music.play(p, Situation.NOTTE);
-				mamma(p, level, day);
 			}
+            if (level.dimension() == NapoliMap.LEVEL) familyMeal(p);
+            Long manualDeadline = MAMMA_DEADLINE.get(p.getUUID());
+            if (manualDeadline != null && level.getGameTime() >= manualDeadline) {
+                MAMMA_DEADLINE.remove(p.getUUID());
+                finishMeal(p, level.dimension() == NapoliMap.LEVEL
+                        ? NapoliMergellina.familyHome().contains(p.blockPosition()) : isHome(p, level), false);
+            }
 			if (server.getTickCount() % 800 == 0 && p.getVehicle() instanceof Motorino m && m.getFirstPassenger() == p) casco(p, level);
 		}
 	}
 
 	// ---------------------------------------------------------------- Mammà
-	private static final Map<UUID, Long> MAMMA_DAY = new HashMap<>();
+    private static final int LUNCH = 7000, DINNER = 14000, CALL_WINDOW = 250, RETURN_TICKS = 1800;
+    static final AttachmentType<Boolean> FIRST_HOME_BOUGHT = AttachmentRegistry.<Boolean>builder()
+            .persistent(Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("first_home_bought"));
 
-	/** Sunset: Mammà calls you for dinner. 90 s later: at home = 2 pizzas, still out = the slipper. Once a day. */
-	private static void mamma(ServerPlayer p, ServerLevel level, long day) {
-		long now = level.getGameTime();
-		long dayNumber = level.getOverworldClockTime() / 24000;
-		if (day >= 12000 && day < 12020 && !Long.valueOf(dayNumber).equals(MAMMA_DAY.get(p.getUUID()))) {
-			MAMMA_DAY.put(p.getUUID(), dayNumber);
-			chiamaMamma(p, 90);
-		}
-		Long deadline = MAMMA_DEADLINE.get(p.getUUID());
-		if (deadline == null || now < deadline) return;
-		MAMMA_DEADLINE.remove(p.getUUID());
-		if (isHome(p, level)) {
-			p.sendSystemMessage(Component.translatable("napuli.mamma.brava"));
-			p.getInventory().add(new ItemStack(Napuli.PIZZA, 2));
-			CityEffects.sound(level,null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.2f);
-		} else {
-			lanciaCiabatta(p, level);
-		}
-	}
+    record Meal(long slot, long until) {
+        static final Codec<Meal> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.LONG.fieldOf("slot").forGetter(Meal::slot),
+                Codec.LONG.fieldOf("until").forGetter(Meal::until)).apply(i, Meal::new));
+    }
+
+    static final AttachmentType<Meal> FAMILY_MEAL = AttachmentRegistry.<Meal>builder()
+            .persistent(Meal.CODEC).copyOnDeath().buildAndRegister(Napuli.id("family_meal"));
+
+    static void boughtHome(ServerPlayer player) {
+        player.setAttached(FIRST_HOME_BOUGHT, true);
+        player.removeAttached(FAMILY_MEAL);
+    }
+
+    static boolean livesWithFamily(ServerPlayer p) {
+        if (p.getAttachedOrElse(FIRST_HOME_BOUGHT, false)) return false;
+        if (p.level().getAttachedOrElse(NapoliProperties.OWNERS, Map.of()).containsValue(p.getUUID())) {
+            boughtHome(p);
+            return false;
+        }
+        return true;
+    }
+
+    static long mealSlot(long day, long time, long previous) {
+        long slot = day * 2;
+        if (time >= DINNER && time < DINNER + CALL_WINDOW && slot + 1 > previous) return slot + 1;
+        if (time >= LUNCH && time < LUNCH + CALL_WINDOW && slot > previous) return slot;
+        return previous;
+    }
+
+    static void familyMeal(ServerPlayer p) {
+        if (!livesWithFamily(p) || Carabinieri.isJailed(p)) return;
+        var level = p.level();
+        long day = NapoliBroadcast.day(level), time = NapoliBroadcast.time(level), now = level.getGameTime();
+        var meal = p.getAttachedOrElse(FAMILY_MEAL, new Meal(Long.MIN_VALUE, 0));
+        long slot = mealSlot(day, time, meal.slot());
+        if (slot != meal.slot()) {
+            meal = new Meal(slot, now + RETURN_TICKS);
+            p.setAttached(FAMILY_MEAL, meal);
+            var call = Component.translatable(slot % 2 == 0 ? "napuli.mamma.lunch" : "napuli.mamma.dinner");
+            NapoliNotice.show(p, Component.translatable("napuli.mamma.title").append(" · ").append(call));
+        }
+        if (meal.until() == 0) return;
+        boolean home = NapoliMergellina.familyHome().contains(p.blockPosition());
+        if (!home && now < meal.until() && Math.floorDiv(meal.slot(), 2) == day) return;
+        p.setAttached(FAMILY_MEAL, new Meal(meal.slot(), 0));
+        if (Math.floorDiv(meal.slot(), 2) == day && now <= meal.until() + 40)
+            finishMeal(p, home, true);
+    }
+
+    private static void finishMeal(ServerPlayer p, boolean home, boolean scheduled) {
+        if (!home) {
+            lanciaCiabatta(p, p.level());
+            return;
+        }
+        var pizza = new ItemStack(Napuli.PIZZA, scheduled ? 1 : 2);
+        p.getInventory().add(pizza);
+        if (!pizza.isEmpty()) p.spawnAtLocation(p.level(), pizza);
+        if (scheduled) {
+            NapoliNotice.show(p, Component.translatable("napuli.mamma.brava"));
+            CityOnboarding.event(p, CityOnboarding.MEAL);
+        } else p.sendSystemMessage(Component.translatable("napuli.mamma.brava"));
+        CityEffects.sound(p.level(), null, p.getX(), p.getY(), p.getZ(),
+                SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, .6f, 1.2f);
+    }
 
 	/** Mammà calls now; you have this many seconds to be home (also used by /napuli mamma). */
 	public static void chiamaMamma(ServerPlayer p, int seconds) {

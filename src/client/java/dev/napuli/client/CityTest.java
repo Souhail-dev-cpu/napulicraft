@@ -713,7 +713,7 @@ final class CityTest {
                 clickStaff(mc, NapoliResident.Role.EMPLOYMENT_CLERK);
             }
             case 119 -> {
-                String job = Component.translatable("napuli.work.offer", Component.translatable("napuli.civic.job.cleaner"), 9).getString();
+                String job = Component.translatable("napuli.work.offer", Component.translatable("napuli.civic.job.cleaner"), 8).getString();
                 var screen = mc.gui.screen();
                 var button = screen == null ? java.util.Optional.<AbstractButton>empty()
                         : descendants(screen).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
@@ -745,10 +745,10 @@ final class CityTest {
             });
             case 360 -> server(mc, CityTest::viewCleaner);
             case 375 -> clickStaff(mc, NapoliResident.Role.SHIFT_LEAD);
-            case 395 -> server(mc, p -> assertTrue(dev.napuli.NapoliStreet.cash(p) == 17, "one working hour pays nine euros"));
+            case 395 -> server(mc, p -> assertTrue(dev.napuli.NapoliStreet.cash(p) == 16, "one working hour pays eight euros"));
             case 402 -> clickStaff(mc, NapoliResident.Role.SHIFT_LEAD);
             case 415 -> server(mc, p -> {
-                assertTrue(dev.napuli.NapoliStreet.cash(p) == 17, "cannot collect twice on the same day");
+                assertTrue(dev.napuli.NapoliStreet.cash(p) == 16, "cannot collect twice on the same day");
                 var civic = new net.minecraft.core.BlockPos(-154, 65, 40);
                 assertTrue(p.level().getBlockEntity(civic) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,
                         "Mergellina house has a numbered plaque");
@@ -973,7 +973,7 @@ final class CityTest {
             case 98 -> mc.player.connection.sendCommand("casa compra leone");
             case 116 -> server(mc, p -> {
                 assertTrue(dev.napuli.NapoliStreet.cash(p) == 8, "cannot purchase without funds");
-                dev.napuli.NapoliStreet.credit(p, 60);
+                dev.napuli.NapoliStreet.credit(p, 245);
             });
             case 125 -> {
                 var pos = new net.minecraft.core.BlockPos(-150, 64, 40);
@@ -991,7 +991,7 @@ final class CityTest {
                 button.ifPresent(b -> b.onPress(new KeyEvent(257, 0, 0)));
             }
             case 162 -> server(mc, p -> {
-                assertTrue(dev.napuli.NapoliStreet.cash(p) == 13, "home purchase debits exactly 55 euros");
+                assertTrue(dev.napuli.NapoliStreet.cash(p) == 13, "home purchase debits exactly 240 euros");
                 view(p, -151.5, 64, 37.5, 180, 0);
             });
             case 183 -> {

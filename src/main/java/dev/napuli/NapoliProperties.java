@@ -96,6 +96,13 @@ final class NapoliProperties {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) ->
                 dispatcher.register(Commands.literal("casa")
                         .executes(c -> list(c.getSource().getPlayerOrException()))
+                        .then(Commands.literal("famiglia").executes(c -> {
+                            var p = c.getSource().getPlayerOrException();
+                            if (!CityCompanion.inCity(p)) return 0;
+                            var home = NapoliMergellina.familyHome();
+                            CityCompanion.pin(p, new CityCompanion.Goal(home.address(), home.approach(1)));
+                            return 1;
+                        }))
                         .then(Commands.literal("lascia").then(Commands.argument("id", StringArgumentType.word())
                                 .executes(c -> CityHousingFinance.leave(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"id")))))
                         .then(Commands.literal("affitta").then(Commands.argument("id", StringArgumentType.word())
@@ -167,6 +174,7 @@ final class NapoliProperties {
         owners.put(id, player.getUUID());
         player.level().setAttached(OWNERS, Map.copyOf(owners));
         CityHousingFinance.ownOutright(player.level(), id, player.getUUID());
+        Situazioni.boughtHome(player);
         NapoliNotice.show(player, Component.translatable("napuli.property.bought", house.address()));
         return 1;
     }

@@ -39,7 +39,7 @@ public final class NapuliCommand {
 				return 1;
 			}));
 
-		d.register(Commands.literal("napuli").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+		var admin = Commands.literal("napuli")
 				.then(canzone)
 				.then(Commands.literal("napoli").executes(c -> NapoliMap.visit(c.getSource().getPlayerOrException())))
 				.then(Commands.literal("corteo").executes(c -> NapoliScenes.motorino(c.getSource().getPlayerOrException())))
@@ -73,7 +73,15 @@ public final class NapuliCommand {
 					ServerPlayer p = c.getSource().getPlayerOrException();
 					p.getInventory().add(new ItemStack(Napuli.MOTORINO_ITEM));
 					return 1;
-				})));
+				}));
+        var root = Commands.literal("napuli");
+        for (var child : admin.getArguments()) {
+            var secured = child.createBuilder().requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+            for (var nested : child.getChildren()) secured.then(nested);
+            root.then(secured);
+        }
+        CityVenues.commands(root);
+        d.register(root);
 	}
 
 	@SuppressWarnings("unused") private static EntitySpawnReason unused;

@@ -171,6 +171,7 @@ final class NapoliCivicLife {
     private NapoliCivicLife() {}
 
     static void register() {
+        VirtualPopulation.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 20 != 0) return;
             var city = server.getLevel(NapoliMap.LEVEL);
@@ -178,7 +179,8 @@ final class NapoliCivicLife {
             CityCalendar.sync(city);
             advance(city, NapoliBroadcast.day(city));
             CitySimulation.update(city);
-            if (!city.players().isEmpty()) materializeNearby(city);
+            int freeSlots = city.players().isEmpty() ? 0 : materializeNearby(city);
+            VirtualPopulation.update(city, freeSlots);
         });
     }
 
@@ -266,7 +268,7 @@ final class NapoliCivicLife {
             Citizen c = entry.getValue();
             if (c.age(day) < ADULT_AGE||CityResidentSafety.absent(city,c.id())) continue;
             int index = c.job();
-            if (index < 0 && c.age(day)<CityLifeConfig.settings.retirementAge) {
+            if (index < 0 && c.age(day)<CityLifeConfig.settings.retirementAge && CityJobCatalogue.activeContract(city,c.id())==null) {
                 for (Job job : Job.values()) if (filled[job.ordinal()] < 3 && CityProfessions.eligible(job,c,CitySimulation.life(city,c.id()),day)) {
                     index = job.ordinal();
                     filled[index]++;
@@ -382,15 +384,15 @@ final class NapoliCivicLife {
     }
 
     private static final Map<ServerLevel,Integer> ARRIVAL_CURSOR=new java.util.WeakHashMap<>();
-    static void materializeNearby(ServerLevel city) {
+    static int materializeNearby(ServerLevel city) {
         Census before = census(city);
-        if(before==null||before.people().isEmpty()||city.players().isEmpty())return;
+        if(before==null||before.people().isEmpty()||city.players().isEmpty())return 0;
         var viewers=city.players().stream().filter(p->!p.isSpectator()).toList();
-        if(viewers.isEmpty())return;
+        if(viewers.isEmpty())return 0;
         int loaded=0;var local=new java.util.HashMap<UUID,Integer>();
-        for(var entity:city.getAllEntities())if(entity instanceof NapoliResident npc&&profile(city,npc.getUUID())!=null){loaded++;for(var p:viewers)if(p.distanceToSqr(npc)<96*96)local.merge(p.getUUID(),1,Integer::sum);}
+        for(var entity:city.getAllEntities())if(entity instanceof NapoliResident npc&&(VirtualPopulation.managed(npc) || profile(city,npc.getUUID())!=null)){loaded++;for(var p:viewers)if(p.distanceToSqr(npc)<96*96)local.merge(p.getUUID(),1,Integer::sum);}
         int budget=Math.min(8,CityLifeConfig.settings.visibleResidentsMaximum-loaded);
-        if(budget<=0)return;
+        if(budget<=0)return 0;
         var updated = new ArrayList<>(before.people());
         var arrivals = new java.util.HashSet<BlockPos>();
         boolean changed = false;
@@ -425,6 +427,7 @@ final class NapoliCivicLife {
         }
         ARRIVAL_CURSOR.put(city,(start+Math.max(1,examined))%updated.size());
         if (changed) city.setAttached(CENSUS, new Census(before.day(), List.copyOf(updated)));
+        return Math.max(0,CityLifeConfig.settings.visibleResidentsMaximum-loaded-arrivals.size());
     }
 
     static void commute(NapoliResident npc, ServerLevel city) { CitySimulation.tickEntity(npc, city); }
@@ -435,7 +438,8 @@ final class NapoliCivicLife {
         CitySimulation.describe(player,c);
         Job job = c.profession();
         NpcSpeech.say(player,npc, Component.translatable("napuli.civic.profile", c.name(), c.age(Math.max(census(player.level()).day(), NapoliBroadcast.day(player.level()))),
-                Component.translatable(job == null ? "napuli.civic.no_job" : job.key()), job == null ? 0 : job.wage, c.balance()));
+                job == null ? Component.translatable("napuli.civic.no_job") : Component.translatable(job.key()).append(" · "+CityJobCatalogue.specialty(player.level(),c).label()),
+                job == null ? 0 : CityProfessions.wage(job,CitySimulation.life(player.level(),c.id()).rank()), c.balance()));
         if (!c.partner().isEmpty()) {
             Citizen partner = profile(player.level(), UUID.fromString(c.partner()));
             if (partner != null) NpcSpeech.say(player,npc, Component.translatable("napuli.civic.partner", partner.name()));

@@ -16,6 +16,28 @@ public final class PlayerImprovementsGameTest {
     static PlayerTrade.Session trade(ServerPlayer a,ServerPlayer b){var s=new PlayerTrade.Session(a,b);s.accepted=true;s.confirmed.add(a.getUUID());s.confirmed.add(b.getUUID());return s;}
     static void forget(net.minecraft.server.level.ServerLevel city,UUID id){var all=new HashMap<>(city.getAttachedOrElse(CooperativeJobs.PROJECTS,Map.of()));all.remove(id.toString());city.setAttached(CooperativeJobs.PROJECTS,Map.copyOf(all));}
 
+    @GameTest public void familyScheduleAndStartingEconomyHaveDistinctMilestones(GameTestHelper helper) {
+        long none = Long.MIN_VALUE;
+        long lunch = Situazioni.mealSlot(2, 7000, none);
+        long dinner = Situazioni.mealSlot(2, 14000, lunch);
+        helper.assertTrue(Situazioni.mealSlot(2, 6999, none) == none && lunch == 4 && dinner == 5,
+                "The daily calls begin at exactly 13:00 and 20:00");
+        helper.assertTrue(Situazioni.mealSlot(2, 7010, lunch) == lunch
+                && Situazioni.mealSlot(2, 7000, dinner) == dinner && Situazioni.mealSlot(3, 7000, dinner) == 6,
+                "Returning the clock to lunchtime cannot replay a meal, but a new day can");
+        helper.assertTrue(Situazioni.mealSlot(2, 8000, none) == none, "No stale calls are queued after lunchtime");
+        var meal = new Situazioni.Meal(dinner, 1800);
+        var ops = com.mojang.serialization.JsonOps.INSTANCE;
+        helper.assertTrue(Situazioni.Meal.CODEC.parse(ops, Situazioni.Meal.CODEC.encodeStart(ops, meal).getOrThrow())
+                .getOrThrow().equals(meal), "Both the call and its delivery state persist");
+        var firstHome = NapoliMergellina.PROPERTIES.getFirst();
+        int shift = NapoliEmployment.shiftPay(8000, NapoliEmployment.Contract.CLEANER.hourlyPay, true);
+        helper.assertTrue(firstHome.price() > 3 * shift && firstHome.price() <= 4 * shift
+                && CompanionHousing.terms(firstHome, false).deposit() < shift,
+                "Buying requires saving for several shifts, while a mortgage deposit fits within a shift");
+        helper.succeed();
+    }
+
     @GameTest public void tradeTransfersExactComponentsAndConservesMoneyOnce(GameTestHelper h){HousingCapacityGameTest.withPlayers(h,2,ps->{nearby(h,ps);var a=ps.get(0);var b=ps.get(1);cash(a,30);cash(b,12);
         var named=new ItemStack(Items.DIAMOND,3);named.set(DataComponents.CUSTOM_NAME,Component.literal("Original gem"));a.getInventory().setItem(0,named);b.getInventory().setItem(0,new ItemStack(Items.IRON_INGOT,7));
         var s=trade(a,b);s.a.items.put(0,named.copyWithCount(2));s.a.money=10;s.b.items.put(0,b.getInventory().getItem(0).copyWithCount(4));s.b.money=2;
@@ -58,5 +80,5 @@ public final class PlayerImprovementsGameTest {
 
     @GameTest public void npcIndexImmediatelyReflectsSavedCensusReplacement(GameTestHelper h){var city=h.getLevel();var before=city.getAttached(NapoliCivicLife.CENSUS);var id=UUID.randomUUID();try{var first=new NapoliCivicLife.Citizen(id,"Original",false,0,10,-1,"","","",true);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(0,List.of(first)));h.assertTrue(NapoliCivicLife.profile(city,id)==first,"Index returns the original saved citizen");var updated=first.withMoney(25,first.job());city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(0,List.of(updated)));h.assertTrue(NapoliCivicLife.profile(city,id)==updated&&NapoliCivicLife.profile(city,id).balance()==25,"Replacement invalidates the index without waiting a tick");city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(1,List.of()));h.assertTrue(NapoliCivicLife.profile(city,id)==null,"Removed citizens cannot survive in the index");}finally{if(before==null)city.removeAttached(NapoliCivicLife.CENSUS);else city.setAttached(NapoliCivicLife.CENSUS,before);}h.succeed();}
 
-    @GameTest public void effectPreferencesArePersonalAndInitialEconomyCoversEssentials(GameTestHelper h){h.assertTrue(CityEffects.particleCount(0,18,false)==18&&CityEffects.particleCount(CityEffects.LIGHT,18,false)==4,"Light mode bounds particle work while normal mode preserves it");h.assertTrue(CityEffects.particleCount(CityEffects.PARTICLES,18,false)==0&&CityEffects.particleCount(CityEffects.FLASHES,18,true)==0&&CityEffects.particleCount(CityEffects.FLASHES,18,false)==18,"Particle and flashing options act independently");h.assertTrue(CityLifeConfig.settings.startingCash>=PlayerEconomyGuide.starterBudget(),"The default first wallet covers the example essential budget");for(var c:NapoliEmployment.Contract.values())h.assertTrue(PlayerEconomyGuide.hoursFor(6,c.job.wage)==1&&PlayerEconomyGuide.hoursFor(30,c.job.wage)<=4,"Base replacement and first upgrade remain reachable at every starting wage");Napuli.LOGGER.info("[ECONOMY] starter={} essential_budget={} minimum_work_seconds=50 wages=9..13 first_upgrade=30 plus material",CityLifeConfig.settings.startingCash,PlayerEconomyGuide.starterBudget());h.succeed();}
+    @GameTest public void effectPreferencesArePersonalAndInitialEconomyCoversEssentials(GameTestHelper h){h.assertTrue(CityEffects.particleCount(0,18,false)==18&&CityEffects.particleCount(CityEffects.LIGHT,18,false)==4,"Light mode bounds particle work while normal mode preserves it");h.assertTrue(CityEffects.particleCount(CityEffects.PARTICLES,18,false)==0&&CityEffects.particleCount(CityEffects.FLASHES,18,true)==0&&CityEffects.particleCount(CityEffects.FLASHES,18,false)==18,"Particle and flashing options act independently");h.assertTrue(CityLifeConfig.settings.startingCash>=PlayerEconomyGuide.starterBudget(),"The default first wallet covers the example essential budget");for(var c:NapoliEmployment.Contract.values())h.assertTrue(PlayerEconomyGuide.hoursFor(6,c.hourlyPay)==1&&PlayerEconomyGuide.hoursFor(30,c.hourlyPay)<=4,"Base replacement and first upgrade remain reachable at every starting wage");Napuli.LOGGER.info("[ECONOMY] starter={} essential_budget={} minimum_work_seconds=50 wages=8..12 first_upgrade=30 plus material",CityLifeConfig.settings.startingCash,PlayerEconomyGuide.starterBudget());h.succeed();}
 }

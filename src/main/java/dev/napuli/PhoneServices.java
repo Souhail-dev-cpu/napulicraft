@@ -19,7 +19,7 @@ import static dev.napuli.CityText.t;
 /** Local phone services: requests survive a restart; their temporary actors never duplicate in saves. */
 public final class PhoneServices {
     public static final String PIZZA_NUMBER = "0815550101", TAXI_NUMBER = "0815550202";
-    static final int PIZZA_PRICE = 8, PIZZA_DELAY = 334; // 20 clock minutes at 1,000 ticks/hour.
+    static final int PIZZA_PRICE = NapoliStreet.PIZZA_PRICE + 4, PIZZA_DELAY = 334; // 20 clock minutes at 1,000 ticks/hour.
     static final String COURIER = "napuli_pizza_delivery", RESPONDER = "napuli_phone_police";
     private static final String OWNER = "napuli_service_owner:";
     record Pizza(UUID id, long due) {

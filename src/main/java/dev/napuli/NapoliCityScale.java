@@ -49,6 +49,47 @@ final class NapoliCityScale {
         sign(-78, -45, "QUARTIERI", "Vico dei balconi");
     }
 
+    static void completeStreetFronts(ServerLevel level) {
+        var city = new NapoliCityScale(level);
+        city.workshop(-86, -69, 9, CityBlocks.vanilla("orange_terracotta"), Blocks.LOOM);
+        city.workshop(-86, -42, 8, CityBlocks.vanilla("white_terracotta"), Blocks.CARTOGRAPHY_TABLE);
+        city.workshop(338, 11, 8, CityBlocks.vanilla("yellow_terracotta"), Blocks.STONECUTTER);
+    }
+
+    private void workshop(int x, int z, int width, Block wall, Block workbench) {
+        int front = z + 10;
+        // Only infill an empty, level plot beside a surviving party wall.
+        if (!level.getBlockState(new BlockPos(x - 1, 66, z + 3)).isSolidRender()) return;
+        for (int bx = x; bx < x + width; bx++) {
+            for (int bz = z; bz <= front + 1; bz++) {
+                BlockPos ground = new BlockPos(bx, 63, bz);
+                if (!level.getBlockState(ground).isSolidRender() || CityProperty.playerPlaced(level, ground)) return;
+                for (int dy = 1; dy <= 6; dy++)
+                    if (!level.getBlockState(ground.above(dy)).isAir()) return;
+            }
+        }
+        rectangle(x, 63, z, x + width - 1, front, Blocks.POLISHED_ANDESITE);
+        for (int y = 64; y < 68; y++) {
+            for (int bx = x; bx < x + width; bx++) {
+                put(bx, y, z, wall);
+                if (bx == x + 2 && y < 66) continue;
+                boolean display = bx >= x + 4 && bx < x + width - 1 && y <= 66 && y >= 65;
+                put(bx, y, front, display ? Blocks.GLASS : wall);
+            }
+            for (int bz = z; bz <= front; bz++) {
+                put(x, y, bz, wall);
+                put(x + width - 1, y, bz, wall);
+            }
+        }
+        rectangle(x, 68, z, x + width - 1, front, Blocks.BRICKS);
+        rectangle(x, 68, front + 1, x + width - 1, front + 1, Blocks.SMOOTH_SANDSTONE_SLAB);
+        put(x + 2, 64, z + 1, workbench);
+        put(x + 3, 64, z + 1, Blocks.BARREL);
+        put(x + width - 2, 64, front - 2, Blocks.BOOKSHELF);
+        put(x + width - 2, 65, front - 2, Blocks.LANTERN);
+        NapoliExpansion.ensureDoor(level, new BlockPos(x + 2, 64, front), net.minecraft.core.Direction.SOUTH);
+    }
+
     private void plebiscito() {
         // Frame the existing monument axes with two broader pedestrian approaches.
         paving(-32, -1, 24, 13, false);

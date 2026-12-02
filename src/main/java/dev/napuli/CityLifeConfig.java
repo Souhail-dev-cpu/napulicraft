@@ -17,8 +17,16 @@ final class CityLifeConfig {
         int populationVersion = 0;
         int nightVersion = 0;
         int mobilityVersion = 0;
+        int venueVersion = 0;
+        int virtualPopulation = 5_000_000;
+        int virtualResidentsMaximum = 48;
+        int virtualActivationRadius = 64;
+        int virtualResidentsPerChunk = 4;
         int population = 120;
         int startingCash = 16;
+        int marketPricePercent = 100;
+        boolean nightclubsEnabled = true;
+        boolean allowLegacyLandmarkRebuilds = false;
         int maximumPopulation = 1024;
         int districtPopulation = 456;
         int visibleResidentsPerPlayer = 96;
@@ -44,24 +52,33 @@ final class CityLifeConfig {
         value.populationVersion = 1;
         return true;
     }
-    static void load() {
+    static boolean load() {
         var file = FabricLoader.getInstance().getConfigDir().resolve("napulicraft-city.json");
         var gson = new GsonBuilder().setPrettyPrinting().create();
         try {
             if (Files.exists(file)) {
                 Settings parsed = gson.fromJson(Files.readString(file), Settings.class);
-                if (parsed != null) settings = parsed;
+                if (parsed == null) throw new IllegalArgumentException("Configurazione vuota");
+                settings = parsed;
             } else {
                 Files.createDirectories(file.getParent());
                 Files.writeString(file, gson.toJson(settings));
             }
         } catch (Exception error) {
-            Napuli.LOGGER.warn("Cannot read city settings; using defaults", error);
+            Napuli.LOGGER.warn("Cannot read city settings; retaining current configuration", error);
+            return false;
         }
         boolean upgraded = upgradePopulation(settings);
+        boolean venueUpgrade = settings.venueVersion < 1;
+        settings.venueVersion = 1;
         boolean nightUpgrade=settings.nightVersion<1;settings.nightVersion=1;
         boolean mobilityUpgrade=settings.mobilityVersion<2;settings.mobilityVersion=2;
+        settings.virtualPopulation = Math.clamp(settings.virtualPopulation, 0, 5_000_000);
+        settings.virtualActivationRadius = Math.clamp(settings.virtualActivationRadius, 16, 96);
+        settings.virtualResidentsMaximum = Math.clamp(settings.virtualResidentsMaximum, 0, 128);
+        settings.virtualResidentsPerChunk = Math.clamp(settings.virtualResidentsPerChunk, 1, 8);
         settings.maximumPopulation = Math.clamp(settings.maximumPopulation, 24, 2048);
+        settings.marketPricePercent = Math.clamp(settings.marketPricePercent,50,200);
         settings.startingCash = Math.clamp(settings.startingCash, 8, 1000);
         settings.districtPopulation = Math.clamp(settings.districtPopulation,0,456);
         settings.visibleResidentsPerPlayer = Math.clamp(settings.visibleResidentsPerPlayer,16,160);
@@ -81,8 +98,9 @@ final class CityLifeConfig {
                 && !f.opponent.isBlank() && f.everyDays > 0 && f.kickoff >= 0
                 && f.fullTime > f.kickoff && f.fullTime < 21000).toList();
         for(var fixture:settings.fixtures){fixture.opponent=fixture.opponent.substring(0,Math.min(64,fixture.opponent.length()));fixture.napoliGoals=Math.clamp(fixture.napoliGoals,-1,20);fixture.opponentGoals=Math.clamp(fixture.opponentGoals,-1,20);}
-        if (upgraded||nightUpgrade||mobilityUpgrade) try { Files.writeString(file, gson.toJson(settings)); }
-        catch (Exception error) { Napuli.LOGGER.warn("Cannot save upgraded population settings", error); }
+        if (upgraded||nightUpgrade||mobilityUpgrade||venueUpgrade) try { Files.writeString(file, gson.toJson(settings)); }
+        catch (Exception error) { Napuli.LOGGER.warn("Cannot save upgraded population settings", error); return false; }
+        return true;
     }
     private CityLifeConfig() {}
 }

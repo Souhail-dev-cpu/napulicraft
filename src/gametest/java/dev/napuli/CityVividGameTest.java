@@ -7,6 +7,91 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.BlockPos;
 
 public final class CityVividGameTest {
+    @GameTest public void demographicPopulationIsIndexedAndPartitionedAcrossDistricts(GameTestHelper h) {
+        int count=VirtualPopulation.CAPACITY, zones=NapoliAtlas.PLACES.size();
+        var last=VirtualPopulation.profile(447,count-1);
+        h.assertTrue(last.equals(VirtualPopulation.profile(447,count-1)), "Reconstructing a distant resident keeps identity, occupation and appearance");
+        h.assertTrue(!last.id().equals(VirtualPopulation.profile(447,0).id()),"Registry endpoints have independent identities");
+        h.assertTrue(last.balance(0)==last.savings() && last.balance(7)>=last.balance(0)
+                && last.balance(Long.MAX_VALUE)<=2_000_000,"Unloaded citizens settle a week of wages and expenses in constant time");
+        var seen=new HashSet<Integer>();
+        for(int zone=0;zone<zones;zone++)for(int day=0;day<2;day++)for(int seat=0;seat<8;seat++) {
+            int index=VirtualPopulation.visitor(zone,zones,count,day,seat);
+            h.assertTrue(index>=0 && index<count && seen.add(index),"Cohorts at different landmarks or on consecutive days cannot duplicate a visitor");
+        }
+        h.assertTrue(VirtualPopulation.visitor(2,zones,2,0,0)==-1 && VirtualPopulation.visitor(0,zones,0,0,0)==-1,
+                "Lowering the configurable population introduces no ghost visitors");
+        h.succeed();
+    }
+
+    @GameTest public void meetingAVirtualVisitorJoinsTheExistingCareerAndHouseholdSystems(GameTestHelper h) {
+        var city=h.getLevel(); var before=city.getAttached(NapoliCivicLife.CENSUS);
+        var settled=city.removeAttached(VirtualPopulation.SETTLED);
+        var p=VirtualPopulation.profile(city.getSeed(),VirtualPopulation.CAPACITY-1);
+        var npc=VirtualPopulation.visitorEntity(city,p,h.absolutePos(new BlockPos(1,2,1)),90);
+        try {
+            city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(0,List.of()));
+            h.assertTrue(VirtualPopulation.managed(npc) && !npc.shouldBeSaved(),"A streamed visitor never leaves a duplicate entity in chunk storage");
+            h.assertTrue(VirtualPopulation.settle(city,npc,p),"The same visitor can become a permanent contact");
+            var citizen=NapoliCivicLife.profile(city,p.id());
+            h.assertTrue(citizen!=null && citizen.balance()==p.balance(NapoliBroadcast.day(city)) && citizen.profession()==p.job()
+                    && CityLivingHomes.find(citizen.property())!=null && !VirtualPopulation.managed(npc),
+                    "The civic simulation retains their identity, savings, occupation and an existing dwelling");
+            h.assertTrue(!VirtualPopulation.available(city,p.index()) && !VirtualPopulation.settle(city,npc,p) && NapoliCivicLife.census(city).people().size()==1,
+                    "Repeated introductions cannot duplicate a household or reset its wallet");
+        } finally {
+            npc.discard();
+            if(before==null)city.removeAttached(NapoliCivicLife.CENSUS);else city.setAttached(NapoliCivicLife.CENSUS,before);
+            if(settled==null)city.removeAttached(VirtualPopulation.SETTLED);else city.setAttached(VirtualPopulation.SETTLED,settled);
+        }
+        h.succeed();
+    }
+
+    @GameTest(maxTicks=300) public void virtualPedestriansShareOneIdentityAcrossTwoViewersAndReactivation(GameTestHelper h) {
+        var city=h.getLevel(); var venue=NapoliAtlas.find("duomo"); var arrival=venue.arrival();
+        var forced=new HashSet<net.minecraft.world.level.ChunkPos>();
+        var needed=new HashSet<net.minecraft.world.level.ChunkPos>();
+        for(int dx:new int[]{-8,8})for(int dz:new int[]{-8,8}){
+            var chunk=net.minecraft.world.level.ChunkPos.containing(arrival.offset(dx,0,dz));needed.add(chunk);
+            if(city.setChunkForced(chunk.x(),chunk.z(),true))forced.add(chunk);
+            city.getChunkAt(arrival.offset(dx,0,dz));
+        }
+        h.runBeforeTestEnd(()->forced.forEach(c->city.setChunkForced(c.x(),c.z(),false)));
+        h.startSequence().thenWaitUntil(()->{
+            for(var c:needed)h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(c),"Wait for the visitor neighbourhood to load");
+        }).thenExecute(()->{
+            var saved=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+            var cfg=CityLifeConfig.settings; int maximum=cfg.virtualResidentsMaximum;
+            try {
+                for(var at:BlockPos.betweenClosed(arrival.offset(-4,-1,-3),arrival.offset(4,1,3))){
+                    saved.put(at.immutable(),city.getBlockState(at));
+                    city.setBlock(at,at.getY()<arrival.getY()?net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()
+                            :net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),2);
+                }
+                HousingCapacityGameTest.withPlayers(h,2,players->{
+                    for(var player:players)player.setPos(venue.x()+.5,arrival.getY(),venue.z()+.5);
+                    cfg.virtualResidentsMaximum=1;
+                    VirtualPopulation.update(city,1);
+                    var box=new net.minecraft.world.phys.AABB(arrival).inflate(9);
+                    var arrivals=city.getEntitiesOfClass(NapoliResident.class,box,VirtualPopulation::managed);
+                    h.assertTrue(arrivals.size()==1,"Nearby co-op players must see the same single physical representative");
+                    var first=arrivals.getFirst().getUUID();
+                    VirtualPopulation.update(city,1);
+                    h.assertTrue(VirtualPopulation.active(city)==1 && city.getEntity(first)!=null,"Subsequent scans keep the original representative");
+                    cfg.virtualResidentsMaximum=0;
+                    VirtualPopulation.update(city,1);
+                    h.assertTrue(VirtualPopulation.active(city)==0 && city.getEntity(first)==null,"Disabling streaming removes active representatives");
+                    cfg.virtualResidentsMaximum=1;
+                    VirtualPopulation.update(city,1);
+                    h.assertTrue(city.getEntity(first) instanceof NapoliResident,"Reactivation recovers the same deterministic identity");
+                });
+            } finally {
+                cfg.virtualResidentsMaximum=0;VirtualPopulation.update(city,0);cfg.virtualResidentsMaximum=maximum;
+                saved.forEach((at,state)->city.setBlock(at,state,2));
+            }
+        }).thenSucceed();
+    }
+
     @GameTest public void leavingAShopUsesTheDoorBeforeTurningTowardHome(GameTestHelper h){
         var city=h.getLevel();var site=CityProfessions.Category.TRADE.site();city.getChunkAt(site);var npc=NapoliResident.spawn(city,NapoliResident.Role.PASSERBY,site.offset(8,0,7),0);npc.setNoAi(true);
         try{var home=CityLivingHomes.find("viva_7").inside();var exit=CityRoutines.localGoal(city,npc,home);h.assertTrue(exit.equals(site.offset(8,0,13)),"A shopper can temporarily walk away from home to get through the shop's south-facing door");h.assertTrue(CityJourneys.route(npc.blockPosition(),home).contains(exit),"The abstract journey uses the same exit as the physical actor");}finally{npc.discard();}h.succeed();

@@ -32,7 +32,19 @@ public final class Music {
 
 	private record Playing(Situation what, long until) {}
 	private static final Map<UUID, Playing> NOW = new HashMap<>();
-	private static final Map<String, Long> LAST = new HashMap<>();
+	private static final Map<UUID, java.util.EnumMap<Situation,Long>> LAST = new HashMap<>();
+
+    static void registerLifecycle() {
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            var id=handler.player.getUUID();
+            NOW.remove(id);
+            LAST.remove(id);
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            NOW.clear();
+            LAST.clear();
+        });
+    }
 
 	/** @return true if it started */
 	public static boolean play(ServerPlayer p, Situation s) {
@@ -43,7 +55,8 @@ public final class Music {
 		// on the scooter with the radio on, the radio is the soundtrack: only the big moments cut in
 		if (p.getVehicle() instanceof Motorino bike && bike.radioOn() && s.priority < 90) return false;
 		if (busy && s == Situation.RADIO && cur.what() != Situation.RADIO) return false;
-		Long last = LAST.get(p.getUUID() + s.id());
+		var history = LAST.get(p.getUUID());
+		Long last = history == null ? null : history.get(s);
 		if (last != null && now - last < s.cooldown * 20L) return false;
 		playScene(p, s);
 		return true;
@@ -56,7 +69,7 @@ public final class Music {
 		// the client picks the actual song (each player's own music, see napulicraft/canzoni)
 		Songs.play(p, s.id(), s.length);
 		NOW.put(p.getUUID(), new Playing(s, now + s.length * 20L));
-		LAST.put(p.getUUID() + s.id(), now);
+		LAST.computeIfAbsent(p.getUUID(), ignored -> new java.util.EnumMap<>(Situation.class)).put(s,now);
 		Napuli.LOGGER.info("[music] {} -> {}", p.getName().getString(), s.id());
 	}
 

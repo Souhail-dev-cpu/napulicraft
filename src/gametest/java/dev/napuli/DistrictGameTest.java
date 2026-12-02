@@ -36,6 +36,58 @@ public final class DistrictGameTest {
             var fridge=CityLivingHomes.use(home,CityLivingHomes.Furniture.FRIDGE).block();h.assertTrue(city.getBlockEntity(fridge) instanceof net.minecraft.world.Container,"The household refrigerator is actual storage in "+home.id()+" at "+fridge+": "+city.getBlockState(fridge));
         }h.succeed();
     }
+    @GameTest public void resourceCatalogHasPhysicalDepartmentsAndFiniteStocks(GameTestHelper h) {
+        var catalog=CityResourceMarket.catalog();
+        h.assertTrue(catalog.size()>1000 && !catalog.containsKey("command_block"),"Vanilla survival catalogue excludes technical stock");
+        var departments=DistrictLife.districts().stream().map(CityResourceMarket::department).collect(java.util.stream.Collectors.toSet());
+        h.assertTrue(departments.size()==CityResourceMarket.Department.values().length,"Each catalogue has at least one actual sales counter");
+        for (String id : List.of("oak_planks","cod","diamond","carrot","red_wool","stone_bricks","bread","piston"))
+            h.assertTrue(catalog.containsKey(id),"Expected stock line "+id);
+        var apple=catalog.get("apple");
+        var ledger=new DistrictShops.Ledger(Map.of("resource/apple",0,"restock/apple",4),100,4);
+        h.assertTrue(CityResourceMarket.stock(ledger,apple,3)==0 && CityResourceMarket.stock(ledger,apple,4)==0,"Rewinds cannot replenish the last item");
+        h.assertTrue(CityResourceMarket.stock(ledger,apple,5)>0 && CityResourceMarket.stock(ledger,apple,500)<=2*apple.capacity(),"New game days refill only bounded stocks");
+        h.assertTrue(CityResourceMarket.ask(apple,0)>CityResourceMarket.ask(apple,apple.capacity()),"Scarcity affects the customer price");
+        for (String material : List.of("diamond","netherite","gold","iron","copper","emerald")) {
+            var unit=catalog.get(switch(material){case "diamond","emerald" -> material; default -> material+"_ingot";});
+            var block=catalog.get(material+"_block");
+            h.assertTrue(9 * CityResourceMarket.bid(unit) <= CityResourceMarket.ask(block,block.capacity()) * CityResourceMarket.sellUnits(unit),"Unpacking "+material+" cannot yield a resale profit");
+            h.assertTrue(CityResourceMarket.bid(block)<=9*CityResourceMarket.ask(unit,unit.capacity()),"Packing "+material+" cannot yield a resale profit");
+        }
+        h.succeed();
+    }
+
+    @GameTest public void lastResourceTransfersOnceAndWrongDepartmentRejectsIt(GameTestHelper h) {
+        var city=h.getLevel(); var previous=city.removeAttached(DistrictShops.LEDGERS);
+        try {
+            var d=DistrictLife.districts().stream().filter(a->CityResourceMarket.department(a)==CityResourceMarket.Department.PRODUCE).findFirst().orElseThrow();
+            var counter=new CityResourceMarket.Counter(d,UUID.randomUUID());
+            DistrictShops.put(city,d.id(),new DistrictShops.Ledger(Map.of("resource/apple",1,"restock/apple",(int)NapoliBroadcast.day(city)),100,0));
+            HousingCapacityGameTest.withPlayers(h,2,players->{
+                var a=players.getFirst(); var b=players.getLast();
+                NapoliStreet.credit(a,100-NapoliStreet.cash(a)); NapoliStreet.credit(b,100-NapoliStreet.cash(b));
+                h.assertTrue(CityResourceMarket.transact(a,counter,"apple","buy")==1 && CityResourceMarket.transact(b,counter,"apple","buy")==0,"Only one buyer receives the final apple");
+                h.assertTrue(WorkResources.count(a,net.minecraft.world.item.Items.APPLE)==1 && NapoliStreet.cash(a)<100 && NapoliStreet.cash(b)==100,"Only successful transfer is debited");
+                a.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE,CityResourceMarket.sellUnits(CityResourceMarket.catalog().get("apple"))-1));
+                h.assertTrue(CityResourceMarket.transact(a,counter,"apple","sell")==1 && WorkResources.count(a,net.minecraft.world.item.Items.APPLE)==0,"A buyback removes the pristine item");
+                h.assertTrue(CityResourceMarket.transact(a,counter,"diamond","buy")==0,"Replaying another department's command fails");
+                h.assertTrue(CityResourceMarket.transact(b,counter,"apple","order")==1,"Delivery order accepted");
+                int balance=NapoliStreet.cash(b);
+                h.assertTrue(CityResourceMarket.transact(b,counter,"apple","order")==0 && NapoliStreet.cash(b)==balance,"Outstanding order cannot debit again");
+                long day=NapoliBroadcast.day(city);
+                h.assertTrue(CityResourceMarket.collect(b,counter,day)==0,"Delivery cannot be claimed early");
+                var other=DistrictLife.districts().stream().filter(x->x!=d).findFirst().orElseThrow();
+                h.assertTrue(CityResourceMarket.collect(b,new CityResourceMarket.Counter(other,UUID.randomUUID()),day+1)==0,"Another district cannot fulfill this order");
+                for(int i=0;i<36;i++) b.getInventory().setItem(i,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,64));
+                h.assertTrue(CityResourceMarket.collect(b,counter,day+1)==0,"Full bags leave the paid order on file");
+                b.getInventory().clearContent();
+                h.assertTrue(CityResourceMarket.collect(b,counter,day+1)==1 && CityResourceMarket.collect(b,counter,day+1)==0
+                        && WorkResources.count(b,net.minecraft.world.item.Items.APPLE)==1 && NapoliStreet.cash(b)==balance,"One prepaid item can be collected once");
+            });
+        } finally {restore(city,DistrictShops.LEDGERS,previous);}
+        h.succeed();
+    }
+
     @GameTest public void shopsDoNotOversellOrShareInventories(GameTestHelper h){
         var city=h.getLevel();var stocks=city.removeAttached(CityEconomy.STOCKS);var ledgers=city.removeAttached(DistrictShops.LEDGERS);
         try{var a=DistrictLife.districts().get(0);var b=DistrictLife.districts().get(1);CityEconomy.put(city,DistrictShops.key(a),new CityEconomy.Stock(0,0,1,0,0));

@@ -178,7 +178,10 @@ final class CitySimulation {
         Life l=life(city,c.id());
         boolean scheduled=CityNightlife.vendor(c)||c.profession()!=null&&CityProfessions.open(c.profession(),CityProfessions.start(c.profession())+1,day-1);
         boolean working=scheduled&&wage>0&&l.health()>=45&&l.needs().sleep()>10&&!CityPublicOrder.jailed(city,c.id());
+        var contract=CityJobCatalogue.activeContract(city,c.id());
         int performance=CityRoutines.performance(city,c.id(),day-1);
+        // Bill private employers only for a shift attended at a real or simulated workplace.
+        if(contract!=null)working=working&&contract.payable(day-1)&&performance>0;
         int xp=l.experience()+(working&&performance>=3?1:0),absence=working?0:l.absences()+(scheduled?1:0);
         int rank=l.rank();
         var memories=l.memories();
@@ -189,8 +192,16 @@ final class CitySimulation {
         }
         int hp=clamp(l.health()+(l.needs().hunger()<15||l.needs().hygiene()<10?-8:2));
         int job=c.job();
-        if(absence>=4&&job>=0) {job=-1;rank=0;memories=memory(l,"Licenziamento per assenze ripetute");}
-        int money=Math.clamp(c.balance()+(working?wage+l.rank()*4:0)-3,0,99999);
+        if(absence>=4&&job>=0) {if(contract!=null)CityJobCatalogue.suspend(city,c.id(),contract);job=-1;rank=0;memories=memory(l,"Licenziamento per assenze ripetute");}
+        int earnings=0;
+        if(working) {
+            earnings=contract==null?wage+l.rank()*4:contract.wage();
+            if(contract!=null) {
+                CityJobCatalogue.paid(city,c.id(),contract,day-1);
+                if(contract.remaining()==1)job=contract.previousJob();
+            }
+        }
+        int money=Math.clamp(c.balance()+earnings-3,0,99999);
         int food=l.food();
         if(food<6&&money>=2&&CityJourneys.get(city,c.id())==null) {int bought=CityEconomy.buyMeals(city,"mercato",6-food,money);money-=bought*2;food+=bought;}
         int utilities=(l.water()+l.energy())/8;
@@ -217,6 +228,18 @@ final class CitySimulation {
         if(distance>=80*80) {npc.getNavigation().stop();return;}
         if(CityTraces.carry(npc,city,c))return;
         if(CityMobility.commute(npc,city,c,destination(city,c)))return;
+        if(action==NapoliHouseholds.Activity.WORK) {
+            var workshop=CityPrivateWorkshop.worksite(city,c);
+            if(workshop!=null) {
+                if(!city.hasChunkAt(workshop))return;
+                if(workshop.distToCenterSqr(npc.position())>4)npc.getNavigation().moveTo(workshop.getX()+.5,workshop.getY(),workshop.getZ()+.5,.9);
+                else {
+                    npc.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(c.profession().category.tool));
+                    npc.swing(InteractionHand.MAIN_HAND,net.minecraft.world.item.component.SwingAnimation.DEFAULT);
+                }
+                return;
+            }
+        }
         if(CityNeighborhood.tick(npc,city,c,action))return;
         if(CityNightlife.tick(npc,city,c,action))return;
         if(DistrictLife.tick(npc,city,c,action))return;
@@ -306,6 +329,10 @@ final class CitySimulation {
         var meeting=CityRelationships.socialDestination(city,c);if(meeting!=null&&!CityHabits.working(c,NapoliBroadcast.time(city),NapoliBroadcast.day(city)))return meeting;
         var visit=visitingHouse(city,c);if(visit!=null)return visit.inside();
         var action=activity(city,c,life(city,c.id()),NapoliBroadcast.time(city));
+        if(action==NapoliHouseholds.Activity.WORK) {
+            var workshop=CityPrivateWorkshop.worksite(city,c);
+            if(workshop!=null)return workshop;
+        }
         if(DistrictLife.resident(c))return DistrictLife.destination(city,c,action);
         if(action==NapoliHouseholds.Activity.SOCIAL)return CityCharacter.leisure(city,c);
         if(action==NapoliHouseholds.Activity.WORK&&c.profession()!=null)return CityOccupations.kind(c).isEmpty()?CityOccupations.workplace(c):CityOccupations.target(city,c);

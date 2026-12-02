@@ -32,6 +32,8 @@ public final class NapoliExpansion {
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_frontages_v4"));
     private static final AttachmentType<Boolean> RESIDENTIAL_FINISH = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_residential_finish"));
+    private static final AttachmentType<Boolean> ARCADES = AttachmentRegistry.<Boolean>builder()
+            .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_street_arcades"));
     private static final AttachmentType<Boolean> HOME_DETAILS = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_home_details"));
     private static final AttachmentType<Boolean> NEIGHBORHOOD_FINISH = AttachmentRegistry.<Boolean>builder()
@@ -68,6 +70,7 @@ public final class NapoliExpansion {
         if(!intersects(chunk)||revision(chunk)>=REVISION)return false;
         // Old, unexplored saves may already contain player buildings outside the former town.
         if(CityProperty.playerBuiltInChunk(city,chunk.getPos())||custom(chunk)){
+            chunk.setAttached(ARCADES, true);
             chunk.setAttached(ARCHITECTURE, true);
             chunk.setAttached(INTERIORS, true);
             chunk.setAttached(FRONTAGES, true);
@@ -423,6 +426,38 @@ public final class NapoliExpansion {
         return DistrictLife.districts().stream().anyMatch(d -> d.business().x() == x && d.business().z() == z);
     }
 
+    // Covered street-front galleries share the house wall and leave its central doorway open.
+    private static void finishArcades(ServerLevel city, LevelChunk chunk) {
+        if (!intersects(chunk) || revision(chunk) < REVISION || chunk.getAttachedOrElse(ARCADES, false)
+                || CityProperty.playerBuiltInChunk(city, chunk.getPos())) return;
+        var w = new Writer(city, chunk);
+        for (int gx = Math.floorDiv(w.minX, BLOCK_SIZE) - 1; gx <= Math.floorDiv(w.maxX, BLOCK_SIZE); gx++) {
+            for (int gz = Math.floorDiv(w.minZ, BLOCK_SIZE) - 1; gz <= Math.floorDiv(w.maxZ, BLOCK_SIZE); gz++) {
+                int x = gx * BLOCK_SIZE + 9, z = gz * BLOCK_SIZE + 9;
+                if (!w.overlaps(x, z + 24, x + 21, z + 26) || !houseAllowed(x, z)) continue;
+                int y = legacyHeight(x + 11, z + 24) + 1;
+                Block cornice = (gx + gz) % 2 == 0 ? Blocks.SMOOTH_SANDSTONE_SLAB : Blocks.STONE_BRICK_SLAB;
+                for (int dx = 0; dx < 22; dx++) {
+                    if (dx >= 8 && dx <= 14) continue;
+                    for (int dz = 24; dz <= 26; dz++) {
+                        int bx = x + dx, bz = z + dz;
+                        if (!w.includes(bx, bz)) continue;
+                        BlockPos foot = new BlockPos(bx, y, bz);
+                        if (!chunk.getBlockState(foot.below()).isSolidRender()) continue;
+                        if (!chunk.getBlockState(foot.above(3)).isAir()) continue;
+                        if (dz == 26 && (dx == 0 || dx == 7 || dx == 15 || dx == 21)) {
+                            if (!chunk.getBlockState(foot).isAir() || !chunk.getBlockState(foot.above()).isAir()
+                                    || !chunk.getBlockState(foot.above(2)).isAir()) continue;
+                            w.fill(bx, y, bz, bx, y + 2, bz, Blocks.SMOOTH_SANDSTONE);
+                        }
+                        w.put(bx, y + 3, bz, cornice);
+                    }
+                }
+            }
+        }
+        chunk.setAttached(ARCADES, true);
+    }
+
     private static void finishNeighborhood(ServerLevel city, LevelChunk chunk) {
         if (!intersects(chunk) || revision(chunk) < REVISION || chunk.getAttachedOrElse(NEIGHBORHOOD_FINISH, false)
                 || CityProperty.playerBuiltInChunk(city, chunk.getPos())) return;
@@ -543,6 +578,7 @@ public final class NapoliExpansion {
                 finishResidences(city, chunk);
                 repairHouseSections(city, chunk);
                 finishNeighborhood(city, chunk);
+                finishArcades(city, chunk);
                 DistrictLife.fit(city,chunk);
                 CityArchitecture.fit(city,chunk);
                 CityRailway.fit(city,chunk);

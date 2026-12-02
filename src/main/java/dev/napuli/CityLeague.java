@@ -162,7 +162,7 @@ final class CityLeague {
             boolean home=participant.side()==0;int a=home?f.homeGoals():f.awayGoals(),b=home?f.awayGoals():f.homeGoals();
             var terms=FootballEmployment.terms(home?f.home():f.away());
             int wage=terms==null?0:terms.appearancePay;
-            int reward=wage+(a>b?12:a==b?6:3);
+            int reward=wage+(a>b?8:a==b?4:2);
             p.setAttached(RECEIPTS,Set.copyOf(receipts));NapoliStreet.credit(p,reward,"league",f.id());FootballPractice.awardLeague(p,participant.goals(),participant.passes(),participant.recoveries());money+=reward;wages+=wage;
         }
         // The receipt and wallet live in the same player save, so replaying a result cannot pay twice.

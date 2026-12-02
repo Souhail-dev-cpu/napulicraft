@@ -40,8 +40,17 @@ public final class RealMultiplayerTest implements ModInitializer {
             next();return;
         }
         if(phase==1){if(age<100||ps.size()!=2)return;var d=DistrictLife.byId(shop);var at=DistrictLife.work(NapoliCivicLife.profile(city,seller));
-            if(!(city.getEntity(seller) instanceof NapoliResident)){var npc=NapoliResident.create(city,NapoliResident.Role.CIVIC_MAN,at,0);npc.setUUID(seller);city.addFreshEntity(npc);}
-            var npc=(NapoliResident)city.getEntity(seller);npc.setNoAi(true);npc.relocate(at,0);for(var p:ps)move(p,at.south(3));
+            // First-login onboarding can move a client after the initial teleport.
+            for(var p:ps)if(p.level()!=city||p.blockPosition().distSqr(at)>64)move(p,at.south(3));
+            if(!city.isPositionEntityTicking(at))return;
+            NapoliResident npc;
+            if(city.getEntity(seller) instanceof NapoliResident existing)npc=existing;
+            else{
+                npc=NapoliResident.create(city,NapoliResident.Role.CIVIC_MAN,at,0);
+                npc.setUUID(seller);
+                if(!city.addFreshEntity(npc))return;
+            }
+            npc.setNoAi(true);npc.relocate(at,0);for(var p:ps)move(p,at.south(3));
             var ledger=DistrictShops.ledger(city,shop);var goods=new HashMap<>(ledger.goods());goods.put("mele",1);DistrictShops.put(city,shop,new DistrictShops.Ledger(Map.copyOf(goods),ledger.till(),NapoliBroadcast.day(city)));
             both("observe|"+seller);next();return;
         }

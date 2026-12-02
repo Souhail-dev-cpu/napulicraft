@@ -46,6 +46,7 @@ public final class DistrictClientTest {
         if(mc.player==null){if(mc.gui.screen() instanceof TitleScreen&&++titles==80){var settings=new LevelSettings("Quartieri e trasporti test",GameType.CREATIVE,new LevelSettings.DifficultySettings(Difficulty.PEACEFUL,false,false),true,WorldDataConfiguration.DEFAULT);mc.createWorldOpenFlows().createFreshLevel("napoli-district-"+System.currentTimeMillis(),settings,SelectWorldScreen.TEST_OPTIONS,WorldPresets::createTestWorldDimensions,new TitleScreen());}return;}
         if(mc.getSingleplayerServer()==null||mc.player.level().dimension()!=NapoliMap.LEVEL)return;
         if(mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen)mc.gui.setScreen(null);
+        if (Boolean.getBoolean("napuli.familyEconomyTest")) { familyEconomy(mc); return; }
         if(!starting){starting=true;mc.options.pauseOnLostFocus=false;mc.options.renderDistance().set(5);if(!mc.gui.hud.isHidden())mc.gui.hud.toggle();server(mc,p->{var city=p.level();city.getServer().getCommands().performPrefixedCommand(city.getServer().createCommandSourceStack(),"time set 2300");DistrictLife.seed(city);var d=DistrictLife.districts().getFirst();shop=d.id();var h=d.business();for(int x=(h.x()-20)>>4;x<=(h.x()+40)>>4;x++)for(int z=(h.z()-20)>>4;z<=(h.z()+45)>>4;z++){var c=city.getChunk(x,z);NapoliExpansion.generate(city,c);DistrictLife.fit(city,c);CityRailway.fit(city,c);}p.setGameMode(GameType.CREATIVE);p.getAbilities().flying=true;p.teleportTo(city,h.x()+11.5,h.ground()+5,h.z()+38.5,Set.of(),180,18,true);ready=true;});}if(!ready)return;
         try{tick++;
             if(tick==15)server(mc,p->{
@@ -1445,6 +1446,58 @@ public final class DistrictClientTest {
             Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: foreign standings, matchdays, live Maradona fixture, phone and TV");
             done = true;
         }
+    }
+
+    private static int initialPizzas;
+    private static void familyEconomy(Minecraft mc) {
+        mc.options.pauseOnLostFocus = false;
+        if (++tick == 20) server(mc, p -> {
+            check(NapoliMergellina.familyHome().contains(p.blockPosition()), "First connection starts inside the family home, found " + p.blockPosition());
+            check(CityProperty.sleepAllowed(p, p.blockPosition()), "Family accommodation permits sleeping");
+            initialPizzas = p.getInventory().countItem(Napuli.PIZZA);
+            familyClock(p, "7000");
+        });
+        if (tick == 75) {
+            shot(mc, "napoli-famiglia-pranzo-hud");
+            server(mc, p -> {
+                check(p.getInventory().countItem(Napuli.PIZZA) == initialPizzas + 1, "Lunch provides exactly one meal");
+                familyClock(p, "14000");
+            });
+        }
+        if (tick == 128) server(mc, p -> {
+            check(p.getInventory().countItem(Napuli.PIZZA) == initialPizzas + 2, "Dinner provides a separate meal on the same day");
+            familyClock(p, "7000");
+        });
+        if (tick == 180) server(mc, p -> {
+            check(p.getInventory().countItem(Napuli.PIZZA) == initialPizzas + 2, "Rewinding the clock does not repeat lunch");
+            var house = NapoliMergellina.PROPERTIES.getFirst();
+            NapoliEmploymentMap.sign(p.level(), house.sign(), house.name(), "€ 55", "Tasto destro");
+            NapoliMergellina.refreshPrices(p.level());
+            var sign = (net.minecraft.world.level.block.entity.SignBlockEntity) p.level().getBlockEntity(house.sign());
+            check(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT).getMessages(false).get(1)
+                    .getString().equals("€ " + house.price()), "An old property sign matches the rebalance");
+            p.teleportTo(p.level(), house.sign().getX() + .5, house.sign().getY(), house.sign().getZ() + 1.5, Set.of(), 180, 0, true);
+            int balance = NapoliStreet.cash(p);
+            check(NapoliProperties.buy(p, house.id()) == 0 && NapoliStreet.cash(p) == balance
+                    && Situazioni.livesWithFamily(p), "An unaffordable purchase changes neither wallet nor family access");
+            NapoliStreet.credit(p, house.price() + 7 - balance);
+            check(NapoliProperties.buy(p, house.id()) == 1 && NapoliStreet.cash(p) == 7
+                    && !Situazioni.livesWithFamily(p), "Buying charges exactly the new price and ends the family routine");
+            familyClock(p, "31000");
+        });
+        if (tick == 230) server(mc, p -> {
+            check(!p.hasAttached(Situazioni.FAMILY_MEAL) && p.getInventory().countItem(Napuli.PIZZA) == initialPizzas + 2,
+                    "The next day has no family call after purchase");
+            Napuli.LOGGER.info("[DISTRICTTEST] ALL PASSED: first spawn, lunch, dinner, day HUD, and home purchase");
+            done = true;
+        });
+    }
+
+    private static void familyClock(ServerPlayer p, String ticks) {
+        var server = p.level().getServer();
+        var source = server.createCommandSourceStack();
+        server.getCommands().performPrefixedCommand(source, "gamerule advance_time false");
+        server.getCommands().performPrefixedCommand(source, "time set " + ticks);
     }
 
     private static void ultimateSpecials(Minecraft mc) {

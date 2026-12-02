@@ -178,7 +178,12 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 				case 9 -> Set.of("bun");
 				case 10 -> Set.of("fringe");
 				case 13, 15 -> Set.of("long_hair");
-				case 16 -> Set.of("cap");
+				case 16, 22 -> Set.of("cap");
+                case 18 -> Set.of("side_part");
+                case 19 -> Set.of("long_hair", "earrings");
+                case 20 -> Set.of("curls");
+                case 21 -> Set.of("bun", "skirt");
+                case 23 -> Set.of("long_hair", "hairband");
 				default -> Set.of();
 			};
 		};

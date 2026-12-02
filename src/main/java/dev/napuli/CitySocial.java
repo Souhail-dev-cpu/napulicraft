@@ -85,6 +85,8 @@ final class CitySocial {
         if(b.grievances()>0)buttons.add(button("Chiedi scusa","/vicino scusa "+c.id()));
         if(CityResidentShop.merchant(c))buttons.add(button("Guarda la merce","/vicino bottega "+c.id()));
         if(CityEconomy.merchant(c))buttons.add(button("Bottega e consegne","/quartiere bottega "+c.id()));
+        if(CityEconomy.merchant(c) && CityVenues.nearest(p.level(),p.blockPosition(),"negozio",10)!=null)
+            buttons.add(button("Catalogo del reparto","/napuli shop open"));
         String doing=CityDomestic.description(p.level(),c.id())+"\n"+CityCharacter.describe(p.level(),c);
         String heard=CityReputation.tell(p,c.id());
         String football=CityLeague.fanLine(p);if(!football.isEmpty())heard+=(heard.isEmpty()?"":"\n")+football;

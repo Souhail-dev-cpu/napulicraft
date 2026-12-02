@@ -33,7 +33,7 @@ final class WorkCareer {
     static void put(ServerPlayer p,NapoliEmployment.Contract c,Career next){var all=new HashMap<>(p.getAttachedOrElse(CAREERS,Map.of()));all.put(c.id(),next);p.setAttached(CAREERS,Map.copyOf(all));}
     static String rank(int level){return new String[]{"Apprendista","Qualificato","Specialista","Maestro"}[Math.clamp(level,0,3)];}
     static int threshold(int next){return new int[]{0,60,180,400}[Math.clamp(next,0,3)];}
-    static int hourly(ServerPlayer p,NapoliEmployment.Contract c){return c.job.wage+get(p,c).rank()*4;}
+    static int hourly(ServerPlayer p,NapoliEmployment.Contract c){return c.hourlyPay+get(p,c).rank()*2;}
     static int toolCost(Career career){return career.tier()==0?30:90;}
     static Item material(Career career){return career.tier()==0?Items.DIAMOND:Items.NETHERITE_INGOT;}
     static Item tool(NapoliEmployment.Contract c,int tier){return switch(c){

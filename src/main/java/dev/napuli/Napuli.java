@@ -84,6 +84,7 @@ public class Napuli implements ModInitializer {
 	}
 
 	// ------------------------------------------------------------ items
+	public static Item CLUB, SABRE;
 	public static Item CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, MOTORINO_ITEM, KNUCKLES, KNIFE, PISTOL, BATON, BOMBA_CARTA, CASCO, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MUNACIELLO_EGG, GIGANTE_EGG, NAPULETANO_EGG;
 
 	private static Item item(String name, Function<Item.Properties, Item> factory, Item.Properties props) {
@@ -132,6 +133,8 @@ public class Napuli implements ModInitializer {
 		KNIFE = melee("coltello", 4, 2.1);
 		BOMBA_CARTA = item("bomba_carta", BombaCartaItem::new, new Item.Properties().stacksTo(8));
 		BATON = melee("manganello", 5, 1.5);
+        CLUB = melee("mazza_da_strada", 6, 1.15);
+        SABRE = melee("sciabola", 5, 1.8);
 		PISTOL = item("pistola", PistolaItem::new, new Item.Properties().durability(24));
 		// 'O casco: the scooter helmet. Without it, the carabinieri stop you (and the boys on the scooter too)
 		CASCO = item("casco", Item::new, new Item.Properties().stacksTo(1).durability(120)
@@ -153,6 +156,7 @@ public class Napuli implements ModInitializer {
 		CityCompanion.register();
 		Pickpocket.register();
 		Phones.register();
+        VicoliMarket.register();
 		ProximityChat.register();
 		NpcSpeech.register();
         CityVerification.register();
@@ -169,7 +173,7 @@ public class Napuli implements ModInitializer {
 				.title(net.minecraft.network.chat.Component.translatable("itemGroup.napuli.napulicraft"))
 				.icon(() -> new net.minecraft.world.item.ItemStack(CORNICELLO))
 				.displayItems((params, out) -> {
-					for (Item i : new Item[] {CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MOTORINO_ITEM, CASCO, KNUCKLES, KNIFE, BATON, PISTOL, BOMBA_CARTA,
+					for (Item i : new Item[] {CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MOTORINO_ITEM, CASCO, KNUCKLES, KNIFE, BATON, CLUB, SABRE, PISTOL, BOMBA_CARTA,
 							NAPULETANO_EGG, MUNACIELLO_EGG, GIGANTE_EGG}) out.accept(i);
 					NapoliKitchen.ITEMS.values().forEach(out::accept);
 					Phones.ITEMS.values().forEach(out::accept);

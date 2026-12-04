@@ -12,7 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 
 /** Small persistent NPC incidents; existing player crime and police tactics remain authoritative for players. */
 final class CityPublicOrder {
-    enum Offence { THEFT, ROBBERY, VANDALISM, FRAUD, SMUGGLING, BRAWL }
+    enum Offence { THEFT, ROBBERY, VANDALISM, FRAUD, SMUGGLING, BRAWL, HARASSMENT, SEXUAL_ASSAULT }
     record Incident(String offence,long wantedUntil,long release,BlockPos cell) {
         static final Codec<Incident> CODEC=RecordCodecBuilder.create(i->i.group(
                 Codec.STRING.fieldOf("offence").forGetter(Incident::offence),Codec.LONG.fieldOf("wantedUntil").forGetter(Incident::wantedUntil),
@@ -62,9 +62,43 @@ final class CityPublicOrder {
         }
         return active;
     }
+    private static final AttachmentType<java.util.UUID> REPORTED_PERSON = AttachmentRegistry.create(Napuli.id("street_report_person"));
+    private static final AttachmentType<String> REPORT_KIND = AttachmentRegistry.create(Napuli.id("street_report_kind"));
+
+    private static void streetReport(ServerLevel city) {
+        if (!CityNightlife.night(NapoliBroadcast.time(city)) || city.getRandom().nextInt(4)!=0) return;
+        for (var player:city.players()) {
+            if (player.isSpectator() || player.hasAttached(REPORTED_PERSON)) continue;
+            var adults=city.getEntitiesOfClass(NapoliResident.class,player.getBoundingBox().inflate(18),npc->{
+                var profile=NapoliCivicLife.profile(city,npc.getUUID());
+                return profile!=null && CityThieves.candidate(profile,NapoliBroadcast.day(city))
+                    && CityThieves.street(city,npc) && !jailed(city,npc.getUUID()) && npc.hasLineOfSight(player);
+            });
+            if (adults.size()<2) continue;
+            var witness=adults.getFirst();
+            var suspect=adults.getLast();
+            var offence=city.getRandom().nextBoolean()?Offence.HARASSMENT:Offence.SEXUAL_ASSAULT;
+            player.setAttached(REPORTED_PERSON,suspect.getUUID());
+            player.setAttached(REPORT_KIND,offence.name());
+            NpcSpeech.say(player,witness,Component.literal(offence==Offence.HARASSMENT
+                ? "Un ragazzo del gruppo mi ha minacciato. Puoi chiamare il 112?"
+                : "Devo denunciare una violenza sessuale. Puoi chiamare il 112 e aspettare qui con me?"));
+            break;
+        }
+    }
+    static void forwardReport(net.minecraft.server.level.ServerPlayer player) {
+        var id=player.getAttached(REPORTED_PERSON);
+        if (id==null) return;
+        var kind=player.getAttached(REPORT_KIND);
+        if (kind!=null) report(player.level(),id,Offence.valueOf(kind));
+        player.removeAttached(REPORTED_PERSON);
+        player.removeAttached(REPORT_KIND);
+        player.sendSystemMessage(Component.literal("Segnalazione trasmessa alla pattuglia."));
+    }
     static void register(){
         ServerTickEvents.END_SERVER_TICK.register(server->{
             if(server.getTickCount()%100!=0)return;var city=server.getLevel(NapoliMap.LEVEL);if(city==null)return;
+            if (city.getGameTime()%1200==0) streetReport(city);
             var cases=new HashMap<>(city.getAttachedOrElse(INCIDENTS,Map.of()));long now=city.getGameTime();
             cases.entrySet().removeIf(e->{
                 var state=e.getValue();boolean expired=state.release()>0?state.release()<=now:state.wantedUntil()<=now;

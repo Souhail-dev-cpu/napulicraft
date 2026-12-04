@@ -30,7 +30,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  * the Carabinieri caserma with two cells, and the new girls. Runs once per world, also on cities built before.
  */
 final class NapoliInteriors {
-	static final int VERSION_NOW = 74;
+	static final int VERSION_NOW = 75;
 	private static final AttachmentType<Integer> VERSION = AttachmentRegistry.<Integer>builder()
 			.persistent(Codec.INT).buildAndRegister(Napuli.id("napoli_version"));
 	static final BlockPos PIZZERIA = new BlockPos(-64, 64, -20);
@@ -151,6 +151,7 @@ final class NapoliInteriors {
 		if (v < 72) NapoliMergellina.refreshPrices(world);
 		if (v < 73) NapoliCityScale.completeStreetFronts(world);
 		if (v < 74) NapoliRoofRepairs.upgrade(world);
+		if (v < 75) new NapoliInteriors(world).hospitalWard();
 		world.setAttached(VERSION, VERSION_NOW);
 	}
 
@@ -424,7 +425,31 @@ final class NapoliInteriors {
 		}
 	}
 
-	private void bed(int x, int y, int z, Direction toHead, Block bed) {
+    private void hospitalWard() {
+        var intake=NapoliDistrict.CELLS.getFirst().east(3);
+        if (world.getBlockState(intake).is(Blocks.IRON_BARS) && world.getBlockState(intake.above()).is(Blocks.IRON_BARS)) {
+            var door=Blocks.DARK_OAK_DOOR.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.EAST);
+            world.setBlock(intake,door,2);
+            world.setBlock(intake.above(),door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER),2);
+        }
+        var c=CityProfessions.Category.HEALTH.site();
+        for (int dx : new int[]{3,7,11,15}) {
+            var foot=c.offset(dx,0,9);
+            if (world.isEmptyBlock(foot) && world.isEmptyBlock(foot.north()))
+                bed(foot.getX(),foot.getY(),foot.getZ(),Direction.NORTH,CityBlocks.vanilla("white_bed"));
+            var cabinet=foot.west();
+            if (world.isEmptyBlock(cabinet)) world.setBlock(cabinet,Blocks.BARREL.defaultBlockState(),2);
+            var light=foot.above(4);
+            if (world.isEmptyBlock(light)) world.setBlock(light,Blocks.SEA_LANTERN.defaultBlockState(),2);
+        }
+        var sink=c.offset(15,0,4);
+        if (world.isEmptyBlock(sink)) world.setBlock(sink,Blocks.WATER_CAULDRON.defaultBlockState(),2);
+        var stores=c.offset(14,0,4);
+        if (world.isEmptyBlock(stores)) world.setBlock(stores,Blocks.BARREL.defaultBlockState(),2);
+        NapoliEmploymentMap.sign(world,c.offset(11,0,13),"Pronto soccorso","Accettazione 118");
+    }
+
+    private void bed(int x, int y, int z, Direction toHead, Block bed) {
 		BlockState foot = bed.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, toHead).setValue(BlockStateProperties.BED_PART, BedPart.FOOT);
 		set(x, y, z, foot);
 		BlockPos head = new BlockPos(x, y, z).relative(toHead);

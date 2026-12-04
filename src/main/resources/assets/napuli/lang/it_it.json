@@ -1,4 +1,12 @@
 {
+  "item.napuli.sciabola": "Sciabola",
+  "item.napuli.mazza_da_strada": "Mazza da strada",
+  "napuli.ui.phone.tor": "Tor",
+  "napuli.cc.crime.contraband": "Controllo positivo",
+  "napuli.ui.phone.Doraemon": "Doraemon",
+  "napuli.ui.phone.Armeria": "Armeria",
+  "napuli.ui.phone.Tabacchi": "Tabacchi",
+  "napuli.ui.phone.SoloFans · meme": "SoloFans · meme",
 	"napuli.hud.day_clock": "Giorno %s · %s",
 	"napuli.mamma.lunch": "Il pranzo è pronto! Vieni a mangiare.",
 	"napuli.mamma.dinner": "La cena è pronta! Torna a casa.",

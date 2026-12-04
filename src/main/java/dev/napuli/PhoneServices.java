@@ -40,9 +40,24 @@ public final class PhoneServices {
     private static final AttachmentType<Long> NEXT_SPAWN = AttachmentRegistry.create(Napuli.id("phone_service_spawn_retry"));
     private static final AttachmentType<Long> OFFICER_UNTIL = AttachmentRegistry.create(Napuli.id("phone_officer_until"));
 
+    static final String MEDICAL = "Ambulanza 118", ESCORT = "Pattuglia di custodia";
+    static boolean serviceRide(ServerPlayer p, String label, BlockPos destination) {
+        if (p.hasAttached(TAXI) || (Carabinieri.restrained(p) && !label.equals(ESCORT))) return false;
+        BlockPos at = streetStop(p.level(),p.blockPosition());
+        if (at == null) return false;
+        p.setAttached(TAXI,new Taxi(UUID.randomUUID(),at,destination,label,0,Long.MAX_VALUE,false));
+        Phones.feedback(p,Component.literal(label+" · punto di incontro "+at.toShortString()));
+        return true;
+    }
+
     static boolean dial(ServerPlayer p, String input) {
         String raw = input.replaceAll("[\\s().-]", "");
         String number = PhoneNumbers.normalize(input);
+        if (raw.equals("118") || raw.equals("+39118")) {
+            if (eligible(p) && !serviceRide(p, MEDICAL, CityServices.place("doctor")))
+                Phones.feedback(p,Component.literal("Mezzo non disponibile. Raggiungi una strada libera e verifica le prenotazioni."));
+            return true;
+        }
         if (raw.equals("112") || raw.equals("+39112") || raw.equals("0039112")) { police(p); return true; }
         if (number.equals(PhoneNumbers.normalize(PIZZA_NUMBER))) { orderPizza(p); return true; }
         if (number.equals(PhoneNumbers.normalize(TAXI_NUMBER))) { Phones.feedback(p,t("phone.service.taxi_choose")); return true; }
@@ -50,7 +65,7 @@ public final class PhoneServices {
     }
     private static boolean eligible(ServerPlayer p) {
         if (!Phones.available(p)) { Phones.feedback(p,t("phone.unavailable")); return false; }
-        if (!CityCompanion.inCity(p) || Carabinieri.isJailed(p)) { Phones.feedback(p,t("phone.service.city_only")); return false; }
+        if (!CityCompanion.inCity(p) || Carabinieri.isJailed(p) || Carabinieri.restrained(p)) { Phones.feedback(p,t("phone.service.city_only")); return false; }
         return true;
     }
     static boolean orderPizza(ServerPlayer p) {
@@ -68,6 +83,7 @@ public final class PhoneServices {
         if(at==null){Phones.feedback(p,t("phone.service.no_access"));return false;}
         var officer=NapoliResident.spawn(p.level(),NapoliResident.Role.CARABINIERE,at,0);
         officer.addTag(RESPONDER);officer.addTag(OWNER+p.getUUID());officer.setAttached(OFFICER_UNTIL,now+1200);
+        CityPublicOrder.forwardReport(p);
         p.setAttached(POLICE_UNTIL,now+1200);Phones.feedback(p,t("phone.service.police_sent"));return true;
     }
     static int taxiFare(BlockPos from,BlockPos to){return Math.clamp(5+(int)Math.ceil(Math.sqrt(from.distSqr(to))/80),6,100);}
@@ -87,7 +103,7 @@ public final class PhoneServices {
     static void cancel(ServerPlayer p,String service){
         if(service.equals("pizza")){p.removeAttached(PIZZA);Phones.feedback(p,t("phone.service.cancelled"));}
         if(service.equals("taxi")){
-            var ride=p.getAttached(TAXI);if(ride==null)return;
+            var ride=p.getAttached(TAXI);if(ride==null||ride.label().equals(ESCORT))return;
             if(p.getVehicle() instanceof CityVehicle v&&ride.id().equals(v.taxiId()))p.stopRiding();
             p.removeAttached(TAXI);Phones.feedback(p,t("phone.service.cancelled"));
         }
@@ -158,19 +174,31 @@ public final class PhoneServices {
                 ||Carabinieri.isJailed(p)||p.distanceToSqr(vehicle)>36||p.isPassenger())return false;
         if(!ride.paid()&&NapoliStreet.cash(p)<ride.fare()){Phones.feedback(p,t("phone.service.need_money",ride.fare()));return false;}
         if(!p.startRiding(vehicle))return false;
-        if(!ride.paid()){NapoliStreet.credit(p,-ride.fare(),"transport","taxi");WorkEconomy.revenue(p.level(),ride.fare());}
+        if(!ride.paid() && ride.fare()>0){NapoliStreet.credit(p,-ride.fare(),"transport","taxi");WorkEconomy.revenue(p.level(),ride.fare());}
         p.setAttached(TAXI,new Taxi(ride.id(),ride.pickup(),ride.goal(),ride.label(),ride.fare(),Long.MAX_VALUE,true));
         Phones.feedback(p,t("phone.service.taxi_boarded",ride.label()));return true;
     }
+    private static void removeCrew(CityVehicle vehicle) {
+        for (var passenger : List.copyOf(vehicle.getPassengers()))
+            if (passenger.entityTags().contains("napuli_service_driver")) passenger.discard();
+    }
+
     static boolean tickTaxi(CityVehicle vehicle,ServerLevel city){
         if(vehicle.taxiId()==null)return false;
         var p=city.getServer().getPlayerList().getPlayer(vehicle.taxiOwner());var ride=p==null?null:p.getAttached(TAXI);
         if(ride==null||!ride.id().equals(vehicle.taxiId())||p.level()!=city||!p.isAlive()){
-            vehicle.ejectPassengers();vehicle.discard();return true;
+            removeCrew(vehicle);vehicle.ejectPassengers();vehicle.discard();return true;
         }
         if(p.getVehicle()!=vehicle){vehicle.getNavigation().stop();return true;}
         if(ride.goal().distToCenterSqr(vehicle.position())<10*10){
-            p.stopRiding();p.removeAttached(TAXI);Phones.feedback(p,t("phone.service.taxi_arrived",ride.label()));vehicle.discard();return true;
+            p.stopRiding();p.removeAttached(TAXI);
+            if (ride.label().equals(MEDICAL)) {
+                p.heal(8); p.removeEffect(net.minecraft.world.effect.MobEffects.NAUSEA);
+                VicoliMarket.treat(p);
+            }
+            if (ride.label().equals(ESCORT)) Carabinieri.arrivedAtStation(p);
+            removeCrew(vehicle);
+            Phones.feedback(p,t("phone.service.taxi_arrived",ride.label()));vehicle.discard();return true;
         }
         if(city.getGameTime()%20==0){
             var points=PlayerNavigator.macro(vehicle.blockPosition(),ride.goal());int nearest=0;
@@ -198,8 +226,18 @@ public final class PhoneServices {
         var vehicle=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);if(vehicle==null)return;
         vehicle.setUUID(ride.id());vehicle.configureTaxi(ride.id(),p.getUUID());vehicle.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
         if(!city.noCollision(vehicle))return;
-        vehicle.setCustomName(t("phone.service.taxi_name",p.getName()));vehicle.setCustomNameVisible(true);city.addFreshEntity(vehicle);
-        Phones.feedback(p,t("phone.service.taxi_waiting",ride.fare()));
+        boolean special = ride.label().equals(MEDICAL) || ride.label().equals(ESCORT);
+        if (special) vehicle.serviceKind(ride.label().equals(MEDICAL)?1:2);
+        vehicle.setCustomName(special ? Component.literal(ride.label()) : t("phone.service.taxi_name",p.getName()));vehicle.setCustomNameVisible(true);if (!city.addFreshEntity(vehicle)) return;
+        if (special) {
+            var role=ride.label().equals(ESCORT)?NapoliResident.Role.CARABINIERE:NapoliResident.Role.SHIFT_WORKER;
+            var driver=NapoliResident.create(city,role,at,0);
+            driver.addTag("napuli_service_driver");
+            driver.setNoAi(true);
+            driver.setCustomName(Component.literal(ride.label().equals(ESCORT)?"Agente di scorta":"Soccorritore 118"));
+            if (city.addFreshEntity(driver) && !driver.startRiding(vehicle)) driver.discard();
+        }
+        Phones.feedback(p,special ? Component.literal(ride.label()+" arrivata") : t("phone.service.taxi_waiting",ride.fare()));
     }
     static void register(){
         ServerTickEvents.END_SERVER_TICK.register(server->{if(server.getTickCount()%10==0)for(var p:server.getPlayerList().getPlayers())tick(p);});

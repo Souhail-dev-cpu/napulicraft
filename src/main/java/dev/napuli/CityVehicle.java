@@ -26,6 +26,9 @@ public final class CityVehicle extends PathfinderMob {
     private final Map<UUID,Place> places=new HashMap<>();
     private int doorTicks;
     private float doorProgress,previousDoorProgress;
+    private static final EntityDataAccessor<Integer> SERVICE=SynchedEntityData.defineId(CityVehicle.class,EntityDataSerializers.INT);
+    public int serviceKind(){return entityData.get(SERVICE);}
+    void serviceKind(int kind){entityData.set(SERVICE,kind);}
     public boolean taxi(){return entityData.get(TAXI);}
     public float doorOpening(float delta){return net.minecraft.util.Mth.lerp(delta,previousDoorProgress,doorProgress);}
     public boolean standing(Entity passenger){var place=places.get(passenger.getUUID());return place!=null&&place.standing();}
@@ -34,7 +37,7 @@ public final class CityVehicle extends PathfinderMob {
         int index=Math.max(0,getPassengers().indexOf(passenger));
         if(place!=null&&place.standing())return new Vec3(0,layout.floor(),place.z());
         // The taxi passenger sits behind the cab driver's cockpit.
-        return layout.seat(taxi()?2:place==null?index:place.seat());
+        return layout.seat(serviceKind()!=0 && passenger instanceof NapoliResident ? 0 : taxi()?2:place==null?index:place.seat());
     }
     @Override protected EntityDimensions getDefaultDimensions(Pose pose){var layout=VehicleCabin.layout(entityData==null?0:kind());return EntityDimensions.scalable(layout.width(),layout.height());}
     @Override protected net.minecraft.world.phys.AABB makeBoundingBox(Vec3 at){
@@ -110,7 +113,7 @@ public final class CityVehicle extends PathfinderMob {
     public int kind(){return entityData.get(KIND);}
     @Override public boolean isPushable(){return !residentOwned()&&!policeVehicle()&&super.isPushable();}
     public static AttributeSupplier.Builder attributes(){return createMobAttributes().add(Attributes.MAX_HEALTH,100).add(Attributes.MOVEMENT_SPEED,.16).add(Attributes.FOLLOW_RANGE,48);}
-    @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(KIND,0);b.define(CITIZEN,false);b.define(POLICE,false);b.define(STOLEN,false);b.define(CABIN,"");b.define(DOORS,false);b.define(TAXI,false);}
+    @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(KIND,0);b.define(CITIZEN,false);b.define(POLICE,false);b.define(STOLEN,false);b.define(CABIN,"");b.define(DOORS,false);b.define(TAXI,false);b.define(SERVICE,0);}
     @Override protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput out){super.addAdditionalSaveData(out);out.putBoolean("npc_vehicle_stolen",stolenVehicle());out.putBoolean("npc_vehicle_police",policeVehicle());out.putInt("city_kind",kind());out.putInt("city_waypoint",waypoint);out.putInt("city_stop",stop);out.putString("city_last_stop",lastStop);out.putLong("city_last_stop_at",lastStopAt);}
     @Override protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput in){super.readAdditionalSaveData(in);entityData.set(STOLEN,in.getBooleanOr("npc_vehicle_stolen",false));entityData.set(POLICE,in.getBooleanOr("npc_vehicle_police",false));entityData.set(KIND,Math.clamp(in.getIntOr("city_kind",0),0,3));waypoint=in.getIntOr("city_waypoint",0);stop=in.getIntOr("city_stop",0);lastStop=in.getStringOr("city_last_stop","");lastStopAt=in.getLongOr("city_last_stop_at",0);}
     private List<Vec3> route(){
@@ -139,7 +142,10 @@ public final class CityVehicle extends PathfinderMob {
         setYRot((float)Math.toDegrees(Math.atan2(-motion.x,motion.z)));setYBodyRot(getYRot());setYHeadRot(getYRot());
         setDeltaMovement(motion);move(MoverType.SELF,motion);setDeltaMovement(Vec3.ZERO);
     }
-    @Override protected boolean canAddPassenger(Entity passenger){if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().size()<VehicleCabin.layout(kind()).seats().size();if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);if(CityMobility.managed(this))return getPassengers().isEmpty()&&CityMobility.mayBoard(this,passenger);if(taxiId!=null)return passenger.getUUID().equals(taxiOwner)&&getPassengers().isEmpty();return getPassengers().size()<VehicleCabin.layout(kind()).seats().size();}
+    @Override protected boolean canAddPassenger(Entity passenger){if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().size()<VehicleCabin.layout(kind()).seats().size();if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);if(CityMobility.managed(this))return getPassengers().isEmpty()&&CityMobility.mayBoard(this,passenger);if(serviceKind()!=0 && taxiId!=null){
+        if(passenger instanceof NapoliResident) return passenger.entityTags().contains("napuli_service_driver") && getPassengers().stream().noneMatch(NapoliResident.class::isInstance);
+        return passenger.getUUID().equals(taxiOwner) && getPassengers().stream().noneMatch(Player.class::isInstance);
+    }if(taxiId!=null)return passenger.getUUID().equals(taxiOwner)&&getPassengers().isEmpty();return getPassengers().size()<VehicleCabin.layout(kind()).seats().size();}
     @Override protected InteractionResult mobInteract(Player p,InteractionHand hand){
         if(VehicleTheft.eligible(this))return VehicleTheft.interact(p,this,hand);
         if(hand!=InteractionHand.MAIN_HAND||p.isShiftKeyDown())return InteractionResult.PASS;

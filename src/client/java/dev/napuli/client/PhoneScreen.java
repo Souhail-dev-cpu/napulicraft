@@ -76,7 +76,7 @@ final class PhoneScreen extends Screen {
     private void go(String next){saveInput();app=next;query="";page=0;if(next.equals("photos"))gallery.load(minecraft);rebuildWidgets();}
     private void chat(UUID id){saveInput();peer=id;draft=drafts.getOrDefault(id,"");pendingSend=null;app="thread";query="";page=0;request("read",id.toString(),"");rebuildWidgets();}
     private void detail(UUID id){saveInput();peer=id;app="contact";query="";page=0;rebuildWidgets();}
-    private void back(){go(switch(app){case "thread","compose","confirm_delete"->"messages";case "contact","add_contact","mycard"->"contacts";case "offers"->"share";case "recents","services"->"calls";case "taxi"->"services";case "note_edit"->"notes";case "photo"->"photos";case "battery"->"settings";default->"home";});}
+    private void back(){go(switch(app){case "Doraemon","Armeria","Tabacchi","SoloFans · meme"->"tor";case "thread","compose","confirm_delete"->"messages";case "contact","add_contact","mycard"->"contacts";case "offers"->"share";case "recents","services"->"calls";case "taxi"->"services";case "note_edit"->"notes";case "photo"->"photos";case "battery"->"settings";default->"home";});}
     private void request(String op,String target,String body){PhoneClient.request(op,target,body);}
     private void sendMessage(){
         if(peer==null||input==null||input.getValue().isBlank()||pendingSend!=null)return;
@@ -103,10 +103,31 @@ final class PhoneScreen extends Screen {
                 String[] icons={"gps","contacts","photos","notes","calculator","settings","about","share"};
                 for(int i=0;i<icons.length;i++){String id=icons[i];icon(27+i%4*51,268+i/4*68,id,()->go(id));}
                 icon(39,422,"calls",()->go("calls"));icon(103,422,"messages",()->go("messages"));icon(167,422,"camera",()->go("camera"));
-                tap(24,245,200,19,t("phone.sport"),()->request("sport","",""),surface(),false);
+                tap(127,245,97,19,Component.literal("Tor"),()->go("tor"),surface(),false);
+                tap(24,245,97,19,t("phone.sport"),()->request("sport","",""),surface(),false);
                 tap(208,35,21,22,t("phone.notifications"),()->go("notifications"),0,false);
                 tap(22,169,204,73,t("phone.mycard"),()->go("mycard"),0,false);
                 if(state.call()!=null)tap(67,37,126,19,t("phone.active_call",state.call().name()),()->go("calls"),0,false);
+            }
+            case "tor" -> {
+                String[] sections={"Doraemon","Armeria","Tabacchi","SoloFans · meme"};
+                for(int i=0;i<sections.length;i++){String section=sections[i];tap(24,95+i*48,200,38,Component.literal(section),()->go(section),surface(),false);}
+                tap(24,403,98,36,Component.literal("Consegna ⇄"),()->request("tor","consegna",""),surface(),false);
+                tap(126,403,98,36,Component.literal("Cerca contatto"),()->request("tor","ritiro",""),surface(),false);
+                tap(24,310,200,38,Component.literal("Saldo XMR"),()->request("tor","saldo",""),surface(),false);
+                tap(24,360,200,38,Component.literal("Cambia 10 € in 0,10 XMR"),()->request("tor","cambio",""),accent(),true);
+            }
+            case "SoloFans · meme" -> tap(24,140,200,52,Component.literal("Foto hot: pizza a 450 °C"),()->go("tor"),surface(),false);
+            case "Doraemon","Armeria","Tabacchi" -> {
+                var products=VicoliMarket.PRODUCTS.stream().filter(v->app.equals("Doraemon")
+                        ? !v.category().equals("Armeria") && !v.category().equals("Tabacchi") : app.equals(v.category())).toList();
+                int start=pageStart(products.size(),6);
+                for(int i=start;i<Math.min(start+6,products.size());i++) {
+                    var v=products.get(i);
+                    String price=app.equals("Tabacchi") ? v.price()+" €" : VicoliMarket.xmr(v.price());
+                    tap(24,90+(i-start)*50,200,40,Component.literal(v.name()+" · "+price),()->request("tor","compra",v.name()),surface(),false);
+                }
+                paging(products.size(),6,420);
             }
             case "contacts"->{
                 tap(24,82,200,43,t("phone.mycard"),()->go("mycard"),surface(),false,g->{text(g,t("phone.mycard").getString(),34,90,muted(),180);text(g,PhoneNumbers.format(state.number()),34,107,ink(),180);});
@@ -192,6 +213,7 @@ final class PhoneScreen extends Screen {
                 tap(24,112,200,50,t("phone.service.pizza_button"),()->request("call",PhoneServices.PIZZA_NUMBER,""),accent(),true);
                 tap(24,183,200,50,t("phone.service.police_button"),()->request("call","112",""),surface(),false);
                 tap(24,254,200,50,t("phone.service.taxi_button"),()->go("taxi"),surface(),false);
+                tap(24,310,200,32,Component.literal("118 · Ambulanza"),()->request("call","118",""),accent(),true);
                 tap(24,351,200,34,t("phone.service.cancel_pizza"),()->request("cancel_service","pizza",""),surface(),false);
                 tap(24,400,200,34,t("phone.service.cancel_taxi"),()->request("cancel_service","taxi",""),surface(),false);
             }

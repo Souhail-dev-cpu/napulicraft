@@ -39,7 +39,7 @@ public final class Carabinieri {
 	private Carabinieri() {}
 
 	public enum Crime {
-		THEFT(1, 28), ROBBERY(3, 52), PIZZO(2, 40), SHOOTING(2, 56), ASSAULT(3, 64), CASCO(1, 20), VANDALISM(1, 32), TRESPASS(1, 32), HOMICIDE(4, 72);
+		THEFT(1, 28), ROBBERY(3, 52), PIZZO(2, 40), SHOOTING(2, 56), ASSAULT(3, 64), CASCO(1, 20), VANDALISM(1, 32), TRESPASS(1, 32), HOMICIDE(4, 72), CONTRABAND(2, 8);
 		final int gravity, witnessRange;
 		Crime(int gravity, int witnessRange) { this.gravity = gravity; this.witnessRange = witnessRange; }
 		String id() { return name().toLowerCase(); }
@@ -65,7 +65,11 @@ public final class Carabinieri {
 	}
 
 	private static final Map<UUID, Wanted> WANTED = new HashMap<>();
-	private static final AttachmentType<Jail> JAIL = AttachmentRegistry.<Jail>builder()
+	private static final AttachmentType<Integer> CUSTODY = AttachmentRegistry.<Integer>builder()
+            .persistent(com.mojang.serialization.Codec.INT).copyOnDeath().buildAndRegister(Napuli.id("custody_seconds"));
+    private static final AttachmentType<Boolean> AT_STATION = AttachmentRegistry.<Boolean>builder()
+            .persistent(com.mojang.serialization.Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("custody_at_station"));
+    private static final AttachmentType<Jail> JAIL = AttachmentRegistry.<Jail>builder()
 			.persistent(Jail.CODEC).copyOnDeath().buildAndRegister(Napuli.id("jail"));
 	/** the scooter boys locked up after a helmet stop: let out (despawned) after a while */
 	private static final Map<UUID, Long> JAILED_NPC = new HashMap<>();
@@ -73,6 +77,10 @@ public final class Carabinieri {
 
 	public static void register() {
 		PolicePatrols.register();
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player,world,hand,entity,hit)->
+            player.hasAttached(CUSTODY)?InteractionResult.FAIL:InteractionResult.PASS);
+        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player,world,hand,pos,face)->
+            player.hasAttached(CUSTODY)?InteractionResult.FAIL:InteractionResult.PASS);
 		PoliceDispatch.register();
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(s->{WANTED.clear();JAILED_NPC.clear();});
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
@@ -218,8 +226,10 @@ public final class Carabinieri {
 				|| server.getPlayerList().getPlayer(id).level() != city || !server.getPlayerList().getPlayer(id).isAlive());
 		if(removed)PoliceDispatch.invalidate(city);
 		for (ServerPlayer p : List.copyOf(city.players())) {
+			if (p.hasAttached(CUSTODY)) { if (now % 20 == 0) escort(p); continue; }
 			if (isJailed(p)) continue;
-			Wanted w = WANTED.get(p.getUUID());
+			if (now % 20 == 0) VicoliMarket.inspect(p);
+            Wanted w = WANTED.get(p.getUUID());
 			if (w != null) chase(city, p, w, now);
 		}
 		for (var entity : city.getAllEntities()) if (entity instanceof NapoliResident cc && cc.role() == NapoliResident.Role.CARABINIERE) {
@@ -260,7 +270,34 @@ public final class Carabinieri {
 		}
 	}
 
-	static void endPursuit(ServerPlayer player) {
+    static boolean restrained(ServerPlayer player) { return player.hasAttached(CUSTODY); }
+    static void arrivedAtStation(ServerPlayer p) { if (p.hasAttached(CUSTODY)) p.setAttached(AT_STATION,true); }
+
+    private static void escort(ServerPlayer p) {
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,35,1));
+        if (p.getAttachedOrElse(AT_STATION,false)) {
+            var cell = CELLS.getFirst();
+            p.sendOverlayMessage(Component.literal("Entra nella cella · "+cell.toShortString()));
+            if (p.blockPosition().distSqr(cell)<=1) {
+                int seconds=p.getAttached(CUSTODY);
+                p.setAttached(JAIL,new Jail(p.level().getGameTime()+20L*seconds,p.gameMode(),cell));
+                p.removeAttached(CUSTODY); p.removeAttached(AT_STATION);
+                p.setGameMode(GameType.ADVENTURE);
+                title(p,"napuli.cc.jail.title","napuli.cc.jail");
+            }
+            return;
+        }
+        var ride=p.getAttached(PhoneServices.TAXI);
+        if (ride!=null && !ride.label().equals(PhoneServices.ESCORT)) { PhoneServices.cancel(p,"taxi"); ride=null; }
+        if (ride==null) { PhoneServices.serviceRide(p,PhoneServices.ESCORT,new BlockPos(136,64,7)); return; }
+        if (p.getVehicle() instanceof CityVehicle vehicle && ride.id().equals(vehicle.taxiId())) return;
+        if (p.isPassenger()) p.stopRiding();
+        if (p.level().getEntity(ride.id()) instanceof CityVehicle vehicle && vehicle.distanceToSqr(p)<36)
+            PhoneServices.boardTaxi(p,vehicle);
+        else p.sendOverlayMessage(Component.literal("Raggiungi la pattuglia · "+ride.pickup().toShortString()));
+    }
+
+    static void endPursuit(ServerPlayer player) {
 		WANTED.remove(player.getUUID());
         PoliceVehicles.finish(player);
 		PoliceDispatch.invalidate(player.level());
@@ -278,16 +315,16 @@ public final class Carabinieri {
 			NapoliNotice.show(p, Component.translatable("napuli.cc.fine.reason", Component.translatable("napuli.cc.crime." + w.crime.id()), FINE));
 			return;
 		}
-		// jail: weapons confiscated, into the cell, adventure mode so the walls can't be dug
-		int taken = 0;
-		for (Item weapon : new Item[] {Napuli.PISTOL, Napuli.KNIFE, Napuli.KNUCKLES})
+		// Confiscate weapons before the ride; the sentence starts inside the intake cell.
+		for (Item weapon : new Item[] {Napuli.PISTOL, Napuli.KNIFE, Napuli.KNUCKLES, Napuli.CLUB, Napuli.SABRE, Napuli.BATON})
 			for (int i = 0; i < p.getInventory().getContainerSize(); i++)
-				if (p.getInventory().getItem(i).is(weapon)) { p.getInventory().setItem(i, ItemStack.EMPTY); taken++; }
+				if (p.getInventory().getItem(i).is(weapon)) { p.getInventory().setItem(i, ItemStack.EMPTY); }
 		int seconds = JAIL_SECONDS * Math.max(1, w.gravity - 1);
-		if (!imprison(city, p, seconds)) return;
-		title(p, "napuli.cc.jail.title", "napuli.cc.jail");
-		NapoliNotice.show(p, Component.translatable("napuli.cc.jail.chat", seconds, taken));
-		Napuli.LOGGER.info("[cc] {} jailed for {} s ({} weapons taken)", p.getName().getString(), seconds, taken);
+		p.setAttached(CUSTODY,seconds);
+        PhoneServices.cancel(p,"taxi");
+        p.stopRiding();
+        p.sendSystemMessage(Component.literal("Sei in manette. Raggiungi la pattuglia per il trasferimento."));
+        escort(p);
 	}
 
 	/** Tax refusal is explicit, and never confiscates weapons, armor or tools. */

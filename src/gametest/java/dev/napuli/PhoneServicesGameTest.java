@@ -16,6 +16,23 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.Blocks;
 
 public final class PhoneServicesGameTest {
+    @GameTest public void emergencyRequestsSurviveReloadWithoutChargingTaxiFare(GameTestHelper h) {
+        BlockPos at=h.absolutePos(BlockPos.ZERO);
+        for (String service : List.of(PhoneServices.ESCORT,PhoneServices.MEDICAL)) {
+            var ride=new PhoneServices.Taxi(UUID.randomUUID(),at,at.north(12),service,0,Long.MAX_VALUE,true);
+            var saved=PhoneServices.Taxi.CODEC.encodeStart(JsonOps.INSTANCE,ride).getOrThrow();
+            var restored=PhoneServices.Taxi.CODEC.parse(JsonOps.INSTANCE,saved).getOrThrow();
+            h.assertTrue(ride.equals(restored),"A service vehicle retains its destination, owner booking ID and zero fare");
+        }
+        h.succeed();
+    }
+    @GameTest public void marketListsDistinctProductsAndUsesExactCreditUnits(GameTestHelper h) {
+        var products=VicoliMarket.PRODUCTS;
+        h.assertTrue(products.size()==products.stream().map(VicoliMarket.Product::name).distinct().count(),"Each order name selects one product");
+        h.assertTrue(products.stream().allMatch(v->v.price()>0),"Orders cannot create credit");
+        h.assertTrue(VicoliMarket.xmr(10).equals("0,10 XMR") && VicoliMarket.xmr(1800).equals("18,00 XMR"),"Exchange and weapon prices use the same integer unit");
+        h.succeed();
+    }
     @GameTest public void pizzaClockAndBookingsSurviveSaving(GameTestHelper h){
         h.assertTrue(PhoneServices.PIZZA_DELAY==334,"Twenty game minutes take 334 clock ticks, rather than twenty real minutes");
         var pizza=new PhoneServices.Pizza(UUID.randomUUID(),24334);

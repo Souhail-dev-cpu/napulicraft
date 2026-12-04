@@ -33,7 +33,7 @@ final class CityLifeConfig {
         int visibleResidentsMaximum = 256;
         int policePatrolLimit = 32;
         int nightActivityPercent = 40;
-        int nightThieves = 8;
+        int nightThieves = 12;
         int citizenVehicleLimit = 24;
         int policeVehicleLimit = 12;
         int needsIntervalTicks = 600;

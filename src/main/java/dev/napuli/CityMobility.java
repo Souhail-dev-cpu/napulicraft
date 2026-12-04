@@ -24,7 +24,6 @@ final class CityMobility {
     static final AttachmentType<Map<String,Owned>> OWNED=AttachmentRegistry.<Map<String,Owned>>builder().persistent(Codec.unboundedMap(Codec.STRING,Owned.CODEC)).buildAndRegister(Napuli.id("citizen_vehicles"));
     static final AttachmentType<Map<String,Ride>> RIDES=AttachmentRegistry.<Map<String,Ride>>builder().persistent(Codec.unboundedMap(Codec.STRING,Ride.CODEC)).buildAndRegister(Napuli.id("citizen_drives"));
     private static final AttachmentType<UUID> DRIVER=AttachmentRegistry.create(Napuli.id("citizen_vehicle_driver"));
-    private static final AttachmentType<Long> BLOCKED=AttachmentRegistry.create(Napuli.id("citizen_vehicle_blocked"));
     private static final AttachmentType<Long> WALK=AttachmentRegistry.create(Napuli.id("citizen_walk_until"));
     private static final AttachmentType<Boolean> LEAVING=AttachmentRegistry.create(Napuli.id("citizen_vehicle_leaving"));
     // Unload callbacks run inside Minecraft's entity-section iterator. Defer removals until it ends.
@@ -56,7 +55,8 @@ final class CityMobility {
     }
     private static BlockPos curb(BlockPos road,BlockPos other){
         int dx=Integer.compare(other.getX(),road.getX()),dz=Integer.compare(other.getZ(),road.getZ());
-        int x=road.getX()-dz*4,z=road.getZ()+dx*4;
+        int offset=western(road)?3:1;
+        int x=road.getX()-dz*offset,z=road.getZ()+dx*offset;
         return new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z);
     }
     static List<BlockPos> route(List<BlockPos> streets,BlockPos parked){
@@ -65,6 +65,10 @@ final class CityMobility {
             var at=streets.get(i);var a=streets.get(Math.max(0,i-1));var b=streets.get(Math.min(streets.size()-1,i+1));
             double dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ(),length=Math.max(1,Math.hypot(dx,dz));
             int x=at.getX()-(int)Math.round(dz/length*1.35),z=at.getZ()+(int)Math.round(dx/length*1.35);
+            if (i == 0) {
+                x += (int)Math.round(dx / length * 5);
+                z += (int)Math.round(dz / length * 5);
+            }
             points.add(new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z));
         }
         var end=streets.getLast();var before=streets.get(streets.size()-2);points.add(curb(end,end.offset(end.getX()-before.getX(),0,end.getZ()-before.getZ())));
@@ -91,19 +95,33 @@ final class CityMobility {
         BlockPos start=owned==null?npc.blockPosition():owned.parked();var roads=streets(start,goal);
         if(roads.isEmpty()||start.distToCenterSqr(npc.position())>96*96)return CityNetwork.commute(npc,city,goal);
         if(owned==null){owned=new Owned(kind,curb(roads.getFirst(),roads.get(1)));if(owned.parked().distToCenterSqr(npc.position())>96*96)return CityNetwork.commute(npc,city,goal);park(city,c.id(),owned);}
+        if (owned.kind().equals("car") && city.getEntity(identity(c.id())) == null && city.hasChunkAt(owned.parked())
+                && RoadDriving.departure(city, owned.parked(), roads.getLast()) == null) {
+            var alternative = curb(roads.getFirst(), roads.get(1));
+            if (RoadDriving.departure(city, alternative, roads.getLast()) == null) return CityNetwork.commute(npc, city, goal);
+            owned = new Owned(owned.kind(), alternative);
+            park(city, c.id(), owned);
+        }
         var path=route(roads,owned.parked());if(path.isEmpty()||!street(city,owned.parked()))return CityNetwork.commute(npc,city,goal);
         var approach=exit(city,owned.parked());if(approach==null)return CityNetwork.commute(npc,city,goal);
         if(owned.parked().distToCenterSqr(npc.position())>9){CityMovement.stand(npc);npc.setActivity(NapoliHouseholds.Activity.COMMUTE);CityDomestic.move(npc,CityRoutines.localGoal(city,npc,approach));return true;}
-        var vehicle=city.getEntity(identity(c.id()));if(vehicle==null){if(count(city)>=CityLifeConfig.settings.citizenVehicleLimit)return CityNetwork.commute(npc,city,goal);vehicle=create(city,c,owned.kind(),owned.parked());}
+        var vehicle=city.getEntity(identity(c.id()));if(vehicle==null){if(count(city)>=CityLifeConfig.settings.citizenVehicleLimit)return CityNetwork.commute(npc,city,goal);vehicle=create(city,c,owned.kind(),owned.parked(),roads.getLast());}
         if(vehicle!=null&&VehicleMechanics.of(vehicle).disabled())return CityNetwork.commute(npc,city,goal);
         if(vehicle==null||!vehicle.getPassengers().isEmpty()||!npc.hasLineOfSight(vehicle)||!npc.startRiding(vehicle,false,false))return false;
         putRide(city,c.id(),new Ride(owned.kind(),journey(path,city.getGameTime(),owned.kind()),1,goal.immutable()));
         CityOccupations.money(city,c.id(),-cost);WorkEconomy.revenue(city,cost);CityMovement.release(city,c.id());npc.setActivity(NapoliHouseholds.Activity.COMMUTE);return true;
     }
     static Entity create(ServerLevel city,NapoliCivicLife.Citizen c,String kind,BlockPos at){
+        return create(city, c, kind, at, null);
+    }
+    private static Entity create(ServerLevel city,NapoliCivicLife.Citizen c,String kind,BlockPos at,BlockPos goal){
         if(VehicleTheft.missing(city,c.id())||CityJourneys.known(city,identity(c.id()))||!city.hasChunkAt(at))return null;
         var entity=kind.equals("scooter")?Napuli.MOTORINO.create(city,EntitySpawnReason.EVENT):Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);if(entity==null)return null;
         entity.setUUID(identity(c.id()));entity.addTag(TAG);entity.setAttached(DRIVER,c.id());entity.setPos(Vec3.atBottomCenterOf(at));if(entity instanceof Motorino bike)bike.configureResident();else if(entity instanceof CityVehicle car){car.configureResident();car.setNoAi(true);}
+        if (entity instanceof CityVehicle && goal != null) {
+            var facing = RoadDriving.departure(city, at, goal);
+            if (facing != null) entity.setYRot(facing.toYRot());
+        }
         entity.setCustomName(Component.literal((kind.equals("scooter")?"Motorino di ":"Auto di ")+c.name()));
         VehicleMechanics.restore(entity);
         if(city.getBlockCollisions(entity,entity.getBoundingBox()).iterator().hasNext()||!city.getEntities(entity,entity.getBoundingBox(),e->e.isAlive()&&!e.isSpectator()&&!e.getUUID().equals(c.id())).isEmpty())return null;
@@ -113,19 +131,15 @@ final class CityMobility {
         if(VehicleTheft.taken(vehicle))return false;
         if(!managed(vehicle))return false;UUID id=vehicle.getAttached(DRIVER);if(id==null){vehicle.discard();return true;}var r=ride(city,id);
         if(city.players().stream().noneMatch(p->p.distanceToSqr(vehicle)<112*112)){virtualize(vehicle,city);return true;}
-        if(r==null){vehicle.setDeltaMovement(Vec3.ZERO);return true;}
+        if(r==null){RoadDriving.stop(vehicle);return true;}
         var owner=city.getEntity(id);if(!(owner instanceof NapoliResident npc)||npc.getVehicle()!=vehicle){park(city,id,new Owned(r.kind(),vehicle.blockPosition()));putRide(city,id,null);return true;}
         if(r.next()>=r.road().route().size()||VehicleMechanics.of(vehicle).disabled()){finish(city,vehicle,r);return true;}
-        var point=r.road().route().get(r.next());Vec3 target=Vec3.atBottomCenterOf(point),delta=target.subtract(vehicle.position());
-        if(delta.horizontalDistanceSqr()<.35*.35){putRide(city,id,new Ride(r.kind(),r.road(),r.next()+1,r.goal()));vehicle.removeAttached(BLOCKED);return true;}
-        double pace=speed(r.kind())*VehicleMechanics.of(vehicle).speedFactor()*(city.isRaining()?.75:1);var motion=delta.normalize().scale(Math.min(pace,delta.length()));
-        var next=vehicle.position().add(motion.scale(4));if(!city.hasChunkAt(BlockPos.containing(next))){virtualize(vehicle,city);return true;}
-        var ahead=vehicle.getBoundingBox().expandTowards(motion.scale(4)).inflate(.12,.1,.12);
-        boolean blocked=!city.getEntities(vehicle,ahead,e->e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle)&&!e.isPassenger()&&!e.isSpectator()&&(e instanceof LivingEntity)).isEmpty();
-        var before=vehicle.position();
-        if(!blocked){vehicle.setYRot((float)Math.toDegrees(Math.atan2(-motion.x,motion.z)));if(vehicle instanceof LivingEntity living){living.setYBodyRot(vehicle.getYRot());living.setYHeadRot(vehicle.getYRot());}vehicle.move(MoverType.SELF,motion);blocked=vehicle.position().distanceToSqr(before)<.0001;}
-        vehicle.setDeltaMovement(Vec3.ZERO);
-        if(blocked){long since=vehicle.getAttachedOrSet(BLOCKED,city.getGameTime());if(city.getGameTime()-since>200)finish(city,vehicle,r);}else vehicle.removeAttached(BLOCKED);
+        var point = r.road().route().get(r.next());
+        var ahead = vehicle.position().add(Vec3.atBottomCenterOf(point).subtract(vehicle.position()).normalize().scale(1.5));
+        if (!city.hasChunkAt(BlockPos.containing(ahead))) { virtualize(vehicle, city); return true; }
+        var result = RoadDriving.advance(vehicle, city, point, speed(r.kind()) * VehicleMechanics.of(vehicle).speedFactor(), 1.15);
+        if (result == RoadDriving.Result.ARRIVED) putRide(city,id,new Ride(r.kind(),r.road(),r.next()+1,r.goal()));
+        else if (RoadDriving.stoppedFor(vehicle, city.getGameTime(), 200)) finish(city, vehicle, r);
         return true;
     }
     private static boolean finish(ServerLevel city,Entity vehicle,Ride r){
@@ -151,7 +165,7 @@ final class CityMobility {
             }
             var at=CityJourneys.sample(r.road(),now);
             if(restored>=2||count(city)>=CityLifeConfig.settings.citizenVehicleLimit||!city.hasChunkAt(at)||city.getEntity(id)!=null||CityJourneys.known(city,id)||!mayRestore(city,at))continue;
-            var vehicle=create(city,c,r.kind(),at);if(vehicle==null)continue;
+            var vehicle=create(city,c,r.kind(),at,r.road().destination());if(vehicle==null)continue;
             var npc=NapoliResident.create(city,c.woman()?NapoliResident.Role.CIVIC_WOMAN:NapoliResident.Role.CIVIC_MAN,at,0);npc.setUUID(id);npc.setCustomName(Component.literal(c.name()));npc.setCivicAge(c.age(NapoliBroadcast.day(city)));
             if(!city.addFreshEntity(npc)||!npc.startRiding(vehicle,true,false)){npc.discard();vehicle.discard();continue;}
             double traveled=CityJourneys.length(r.road().route())*Math.clamp((double)(now-r.road().departed())/Math.max(1,r.road().arrives()-r.road().departed()),0,1);int next=1;

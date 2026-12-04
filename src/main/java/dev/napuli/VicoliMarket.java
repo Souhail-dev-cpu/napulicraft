@@ -136,6 +136,7 @@ public final class VicoliMarket {
         if (p.level().addFreshEntity(npc)) tell(p,"Ritira dal contatto a "+at.toShortString());
     }
     static void register() {
+        VicoliEffects.register();
         VicoliItems.register();
         VicoliInventory.register();
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player,world,hand,entity,hit)->{
@@ -150,10 +151,15 @@ public final class VicoliMarket {
         });
     }
     private static final AttachmentType<Long> TEST_STARTED=AttachmentRegistry.create(Napuli.id("market_police_test"));
-    static void markImpaired(ServerPlayer p) {
-        p.setAttached(IMPAIRED,p.level().getGameTime()+600);
+    static void markImpaired(ServerPlayer p, int duration) {
+        long until = p.level().getGameTime() + Math.max(600, duration);
+        p.setAttached(IMPAIRED, Math.max(until, p.getAttachedOrElse(IMPAIRED, 0L)));
     }
-    static void treat(ServerPlayer p) { p.removeAttached(IMPAIRED); p.removeAttached(TEST_STARTED); }
+    static void treat(ServerPlayer p) {
+        p.removeAttached(IMPAIRED);
+        p.removeAttached(TEST_STARTED);
+        VicoliEffects.clearVision(p);
+    }
     static void inspect(ServerPlayer p) {
         if (p.getAttachedOrElse(IMPAIRED,0L) <= p.level().getGameTime() || Carabinieri.isWanted(p)) {
             p.removeAttached(TEST_STARTED);

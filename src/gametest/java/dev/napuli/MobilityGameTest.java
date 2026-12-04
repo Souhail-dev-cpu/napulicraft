@@ -9,6 +9,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 public final class MobilityGameTest {
     @GameTest public void drivingChoicesAreStableAndChildrenDoNotDrive(GameTestHelper h){
@@ -81,6 +82,80 @@ public final class MobilityGameTest {
             city.removeAttached(CityNetwork.NPC);city.setAttached(CityMobility.RIDES,Map.of(c.id().toString(),new CityMobility.Ride("car",new CityJourneys.Journey(List.of(home,home.east(100)),now,now+400,home.east(100),now),1,home.east(104))));h.assertTrue(!CityJourneys.at(city,c,home,12),"A virtual driver also waits until dismounting to use the destination");
         });h.succeed();
     }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=260)
+    public void roadVehiclesFollowAPavedBendAndLeaveTheGrassClear(GameTestHelper h) {
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            boolean road = x >= 1 && x <= 14 && (z >= 1 && z <= 4 || z >= 11 && z <= 14 || x >= 10 && z >= 1 && z <= 14);
+            h.setBlock(x, 0, z, road ? Blocks.POLISHED_DEEPSLATE : Blocks.GRASS_BLOCK);
+            for (int y = 1; y <= 4; y++) h.setBlock(x, y, z, Blocks.AIR);
+        }
+        var city = h.getLevel();
+        var start = h.absolutePos(new BlockPos(3, 1, 2));
+        var goal = h.absolutePos(new BlockPos(3, 1, 12));
+        var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        car.configureResident();
+        car.setPos(Vec3.atBottomCenterOf(start));
+        car.setOnGround(true);
+        h.runBeforeTestEnd(car::discard);
+        h.onEachTick(() -> {
+            var result = RoadDriving.advance(car, city, goal, .3, .45);
+            h.assertTrue(RoadDriving.paved(city, car.blockPosition()), "The car never cuts across the grass between the streets");
+            if (result == RoadDriving.Result.ARRIVED) h.succeed();
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=220)
+    public void aDriverWaitsAndThenPassesAStationaryPedestrianWithClearance(GameTestHelper h) {
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            h.setBlock(x, 0, z, Blocks.POLISHED_DEEPSLATE);
+            for (int y = 1; y <= 4; y++) h.setBlock(x, y, z, Blocks.AIR);
+        }
+        var city = h.getLevel();
+        var start = h.absolutePos(new BlockPos(7, 1, 3));
+        var goal = h.absolutePos(new BlockPos(7, 1, 12));
+        var pedestrian = NapoliResident.spawn(city, NapoliResident.Role.PASSERBY, start.south(3), 0);
+        pedestrian.setNoAi(true);
+        var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        car.configureResident();
+        car.setPos(Vec3.atBottomCenterOf(start));
+        car.setOnGround(true);
+        h.runBeforeTestEnd(() -> { car.discard(); pedestrian.discard(); });
+        h.onEachTick(() -> {
+            var result = RoadDriving.advance(car, city, goal, .3, .45);
+            h.assertTrue(!car.getBoundingBox().intersects(pedestrian.getBoundingBox()), "The car gives the pedestrian space");
+            if (h.getTick() <= 10) h.assertTrue(car.blockPosition().equals(start), "The car yields before attempting a deviation");
+            if (result == RoadDriving.Result.ARRIVED) h.succeed();
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena")
+    public void vehiclesAtACrossingRespectPriorityAndLetAnOccupiedCrossingClear(GameTestHelper h) {
+        var city = h.getLevel();
+        var crossing = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7, 1, 7)));
+        var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var ambulance = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var east = new Vec3(1, 0, 0);
+        var south = new Vec3(0, 0, 1);
+        car.setPos(crossing.add(-6, 0, 0));
+        car.setYRot(-90);
+        ambulance.setPos(crossing.add(0, 0, -6));
+        ambulance.serviceKind(1);
+        h.assertTrue(city.addFreshEntity(car) && city.addFreshEntity(ambulance), "Both drivers are on the crossing approaches");
+        try {
+            RoadTraffic.signal(car, east, city.getGameTime());
+            RoadTraffic.signal(ambulance, south, city.getGameTime());
+            h.assertTrue(RoadTraffic.yieldAtCrossing(city, car, east) && !RoadTraffic.yieldAtCrossing(city, ambulance, south),
+                    "The ambulance passes first when both are still approaching");
+            car.setPos(crossing);
+            h.assertTrue(!RoadTraffic.yieldAtCrossing(city, car, east) && RoadTraffic.yieldAtCrossing(city, ambulance, south),
+                    "The ambulance allows a driver who has already entered to finish clearing the crossing");
+        } finally {
+            car.discard();
+            ambulance.discard();
+        }
+        h.succeed();
+    }
     private static final List<AttachmentType<?>> TYPES=List.of(NapoliCivicLife.CENSUS,CityJourneys.JOURNEYS,CityMobility.OWNED,CityMobility.RIDES,CityNetwork.NPC,CityNetwork.NPC_PASSES,CityNetwork.EPOCH,WorkEconomy.FUND);
     private record FixtureBlock(net.minecraft.world.level.block.state.BlockState state,net.minecraft.nbt.CompoundTag data){}
     private static final Map<BlockPos,FixtureBlock> FLOOR=new LinkedHashMap<>();
@@ -90,7 +165,7 @@ public final class MobilityGameTest {
         for(var t:TYPES)restore(city,t,saved.get(t));}}
     private static NapoliResident actor(ServerLevel city,UUID id,BlockPos at){var npc=NapoliResident.create(city,NapoliResident.Role.CIVIC_MAN,at,0);npc.setUUID(id);npc.setNoAi(true);city.addFreshEntity(npc);return npc;}
     static NapoliCivicLife.Citizen person(ServerLevel city,UUID id,int age){return new NapoliCivicLife.Citizen(id,"Residente in viaggio",false,NapoliBroadcast.day(city)-(long)age*CityLifeConfig.settings.daysPerYear,100,-1,"","public_0","",true);}
-    private static void floor(ServerLevel city,BlockPos at,int radius){for(var p:BlockPos.betweenClosed(at.offset(-radius,-1,-radius),at.offset(radius,3,radius))){var be=city.getBlockEntity(p);FLOOR.putIfAbsent(p.immutable(),new FixtureBlock(city.getBlockState(p),be==null?null:be.saveWithFullMetadata(city.registryAccess())));city.setBlock(p,p.getY()==at.getY()-1?Blocks.STONE.defaultBlockState():Blocks.AIR.defaultBlockState(),18);}}
+    private static void floor(ServerLevel city,BlockPos at,int radius){for(var p:BlockPos.betweenClosed(at.offset(-radius,-1,-radius),at.offset(radius,3,radius))){var be=city.getBlockEntity(p);FLOOR.putIfAbsent(p.immutable(),new FixtureBlock(city.getBlockState(p),be==null?null:be.saveWithFullMetadata(city.registryAccess())));city.setBlock(p,p.getY()==at.getY()-1?Blocks.POLISHED_DEEPSLATE.defaultBlockState():Blocks.AIR.defaultBlockState(),18);}}
     private static void setClock(ServerLevel city,long time){city.getServer().getCommands().performPrefixedCommand(city.getServer().createCommandSourceStack(),"time set "+time);}
     @SuppressWarnings({"rawtypes","unchecked"}) private static void restore(ServerLevel city,AttachmentType type,Object value){if(value==null)city.removeAttached(type);else city.setAttached(type,value);}
 }

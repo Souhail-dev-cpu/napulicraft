@@ -144,9 +144,21 @@ final class CityNetwork {
         // Fit the track under the entire coach before its nose reaches an adjacent chunk.
         int reach=(int)Math.ceil(VehicleCabin.layout(v.kind()).length()/2+1);
         for(int x=(at.getX()-reach)>>4;x<=(at.getX()+reach)>>4;x++)for(int z=(at.getZ()-reach)>>4;z<=(at.getZ()+reach)>>4;z++){var chunk=city.getChunkSource().getChunkNow(x,z);if(chunk==null&&playerAboard)chunk=city.getChunk(x,z);if(chunk!=null)CityRailway.fit(city,chunk);}if(!open(city,l)&&v.getPassengers().isEmpty()){v.discard();return;}var motion=target.subtract(v.position());if(motion.length()>3){alignClock(city,v,l,sample.phase());return;}
-        if(motion.horizontalDistanceSqr()>.0001){var frame=frameAt(plan(l),sample.phase());if(l.mode()!=Mode.METRO||frame.from().distanceTo(frame.to())>8){float yaw=(float)Math.toDegrees(Math.atan2(-motion.x,motion.z));v.setYRot(yaw);v.setYBodyRot(yaw);v.setYHeadRot(yaw);}}
-        var ahead=v.getBoundingBox().move(motion.scale(5)).inflate(.05);boolean blocked=city.getEntities(v,ahead,e->e.isAlive()&&!e.isPassengerOfSameVehicle(v)&&((e instanceof CityVehicle other&&other.getUUID().compareTo(v.getUUID())<0)||e instanceof net.minecraft.world.entity.player.Player||e instanceof NapoliResident)).stream().anyMatch(e->!e.isPassenger());
-        if(blocked&&motion.lengthSqr()>.001){delay(city,v.networkKey(),1);return;}v.setOnGround(true);v.move(MoverType.SELF,motion);if(v.position().subtract(target).horizontalDistanceSqr()>.35*.35)delay(city,v.networkKey(),1);v.setDeltaMovement(Vec3.ZERO);
+        if (motion.horizontalDistanceSqr() > .0001) {
+            var direction = motion.multiply(1, 0, 1).normalize();
+            RoadTraffic.signal(v, direction, city.getGameTime());
+            var frame = frameAt(plan(l), sample.phase());
+            float yaw = l.mode() != Mode.METRO || frame.from().distanceTo(frame.to()) > 8
+                    ? (float)Math.toDegrees(Math.atan2(-motion.x,motion.z)) : v.getYRot();
+            var rotated = CityVehicle.roadBox(v.position(), yaw, v.kind());
+            if (RoadTraffic.yieldAtCrossing(city, v, direction)
+                    || !RoadTraffic.clearStep(city, v, v.getBoundingBox(), rotated.move(motion), .07)) {
+                delay(city, v.networkKey(), 1);
+                return;
+            }
+            v.setYRot(yaw);v.setYBodyRot(yaw);v.setYHeadRot(yaw);
+        }
+        v.setOnGround(true);v.move(MoverType.SELF,motion);if(v.position().subtract(target).horizontalDistanceSqr()>.35*.35)delay(city,v.networkKey(),1);v.setDeltaMovement(Vec3.ZERO);
     }
     private static void alignClock(ServerLevel city,CityVehicle vehicle,Line line,int currentPhase){
         double best=Double.MAX_VALUE;int phase=currentPhase;

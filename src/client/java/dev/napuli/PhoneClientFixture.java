@@ -82,6 +82,25 @@ public final class PhoneClientFixture {
                 && stored.is(Items.APPLE) && stored.getCount() == 2, "Inventory use consumes one unit and preserves the previous held stack");
         check(p.getCooldowns().isOnCooldown(supply), "The completed hand animation enables the shared cooldown");
     }
+
+    public static void prepareVision(ServerPlayer p) {
+        var city = p.level();
+        var platform = new net.minecraft.core.BlockPos(136, 121, 0);
+        city.setBlockAndUpdate(platform, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        p.teleportTo(city, platform.getX() + .5, platform.getY() + 1, platform.getZ() + .5, Set.of(), 0, -10, true);
+        p.getCooldowns().removeCooldown(Napuli.id("vicoli_use"));
+        p.getInventory().setItem(p.getInventory().getSelectedSlot(), new ItemStack(Items.APPLE, 2));
+        p.getInventory().setItem(VICOLI_SLOT, new ItemStack(VicoliItems.forProduct("LSD")));
+        p.inventoryMenu.broadcastChanges();
+    }
+
+    public static void clearVision(ServerPlayer p) {
+        check(VicoliEffects.Vision.DRAGONS.active(p) != null && VicoliEffects.Vision.DRAGONS.active(peer) == null,
+                "Only the actual consumer is under a dragon vision");
+        check(p.level().getEntities(net.minecraft.world.entity.EntityTypes.ENDER_DRAGON, dragon -> true).isEmpty(),
+                "Graphics for the illusion create no dragon in the world");
+        VicoliMarket.treat(p);
+    }
     private static void privateBedCrime(ServerPlayer p){
         var city=p.level();var home=NapoliMergellina.PROPERTIES.stream().min(Comparator.comparingDouble(h->h.entrance().distToCenterSqr(p.position()))).orElseThrow();var bed=CityLivingHomes.use(home,CityLivingHomes.Furniture.BED).block();city.getChunkAt(bed);
         var original=city.getBlockState(bed);var owner=NapoliProperties.owner(city,home);check(!p.getUUID().equals(owner),"The fixture bed belongs to someone else");

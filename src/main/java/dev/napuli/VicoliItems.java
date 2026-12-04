@@ -17,8 +17,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -49,17 +47,6 @@ public final class VicoliItems {
         private String key() { return "napuli.ui.vicoli." + name().toLowerCase(Locale.ROOT); }
         public Component label() { return Component.translatable(key()); }
         public Component effects() { return Component.translatable(key() + "_effects"); }
-
-        List<MobEffectInstance> effectsForUse() {
-            return switch (this) {
-                case STIMULANT -> List.of(new MobEffectInstance(MobEffects.SPEED, 240), new MobEffectInstance(MobEffects.NAUSEA, 180));
-                case DEPRESSANT -> List.of(new MobEffectInstance(MobEffects.SLOWNESS, 300), new MobEffectInstance(MobEffects.WEAKNESS, 220));
-                case HALLUCINOGEN -> List.of(new MobEffectInstance(MobEffects.NAUSEA, 260), new MobEffectInstance(MobEffects.DARKNESS, 150));
-                case DISSOCIATIVE -> List.of(new MobEffectInstance(MobEffects.DARKNESS, 230), new MobEffectInstance(MobEffects.SLOWNESS, 180));
-                case OTHER -> List.of(new MobEffectInstance(MobEffects.SLOWNESS, 180), new MobEffectInstance(MobEffects.NAUSEA, 140));
-                case TOBACCO -> List.of();
-            };
-        }
 
         static Profile forProduct(VicoliMarket.Product product) {
             return switch (product.category()) {
@@ -98,11 +85,13 @@ public final class VicoliItems {
     private static final class Supply extends Item {
         final Profile profile;
         final Form form;
+        final VicoliEffects.Reaction reaction;
 
-        Supply(Properties properties, Profile profile, Form form) {
+        Supply(Properties properties, Profile profile, Form form, VicoliEffects.Reaction reaction) {
             super(properties);
             this.profile = profile;
             this.form = form;
+            this.reaction = reaction;
         }
 
         @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
@@ -116,7 +105,10 @@ public final class VicoliItems {
             if (blocked(player)) return stack;
             Component name = stack.getHoverName();
             ItemStack remaining = super.finishUsingItem(stack, level, consumer);
-            if (profile != Profile.TOBACCO) VicoliMarket.markImpaired(player);
+            if (profile != Profile.TOBACCO) {
+                reaction.applyVision(player);
+                VicoliMarket.markImpaired(player, reaction.duration());
+            }
             var particle = form == Form.SMOKE ? ParticleTypes.SMOKE
                     : form == Form.VIAL ? ParticleTypes.BUBBLE_POP : ParticleTypes.POOF;
             CityEffects.particles(player.level(), particle, player.getX(), player.getEyeY(), player.getZ(),
@@ -131,18 +123,19 @@ public final class VicoliItems {
             if (product.category().equals("Armeria")) continue;
             Profile profile = Profile.forProduct(product);
             Form form = Form.forProduct(product.name());
-            String path = "vicoli_" + product.name().toLowerCase(Locale.ROOT).replace(' ', '_');
+            var reaction = VicoliEffects.Reaction.valueOf(product.name().toUpperCase(Locale.ROOT));
+            String path = "vicoli_" + reaction.id();
             var key = ResourceKey.create(Registries.ITEM, Napuli.id(path));
             var consumable = Consumable.builder().consumeSeconds(form.seconds).animation(form.animation)
                     .sound(form == Form.VIAL ? SoundEvents.GENERIC_DRINK : SoundEvents.GENERIC_EAT)
                     .hasConsumeParticles(form == Form.PACKET);
-            var effects = profile.effectsForUse();
+            var effects = reaction.effects();
             if (!effects.isEmpty()) consumable.onConsume(new ApplyStatusEffectsConsumeEffect(effects));
             var properties = new Item.Properties().setId(key)
                     .component(DataComponents.CONSUMABLE, consumable.build())
                     .component(DataComponents.USE_COOLDOWN, COOLDOWN)
-                    .component(DataComponents.LORE, new ItemLore(List.of(profile.effects())));
-            var supply = new Supply(properties, profile, form);
+                    .component(DataComponents.LORE, new ItemLore(List.of(effectText(reaction))));
+            var supply = new Supply(properties, profile, form, reaction);
             net.minecraft.core.Registry.register(BuiltInRegistries.ITEM, key, supply);
             BY_PRODUCT.put(product.name(), supply);
         }
@@ -163,6 +156,14 @@ public final class VicoliItems {
 
     public static Profile profile(ItemStack stack) {
         return supply(stack) instanceof Supply item ? item.profile : null;
+    }
+
+    public static Component effects(ItemStack stack) {
+        return supply(stack) instanceof Supply item ? effectText(item.reaction) : Component.empty();
+    }
+
+    private static Component effectText(VicoliEffects.Reaction reaction) {
+        return CityText.t("vicoli.effects." + reaction.id());
     }
 
     /** Convert the saved paper representation in place, keeping counts and unrelated metadata. */

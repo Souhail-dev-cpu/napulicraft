@@ -67,7 +67,7 @@ public final class VehicleMechanics {
     /** Restrict driven cars against other physical vehicles; transit retains its dedicated right-of-way logic. */
     public Vec3 limitMotion(Vec3 requested){
         if(!supported(vehicle)||!(vehicle.getControllingPassenger() instanceof Player)||requested.horizontalDistanceSqr()<.0001)return requested;
-        var others=vehicle.level().getEntities(vehicle,vehicle.getBoundingBox().expandTowards(requested).inflate(.05),e->supported(e)&&e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle));
+        var others=vehicle.level().getEntities(vehicle,vehicle.getBoundingBox().expandTowards(requested).inflate(.05),e->RoadTraffic.vehicle(e)&&e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle));
         if(others.isEmpty())return requested;
         return Entity.collideBoundingBox(vehicle,requested,vehicle.getBoundingBox(),vehicle.level(),others.stream().map(e->Shapes.create(e.getBoundingBox())).toList());
     }

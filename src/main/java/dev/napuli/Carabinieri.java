@@ -74,9 +74,11 @@ public final class Carabinieri {
             AttachmentRegistry.create(Napuli.id("custody_progress"));
     private static final class CustodyProgress {
         long lastAdvance;
+        long lastCloser;
         double closest = Double.POSITIVE_INFINITY;
+        net.minecraft.world.phys.Vec3 observedPosition;
 
-        CustodyProgress(long now) { lastAdvance = now; }
+        CustodyProgress(long now) { lastAdvance = lastCloser = now; }
     }
     private static final AttachmentType<Jail> JAIL = AttachmentRegistry.<Jail>builder()
 			.persistent(Jail.CODEC).copyOnDeath().buildAndRegister(Napuli.id("jail"));
@@ -231,7 +233,7 @@ public final class Carabinieri {
 			Jail j = p.getAttached(JAIL);
 			if (!p.isAlive()) continue;
 			if (j != null) serve(city, p, j, now);
-            else if (now % 20 == 0 && restrained(p)) tickCustody(city, p);
+            else if (restrained(p) && (p.getAttachedOrElse(AT_STATION, false) || now % 20 == 0)) tickCustody(city, p);
 		}
 		boolean removed=WANTED.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null
 				|| server.getPlayerList().getPlayer(id).level() != city || !server.getPlayerList().getPlayer(id).isAlive());
@@ -285,7 +287,8 @@ public final class Carabinieri {
 
     static void tickCustody(ServerLevel city, ServerPlayer p) {
         if (p.level() != city || p.getAttachedOrElse(AT_STATION, false)) {
-            finishCustody(city, p);
+            arriveAtPrison(city, p);
+            PrisonEscort.walk(city, p);
             return;
         }
         p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS, 35, 1));
@@ -298,15 +301,21 @@ public final class Carabinieri {
         }
         boolean aboard = ride != null && p.getVehicle() instanceof CityVehicle vehicle && ride.id().equals(vehicle.taxiId());
         if (aboard) {
-            double distance = Math.sqrt(ride.goal().distToCenterSqr(p.getVehicle().position()));
+            var position = p.getVehicle().position();
+            if (progress.observedPosition == null || position.subtract(progress.observedPosition).horizontalDistanceSqr() >= .5 * .5) {
+                progress.observedPosition = position;
+                progress.lastAdvance = now;
+            }
+            double distance = Math.sqrt(ride.goal().distToCenterSqr(position));
             if (distance + 1 <= progress.closest) {
                 progress.closest = distance;
-                progress.lastAdvance = now;
+                progress.lastCloser = now;
             }
         }
         long timeout = Double.isInfinite(progress.closest) ? CUSTODY_PICKUP_TICKS : CUSTODY_STALL_TICKS;
-        if (now - progress.lastAdvance >= timeout) {
-            finishCustody(city, p);
+        if ((now - progress.lastAdvance >= timeout && (!aboard || !RoadDriving.resolvingTraffic(p.getVehicle(), now)))
+                || now - progress.lastCloser >= 1200) {
+            arriveAtPrison(city, p);
             return;
         }
         if (ride == null) {
@@ -323,13 +332,19 @@ public final class Carabinieri {
         }
     }
 
-    static void finishCustody(ServerLevel city, ServerPlayer p) {
+    static void arriveAtPrison(ServerLevel city, ServerPlayer p) {
+        if (p.getAttachedOrElse(AT_STATION, false)) return;
+        var officer = PhoneServices.dismountEscort(p);
+        if (p.isPassenger()) p.stopRiding();
+        p.setAttached(AT_STATION, true);
+        PrisonEscort.start(city, p, officer);
+    }
+
+    static void finishCustody(ServerLevel city, ServerPlayer p, BlockPos cell) {
         Integer seconds = p.getAttached(CUSTODY);
         if (seconds == null) return;
-        p.setAttached(AT_STATION, true);
-        PhoneServices.endEscort(p);
-        if (p.isPassenger()) p.stopRiding();
-        if (!imprison(city, p, seconds)) return;
+        if (!imprison(city, p, seconds, cell)) return;
+        PrisonEscort.finish(city, p);
         p.removeAttached(CUSTODY);
         p.removeAttached(CUSTODY_PROGRESS);
         p.removeAttached(AT_STATION);
@@ -387,7 +402,10 @@ public final class Carabinieri {
 	}
 
 	private static boolean imprison(ServerLevel city, ServerPlayer p, int seconds) {
-		BlockPos cell = CELLS.get(p.getRandom().nextInt(CELLS.size()));
+		return imprison(city, p, seconds, CELLS.get(p.getRandom().nextInt(CELLS.size())));
+	}
+
+	private static boolean imprison(ServerLevel city, ServerPlayer p, int seconds, BlockPos cell) {
 		city.getChunkAt(cell);
 		GameType previous = p.gameMode();
 		if (!p.teleportTo(city, cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5,

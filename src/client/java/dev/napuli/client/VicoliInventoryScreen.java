@@ -215,7 +215,7 @@ public final class VicoliInventoryScreen extends NapoliScreen {
             g.item(stack, x + 8, y + 8);
             var name = t("vicoli.stack", stack.getHoverName(), entry.count());
             g.text(font, fit(font, name.getString(), panelWidth - 122), x + 30, y + 5, TEXT, false);
-            g.text(font, fit(font, profile.effects().getString(), panelWidth - 122), x + 30, y + 17, MUTED, false);
+            g.text(font, fit(font, VicoliItems.effects(stack).getString(), panelWidth - 122), x + 30, y + 17, MUTED, false);
         }
         if (entries.isEmpty()) paragraph(g, t("vicoli.empty"), left + 12, top + 53, panelWidth - 24, 3, MUTED);
         if (!status.getString().isEmpty())

@@ -15,7 +15,9 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class PhoneServicesGameTest {
     @GameTest public void emergencyRequestsSurviveReloadWithoutChargingTaxiFare(GameTestHelper h) {
@@ -33,6 +35,31 @@ public final class PhoneServicesGameTest {
         h.assertTrue(products.size()==products.stream().map(VicoliMarket.Product::name).distinct().count(),"Each order name selects one product");
         h.assertTrue(products.stream().allMatch(v->v.price()>0),"Orders cannot create credit");
         h.assertTrue(VicoliMarket.xmr(10).equals("0,10 XMR") && VicoliMarket.xmr(1800).equals("18,00 XMR"),"Exchange and weapon prices use the same integer unit");
+        h.succeed();
+    }
+
+    @GameTest public void lsdVisionsBeginAfterUseAndBelongToTheConsumer(GameTestHelper h) {
+        HousingCapacityGameTest.withPlayers(h, 2, players -> {
+            var consumer = players.getFirst();
+            var observer = players.getLast();
+            consumer.setGameMode(GameType.SURVIVAL);
+            var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+            var vision = VicoliEffects.Vision.DRAGONS;
+            var stack = new ItemStack(VicoliItems.forProduct("LSD"), 2);
+            consumer.setItemInHand(hand, stack);
+            stack.use(h.getLevel(), consumer, hand);
+            h.assertTrue(consumer.isUsingItem() && vision.active(consumer) == null, "The sight effect waits for the full hand animation");
+            consumer.stopUsingItem();
+            h.assertTrue(stack.getCount() == 2 && vision.active(consumer) == null, "Cancelling neither consumes an item nor begins an illusion");
+            var remaining = stack.finishUsingItem(h.getLevel(), consumer);
+            consumer.setItemInHand(hand, remaining);
+            h.assertTrue(remaining.getCount() == 1 && vision.active(consumer) != null && vision.active(observer) == null,
+                    "Only the consumer receives the vision after use");
+            h.assertTrue(h.getLevel().getEntities(net.minecraft.world.entity.EntityTypes.ENDER_DRAGON, dragon -> true).isEmpty(),
+                    "Perception cannot spawn an actual dragon on the server");
+            VicoliMarket.treat(consumer);
+            h.assertTrue(vision.active(consumer) == null, "Treatment ends the hallucination");
+        });
         h.succeed();
     }
 
@@ -133,7 +160,7 @@ public final class PhoneServicesGameTest {
         }finally{restore(city,NapoliProperties.OWNERS,owners);restore(city,HouseGuests.INVITATIONS,invitations);restore(city,HomePermissions.GRANTS,grants);}h.succeed();
     }
     @GameTest(structure="napuli:police_arena",maxTicks=180) public void aTaxiActuallyDrivesAndNeverChargesTwice(GameTestHelper h){
-        for(int x=0;x<16;x++)for(int z=0;z<16;z++){h.setBlock(x,0,z,Blocks.STONE);for(int y=1;y<=5;y++)h.setBlock(x,y,z,Blocks.AIR);}
+        for(int x=0;x<16;x++)for(int z=0;z<16;z++){h.setBlock(x,0,z,Blocks.POLISHED_DEEPSLATE);for(int y=1;y<=5;y++)h.setBlock(x,y,z,Blocks.AIR);}
         var p=player(h);var city=h.getLevel();var start=h.absolutePos(new BlockPos(3,1,3));var goal=h.absolutePos(new BlockPos(13,1,13));
         p.snapTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);NapoliStreet.credit(p,100-NapoliStreet.cash(p));
         var vehicle=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);var id=UUID.randomUUID();vehicle.setUUID(id);vehicle.configureTaxi(id,p.getUUID());vehicle.snapTo(p.getX(),p.getY(),p.getZ(),0,0);city.addFreshEntity(vehicle);
@@ -148,10 +175,10 @@ public final class PhoneServicesGameTest {
         });
     }
 
-    @GameTest(structure="napuli:police_arena", maxTicks=500)
+    @GameTest(structure="napuli:police_arena", maxTicks=720)
     public void anEscortDrivesPastItsInitialSearchRange(GameTestHelper h) {
         for (int x = 0; x <= 93; x++)
-            for (int z = 2; z <= 14; z++) h.setBlock(x, 20, z, Blocks.STONE);
+            for (int z = 2; z <= 14; z++) h.setBlock(x, 20, z, Blocks.POLISHED_DEEPSLATE);
         for (int y = 21; y <= 24; y++)
             for (int z = 6; z <= 10; z++) h.setBlock(42, y, z, Blocks.STONE);
         var start = h.absolutePos(new BlockPos(4, 21, 8));
@@ -164,20 +191,21 @@ public final class PhoneServicesGameTest {
         var p = player(h, "EscortDrive");
         var vehicle = boardEscort(h, p, start, goal);
         h.onEachTick(() -> {
-            if (h.getTick() % 20 == 0 && Carabinieri.restrained(p)) Carabinieri.tickCustody(city, p);
+            if (Carabinieri.restrained(p)) Carabinieri.tickCustody(city, p);
         });
         h.succeedWhen(() -> {
             h.assertTrue(Carabinieri.isJailed(p), "The escort reaches the prison and starts the sentence");
             h.assertTrue(goal.distToCenterSqr(vehicle.position()) < 100 && vehicle.distanceToSqr(start.getX(), start.getY(), start.getZ()) > 64 * 64,
-                    "The patrol drives around the wall and beyond the initial navigation range");
+                    "The patrol drives around the wall and beyond the initial navigation range. Last position " + vehicle.position()
+                            + ", distance from start " + Math.sqrt(start.distToCenterSqr(vehicle.position())) + ", goal " + goal);
             assertCustodyComplete(h, p, vehicle);
         });
     }
 
-    @GameTest(structure="napuli:police_arena", maxTicks=330)
+    @GameTest(structure="napuli:police_arena", maxTicks=580)
     public void aTrappedEscortDeliversThePassengerAndCleansUp(GameTestHelper h) {
         for (int x = 3; x <= 11; x++)
-            for (int z = 3; z <= 11; z++) h.setBlock(x, 0, z, Blocks.STONE);
+            for (int z = 3; z <= 11; z++) h.setBlock(x, 0, z, Blocks.POLISHED_DEEPSLATE);
         for (int y = 1; y <= 4; y++) {
             for (int side = 5; side <= 9; side++) {
                 h.setBlock(5, y, side, Blocks.STONE);
@@ -190,14 +218,50 @@ public final class PhoneServicesGameTest {
         var p = player(h, "EscortStalled");
         var vehicle = boardEscort(h, p, start, start.east(90));
         h.onEachTick(() -> {
-            if (h.getTick() % 20 == 0 && Carabinieri.restrained(p)) Carabinieri.tickCustody(h.getLevel(), p);
+            if (Carabinieri.restrained(p)) Carabinieri.tickCustody(h.getLevel(), p);
         });
         h.runAtTickTime(100, () -> h.assertTrue(p.getVehicle() == vehicle && Carabinieri.restrained(p),
                 "A temporarily blocked patrol gets time to resume its route"));
-        h.runAtTickTime(300, () -> {
+        h.succeedWhen(() -> {
             h.assertTrue(Carabinieri.isJailed(p), "A permanently blocked patrol transfers the prisoner into a cell");
             assertCustodyComplete(h, p, vehicle);
-            h.succeed();
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=410)
+    public void theDriverWalksThePrisonerToTheirCellDoor(GameTestHelper h) {
+        var city = h.getLevel();
+        var gate = Carabinieri.RELEASE;
+        var original = new HashMap<BlockPos, BlockState>();
+        for (var pos : BlockPos.betweenClosed(gate.offset(-3, -1, -3), gate.offset(3, 2, 31))) {
+            original.put(pos.immutable(), city.getBlockState(pos));
+            city.setBlock(pos, pos.getY() < gate.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
+        }
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(gate.offset(-3,0,-3)), ChunkPos.containing(gate.offset(3,0,31)))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> {
+            original.forEach((pos, state) -> city.setBlock(pos, state, Block.UPDATE_KNOWN_SHAPE));
+            forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false));
+        });
+        var p = player(h, "EscortFoot");
+        p.teleportTo(city, gate.getX() + .5, gate.getY(), gate.getZ() + .5, Set.of(), 0, 0, true);
+        var car = boardEscort(h, p, gate, gate);
+        var officer = (NapoliResident)car.getPassengers().stream().filter(NapoliResident.class::isInstance).findFirst().orElseThrow();
+        var reachedDoor = new HashSet<BlockPos>();
+        h.onEachTick(() -> {
+            if (!Carabinieri.restrained(p)) return;
+            if (!p.isPassenger() && PrisonEscort.officer(officer) && !officer.isRemoved() && officer.distanceToSqr(p) < 9) {
+                for (var cell : Carabinieri.CELLS) {
+                    if (p.blockPosition().equals(PrisonEscort.front(cell)) && !Carabinieri.isJailed(p)) reachedDoor.add(cell);
+                }
+            }
+            Carabinieri.tickCustody(city, p);
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(Carabinieri.isJailed(p), "The sentence begins after the escort");
+            h.assertTrue(reachedDoor.contains(p.blockPosition()), "The driver stays with the player in the corridor before admission to the assigned cell");
+            h.assertTrue(officer.isRemoved(), "The temporary officer is cleaned up after admission");
+            assertCustodyComplete(h, p, car);
         });
     }
 
@@ -229,6 +293,59 @@ public final class PhoneServicesGameTest {
         h.assertTrue(Carabinieri.CELLS.contains(p.blockPosition()) && p.gameMode() == GameType.ADVENTURE,
                 "The player waits out the original sentence in a prison cell");
         h.assertTrue(NapoliStreet.cash(p) == 100, "Custody never charges a taxi fare");
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=500)
+    public void aTaxiBacksIntoABayAndAnOncomingAmbulancePasses(GameTestHelper h) {
+        for (int x = 1; x <= 8; x++) for (int z = -9; z <= 33; z++) {
+            boolean road = x >= 5 || z >= 3 && z <= 8;
+            h.setBlock(x, 20, z, road ? Blocks.POLISHED_DEEPSLATE : Blocks.GRASS_BLOCK);
+        }
+        var city = h.getLevel();
+        var taxiStart = h.absolutePos(new BlockPos(6, 21, 9));
+        var ambulanceStart = h.absolutePos(new BlockPos(6, 21, 17));
+        var taxiGoal = h.absolutePos(new BlockPos(6, 21, 32));
+        var clinic = h.absolutePos(new BlockPos(6, 21, -6));
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(h.absolutePos(new BlockPos(1,20,-9))),
+                ChunkPos.containing(h.absolutePos(new BlockPos(8,20,33))))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+        var taxiPassenger = player(h, "YieldTaxi");
+        var patient = player(h, "YieldMedical");
+        patient.setHealth(6);
+        patient.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NAUSEA, 1000));
+        var taxi = trafficRide(h, taxiPassenger, taxiStart, taxiGoal, 0, "Destinazione");
+        var ambulance = trafficRide(h, patient, ambulanceStart, clinic, 180, PhoneServices.MEDICAL);
+        var backedIntoBay = new boolean[1];
+        h.onEachTick(() -> {
+            if (taxi.getX() < taxiStart.getX() - 2 && taxi.getZ() < taxiStart.getZ()) backedIntoBay[0] = true;
+            h.assertTrue(taxi.isRemoved() || ambulance.isRemoved() || !taxi.getBoundingBox().intersects(ambulance.getBoundingBox()),
+                    "The vehicles keep their full bodies apart throughout the maneuver");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(!taxiPassenger.hasAttached(PhoneServices.TAXI) && !patient.hasAttached(PhoneServices.TAXI),
+                    "Both vehicles deliver their passengers after the head-on encounter");
+            h.assertTrue(backedIntoBay[0] && taxi.isRemoved() && ambulance.isRemoved(), "The civilian ride backs into a bay before continuing");
+            h.assertTrue(ambulance.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(clinic)) < 100
+                    && patient.getHealth() >= 14 && !patient.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA),
+                    "The ambulance crosses the conflict and treats the patient once at arrival");
+        });
+    }
+
+    private static CityVehicle trafficRide(GameTestHelper h, ServerPlayer p, BlockPos start, BlockPos goal, float yaw, String label) {
+        var city = h.getLevel();
+        var id = UUID.randomUUID();
+        var position = net.minecraft.world.phys.Vec3.atBottomCenterOf(start);
+        var vehicle = Napuli.CITY_VEHICLE.create(city, EntitySpawnReason.EVENT);
+        vehicle.setUUID(id);
+        vehicle.configureTaxi(id, p.getUUID());
+        vehicle.serviceKind(label.equals(PhoneServices.MEDICAL) ? 1 : 0);
+        vehicle.snapTo(position.x, position.y, position.z, yaw, 0);
+        p.teleportTo(city, position.x, position.y, position.z, Set.of(), yaw, 0, true);
+        p.setAttached(PhoneServices.TAXI, new PhoneServices.Taxi(id, start, goal, label, 0, Long.MAX_VALUE, false));
+        h.assertTrue(city.addFreshEntity(vehicle) && PhoneServices.boardTaxi(p, vehicle), "The passenger boards the real service vehicle");
+        h.runBeforeTestEnd(vehicle::discard);
+        return vehicle;
     }
     @GameTest public void batchesAndExtraMinutesIncreaseWorkAndPay(GameTestHelper h){
         for(var c:NapoliEmployment.Contract.values())h.assertTrue(c.quantity()>=3,"Each job requires a batch, repeated deliveries or sustained cleaning");

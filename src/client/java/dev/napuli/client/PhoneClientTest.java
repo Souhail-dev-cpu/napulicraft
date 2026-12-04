@@ -110,7 +110,24 @@ final class PhoneClientTest {
                         phase=39;
                     }}
                     case 39->{if(!mc.player.isUsingItem()&&mc.player.getMainHandItem().getCount()==1){
-                        server(mc,p->{PhoneClientFixture.verifyVicoli(p);PhoneClientFixture.cleanup(p);Napuli.LOGGER.info("[PHONETEST] ALL PASSED: phone interfaces, portraits, calls, GPS, public services and animated inventory consumption");done=true;});phase=20;
+                        mc.options.setCameraType(CameraType.FIRST_PERSON);
+                        mc.options.screenEffectScale().set(1.0);
+                        server(mc,p->{PhoneClientFixture.verifyVicoli(p);PhoneClientFixture.prepareVision(p);});phase=40;
+                    }}
+                    case 40->{if(age>12&&mc.player.getY()>121&&VicoliItems.profile(mc.player.getInventory().getItem(PhoneClientFixture.VICOLI_SLOT))==VicoliItems.Profile.HALLUCINOGEN){
+                        mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                        pressLabel(mc.gui.screen(),t("vicoli.title").getString());phase=41;
+                    }}
+                    case 41->{if(age>10&&mc.gui.screen() instanceof VicoliInventoryScreen supplies){
+                        shot(mc,"vicoli-effetti-lsd");pressLabel(supplies,t("vicoli.use").getString());phase=42;
+                    }}
+                    case 42->{if(VicoliEffects.Vision.DRAGONS.active(mc.player)!=null){
+                        check(!mc.player.isUsingItem()&&mc.gui.screen()==null,"Completing use synchronizes the dragon vision to the owner");phase=43;
+                    }}
+                    case 43->{if(age==42){shot(mc,"vicoli-visione-draghi");}if(age==62){server(mc,PhoneClientFixture::clearVision);phase=44;}}
+                    case 44->{if(age>8&&VicoliEffects.Vision.DRAGONS.active(mc.player)==null){
+                        shot(mc,"vicoli-visione-fine");
+                        server(mc,p->{PhoneClientFixture.cleanup(p);Napuli.LOGGER.info("[PHONETEST] ALL PASSED: phone services, timed inventory use and client-only dragon vision");done=true;});phase=20;
                     }}
                 }
             }catch(Throwable error){failed=true;Napuli.LOGGER.error("[PHONETEST] FAILED in phase "+phase,error);}

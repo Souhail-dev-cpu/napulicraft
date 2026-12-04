@@ -11,6 +11,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Low-frequency route decisions, server movement and bounded passenger capacity. */
@@ -48,7 +49,10 @@ public final class CityVehicle extends PathfinderMob {
     }
     @Override protected EntityDimensions getDefaultDimensions(Pose pose){var layout=VehicleCabin.layout(entityData==null?0:kind());return EntityDimensions.scalable(layout.width(),layout.height());}
     @Override protected net.minecraft.world.phys.AABB makeBoundingBox(Vec3 at){
-        var l=VehicleCabin.layout(entityData==null?0:kind());double a=Math.toRadians(getYRot()),s=Math.abs(Math.sin(a)),c=Math.abs(Math.cos(a));
+        return roadBox(at, getYRot(), entityData == null ? 0 : kind());
+    }
+    static AABB roadBox(Vec3 at, float yaw, int kind) {
+        var l=VehicleCabin.layout(kind);double a=Math.toRadians(yaw),s=Math.abs(Math.sin(a)),c=Math.abs(Math.cos(a));
         double x=(c*l.width()+s*l.length())/2,z=(s*l.width()+c*l.length())/2;
         return new net.minecraft.world.phys.AABB(at.x-x,at.y,at.z-z,at.x+x,at.y+l.height(),at.z+z);
     }
@@ -97,9 +101,7 @@ public final class CityVehicle extends PathfinderMob {
     java.util.UUID taxiId(){return taxiId;}
     java.util.UUID taxiOwner(){return taxiOwner;}
     void configureTaxi(java.util.UUID id,java.util.UUID owner){
-        taxiId=id;taxiOwner=owner;entityData.set(TAXI,true);setNoAi(false);
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.42);
-        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(64);
+        taxiId=id;taxiOwner=owner;entityData.set(TAXI,true);setNoAi(true);
         getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.2);
     }
     long networkTick;
@@ -135,18 +137,29 @@ public final class CityVehicle extends PathfinderMob {
         if(PhoneServices.tickTaxi(this,city))return;
         if(!networkKey.isEmpty()){CityNetwork.drive(this,city);return;}
         if(city.players().stream().noneMatch(p->p.distanceToSqr(this)<112*112)){setDeltaMovement(Vec3.ZERO);return;}
-        if(stop>0){stop--;setDeltaMovement(Vec3.ZERO);return;}
+        if(stop>0){stop--;RoadDriving.stop(this);return;}
         if(kind()>0)for(int z:CityTransit.STOPS)if(Math.abs(getZ()-z)<.14){String key=getBlockX()+"/"+z;if(!key.equals(lastStop)||city.getGameTime()-lastStopAt>1200){lastStop=key;lastStopAt=city.getGameTime();stop=80;setDeltaMovement(Vec3.ZERO);return;}}
         if(kind()>0&&CityEvents.active(city)&&CityEvents.event(NapoliBroadcast.day(city))==CityEvents.Event.STRIKE)return;
         var target=route().get(Math.floorMod(waypoint,route().size()));
+        if (kind() == 0) {
+            if (RoadDriving.advance(this, city, BlockPos.containing(target), .21 * mechanics.speedFactor(), .65) == RoadDriving.Result.ARRIVED) {
+                waypoint++;
+                stop = 5;
+            }
+            return;
+        }
         var difference=target.subtract(position()).multiply(1,0,1);
-        if(difference.length()<.35){waypoint++;stop=kind()==0?5:80;setDeltaMovement(Vec3.ZERO);return;}
-        var motion=difference.normalize().scale((kind()==0?.14*mechanics.speedFactor():.11)*(city.isRaining()?.8:1));
-        var ahead=getBoundingBox().move(motion.scale(14)).inflate(.1,0,.1);
-        if(!city.hasChunkAt(BlockPos.containing(position().add(motion.scale(20))))||!city.getEntities(this,ahead,e->!e.isPassengerOfSameVehicle(this)&&e.isAlive()&&(e instanceof Player||e instanceof CityVehicle||e instanceof NapoliResident)).isEmpty()){
+        if(difference.length()<.35){waypoint++;stop=80;setDeltaMovement(Vec3.ZERO);return;}
+        var motion=difference.normalize().scale(.11*(city.isRaining()?.8:1));
+        var direction = difference.normalize();
+        RoadTraffic.signal(this, direction, city.getGameTime());
+        float yaw = (float)Math.toDegrees(Math.atan2(-motion.x,motion.z));
+        if(!city.hasChunkAt(BlockPos.containing(position().add(motion.scale(20))))
+                || RoadTraffic.yieldAtCrossing(city, this, direction)
+                || !RoadTraffic.clearStep(city, this, getBoundingBox(), roadBox(position().add(motion), yaw, kind()), .07)){
             setDeltaMovement(Vec3.ZERO);return;
         }
-        setYRot((float)Math.toDegrees(Math.atan2(-motion.x,motion.z)));setYBodyRot(getYRot());setYHeadRot(getYRot());
+        setYRot(yaw);setYBodyRot(yaw);setYHeadRot(yaw);
         setDeltaMovement(motion);move(MoverType.SELF,motion);setDeltaMovement(Vec3.ZERO);
     }
     @Override protected boolean canAddPassenger(Entity passenger){if(!level().isClientSide()&&CityPassengers.mayBoard(this,passenger))return true;if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().size()<VehicleCabin.layout(kind()).seats().size();if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);if(CityMobility.managed(this))return getPassengers().isEmpty()&&CityMobility.mayBoard(this,passenger);if(serviceKind()!=0 && taxiId!=null){

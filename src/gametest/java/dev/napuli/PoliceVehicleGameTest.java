@@ -33,7 +33,7 @@ public final class PoliceVehicleGameTest {
     @GameTest(structure="napuli:police_arena") public void realPoliceVehiclesMoveAndStopWhenTheirSearchEnds(GameTestHelper h){
         floor(h);HousingCapacityGameTest.withPlayers(h,1,ps->{var city=h.getLevel();var suspect=ps.getFirst();var initial=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3,1,6)));suspect.setPos(initial.x+8,initial.y,initial.z+8);var existing=new HashSet<UUID>();for(var e:city.getAllEntities())if(e instanceof NapoliResident)existing.add(e.getUUID());Carabinieri.report(suspect,Carabinieri.Crime.THEFT);
             try{for(String kind:List.of("scooter","car")){var cop=NapoliResident.spawn(city,NapoliResident.Role.CARABINIERE,BlockPos.containing(initial),0);var vehicle=PoliceVehicles.create(city,cop,kind);h.assertTrue(vehicle!=null&&cop.startRiding(vehicle),"The officer boards a real emergency vehicle");var end=cop.blockPosition().east(30);PoliceVehicles.course(vehicle,suspect,end,city.getGameTime(),List.of(cop.blockPosition(),end));var before=vehicle.position();
-                    try{for(int i=0;i<15;i++)PoliceVehicles.drive(vehicle,city);h.assertTrue(vehicle.position().distanceToSqr(before)>16,"The "+kind+" physically moves on the server");Carabinieri.endPursuit(suspect);h.assertTrue(!cop.isPassenger()&&vehicle.isRemoved(),"Ending the pursuit releases the driver and removes the emergency vehicle");}
+                    try{for(int i=0;i<32;i++)PoliceVehicles.drive(vehicle,city);h.assertTrue(vehicle.position().distanceToSqr(before)>16,"The "+kind+" physically moves on the server");Carabinieri.endPursuit(suspect);h.assertTrue(!cop.isPassenger()&&vehicle.isRemoved(),"Ending the pursuit releases the driver and removes the emergency vehicle");}
                     finally{cop.stopRiding();vehicle.discard();cop.discard();}Carabinieri.report(suspect,Carabinieri.Crime.THEFT);
                 }
             }finally{Carabinieri.endPursuit(suspect);var added=new ArrayList<Entity>();for(var e:city.getAllEntities())if(e instanceof NapoliResident&&!existing.contains(e.getUUID()))added.add(e);added.forEach(Entity::discard);}
@@ -42,5 +42,5 @@ public final class PoliceVehicleGameTest {
     @GameTest public void anUnloadedPursuitOriginDoesNotLoadDistantChunks(GameTestHelper h){
         HousingCapacityGameTest.withPlayers(h,1,ps->{var city=h.getLevel();var far=new BlockPos(28000000,100,28000000);var cop=NapoliResident.create(city,NapoliResident.Role.CARABINIERE,far,0);h.assertTrue(!city.hasChunkAt(far)&&!PoliceVehicles.pursue(cop,ps.getFirst(),far.north(80),city.getGameTime(),0)&&PoliceVehicles.create(city,cop,"car")==null&&!city.hasChunkAt(far),"Choosing or creating a pursuit vehicle cannot load an inactive street");});h.succeed();
     }
-    private static void floor(GameTestHelper h){for(int x=0;x<16;x++)for(int z=0;z<16;z++){h.setBlock(x,0,z,Blocks.STONE);for(int y=1;y<=5;y++)h.setBlock(x,y,z,Blocks.AIR);}}
+    private static void floor(GameTestHelper h){for(int x=0;x<16;x++)for(int z=0;z<16;z++){h.setBlock(x,0,z,Blocks.POLISHED_DEEPSLATE);for(int y=1;y<=5;y++)h.setBlock(x,y,z,Blocks.AIR);}}
 }

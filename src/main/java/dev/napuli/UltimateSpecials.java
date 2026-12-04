@@ -30,7 +30,7 @@ final class UltimateSpecials {
             var campaign = ContinentalFootball.latestCalendarCampaign(city);
             if (campaign != null) return campaign.published() - campaign.opened();
             return city.getAttachedOrElse(SPECIAL_LAUNCH, city.getAttachedOrElse(UltimateTeam.LAUNCH,
-                    LocalDate.of(2026, 1, 1).toEpochDay()));
+                    Hud.FIRST_DAY.toEpochDay()));
         });
     }
 
@@ -117,7 +117,7 @@ final class UltimateSpecials {
     }
 
     static List<Window> windows(ServerLevel level, long day) {
-        var list = schedule(level.getAttachedOrCreate(SPECIAL_LAUNCH, () -> day), day);
+        var list = schedule(level.getAttachedOrCreate(SPECIAL_LAUNCH, () -> day), day, calendarOrigin(level) - Hud.FIRST_DAY.toEpochDay());
         var continental = ContinentalFootball.current(level);
         var road = roadWindow(continental);
         if (road.active(day)) list.add(road);
@@ -126,20 +126,22 @@ final class UltimateSpecials {
         return list;
     }
 
-    static ArrayList<Window> schedule(long launch, long day) {
+    static ArrayList<Window> schedule(long launch, long day) { return schedule(launch, day, 0); }
+
+    private static ArrayList<Window> schedule(long launch, long day, long offset) {
         var events = new ArrayList<Window>();
         long cycle = Math.max(0, day - launch) / LIVE_CYCLE;
         for (long i = cycle; i <= cycle + 1; i++) {
             long start = launch + i * LIVE_CYCLE;
             events.add(new Window(Kind.FUTURE, (int) start, start, start + 14));
         }
-        int year = LocalDate.ofEpochDay(day).getYear();
+        int year = LocalDate.ofEpochDay(day - offset).getYear();
         for (int y = year - 1; y <= year + 1; y++) {
-            add(events, Kind.CHRISTMAS, y, LocalDate.of(y, 12, 20), 7);
-            add(events, Kind.NEW_YEAR, y + 1, LocalDate.of(y, 12, 27), 7);
-            add(events, Kind.VALENTINE, y, LocalDate.of(y, 2, 11), 7);
-            add(events, Kind.EASTER, y, easter(y).minusDays(2), 7);
-            add(events, Kind.YEAR, y - 1, LocalDate.of(y, 1, 8), 14);
+            add(events, Kind.CHRISTMAS, y, LocalDate.of(y, 12, 20).plusDays(offset), 7);
+            add(events, Kind.NEW_YEAR, y + 1, LocalDate.of(y, 12, 27).plusDays(offset), 7);
+            add(events, Kind.VALENTINE, y, LocalDate.of(y, 2, 11).plusDays(offset), 7);
+            add(events, Kind.EASTER, y, easter(y).minusDays(2).plusDays(offset), 7);
+            add(events, Kind.YEAR, y - 1, LocalDate.of(y, 1, 8).plusDays(offset), 14);
         }
         events.removeIf(w -> w.end <= day || w.start > day + 370);
         return events;
@@ -311,7 +313,7 @@ final class UltimateSpecials {
     static void record(ServerLevel level, List<CityLeague.Fixture> fixtures) {
         if (fixtures.isEmpty()) return;
         long day = today(level);
-        int year = LocalDate.ofEpochDay(day).getYear();
+        int year = Hud.FIRST_DAY.plusDays(NapoliBroadcast.day(level)).getYear();
         String yearKey = Integer.toString(year);
         var years = new HashMap<>(level.getAttachedOrElse(YEARS, Map.of()));
         years.keySet().retainAll(Set.of(yearKey, Integer.toString(year - 1)));

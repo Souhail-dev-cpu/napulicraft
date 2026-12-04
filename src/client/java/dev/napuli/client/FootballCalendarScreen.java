@@ -32,7 +32,7 @@ final class FootballCalendarScreen extends NapoliScreen {
     private String commandPrefix() { return "calcio campionato " + calendar.division(); }
 
     @Override protected Component subtitle() {
-        var context = label("season_day", calendar.season(), calendar.today()).copy();
+        var context = label("season_day", calendar.season(), dev.napuli.Hud.date(calendar.today())).copy();
         if (calendar.group().length() == 2) context.append(calendar.group().equals("DL")
                 ? " · Quartieri di Napoli" : " · Girone " + calendar.group().charAt(1));
         if (!calendar.club().isBlank()) context.append(" · ").append(calendar.club());
@@ -129,7 +129,7 @@ final class FootballCalendarScreen extends NapoliScreen {
             return;
         }
         var day = calendar.rounds().get(round);
-        String date = label("round_day", round + 1, calendar.rounds().size(), day.day()).getString();
+        String date = label("round_day", round + 1, calendar.rounds().size(), dev.napuli.Hud.date(day.day())).getString();
         String line = fit(font, date, panelWidth - 86);
         g.text(font, line, left + (panelWidth - font.width(line)) / 2, top + 71, GOLD, false);
     }

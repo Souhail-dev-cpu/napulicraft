@@ -33,9 +33,10 @@ public final class Hud {
 		@Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 	}
 
+    static final java.time.LocalDate FIRST_DAY = java.time.LocalDate.of(2026, 1, 1);
     private static final java.time.format.DateTimeFormatter DATE = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu");
     public static String date(long gameDay) {
-        return DATE.format(java.time.LocalDate.of(2026, 1, 1).plusDays(gameDay));
+        return DATE.format(FIRST_DAY.plusDays(gameDay));
     }
 
     public static String clock(int ticks) {

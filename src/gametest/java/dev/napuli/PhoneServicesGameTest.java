@@ -13,6 +13,8 @@ import net.minecraft.server.level.*;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 public final class PhoneServicesGameTest {
@@ -145,6 +147,89 @@ public final class PhoneServicesGameTest {
             h.assertTrue(NapoliStreet.cash(p)==93,"Arrival never charges a second fare");h.succeed();
         });
     }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=500)
+    public void anEscortDrivesPastItsInitialSearchRange(GameTestHelper h) {
+        for (int x = 0; x <= 93; x++)
+            for (int z = 2; z <= 14; z++) h.setBlock(x, 20, z, Blocks.STONE);
+        for (int y = 21; y <= 24; y++)
+            for (int z = 6; z <= 10; z++) h.setBlock(42, y, z, Blocks.STONE);
+        var start = h.absolutePos(new BlockPos(4, 21, 8));
+        var goal = h.absolutePos(new BlockPos(89, 21, 8));
+        var city = h.getLevel();
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(h.absolutePos(new BlockPos(0, 20, 2))),
+                ChunkPos.containing(h.absolutePos(new BlockPos(93, 20, 14))))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+        var p = player(h, "EscortDrive");
+        var vehicle = boardEscort(h, p, start, goal);
+        h.onEachTick(() -> {
+            if (h.getTick() % 20 == 0 && Carabinieri.restrained(p)) Carabinieri.tickCustody(city, p);
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(Carabinieri.isJailed(p), "The escort reaches the prison and starts the sentence");
+            h.assertTrue(goal.distToCenterSqr(vehicle.position()) < 100 && vehicle.distanceToSqr(start.getX(), start.getY(), start.getZ()) > 64 * 64,
+                    "The patrol drives around the wall and beyond the initial navigation range");
+            assertCustodyComplete(h, p, vehicle);
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=330)
+    public void aTrappedEscortDeliversThePassengerAndCleansUp(GameTestHelper h) {
+        for (int x = 3; x <= 11; x++)
+            for (int z = 3; z <= 11; z++) h.setBlock(x, 0, z, Blocks.STONE);
+        for (int y = 1; y <= 4; y++) {
+            for (int side = 5; side <= 9; side++) {
+                h.setBlock(5, y, side, Blocks.STONE);
+                h.setBlock(9, y, side, Blocks.STONE);
+                h.setBlock(side, y, 5, Blocks.STONE);
+                h.setBlock(side, y, 9, Blocks.STONE);
+            }
+        }
+        var start = h.absolutePos(new BlockPos(7, 1, 7));
+        var p = player(h, "EscortStalled");
+        var vehicle = boardEscort(h, p, start, start.east(90));
+        h.onEachTick(() -> {
+            if (h.getTick() % 20 == 0 && Carabinieri.restrained(p)) Carabinieri.tickCustody(h.getLevel(), p);
+        });
+        h.runAtTickTime(100, () -> h.assertTrue(p.getVehicle() == vehicle && Carabinieri.restrained(p),
+                "A temporarily blocked patrol gets time to resume its route"));
+        h.runAtTickTime(300, () -> {
+            h.assertTrue(Carabinieri.isJailed(p), "A permanently blocked patrol transfers the prisoner into a cell");
+            assertCustodyComplete(h, p, vehicle);
+            h.succeed();
+        });
+    }
+
+    private static CityVehicle boardEscort(GameTestHelper h, ServerPlayer p, BlockPos start, BlockPos goal) {
+        var city = h.getLevel();
+        p.snapTo(start.getX() + .5, start.getY(), start.getZ() + .5, 0, 0);
+        NapoliStreet.credit(p, 100 - NapoliStreet.cash(p));
+        Carabinieri.beginCustody(p, Carabinieri.JAIL_SECONDS);
+        var id = UUID.randomUUID();
+        var vehicle = Napuli.CITY_VEHICLE.create(city, EntitySpawnReason.EVENT);
+        vehicle.setUUID(id);
+        vehicle.configureTaxi(id, p.getUUID());
+        vehicle.serviceKind(2);
+        vehicle.snapTo(p.getX(), p.getY(), p.getZ(), 0, 0);
+        h.assertTrue(city.addFreshEntity(vehicle), "The patrol vehicle spawns");
+        var officer = NapoliResident.create(city, NapoliResident.Role.CARABINIERE, start, 0);
+        officer.addTag(PhoneServices.SERVICE_DRIVER);
+        officer.setNoAi(true);
+        h.assertTrue(city.addFreshEntity(officer) && officer.startRiding(vehicle), "The officer occupies the driver's seat");
+        p.setAttached(PhoneServices.TAXI, new PhoneServices.Taxi(id, start, goal, PhoneServices.ESCORT, 0, Long.MAX_VALUE, true));
+        h.assertTrue(PhoneServices.boardTaxi(p, vehicle), "The player boards the resumed prepaid escort");
+        h.runBeforeTestEnd(() -> { officer.discard(); vehicle.discard(); });
+        return vehicle;
+    }
+
+    private static void assertCustodyComplete(GameTestHelper h, ServerPlayer p, CityVehicle vehicle) {
+        h.assertTrue(!p.isPassenger() && !Carabinieri.restrained(p) && !p.hasAttached(PhoneServices.TAXI) && vehicle.isRemoved(),
+                "Delivery clears the vehicle, restraints and service booking");
+        h.assertTrue(Carabinieri.CELLS.contains(p.blockPosition()) && p.gameMode() == GameType.ADVENTURE,
+                "The player waits out the original sentence in a prison cell");
+        h.assertTrue(NapoliStreet.cash(p) == 100, "Custody never charges a taxi fare");
+    }
     @GameTest public void batchesAndExtraMinutesIncreaseWorkAndPay(GameTestHelper h){
         for(var c:NapoliEmployment.Contract.values())h.assertTrue(c.quantity()>=3,"Each job requires a batch, repeated deliveries or sustained cleaning");
         h.assertTrue(NapoliEmployment.Contract.CARPENTER.quantity()==16,"A carpenter supplies four logs' worth of boards");
@@ -166,7 +251,10 @@ public final class PhoneServicesGameTest {
     }
     private static <T> void restore(ServerLevel city,net.fabricmc.fabric.api.attachment.v1.AttachmentType<T> key,T value){if(value==null)city.removeAttached(key);else city.setAttached(key,value);}
     private static ServerPlayer player(GameTestHelper h){
-        var city=h.getLevel();var server=city.getServer();var profile=new GameProfile(UUID.randomUUID(),"TaxiTest");var p=new ServerPlayer(server,city,profile,ClientInformation.createDefault());
+        return player(h, "TaxiTest");
+    }
+    private static ServerPlayer player(GameTestHelper h, String name){
+        var city=h.getLevel();var server=city.getServer();var profile=new GameProfile(UUID.randomUUID(),name);var p=new ServerPlayer(server,city,profile,ClientInformation.createDefault());
         var connection=new Connection(PacketFlow.SERVERBOUND);var channel=new EmbeddedChannel(connection);server.getPlayerList().placeNewPlayer(connection,p,CommonListenerCookie.createInitial(profile,false));
         h.runBeforeTestEnd(()->{server.getPlayerList().remove(p);channel.finishAndReleaseAll();});return p;
     }

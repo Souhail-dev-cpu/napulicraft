@@ -150,7 +150,7 @@ public final class CityVehicle extends PathfinderMob {
         setDeltaMovement(motion);move(MoverType.SELF,motion);setDeltaMovement(Vec3.ZERO);
     }
     @Override protected boolean canAddPassenger(Entity passenger){if(!level().isClientSide()&&CityPassengers.mayBoard(this,passenger))return true;if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().size()<VehicleCabin.layout(kind()).seats().size();if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);if(CityMobility.managed(this))return getPassengers().isEmpty()&&CityMobility.mayBoard(this,passenger);if(serviceKind()!=0 && taxiId!=null){
-        if(passenger instanceof NapoliResident) return passenger.entityTags().contains("napuli_service_driver") && getPassengers().stream().noneMatch(NapoliResident.class::isInstance);
+        if(passenger instanceof NapoliResident) return passenger.entityTags().contains(PhoneServices.SERVICE_DRIVER) && getPassengers().stream().noneMatch(NapoliResident.class::isInstance);
         return passenger.getUUID().equals(taxiOwner) && getPassengers().stream().noneMatch(Player.class::isInstance);
     }if(taxiId!=null)return passenger.getUUID().equals(taxiOwner)&&getPassengers().isEmpty();return getPassengers().size()<VehicleCabin.layout(kind()).seats().size();}
     @Override protected InteractionResult mobInteract(Player p,InteractionHand hand){

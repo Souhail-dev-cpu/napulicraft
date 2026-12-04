@@ -14,6 +14,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import static dev.napuli.CityText.t;
 
 /** Local phone services: requests survive a restart; their temporary actors never duplicate in saves. */
@@ -21,6 +22,7 @@ public final class PhoneServices {
     public static final String PIZZA_NUMBER = "0815550101", TAXI_NUMBER = "0815550202";
     static final int PIZZA_PRICE = NapoliStreet.PIZZA_PRICE + 4, PIZZA_DELAY = 334; // 20 clock minutes at 1,000 ticks/hour.
     static final String COURIER = "napuli_pizza_delivery", RESPONDER = "napuli_phone_police";
+    static final String SERVICE_DRIVER = "napuli_service_driver";
     private static final String OWNER = "napuli_service_owner:";
     record Pizza(UUID id, long due) {
         static final Codec<Pizza> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -43,7 +45,7 @@ public final class PhoneServices {
     static final String MEDICAL = "Ambulanza 118", ESCORT = "Pattuglia di custodia";
     static boolean serviceRide(ServerPlayer p, String label, BlockPos destination) {
         if (p.hasAttached(TAXI) || (Carabinieri.restrained(p) && !label.equals(ESCORT))) return false;
-        BlockPos at = streetStop(p.level(),p.blockPosition());
+        BlockPos at = label.equals(ESCORT) ? escortStop(p) : streetStop(p.level(), p.blockPosition());
         if (at == null) return false;
         p.setAttached(TAXI,new Taxi(UUID.randomUUID(),at,destination,label,0,Long.MAX_VALUE,false));
         Phones.feedback(p,Component.literal(label+" · punto di incontro "+at.toShortString()));
@@ -112,9 +114,13 @@ public final class PhoneServices {
         for(String tag:npc.entityTags())if(tag.startsWith(OWNER))try{return UUID.fromString(tag.substring(OWNER.length()));}catch(IllegalArgumentException ignored){}
         return null;
     }
-    static boolean temporary(NapoliResident npc){return npc.entityTags().contains(COURIER)||npc.entityTags().contains(RESPONDER);}
+    static boolean temporary(NapoliResident npc){return npc.entityTags().contains(COURIER)||npc.entityTags().contains(RESPONDER)||npc.entityTags().contains(SERVICE_DRIVER);}
     static boolean tickActor(NapoliResident npc,ServerLevel city){
         if(!temporary(npc))return false;
+        if (npc.entityTags().contains(SERVICE_DRIVER)) {
+            if (!(npc.getVehicle() instanceof CityVehicle vehicle) || vehicle.serviceKind() == 0) npc.discard();
+            return true;
+        }
         UUID owner=owner(npc);var p=owner==null?null:city.getServer().getPlayerList().getPlayer(owner);
         if(p==null||p.level()!=city||!p.isAlive()){npc.discard();return true;}
         if(npc.entityTags().contains(RESPONDER)){
@@ -159,12 +165,19 @@ public final class PhoneServices {
             if(route.reached())return at;
         }return null;
     }
-    static BlockPos streetStop(ServerLevel city,BlockPos center){
+    static BlockPos streetStop(ServerLevel city, BlockPos center) {
+        return streetStop(city, center, 1.6, 1.8);
+    }
+    private static BlockPos escortStop(ServerPlayer p) {
+        return streetStop(p.level(), p.blockPosition(), Napuli.CITY_VEHICLE.getWidth(), Napuli.CITY_VEHICLE.getHeight());
+    }
+    private static BlockPos streetStop(ServerLevel city, BlockPos center, double width, double height) {
         BlockPos best=null;double distance=Double.MAX_VALUE;
         for(var at:BlockPos.betweenClosed(center.offset(-10,-2,-10),center.offset(10,2,10))){
             if(at.distSqr(center)<9||!city.hasChunkAt(at)||!city.canSeeSky(at)||!NapoliResidentHomes.walkable(city,at)||CityProperty.home(city,at)
                     ||CityLivingHomes.all().stream().anyMatch(h->h.contains(at)))continue;
-            if(!city.noCollision(new AABB(at.getX()-.3,at.getY(),at.getZ()-.3,at.getX()+1.3,at.getY()+1.8,at.getZ()+1.3)))continue;
+            double radius = width / 2;
+            if(!city.noCollision(new AABB(at.getX()+.5-radius,at.getY(),at.getZ()+.5-radius,at.getX()+.5+radius,at.getY()+height,at.getZ()+.5+radius)))continue;
             double score=at.distSqr(center);if(score<distance){best=at.immutable();distance=score;}
         }return best;
     }
@@ -178,9 +191,43 @@ public final class PhoneServices {
         p.setAttached(TAXI,new Taxi(ride.id(),ride.pickup(),ride.goal(),ride.label(),ride.fare(),Long.MAX_VALUE,true));
         Phones.feedback(p,t("phone.service.taxi_boarded",ride.label()));return true;
     }
-    private static void removeCrew(CityVehicle vehicle) {
+    private static void removeVehicle(CityVehicle vehicle) {
         for (var passenger : List.copyOf(vehicle.getPassengers()))
-            if (passenger.entityTags().contains("napuli_service_driver")) passenger.discard();
+            if (passenger.entityTags().contains(SERVICE_DRIVER)) passenger.discard();
+        vehicle.ejectPassengers();
+        vehicle.discard();
+    }
+
+    static void endEscort(ServerPlayer p) {
+        var ride = p.getAttached(TAXI);
+        if (ride == null || !ride.label().equals(ESCORT)) return;
+        p.removeAttached(TAXI);
+        if (p.level().getEntity(ride.id()) instanceof CityVehicle vehicle && p.getUUID().equals(vehicle.taxiOwner()))
+            removeVehicle(vehicle);
+    }
+
+    private static void driveEscort(CityVehicle vehicle, ServerLevel city, BlockPos goal) {
+        var navigation = vehicle.getNavigation();
+        if (city.getGameTime() % 20 != 0 || !navigation.isDone()) return;
+        double remaining = goal.distToCenterSqr(vehicle.position());
+        if (remaining < 32 * 32 && city.hasChunkAt(goal)) {
+            var path = navigation.createPath(goal, 3);
+            if (path != null && path.canReach() && navigation.moveTo(path, 1.1)) return;
+        }
+        // The destination can be several districts away, beyond GroundPathNavigation's search range.
+        Vec3 heading = Vec3.atBottomCenterOf(goal).subtract(vehicle.position()).multiply(1, 0, 1);
+        double step = Math.min(24, heading.length());
+        double bearing = Math.atan2(heading.z, heading.x);
+        Set<BlockPos> targets = new LinkedHashSet<>();
+        for (int turn : new int[]{0, 1, -1, 2, -2}) {
+            double angle = bearing + turn * Math.PI / 6;
+            var at = BlockPos.containing(vehicle.position().add(step * Math.cos(angle), 0, step * Math.sin(angle)));
+            if (city.hasChunkAt(at)) targets.add(at);
+        }
+        var path = navigation.createPath(targets, 2);
+        if (path != null && path.getNodeCount() > 1
+                && goal.distToCenterSqr(path.getEntityPosAtNode(vehicle, path.getNodeCount() - 1)) < remaining - 4)
+            navigation.moveTo(path, 1.1);
     }
 
     static boolean tickTaxi(CityVehicle vehicle,ServerLevel city){
@@ -188,19 +235,22 @@ public final class PhoneServices {
         vehicle.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(.42*vehicle.mechanics().speedFactor());
         var p=city.getServer().getPlayerList().getPlayer(vehicle.taxiOwner());var ride=p==null?null:p.getAttached(TAXI);
         if(ride==null||!ride.id().equals(vehicle.taxiId())||p.level()!=city||!p.isAlive()){
-            removeCrew(vehicle);vehicle.ejectPassengers();vehicle.discard();return true;
+            removeVehicle(vehicle);return true;
         }
+        boolean escort = ride.label().equals(ESCORT);
+        if (escort && !Carabinieri.restrained(p)) { endEscort(p); return true; }
         if(p.getVehicle()!=vehicle){vehicle.getNavigation().stop();return true;}
         if(ride.goal().distToCenterSqr(vehicle.position())<10*10){
+            if (escort) { Carabinieri.finishCustody(city, p); return true; }
             p.stopRiding();p.removeAttached(TAXI);
             if (ride.label().equals(MEDICAL)) {
                 p.heal(8); p.removeEffect(net.minecraft.world.effect.MobEffects.NAUSEA);
                 VicoliMarket.treat(p);
             }
-            if (ride.label().equals(ESCORT)) Carabinieri.arrivedAtStation(p);
-            removeCrew(vehicle);
-            Phones.feedback(p,t("phone.service.taxi_arrived",ride.label()));vehicle.discard();return true;
+            removeVehicle(vehicle);
+            Phones.feedback(p,t("phone.service.taxi_arrived",ride.label()));return true;
         }
+        if (escort) { driveEscort(vehicle, city, ride.goal()); return true; }
         if(city.getGameTime()%20==0){
             var points=PlayerNavigator.macro(vehicle.blockPosition(),ride.goal());int nearest=0;
             for(int i=1;i<points.size();i++)if(points.get(i).distToCenterSqr(vehicle.position())<points.get(nearest).distToCenterSqr(vehicle.position()))nearest=i;
@@ -222,7 +272,7 @@ public final class PhoneServices {
         var ride=p.getAttached(TAXI);if(ride==null)return;
         if(now>=ride.expires()){cancel(p,"taxi");return;}
         if(city.getEntity(ride.id())!=null)return;
-        BlockPos at=ride.paid()?streetStop(city,p.blockPosition()):ride.pickup();
+        BlockPos at=ride.paid()?(ride.label().equals(ESCORT)?escortStop(p):streetStop(city,p.blockPosition())):ride.pickup();
         if(at==null||!city.hasChunkAt(at)||at.distToCenterSqr(p.position())>96*96)return;
         var vehicle=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);if(vehicle==null)return;
         vehicle.setUUID(ride.id());vehicle.configureTaxi(ride.id(),p.getUUID());vehicle.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
@@ -233,7 +283,7 @@ public final class PhoneServices {
         if (special) {
             var role=ride.label().equals(ESCORT)?NapoliResident.Role.CARABINIERE:NapoliResident.Role.SHIFT_WORKER;
             var driver=NapoliResident.create(city,role,at,0);
-            driver.addTag("napuli_service_driver");
+            driver.addTag(SERVICE_DRIVER);
             driver.setNoAi(true);
             driver.setCustomName(Component.literal(ride.label().equals(ESCORT)?"Agente di scorta":"Soccorritore 118"));
             if (city.addFreshEntity(driver) && !driver.startRiding(vehicle)) driver.discard();

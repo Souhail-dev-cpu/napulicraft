@@ -50,6 +50,7 @@ public final class Carabinieri {
 	static final java.util.List<BlockPos> CELLS = NapoliDistrict.CELLS;
 	static final BlockPos RELEASE = NapoliDistrict.PRISON_GATE;
 	static final int JAIL_SECONDS = 90, FINE = 15;
+    private static final int CUSTODY_PICKUP_TICKS = 400, CUSTODY_STALL_TICKS = 240;
 
 	private static final class Wanted {
 		int gravity; long lastSeen; int grip; Crime crime;
@@ -69,6 +70,14 @@ public final class Carabinieri {
             .persistent(com.mojang.serialization.Codec.INT).copyOnDeath().buildAndRegister(Napuli.id("custody_seconds"));
     private static final AttachmentType<Boolean> AT_STATION = AttachmentRegistry.<Boolean>builder()
             .persistent(com.mojang.serialization.Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("custody_at_station"));
+    private static final AttachmentType<CustodyProgress> CUSTODY_PROGRESS =
+            AttachmentRegistry.create(Napuli.id("custody_progress"));
+    private static final class CustodyProgress {
+        long lastAdvance;
+        double closest = Double.POSITIVE_INFINITY;
+
+        CustodyProgress(long now) { lastAdvance = now; }
+    }
     private static final AttachmentType<Jail> JAIL = AttachmentRegistry.<Jail>builder()
 			.persistent(Jail.CODEC).copyOnDeath().buildAndRegister(Napuli.id("jail"));
 	/** the scooter boys locked up after a helmet stop: let out (despawned) after a while */
@@ -220,14 +229,15 @@ public final class Carabinieri {
 		// A logout, death, server restart or dimension change must not erase a prison sentence.
 		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
 			Jail j = p.getAttached(JAIL);
-			if (j != null && p.isAlive()) serve(city, p, j, now);
+			if (!p.isAlive()) continue;
+			if (j != null) serve(city, p, j, now);
+            else if (now % 20 == 0 && restrained(p)) tickCustody(city, p);
 		}
 		boolean removed=WANTED.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null
 				|| server.getPlayerList().getPlayer(id).level() != city || !server.getPlayerList().getPlayer(id).isAlive());
 		if(removed)PoliceDispatch.invalidate(city);
 		for (ServerPlayer p : List.copyOf(city.players())) {
-			if (p.hasAttached(CUSTODY)) { if (now % 20 == 0) escort(p); continue; }
-			if (isJailed(p)) continue;
+			if (restrained(p) || isJailed(p)) continue;
 			if (now % 20 == 0) VicoliMarket.inspect(p);
             Wanted w = WANTED.get(p.getUUID());
 			if (w != null) chase(city, p, w, now);
@@ -272,30 +282,66 @@ public final class Carabinieri {
 	}
 
     static boolean restrained(ServerPlayer player) { return player.hasAttached(CUSTODY); }
-    static void arrivedAtStation(ServerPlayer p) { if (p.hasAttached(CUSTODY)) p.setAttached(AT_STATION,true); }
 
-    private static void escort(ServerPlayer p) {
-        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,35,1));
-        if (p.getAttachedOrElse(AT_STATION,false)) {
-            var cell = CELLS.getFirst();
-            p.sendOverlayMessage(Component.literal("Entra nella cella · "+cell.toShortString()));
-            if (p.blockPosition().distSqr(cell)<=1) {
-                int seconds=p.getAttached(CUSTODY);
-                p.setAttached(JAIL,new Jail(p.level().getGameTime()+20L*seconds,p.gameMode(),cell));
-                p.removeAttached(CUSTODY); p.removeAttached(AT_STATION);
-                p.setGameMode(GameType.ADVENTURE);
-                title(p,"napuli.cc.jail.title","napuli.cc.jail");
-            }
+    static void tickCustody(ServerLevel city, ServerPlayer p) {
+        if (p.level() != city || p.getAttachedOrElse(AT_STATION, false)) {
+            finishCustody(city, p);
             return;
         }
-        var ride=p.getAttached(PhoneServices.TAXI);
-        if (ride!=null && !ride.label().equals(PhoneServices.ESCORT)) { PhoneServices.cancel(p,"taxi"); ride=null; }
-        if (ride==null) { PhoneServices.serviceRide(p,PhoneServices.ESCORT,new BlockPos(136,64,7)); return; }
-        if (p.getVehicle() instanceof CityVehicle vehicle && ride.id().equals(vehicle.taxiId())) return;
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS, 35, 1));
+        long now = city.getGameTime();
+        var progress = p.getAttachedOrCreate(CUSTODY_PROGRESS, () -> new CustodyProgress(now));
+        var ride = p.getAttached(PhoneServices.TAXI);
+        if (ride != null && !ride.label().equals(PhoneServices.ESCORT)) {
+            PhoneServices.cancel(p, "taxi");
+            ride = null;
+        }
+        boolean aboard = ride != null && p.getVehicle() instanceof CityVehicle vehicle && ride.id().equals(vehicle.taxiId());
+        if (aboard) {
+            double distance = Math.sqrt(ride.goal().distToCenterSqr(p.getVehicle().position()));
+            if (distance + 1 <= progress.closest) {
+                progress.closest = distance;
+                progress.lastAdvance = now;
+            }
+        }
+        long timeout = Double.isInfinite(progress.closest) ? CUSTODY_PICKUP_TICKS : CUSTODY_STALL_TICKS;
+        if (now - progress.lastAdvance >= timeout) {
+            finishCustody(city, p);
+            return;
+        }
+        if (ride == null) {
+            PhoneServices.serviceRide(p, PhoneServices.ESCORT, RELEASE);
+            return;
+        }
+        if (aboard) return;
         if (p.isPassenger()) p.stopRiding();
-        if (p.level().getEntity(ride.id()) instanceof CityVehicle vehicle && vehicle.distanceToSqr(p)<36)
-            PhoneServices.boardTaxi(p,vehicle);
-        else p.sendOverlayMessage(Component.literal("Raggiungi la pattuglia · "+ride.pickup().toShortString()));
+        if (city.getEntity(ride.id()) instanceof CityVehicle vehicle) {
+            if (PhoneServices.boardTaxi(p, vehicle)) return;
+            p.sendOverlayMessage(Component.literal("Raggiungi la pattuglia · " + vehicle.blockPosition().toShortString()));
+        } else {
+            p.sendOverlayMessage(Component.literal("Pattuglia in arrivo"));
+        }
+    }
+
+    static void finishCustody(ServerLevel city, ServerPlayer p) {
+        Integer seconds = p.getAttached(CUSTODY);
+        if (seconds == null) return;
+        p.setAttached(AT_STATION, true);
+        PhoneServices.endEscort(p);
+        if (p.isPassenger()) p.stopRiding();
+        if (!imprison(city, p, seconds)) return;
+        p.removeAttached(CUSTODY);
+        p.removeAttached(CUSTODY_PROGRESS);
+        p.removeAttached(AT_STATION);
+        title(p, "napuli.cc.jail.title", "napuli.cc.jail");
+    }
+
+    static void beginCustody(ServerPlayer p, int seconds) {
+        p.setAttached(CUSTODY, seconds);
+        PhoneServices.cancel(p, "taxi");
+        if (p.isPassenger()) p.stopRiding();
+        p.sendSystemMessage(Component.literal("Sei in manette. Raggiungi la pattuglia per il trasferimento."));
+        tickCustody(p.level(), p);
     }
 
     static void endPursuit(ServerPlayer player) {
@@ -321,12 +367,7 @@ public final class Carabinieri {
 		for (Item weapon : new Item[] {Napuli.PISTOL, Napuli.KNIFE, Napuli.KNUCKLES, Napuli.CLUB, Napuli.SABRE, Napuli.BATON})
 			for (int i = 0; i < p.getInventory().getContainerSize(); i++)
 				if (p.getInventory().getItem(i).is(weapon)) { p.getInventory().setItem(i, ItemStack.EMPTY); }
-		int seconds = JAIL_SECONDS * Math.max(1, w.gravity - 1);
-		p.setAttached(CUSTODY,seconds);
-        PhoneServices.cancel(p,"taxi");
-        p.stopRiding();
-        p.sendSystemMessage(Component.literal("Sei in manette. Raggiungi la pattuglia per il trasferimento."));
-        escort(p);
+        beginCustody(p, JAIL_SECONDS * Math.max(1, w.gravity - 1));
 	}
 
 	/** Tax refusal is explicit, and never confiscates weapons, armor or tools. */

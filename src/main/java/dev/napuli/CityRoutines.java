@@ -18,7 +18,8 @@ final class CityRoutines {
     static void attendance(ServerLevel city,NapoliCivicLife.Citizen c,boolean working){
         if(!working)return;var entity=city.getEntity(c.id());
         var workshop=CityPrivateWorkshop.worksite(city,c);
-        if(entity!=null&&(c.profession()==null||(workshop!=null?workshop:CityOccupations.workplace(c)).distToCenterSqr(entity.position())>144&&!CityOccupations.kind(c).equals("courier")&&!CityOccupations.kind(c).equals("cleaner")))return;
+        var district=DistrictLife.district(c);boolean market=district!=null&&DistrictCulture.selling(city,c,district);
+        if(entity!=null&&(c.profession()==null||(workshop!=null?workshop:CityOccupations.workplace(c)).distToCenterSqr(entity.position())>144&&!market&&!CityOccupations.kind(c).equals("courier")&&!CityOccupations.kind(c).equals("cleaner")))return;
         if(entity==null&&c.profession()!=null&&!CityJourneys.at(city,c,CitySimulation.destination(city,c),8))return;
         var all=new HashMap<>(city.getAttachedOrElse(WORK,Map.of()));long day=NapoliBroadcast.day(city);var previous=all.get(c.id().toString());
         all.put(c.id().toString(),new Work(day,Math.min(32,previous==null||previous.day()!=day?1:previous.periods()+1)));city.setAttached(WORK,Map.copyOf(all));

@@ -72,15 +72,20 @@ final class CitySocial {
         return "Piacere di vederti. Come va la giornata?";
     }
     static NapoliCivicLife.Citizen nearby(ServerPlayer p,UUID id) {
-        if(p.level().dimension()!=NapoliMap.LEVEL||!p.isAlive()||p.isSpectator()||Carabinieri.isJailed(p))return null;
+        return p.level().dimension()==NapoliMap.LEVEL?withinReach(p,id):null;
+    }
+    static NapoliCivicLife.Citizen withinReach(ServerPlayer p,UUID id) {
+        if(!p.isAlive()||p.isSpectator()||Carabinieri.isJailed(p))return null;
         var entity=p.level().getEntity(id);
         return entity instanceof NapoliResident npc&&entity.isAlive()&&entity.distanceToSqr(p)<=36&&npc.hasLineOfSight(p)?NapoliCivicLife.profile(p.level(),id):null;
     }
     static void open(ServerPlayer p,NapoliCivicLife.Citizen c) {
+        CityCrimeEvidence.recognized(p,c);
         var b=meet(p.level(),c.id(),p.getUUID(),NapoliBroadcast.day(p.level()));
         CityOnboarding.event(p,CityOnboarding.TALK);
         var buttons=new ArrayList<ActionButton>();
         buttons.add(button("Facciamo due chiacchiere","/parla "+c.id()+" stai"));
+        buttons.add(button("Relazioni, promesse e passaggi","/amicizia "+c.id()));
         buttons.add(button("Porta provviste (4 grano)","/vicino aiuta "+c.id()));
         if(b.grievances()>0)buttons.add(button("Chiedi scusa","/vicino scusa "+c.id()));
         if(CityResidentShop.merchant(c))buttons.add(button("Guarda la merce","/vicino bottega "+c.id()));

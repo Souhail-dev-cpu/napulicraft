@@ -8,6 +8,17 @@ Il progetto conserva il proprio carattere parodistico: Munaciello, motorini con 
 
 La revisione delle abitazioni aggiunge intonaci ocra e corallo, maioliche, coppi costruibili, cornici, porte sui balconi e botole per le scale dei tetti. Gli aggiornamenti si applicano ai chunk caricati e rispettano le costruzioni dei giocatori. Gli NPC gestiscono letti separati, attraversamenti e code alle porte; gli spostamenti virtuali mantengono una posizione effettiva. Le texture dei telefoni sono conservate.
 
+La vita cittadina comprende ora anche questi sistemi:
+
+- **Amicizie e passaggi:** dal dialogo con un vicino apri «Relazioni, promesse e passaggi» (`/amicizia UUID`). Fiducia, favori, rivalità e promesse sono personali. Gli amici possono invitarti a casa o accettare un tuo invito. Al volante puoi offrire un posto a un amico vicino: conversa, reagisce a curve brusche e incidenti, chiede di fermarsi e scende quando il mezzo è fermo e l'uscita è sicura.
+- **Richieste dinamiche:** **O → Richieste dei vicini** (`/incarichi`) mostra botteghe senza materie prime, vicini senza provviste o in difficoltà e oggetti realmente persi dalle loro tasche. Avvicinati al richiedente per accettare e consegnare. Il compenso viene riservato dal suo saldo; consegna, scadenza e rimborso si applicano una sola volta.
+- **Casa personalizzabile:** **O → Arreda casa** (`/arreda`) permette di comprare mobili reali, selezionare e spostare sedute e tavoli della propria casa e rinnovare fino a nove piastrelle per volta. Guarda prima il mobile, poi la superficie di destinazione. Contenitori e mobili occupati sono protetti; gli ospiti riconoscono le nuove sedute e scrivanie, preferiscono quelle vicine e cambiano obiettivo quando non riescono a raggiungerle.
+- **Apprendistato:** **O → Lavoro → Apprendistato e incarichi** (`/apprendistato`). Impara al banco del mestiere attraverso tre fasi distanziate nel tempo, con l'attrezzo assegnato e materiali reali. Ogni livello di abilità aggiunge **2 €/ora**; gli incarichi hanno tre difficoltà, quantità e compensi diversi e richiedono attrezzi adeguati. Il fondo cittadino riserva la paga all'accettazione.
+- **Mercati e feste locali:** **O → Vita dei quartieri** (`/quartiere`). Le zone hanno calendari settimanali diversi, bancarelle temporanee, venditori abituali e incontri serali. Gli acquisti al mercato usano le scorte della bottega del quartiere. Le bancarelle vengono montate solo in spazi liberi e smontate rispettando le modifiche dei giocatori.
+- **Indagini e conseguenze:** le pattuglie condividono l'ultimo avvistamento, il mezzo riconosciuto e la direzione osservata. Le unità di supporto possono predisporre un posto di blocco con una vera auto e scendere a controllare la strada. I testimoni presenti conservano una deposizione; gli oggetti rubati riportano il proprietario e possono essere restituiti o sequestrati. Le testimonianze e la reputazione influiscono sulla fiducia dei negozianti.
+
+Le ricerche dei percorsi falliti hanno attese crescenti, i passeggeri vengono seguiti tramite un indice dedicato e richieste, testimonianze e incarichi hanno limiti e scadenze. Promesse, abilità, compensi riservati, arredi e ricordi vengono salvati. Le **57 texture dei telefoni restano invariate**.
+
 [Scarica le beta](https://github.com/Souhail-dev-cpu/napulicraft/releases) · [Segnala un problema](https://github.com/Souhail-dev-cpu/napulicraft/issues) · [Codice sorgente](https://github.com/Souhail-dev-cpu/napulicraft)
 
 ## Indice
@@ -53,7 +64,7 @@ Per un server dedicato, installa le stesse mod nella sua cartella `mods`. È sup
 
 ## Primi passi
 
-Al primo ingresso il giocatore viene accompagnato automaticamente nella dimensione di Napoli. Puoi usare `/napoli` per raggiungerla e `/napoli esci` per tornare al punto di provenienza registrato. I normali comandi di esplorazione non richiedono privilegi da operatore.
+Su un server dedicato con un salvataggio nuovo si entra direttamente a Napoli. Nei mondi esistenti, in giocatore singolo e in LAN, il primo ingresso accompagna il giocatore nella dimensione di Napoli. In questi mondi puoi usare `/napoli` per raggiungerla e `/napoli esci` per tornare al punto di provenienza registrato. I normali comandi di esplorazione non richiedono privilegi da operatore.
 
 1. Apri `/napoli luoghi`, scegli una meta e segui distanza e direzione durante il cammino.
 2. Usa il **tasto destro** su un cittadino per parlare e accedere ai suoi servizi. **Shift + tasto destro** su NPC o giocatori apre il loro inventario per rubare.
@@ -100,7 +111,7 @@ Le nuove funzioni sono raggiungibili dallo stesso menu:
 
 Acquisti e prenotazioni spiegano il motivo di un rifiuto, per esempio denaro mancante, inventario pieno, bottega chiusa, fermata lontana o viaggio già prenotato.
 
-Il **tasto destro sugli NPC** apre dialoghi e servizi; **Shift + tasto destro su NPC o giocatori**, da vicino e alle loro spalle, apre il loro inventario per borseggiare. Il server ricontrolla posizione, direzione dello sguardo e distanza a ogni oggetto preso: se la vittima si gira o ti allontani, il furto viene impedito. Il clic normale sui giocatori non apre l'inventario. L'interfaccia mostra tasche o zaino, barra rapida, mano secondaria e armatura. Puoi rubare soltanto **5 oggetti singoli scelti casualmente per bersaglio e giorno di gioco**: gli slot col bordo azzurro indicano le quantità ancora disponibili; gli altri rimangono consultabili. Ogni clic trasferisce un oggetto. Il limite è condiviso fra tutti i ladri e sopravvive a chiusura della schermata, disconnessione e riavvio; riaprire non cambia la selezione. Il nuovo giorno rinnova la scelta fra gli oggetti ancora presenti. Le tasche dei residenti sono conservate nel mondo e contengono oggetti legati a mestiere, età e personaggio: per esempio pesce e attrezzi da pesca, legno per il falegname, ingredienti per il fornaio e documenti per gli impiegati. Anche persone dello stesso mestiere hanno contenuti diversi. Negli NPC gli oggetti equipaggiati restano consultabili e non si possono sottrarre. Tasche svuotate, cambi di lavoro e vecchi salvataggi non rigenerano gli oggetti già rubati. Inventario pieno, oggetto spostato, bersaglio lontano o non più disponibile impediscono il trasferimento. In città il furto può allertare i Carabinieri e danneggia la fiducia del cittadino. Anche il pulsante **Parla** nella schermata delle tasche permette di tornare a dialoghi, negozi e lavori.
+Il **tasto destro su un cittadino** apre direttamente il dialogo, con le domande e i servizi disponibili. **Shift + tasto destro su NPC o giocatori**, da vicino e alle loro spalle, apre l'inventario per borseggiare. Un residente resta fermo finché puoi prendere oggetti e la schermata è aperta. Riprende a muoversi quando la chiudi, finisci il bottino disponibile o ti allontani. Il server ricontrolla posizione, direzione dello sguardo e distanza a ogni oggetto preso: se la vittima si gira o ti allontani, il furto viene impedito. Il clic normale sui giocatori non apre l'inventario. L'interfaccia mostra tasche o zaino, barra rapida, mano secondaria e armatura. Puoi rubare soltanto **5 oggetti singoli scelti casualmente per bersaglio e giorno di gioco**: gli slot col bordo azzurro indicano le quantità ancora disponibili; gli altri rimangono consultabili. Ogni clic trasferisce un oggetto. Il limite è condiviso fra tutti i ladri e sopravvive a chiusura della schermata, disconnessione e riavvio; riaprire non cambia la selezione. Il nuovo giorno rinnova la scelta fra gli oggetti ancora presenti. Le tasche dei residenti sono conservate nel mondo e contengono oggetti legati a mestiere, età e personaggio: per esempio pesce e attrezzi da pesca, legno per il falegname, ingredienti per il fornaio e documenti per gli impiegati. Anche persone dello stesso mestiere hanno contenuti diversi. Negli NPC gli oggetti equipaggiati restano consultabili e non si possono sottrarre. Tasche svuotate, cambi di lavoro e vecchi salvataggi non rigenerano gli oggetti già rubati. Inventario pieno, oggetto spostato, bersaglio lontano o non più disponibile impediscono il trasferimento. In città i testimoni possono allertare i Carabinieri. La fiducia del cittadino cala alla chiusura del tentativo, se hai preso qualcosa. Anche il pulsante **Parla** nella schermata delle tasche permette di tornare a dialoghi, negozi e lavori.
 
 ## Funzionalità principali
 
@@ -111,7 +122,7 @@ Il **tasto destro sugli NPC** apre dialoghi e servizi; **Shift + tasto destro su
 | Quartieri abitati | 19 quartieri dell'espansione con 38 case per le famiglie e 19 botteghe |
 | NPC | Identità persistenti, età, famiglie, bisogni, personalità, memoria, relazioni, gesti e routine |
 | Abitare | 35 immobili acquistabili o affittabili, mutui, bollette, chiavi, campanelli, ospiti e cene |
-| Lavoro | 85 professioni NPC, otto contratti giocabili, kit iniziali, raccolta guidata, risorse rinnovabili, quattro ranghi e tre livelli di attrezzatura |
+| Lavoro | 1.000 mestieri, di cui 85 professioni originarie e 915 specializzazioni a lotto, più gli otto contratti a ore |
 | Trasporti | Dieci linee di bus, tram e metro con fermate, passeggeri, capienza, biglietti e cambi |
 | Cucina | 82 ricette, quattro postazioni, ingredienti rinnovabili, effetti alimentari e progressione da pizzaiolo |
 | Attività | Calcio giocabile, torneo dei quartieri, TV, eventi, missioni e obiettivi personali degli abitanti |
@@ -255,7 +266,7 @@ Quando manca grano puoi accettare una consegna dal dialogo del commerciante. Gli
 
 ### Professioni NPC e contratti del giocatore
 
-Il catalogo degli NPC comprende **85 professioni** in ristorazione, commercio, servizi, trasporti, cultura e media, edilizia, uffici, sanità, pubblico e sicurezza. Ogni impiego prevede luogo di lavoro, strumenti, paga, turni e posti disponibili. Presenze, esperienza, reputazione, salute e riposo contribuiscono alle promozioni; le assenze ripetute possono portare al licenziamento. I carabinieri hanno otto gradi.
+Il catalogo comprende **1.000 mestieri**. Le 85 professioni originarie determinano turni, carriere e comportamento dei residenti. Le 915 specializzazioni aggiungono lotti di fabbricazione, taglio, cottura, tintura e fornitura. I giocatori scelgono un contratto e i residenti idonei ricevono automaticamente una specializzazione della loro professione. Apri `/mestieri` oppure consulta la [guida ai lavori](docs/LAVORI_E_CARRIERE.md). Presenze, esperienza, reputazione, salute e riposo contribuiscono alle promozioni. I carabinieri hanno otto gradi.
 
 Il giocatore dispone di **otto contratti cittadini**: fornaio, facchino, mercante, netturbino, giardiniere, pescatore, corriere e falegname. `/lavoro` mostra stato e offerte; il collocamento e i punti di lavoro guidano attraverso mansioni e pagamento.
 
@@ -305,6 +316,10 @@ Puoi rubare e guidare **auto e motorini dei residenti, comprese le pattuglie**, 
 Il proprietario fatto scendere e i testimoni che vedono la scena possono chiamare il **112**; un carabiniere presente può intervenire subito. Un furto senza testimoni non genera una segnalazione casuale. Sottrarre un mezzo parcheggiato è furto, cacciare il conducente è rapina: la denuncia avvia i normali inseguimenti, anche motorizzati. Gli osservatori devono essere vivi, svegli, vicini, rivolti verso la scena e con la visuale libera.
 
 Il mezzo rubato conserva la propria identità e resta salvato quando lo parcheggi o ti riconnetti. Il proprietario continua a spostarsi a piedi o con i mezzi pubblici senza far apparire una copia del veicolo. I motorini rubati si guidano e si parcheggiano, senza trasformarsi in oggetti o ricevute del garage personale. Taxi, autobus, tram e metro mantengono i propri servizi di trasporto.
+
+Auto e motorini hanno **motori udibili distinti**, con tono e volume che seguono la velocità, e un clacson utilizzabile dal conducente con **C**. **X** accende o spegne i fari: di default si accendono automaticamente durante la marcia di notte o con la pioggia. Illuminano realmente la strada e rispettano muri e costruzioni; le sorgenti temporanee vengono ripulite quando il mezzo si allontana, si spegne o il chunk viene ricaricato. I comandi si possono riassegnare nelle opzioni.
+
+Gli **incidenti contro muri e altri veicoli** riducono la condizione in base alla forza dell'urto; le manovre lente non danneggiano il mezzo. Un veicolo danneggiato perde prestazioni, può emettere fumo e, sotto il 10%, non riesce più a muoversi. Il cruscotto mostra velocità, condizione e stato dei fari. Da fermo, **Shift + clic destro con un lingotto di ferro** ripara il 25% della condizione, consumando il lingotto in sopravvivenza. Danni e scelta dei fari vengono salvati; riporre o recuperare il motorino dal garage non lo ripara gratuitamente. Gli NPC con un mezzo guasto proseguono a piedi o con i trasporti pubblici, e i carabinieri possono continuare l'inseguimento a piedi.
 
 `/problemi` mostra gli interventi pubblici. Un guasto ferma realmente la linea interessata; ripararlo richiede di raggiungere il punto e consegnare due lingotti di ferro. Il fondo lavori paga 20 € e il servizio riparte. Un intervento già concluso non può essere riscosso nuovamente.
 
@@ -460,7 +475,9 @@ Le azioni sono disponibili anche tramite dialoghi e cartelli. Gli identificativi
 
 | Comando | Funzione |
 | --- | --- |
-| `/napoli` · `/napoli esci` | Entra in città o torna al punto di provenienza |
+| `/napoli` · `/napoli esci` | Entra in città o torna al punto di provenienza se esiste un mondo di ritorno |
+| `/napoli euro 100` | Aggiunge 100 € al proprio portafoglio. Richiede i permessi di operatore |
+| `/napolihardware` | Mostra in chat CPU, RAM, GPU, dischi e memoria Java del server. Richiede i permessi di operatore |
 | `/napoli luoghi` · `/napoli mappa` | Apre l'atlante |
 | `/napoli meta ID` · `/napoli annulla` | Imposta o interrompe una destinazione a piedi |
 | `/napoli sotterranea` | Attiva o disattiva le indicazioni per il percorso sotterraneo |
@@ -524,6 +541,10 @@ I tasti aggiuntivi sono modificabili nelle impostazioni dei comandi di Minecraft
 | B / N / U durante il calcio | Richiesta di palla / intercetto / selettore tiri e mosse |
 
 ## Configurazione del server
+
+La mappa inclusa offre la serata alla Galleria Umberto I e i banchi tematici dei quartieri. Per collegare attività a un salvataggio importato, consulta la configurazione di `preserveExistingMap`, la registrazione degli ingressi, la riserva dei residenti e i comandi amministrativi. [Attività negli edifici esistenti](docs/MAPPA_NAPOLI.md#attività-negli-edifici-esistenti)
+
+Su un server dedicato nuovo, con il nome predefinito `world`, Napulicraft apre il salvataggio nella cartella `napoli`. Napoli è il mondo principale e l'Overworld, il Nether e l'End di Minecraft non vengono generati. Un nome personalizzato in `level-name` viene usato come nome della cartella. I server con un salvataggio preesistente continuano a usare quel salvataggio.
 
 Al primo avvio viene creato `config/napulicraft-city.json`. Modifica il file a server spento e riavvia per applicare le impostazioni. Nelle nuove installazioni i valori predefiniti sono:
 
@@ -619,7 +640,7 @@ Il JAR installabile viene generato in `build/libs/napulicraft-<versione>.jar`. I
 
 `./gradlew runQolTest` esegue una prova grafica in un mondo usa e getta: menu cittadino, ricerca, preferiti, navigazione, ricettario, partenze, carriera, diario, acquisto di una casa tramite preventivo, protezione dal doppio pagamento, cronologia, economia, bacheche cooperative e scambi, ultimo motorino, preferenze degli effetti, ripristino della telecamera e cambio fra tre lingue. Le schermate sono in `.gradle/qol-client/screenshots/`; il risultato richiesto è `[QOLTEST] ALL PASSED`. La prova verifica anche quattro dimensioni dell’interfaccia (da 320 × 240 a 960 × 540), assenza di sovrapposizioni fra i controlli, ricerca senza accenti, recupero dai risultati vuoti, rotella, tastiera, conservazione del link e ritorno dalla schermata di importazione musicale. `build` include anche GameTest per percorsi attorno a muri e dislivelli, preservazione dei chunk lontani, migrazione delle mete, persistenza dei gruppi, uscita e successione del capogruppo, scadenza dei preventivi, turni conclusi e importi della cronologia.
 
-`build` include i **GameTest del server**. La suite comprende **295 test**, con ingressi, strade, capienza, ospiti, carriere, scorte, alberi rinnovabili, guasti, pontile, accessi costieri alla metro e le protezioni per scambi, contributi cooperativi, permessi e motorini. I test di regressione verificano anche eredità con decessi simultanei, preventivi e saldi dei mutui arretrati, trasformazioni con inventario pieno e nomi duplicati dei download musicali con estensioni maiuscole. Le nuove prove controllano la chiusura dei contenitori dopo una revoca, vendite e stipendi al limite del portafoglio, successione del capogruppo senza appropriazione di premi o rimborsi e paginazione di oltre 1.300 incarichi cooperativi con decodifica dei pacchetti e riscossione dei compensi. Le prove includono anche letti distinti, viaggi iniziali, porte e risorse condivise, attraversamenti, materiali validi, tappeti, balconi e conservazione delle modifiche alle case. Le prove grafiche e prolungate si avviano separatamente.
+`build` include i **GameTest del server**. La suite comprende **327 test**, con ingressi, strade, capienza, ospiti, carriere, scorte, alberi rinnovabili, guasti, pontile, accessi costieri alla metro e le protezioni per scambi, contributi cooperativi, permessi e motorini. I test di regressione verificano anche eredità con decessi simultanei, preventivi e saldi dei mutui arretrati, trasformazioni con inventario pieno e nomi duplicati dei download musicali con estensioni maiuscole. Le nuove prove controllano la chiusura dei contenitori dopo una revoca, vendite e stipendi al limite del portafoglio, successione del capogruppo senza appropriazione di premi o rimborsi e paginazione di oltre 1.300 incarichi cooperativi con decodifica dei pacchetti e riscossione dei compensi. Le prove includono anche letti distinti, viaggi iniziali, porte e risorse condivise, attraversamenti, materiali validi, tappeti, balconi e conservazione delle modifiche alle case. Le prove grafiche e prolungate si avviano separatamente.
 
 Il [rapporto dell'ecosistema cittadino](docs/VERIFICA_ECOSISTEMA_2026-11-24.md) riporta gli esiti effettivi, le misure, i problemi trovati e i limiti delle prove.
 
@@ -631,6 +652,9 @@ Il [rapporto dell'ecosistema cittadino](docs/VERIFICA_ECOSISTEMA_2026-11-24.md) 
 | `runNightlifeTest` | Client grafico: passanti dopo mezzanotte, avvicinamento e fuga dei ladri, arresto reale e restituzione del denaro a NPC e giocatore |
 | `runMobilityTest` | Client grafico: tragitti di lavoro in motorino e auto, guida e parcheggio, salita e discesa da bus, tram e metro, movimento e pagamento singolo |
 | `runVehicleInteriorTest` | Client grafico: quattro abitacoli, visuale in prima persona, sedili, comandi reali Spazio e W, corridoi e uscite sicure |
+| `runVehicleDrivingTest` | Client grafico: motori udibili, C e X reali, illuminazione notturna, incidenti con W, guasti, riparazioni e danni conservati nel garage |
+| `runCityExpansionTest` | Client grafico: passaggio con W, reazioni del passeggero, discesa sicura, posto di blocco, menu O, arredi spostati e usati dagli ospiti, favori e incarichi finanziati |
+| `runCityExpansionReloadTest` | Esegue prima la prova precedente, poi riapre il suo salvataggio al giorno 120 in un secondo processo Minecraft e verifica memoria, fiducia, scadenze, arredi, abilità e oggetti riconoscibili |
 | `runResidentSafetyTest` | Client grafico: danni reali, chiamata della vittima, inseguimento, borseggio alle spalle, rifiuto dopo una rotazione e ritorno dello stesso NPC nel giorno successivo |
 | `runPoliceVehicleTest` | Client grafico: inseguimenti reali in moto e auto, discesa e arresto, fuga allo scoperto impedita, riparo fisico, ricerca senza tracciamento nascosto e ripresa della pattuglia |
 | `runVehicleTheftTest` | Client grafico: furto tramite tasto destro, guida effettiva con W di auto e motorino, furto non visto, discesa del proprietario, denuncia al 112 e inseguimento |

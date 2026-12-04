@@ -37,6 +37,7 @@ final class CityResidentSafety {
         if(same&&offence(old).gravity>=crime.gravity&&(!old.reported()||Carabinieri.isWanted(attacker)))return;
         long due=now+(npc.role()==NapoliResident.Role.CARABINIERE?0:60);if(same&&!old.reported())due=Math.min(due,old.callAt());
         all.put(npc.getUUID().toString(),new Complaint(attacker.getUUID(),seen.immutable(),due,now+600,false,crime.name()));city.setAttached(CALLS,Map.copyOf(all));
+        CityCrimeEvidence.witness(npc,attacker,crime,seen);
         CityNeighborhood.leave(city,npc.getUUID());CityMovement.stand(npc);if(npc.isSleeping())npc.stopSleeping();
         for(var viewer:city.players())if(viewer.distanceToSqr(npc)<24*24)NpcSpeech.reply(viewer,npc,CityText.t(theft?"vehicle.theft.calling":"safety.calling"));
     }

@@ -26,6 +26,10 @@ public final class NapuliCommand {
 
 	public static void register(CommandDispatcher<CommandSourceStack> d) {
 		NapoliMap.register(d);
+		CityPlaces.register(d);
+		CityMarket.register(d);
+		CityTradeCommands.register(d);
+		CityMovida.commands(d);
 		LiteralArgumentBuilder<CommandSourceStack> canzone = Commands.literal("canzone").executes(c -> {
 			Spawner.playSong(c.getSource().getServer());
 			return 1;
@@ -81,6 +85,7 @@ public final class NapuliCommand {
             root.then(secured);
         }
         CityVenues.commands(root);
+        CityAdmin.addTo(root);
         d.register(root);
 	}
 

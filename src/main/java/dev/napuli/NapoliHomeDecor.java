@@ -33,6 +33,7 @@ final class NapoliHomeDecor {
     }
 
     static void fit(ServerLevel level, LevelChunk chunk) {
+        if(CityLifeConfig.settings.preserveExistingMap)return;
         if (chunk.getAttachedOrElse(FITTED, false) || CityProperty.playerBuiltInChunk(level, chunk.getPos())) return;
         var decor = new NapoliHomeDecor(level, chunk);
         var bounds = chunk.getPos();

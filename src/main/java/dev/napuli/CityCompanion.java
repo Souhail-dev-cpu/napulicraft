@@ -45,6 +45,11 @@ final class CityCompanion {
         String[] keys={"atlas","work","housing","travel","shop","recipes","journal","help","tracker","wallet","ledger","group"};
         String[] commands={"compagno atlante","compagno carriera","compagno case","compagno trasporti","negozio","compagno ricette","compagno diario","compagno aiuto","compagno obiettivi","portafoglio","compagno spese","compagno amici"};
         var entries=new ArrayList<CompanionBoard.Entry>();
+        entries.add(CityCompanionship.row("Richieste dei vicini","Scorte, aiuti e oggetti smarriti con un compenso reale.","incarichi"));
+        entries.add(CityCompanionship.row("Arreda casa","Acquista mobili, spostali e rinnova i pavimenti.","arreda"));
+        entries.add(CityCompanionship.row("Vita dei quartieri","Mercati, feste e punti d'incontro locali.","quartiere"));
+        entries.add(CityCompanionship.row("Edifici registrati","Ingressi, servizi e banchi sulla mappa.","luoghi"));
+        if(CityLifeConfig.settings.nightlifeEnabled)entries.add(CityCompanionship.row("Locali e serate","Orari e percorsi per la movida.","movida"));
         for(int i=0;i<keys.length;i++)entries.add(new CompanionBoard.Entry(t("menu."+keys[i]),t("menu."+keys[i]+"_help"),commands[i]));
         for(var item:List.of("coop","trade","scooter","economy")){String command=switch(item){case "coop"->"cooperative";case "trade"->"scambi";case "scooter"->"motorini";default->"economia";};entries.add(new CompanionBoard.Entry(t("menu."+item),t("menu."+item+"_help"),"compagno "+command));}
         return show(p,"menu",t("menu.title"),entries);

@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
 /** Ground at y=24, front at negative z. UV layout is painted by GenNewTextures. */
 public class MotorinoModel extends EntityModel<MotorinoModel.State> {
-    public static final class State extends LivingEntityRenderState {boolean police;}
+    public static final class State extends LivingEntityRenderState {boolean police,headlights;}
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(Napuli.id("motorino"), "main");
     private final ModelPart frontWheel;
     private final ModelPart rearWheel;
@@ -38,6 +38,7 @@ public class MotorinoModel extends EntityModel<MotorinoModel.State> {
         box(root, "column", 40, 0, -1, 0, -12, 2, 5, 3);
         box(root, "handlebar", 40, 12, -8, 0, -13, 16, 2, 2);
         box(root, "headlight", 108, 0, -2.5f, 2, -14, 5, 4, 2);
+        box(root, "headlight_housing", 0, 40, -2.5f, 2, -13, 5, 4, 1);
         box(root, "tail_light", 108, 8, -2.5f, 11, 19, 5, 2, 1);
         box(root, "grab_rail", 72, 54, -4, 6, 18, 8, 3, 2);
         box(root, "exhaust", 72, 62, 5, 15, 6, 2, 3, 13);
@@ -64,6 +65,7 @@ public class MotorinoModel extends EntityModel<MotorinoModel.State> {
     @Override
     public void setupAnim(State state) {
         super.setupAnim(state);
+        root.getChild("headlight").visible=state.headlights;
         root.xScale=root.yScale=root.zScale=1.12f;
         root.y=24*(1-1.12f);
         var beacon=root.getChild("beacon");beacon.visible=state.police;beacon.yScale=1+(float)Math.sin(state.ageInTicks*.6)*.15f;

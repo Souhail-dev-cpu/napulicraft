@@ -47,6 +47,7 @@ final class NapoliInteriors {
 	}
 
 	static void upgrade(ServerLevel world) {
+		if (CityLifeConfig.settings.preserveExistingMap) return;
 		int v = world.getAttachedOrElse(VERSION, 1);
 		if (v >= VERSION_NOW) return;
 		if (v < 2) {

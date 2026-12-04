@@ -35,6 +35,7 @@ final class CityOccupations {
     static BlockPos workplace(NapoliCivicLife.Citizen c){if(kind(c).equals("carpenter"))return NapoliEmployment.Contract.CARPENTER.task;if(kind(c).equals("gardener"))return new BlockPos(-225,64,56);if(kind(c).equals("waiter"))return CityProfessions.Category.FOOD.site().offset(10,0,7);if(DistrictLife.resident(c))return DistrictLife.work(c);return kind(c).isEmpty()?c.profession().site:c.profession().category.site().offset(8,0,7);}
     static BlockPos station(String kind){return switch(kind){case "baker"->CityProfessions.Category.FOOD.site().offset(3,0,4);case "barista"->CityProfessions.Category.FOOD.site().offset(10,0,4);case "cleaner"->CityProfessions.Category.SERVICES.site().offset(3,0,4);case "courier"->CityEconomy.DEPOT.south();default->CityProfessions.Category.HEALTH.site().offset(8,0,7);};}
     static void fixtures(ServerLevel city){
+        if(CityLifeConfig.settings.preserveExistingMap)return;
         for(var category:List.of(CityProfessions.Category.FOOD,CityProfessions.Category.SERVICES,CityProfessions.Category.HEALTH)){
             var pos=category.site().offset(3,0,3);if(!CityProperty.playerPlaced(city,pos)&&city.getBlockState(pos).is(Blocks.CRAFTING_TABLE))city.setBlock(pos,(category==CityProfessions.Category.FOOD?Blocks.SMOKER:Blocks.BARREL).defaultBlockState(),2);
         }

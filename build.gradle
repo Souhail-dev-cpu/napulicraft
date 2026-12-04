@@ -102,6 +102,25 @@ loom {
             runDir '.gradle/police-vehicle-client'
             programArgs '--width', '1280', '--height', '800'
         }
+        vehicleDrivingTest {
+            client()
+            vmArg '-Dnapuli.vehicledrivingtest=true'
+            runDir '.gradle/vehicle-driving-client'
+            programArgs '--width', '1280', '--height', '800'
+        }
+        cityExpansionTest {
+            client()
+            vmArg '-Dnapuli.cityexpansiontest=true'
+            runDir '.gradle/city-expansion-client'
+            programArgs '--username', 'NapuliCityQA', '--width', '1280', '--height', '800'
+        }
+        cityExpansionReloadTest {
+            client()
+            vmArg '-Dnapuli.cityexpansiontest=true'
+            vmArg '-Dnapuli.cityexpansionread=true'
+            runDir '.gradle/city-expansion-client'
+            programArgs '--username', 'NapuliCityQA', '--width', '1280', '--height', '800'
+        }
         vehicleInteriorTest {
             client()
             vmArg '-Dnapuli.vehicleinteriortest=true'
@@ -506,7 +525,7 @@ tasks.register('prepareMobilityTest') {
 }
 tasks.named('runMobilityTest') {
     dependsOn 'prepareMobilityTest'
-    mustRunAfter 'runGameTest', 'runVehicleTheftTest'
+    mustRunAfter 'runGameTest', 'runVehicleTheftTest', 'runVehicleDrivingTest'
     jvmArgs '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + layout.projectDirectory.dir('.gradle/mobility-natives').asFile.absolutePath
     def log = layout.projectDirectory.file('.gradle/mobility-client/logs/latest.log').asFile
     doLast { if (!log.exists() || !log.text.contains('[MOBILITY] ALL PASSED')) throw new GradleException('Mobility verification failed; see .gradle/mobility-client/logs/latest.log') }
@@ -538,6 +557,40 @@ tasks.named('runPoliceVehicleTest') {
     jvmArgs '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + layout.projectDirectory.dir('.gradle/police-vehicle-natives').asFile.absolutePath
     def log = layout.projectDirectory.file('.gradle/police-vehicle-client/logs/latest.log').asFile
     doLast { if (!log.exists() || !log.text.contains('[POLICEVEHICLE] ALL PASSED')) throw new GradleException('Police vehicle verification failed; see .gradle/police-vehicle-client/logs/latest.log') }
+}
+tasks.register('prepareVehicleDrivingTest') {
+    def directory = layout.projectDirectory.dir('.gradle/vehicle-driving-client').asFile
+    doLast {
+        directory.mkdirs()
+        new File(directory,'options.txt').text = 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:4\nsimulationDistance:5\nguiScale:2\nmaxFps:60\npauseOnLostFocus:false\nlang:it_it\n'
+    }
+}
+tasks.named('runVehicleDrivingTest') {
+    dependsOn 'prepareVehicleDrivingTest'
+    mustRunAfter 'runGameTest'
+    jvmArgs '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + layout.projectDirectory.dir('.gradle/vehicle-driving-natives').asFile.absolutePath
+    def log = layout.projectDirectory.file('.gradle/vehicle-driving-client/logs/latest.log').asFile
+    doLast { if (!log.exists() || !log.text.contains('[VEHICLEDRIVING] ALL PASSED')) throw new GradleException('Vehicle driving verification failed; see .gradle/vehicle-driving-client/logs/latest.log') }
+}
+tasks.register('prepareCityExpansionTest') {
+    def directory = layout.projectDirectory.dir('.gradle/city-expansion-client').asFile
+    doLast {
+        directory.mkdirs()
+        new File(directory,'options.txt').text = 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:4\nsimulationDistance:5\nguiScale:2\nmaxFps:60\npauseOnLostFocus:false\nlang:it_it\n'
+    }
+}
+tasks.named('runCityExpansionTest') {
+    dependsOn 'prepareCityExpansionTest'
+    mustRunAfter 'runGameTest', 'runHomeFurnitureTest'
+    jvmArgs '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + layout.projectDirectory.dir('.gradle/city-expansion-natives').asFile.absolutePath
+    def log = layout.projectDirectory.file('.gradle/city-expansion-client/logs/latest.log').asFile
+    doLast { if (!log.exists() || !log.text.contains('[CITYEXPANSION] WRITE ALL PASSED')) throw new GradleException('City expansion physical test failed; see .gradle/city-expansion-client/logs/latest.log') }
+}
+tasks.named('runCityExpansionReloadTest') {
+    dependsOn 'runCityExpansionTest'
+    jvmArgs '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + layout.projectDirectory.dir('.gradle/city-expansion-natives').asFile.absolutePath
+    def log = layout.projectDirectory.file('.gradle/city-expansion-client/logs/latest.log').asFile
+    doLast { if (!log.exists() || !log.text.contains('[CITYEXPANSION] READ ALL PASSED')) throw new GradleException('City expansion save reload failed; see .gradle/city-expansion-client/logs/latest.log') }
 }
 tasks.register('prepareVehicleInteriorTest') {
     def directory = layout.projectDirectory.dir('.gradle/vehicle-interior-client').asFile

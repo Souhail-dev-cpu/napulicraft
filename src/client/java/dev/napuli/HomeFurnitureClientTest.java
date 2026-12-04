@@ -38,7 +38,7 @@ public final class HomeFurnitureClientTest {
         try{
             if(++ticks>4000)throw new IllegalStateException("Routine deadline exceeded");
             if(++phaseTicks>1200)throw new IllegalStateException("No progress at phase "+phase+" position="+(resident==null?"none":resident.position())+" activity="+(resident==null?"none":resident.activity()));
-            if(ticks%100==0)Napuli.LOGGER.info("[HOMEFURNITURE] phase={} position={} activity={} needs={}",phase,resident==null?"none":resident.blockPosition(),resident==null?"none":resident.activity(),resident==null?"none":CitySimulation.life(city,resident.getUUID()).needs());
+            if(ticks%100==0)Napuli.LOGGER.info("[HOMEFURNITURE] phase={} resident={} guest={}",phase,CityHomeUse.diagnostics(resident,city),CityHomeUse.diagnostics(guest,city));
             switch(phase){
                 case 0->{
                     if(phaseTicks<30)return;

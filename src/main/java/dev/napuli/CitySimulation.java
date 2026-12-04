@@ -242,6 +242,7 @@ final class CitySimulation {
         }
         if(CityNeighborhood.tick(npc,city,c,action))return;
         if(CityNightlife.tick(npc,city,c,action))return;
+        if(DistrictCulture.resident(npc,city,c,action))return;
         if(DistrictLife.tick(npc,city,c,action))return;
         if(CityOccupations.delivering(city,c)&&CityOccupations.tick(npc,city,c))return;
         if(CityPersonalGoals.move(npc,city,c))return;
@@ -303,7 +304,8 @@ final class CitySimulation {
         if(target.distToCenterSqr(npc.position())>2&&!npc.isSleeping()) {
             var path=npc.getNavigation().createPath(target,0);
             if(path!=null&&path.canReach())npc.getNavigation().moveTo(path,CityGestures.pace(npc));
-            else npc.getNavigation().stop(); // Never teleport a visible inhabitant through a wall.
+              else if(npc.getNavigation() instanceof ResidentNavigation navigation)navigation.moveSmart(target,CityGestures.pace(npc));
+              else npc.getNavigation().stop();
         } else if(action==NapoliHouseholds.Activity.COOK||action==NapoliHouseholds.Activity.WASH)npc.swingForAttack(InteractionHand.MAIN_HAND);
         var tool=action==NapoliHouseholds.Activity.WORK&&c.profession()!=null?c.profession().category.tool
                 :action==NapoliHouseholds.Activity.EAT?Items.BREAD:action==NapoliHouseholds.Activity.STUDY?Items.BOOK:Items.AIR;
@@ -333,6 +335,7 @@ final class CitySimulation {
             var workshop=CityPrivateWorkshop.worksite(city,c);
             if(workshop!=null)return workshop;
         }
+        var cultural=DistrictCulture.destination(city,c,action);if(cultural!=null)return cultural;
         if(DistrictLife.resident(c))return DistrictLife.destination(city,c,action);
         if(action==NapoliHouseholds.Activity.SOCIAL)return CityCharacter.leisure(city,c);
         if(action==NapoliHouseholds.Activity.WORK&&c.profession()!=null)return CityOccupations.kind(c).isEmpty()?CityOccupations.workplace(c):CityOccupations.target(city,c);

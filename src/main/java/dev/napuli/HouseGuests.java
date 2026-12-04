@@ -37,7 +37,8 @@ final class HouseGuests {
 
     static boolean host(ServerLevel city, String house, UUID id) {
         var home = house(house);
-        return home != null && (id.equals(NapoliProperties.owner(city, home)) || CityHousingFinance.tenant(city, house, id));
+        var resident=NapoliCivicLife.profile(city,id);
+        return home != null && (id.equals(NapoliProperties.owner(city, home)) || CityHousingFinance.tenant(city, house, id)||NapoliProperties.owner(city,home)==null&&resident!=null&&resident.property().equals(house));
     }
 
     static boolean invited(ServerLevel city, String home, UUID id) {

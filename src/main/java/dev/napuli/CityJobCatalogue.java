@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -72,12 +73,25 @@ final class CityJobCatalogue {
     static Specialty at(int index) { return ALL.get(index); }
     static Specialty specialty(ServerLevel city,NapoliCivicLife.Citizen c) {
         if (c.profession()==null) return null;
-        var selected=BY_ID.get(city.getAttachedOrElse(SPECIALTIES,Map.of()).get(c.id().toString()));
-        if (selected!=null && selected.base()==c.profession()) return selected;
+        var selected=selectedSpecialty(city,c);
+        if (selected!=null) return selected;
         var possible=BY_JOB.get(c.profession());
         return possible.get(Math.floorMod(c.id().hashCode(),possible.size()));
     }
+    static Specialty selectedSpecialty(ServerLevel city,NapoliCivicLife.Citizen c) {
+        var selected=BY_ID.get(city.getAttachedOrElse(SPECIALTIES,Map.of()).get(c.id().toString()));
+        return selected!=null&&selected.base()==c.profession()?selected:null;
+    }
+    static boolean hasOperatorSpecialty(ServerLevel city,NapoliCivicLife.Citizen citizen) {
+        var selected=selectedSpecialty(city,citizen);
+        if(selected==null)return false;
+        var agreement=contract(city,citizen.id());
+        return agreement==null||!agreement.specialty().equals(selected.id());
+    }
     static void remember(ServerLevel city,UUID id,Specialty s) { update(city,SPECIALTIES,id,s.id()); }
+    static void forget(ServerLevel city,UUID id) {
+        if(city.getAttachedOrElse(SPECIALTIES,Map.of()).containsKey(id.toString()))update(city,SPECIALTIES,id,null);
+    }
     private static <T> void update(ServerLevel city,AttachmentType<Map<String,T>> type,UUID id,T value) {
         var entries=new HashMap<>(city.getAttachedOrElse(type,Map.of()));
         if(value==null) entries.remove(id.toString()); else entries.put(id.toString(),value);
@@ -128,6 +142,10 @@ final class CityJobCatalogue {
         return slice.size();
     }
     private static int info(CommandSourceStack src,String id) {
+        if(CityTradesCatalog.trade(id)!=null||CityTradesCatalog.legacy(id)!=null){
+            src.sendSuccess(()->CityTradeCommands.name(id).copy().append(" · ").append(CityTradeCommands.brief(id)),false);
+            return 1;
+        }
         var s=BY_ID.get(id);if(s==null)return fail(src,"Mansione sconosciuta. Usa /napuli job list.");
         var j=s.base();
         src.sendSuccess(()->Component.translatable(j.key()).append(" · "+s.label()+" · "+CityProfessions.name(j.category)
@@ -167,6 +185,7 @@ final class CityJobCatalogue {
         }
         changeJob(city,c,spec.base());
         remember(city,worker,spec);
+        if(!privateHire)CityTrades.assign(city,c,null);
         return message(src,c.name()+" · "+spec.label()+(privateHire?" · "+shifts+" turni finanziati.":" · mansione assegnata."));
     }
     static Item product(NapoliCivicLife.Job job) {
@@ -226,15 +245,20 @@ final class CityJobCatalogue {
         CommandRegistrationCallback.EVENT.register((dispatcher,registry,selection)->{
             var jobs=Commands.literal("job").executes(c->list(c.getSource(),"",1));
             jobs.then(Commands.literal("nearby").executes(c->nearby(c.getSource())));
-            jobs.then(Commands.literal("list").executes(c->list(c.getSource(),"",1))
-                    .then(Commands.argument("pagina",IntegerArgumentType.integer(1)).executes(c->list(c.getSource(),"",IntegerArgumentType.getInteger(c,"pagina"))))
+            jobs.then(Commands.literal("list").executes(c->CityAdmin.jobs(c.getSource(),1))
+                    .then(Commands.argument("pagina",IntegerArgumentType.integer(1)).executes(c->CityAdmin.jobs(c.getSource(),IntegerArgumentType.getInteger(c,"pagina"))))
                     .then(Commands.argument("filtro",StringArgumentType.word()).executes(c->list(c.getSource(),StringArgumentType.getString(c,"filtro"),1))
                     .then(Commands.argument("pagina",IntegerArgumentType.integer(1)).executes(c->list(c.getSource(),StringArgumentType.getString(c,"filtro"),IntegerArgumentType.getInteger(c,"pagina"))))));
             jobs.then(Commands.literal("info").then(Commands.argument("mansione",StringArgumentType.word())
                     .executes(c->info(c.getSource(),StringArgumentType.getString(c,"mansione")))));
             jobs.then(Commands.literal("assign").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(Commands.argument("npc",StringArgumentType.word()).then(Commands.argument("mansione",StringArgumentType.word())
-                    .executes(c->set(c.getSource(),StringArgumentType.getString(c,"npc"),StringArgumentType.getString(c,"mansione"),0,false)))));
+                    .suggests((c,b)->SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(
+                            CityTradesCatalog.ids().stream(),BY_ID.keySet().stream()),b))
+                    .executes(c->{
+                        String npc=StringArgumentType.getString(c,"npc"), id=StringArgumentType.getString(c,"mansione");
+                        return BY_ID.containsKey(id)?set(c.getSource(),npc,id,0,false):CityAdmin.assign(c.getSource(),npc,id);
+                    }))));
             jobs.then(Commands.literal("hire").then(Commands.argument("npc",StringArgumentType.word()).then(Commands.argument("mansione",StringArgumentType.word())
                     .then(Commands.argument("turni",IntegerArgumentType.integer(1,7))
                     .executes(c->set(c.getSource(),StringArgumentType.getString(c,"npc"),StringArgumentType.getString(c,"mansione"),IntegerArgumentType.getInteger(c,"turni"),true))))));

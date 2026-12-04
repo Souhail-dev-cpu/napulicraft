@@ -80,6 +80,7 @@ final class CityAccessibility {
                 var next = current.relative(direction).offset(0, dy, 0);
                 if (next.getX() < minX || next.getX() > maxX || next.getZ() < minZ || next.getZ() > maxZ
                         || next.getY() < low || next.getY() > high || seen.contains(next)) continue;
+                if (!city.hasChunkAt(next)) continue;
                 if (dy > 0 && !clear(city, current.above(2), city.getBlockState(current.above(2)))) continue;
                 if (dy < 0 && !clear(city, next.above(2), city.getBlockState(next.above(2)))) continue;
                 if (walkable(city, next)) { seen.add(next); queue.add(next); }
@@ -96,6 +97,12 @@ final class CityAccessibility {
         return inspect(city,target,true);
     }
     private static Result inspect(ServerLevel city, Target target, boolean prepareTestWorld) {
+        if (CityLifeConfig.settings.preserveExistingMap) {
+            if (!city.hasChunkAt(target.outside()) || !city.hasChunkAt(target.inside()))
+                return new Result(target.id(), "NON_CARICATO", target.inside(), 0);
+            var result=search(city,target.outside(),target.inside());
+            return new Result(target.id(),result.reached()?"OK":"NON_VERIFICATO",target.inside(),result.visited());
+        }
         int minX = Math.min(target.outside().getX(), target.inside().getX()) - 10;
         int maxX = Math.max(target.outside().getX(), target.inside().getX()) + 10;
         int minZ = Math.min(target.outside().getZ(), target.inside().getZ()) - 10;

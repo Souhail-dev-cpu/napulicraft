@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** Interactive handset, with ColorOS flow cards and OriginOS modular widgets. */
@@ -18,25 +19,31 @@ final class PhoneScreen extends Screen {
     private String pendingNumber="",pendingSend;
     private final Map<UUID,String> drafts=new HashMap<>();
     private final PhoneGallery gallery=new PhoneGallery();
+    private final PhonePhoto camera=new PhonePhoto(this);
     private UUID peer,note;
     private int page,ticks,x,y,toastTicks,sendTicks,noteTicks,photoIndex,lastGallerySize=-1;
     private float scale;
     private EditBox input;
     private Button sendButton;
-    private boolean filterDirty,micWasMuted=true,notePending;
+    private boolean filterDirty,micWasMuted=true,notePending,aiming;
     private Component toast=Component.empty();
     private static final int W=248,H=512;
+    private static final int HOME_NUMBER_X=22, HOME_NUMBER_Y=218, HOME_NUMBER_WIDTH=204, HOME_NUMBER_HEIGHT=40;
 
     PhoneScreen(PhonePacket state){super(Component.literal(PhoneModel.values()[state.model()].name));this.state=state;if(state.call()!=null)app="calls";}
     PhonePacket snapshot(){return state;}
     String app(){return app;}
+    PhonePhoto camera(){return camera;}
     private PhoneModel model(){return PhoneModel.values()[state.model()];}
     private boolean colorOS(){return model().colorOS();}
     private int homeInk(){return model()==PhoneModel.VIVO_X500_PRO_MAX?0xff2b241e:0xffffffff;}
     private int ink(){return PhoneClient.dark?0xfff3f5fa:0xff182337;}
     private int muted(){return PhoneClient.dark?0xffabb8cc:0xff637086;}
     private int surface(){return PhoneClient.dark?0xff242b3a:0xfffafbff;}
-    private int accent(){return colorOS()?0xff278a65:0xff5078ed;}
+    private int accent(){return colorOS()?0xff226d52:0xff3759c5;}
+    private int accentInk(){return PhoneClient.dark?(colorOS()?0xff8cdbb8:0xffafc0ff):accent();}
+    private int numberSurface(){return PhoneClient.dark?0xff29374e:0xffeaf0fb;}
+    private int numberInk(){return PhoneClient.dark?0xfff1f5ff:0xff20355a;}
     private int background(){return PhoneClient.dark?0xff121723:colorOS()?0xfff0f3f2:0xffeef0f8;}
     private int px(float v){return x+Math.round(v*scale);}
     private int py(float v){return y+Math.round(v*scale);}
@@ -66,14 +73,23 @@ final class PhoneScreen extends Screen {
         if(changed)refreshWidgets();
     }
     private void notice(Component text){toast=text;toastTicks=120;}
-    void photoSaved(boolean success){notice(t(success?"phone.photo_saved":"phone.photos_error"));gallery.close(minecraft);}
+    void photoSaved(boolean success){
+        notice(t(success?"phone.photo_saved":"phone.photos_error"));
+        if(!success)return;
+        gallery.close(minecraft);
+        if(app.equals("photos")||app.equals("photo")){app="photos";gallery.load(minecraft);rebuildWidgets();}
+    }
     @Override protected void init(){saveInput();scale=Math.max(.1f,Math.min((width-16f)/W,(height-12f)/H));x=Math.round((width-W*scale)/2);y=Math.round((height-H*scale)/2);build();}
     private void saveInput(){
         if(input==null)return;
         switch(app){case "thread"->{draft=input.getValue();if(peer!=null)drafts.put(peer,draft);}case "note_edit"->noteDraft=input.getValue();case "calls"->dial=input.getValue();case "add_contact","compose"->numberDraft=input.getValue();default->query=input.getValue();}
     }
     private void refreshWidgets(){boolean focus=input!=null&&input.isFocused();int cursor=input==null?0:input.getCursorPosition();saveInput();rebuildWidgets();if(focus&&input!=null){input.setCursorPosition(Math.min(cursor,input.getValue().length()));setFocused(input);}}
-    private void go(String next){saveInput();app=next;query="";page=0;if(next.equals("photos"))gallery.load(minecraft);rebuildWidgets();}
+    private void go(String next){
+        saveInput();
+        if(app.equals("camera")&&!next.equals("camera")){aiming=false;camera.close();}
+        app=next;query="";page=0;if(next.equals("photos"))gallery.load(minecraft);rebuildWidgets();
+    }
     private void chat(UUID id){saveInput();peer=id;draft=drafts.getOrDefault(id,"");pendingSend=null;app="thread";query="";page=0;request("read",id.toString(),"");rebuildWidgets();}
     private void detail(UUID id){saveInput();peer=id;app="contact";query="";page=0;rebuildWidgets();}
     private void back(){go(switch(app){case "Doraemon","Armeria","Tabacchi","SoloFans · meme"->"tor";case "thread","compose","confirm_delete"->"messages";case "contact","add_contact","mycard"->"contacts";case "offers"->"share";case "recents","services"->"calls";case "taxi"->"services";case "note_edit"->"notes";case "photo"->"photos";case "battery"->"settings";default->"home";});}
@@ -91,22 +107,22 @@ final class PhoneScreen extends Screen {
         if(app.equals("photos")&&lastGallerySize!=gallery.photos().size()){lastGallerySize=gallery.photos().size();refreshWidgets();}
         if(++ticks%40==0)request("refresh","","");
     }
-    @Override public void removed(){saveInput();gallery.close(minecraft);super.removed();request("close","","");}
+    @Override public void removed(){saveInput();aiming=false;camera.close();gallery.close(minecraft);super.removed();request("close","","");}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float dt){}
     private void build(){
         input=null;sendButton=null;
         tap(89,486,70,16,t("phone.home"),()->go("home"),0,false,g->{});
-        if(!app.equals("home"))tap(17,43,26,25,Component.literal("‹"),this::back,0,false);
+        if(!app.equals("home"))tap(17,43,26,25,Component.literal("‹"),this::back,0,app.equals("camera"));
         switch(app){
             case "home"->{
                 String[] icons={"gps","contacts","photos","notes","calculator","settings","about","share"};
                 for(int i=0;i<icons.length;i++){String id=icons[i];icon(27+i%4*51,268+i/4*68,id,()->go(id));}
                 icon(39,422,"calls",()->go("calls"));icon(103,422,"messages",()->go("messages"));icon(167,422,"camera",()->go("camera"));
-                tap(127,245,97,19,Component.literal("Tor"),()->go("tor"),surface(),false);
-                tap(24,245,97,19,t("phone.sport"),()->request("sport","",""),surface(),false);
+                tap(24,396,97,18,t("phone.sport"),()->request("sport","",""),surface(),false);
+                tap(127,396,97,18,t("phone.tor"),()->go("tor"),surface(),false);
                 tap(208,35,21,22,t("phone.notifications"),()->go("notifications"),0,false);
-                tap(22,169,204,73,t("phone.mycard"),()->go("mycard"),0,false);
+                tap(HOME_NUMBER_X,HOME_NUMBER_Y,HOME_NUMBER_WIDTH,HOME_NUMBER_HEIGHT,t("phone.mycard"),()->go("mycard"),0,false,g->{}).setTooltip(null);
                 if(state.call()!=null)tap(67,37,126,19,t("phone.active_call",state.call().name()),()->go("calls"),0,false);
             }
             case "tor" -> {
@@ -130,7 +146,11 @@ final class PhoneScreen extends Screen {
                 paging(products.size(),6,420);
             }
             case "contacts"->{
-                tap(24,82,200,43,t("phone.mycard"),()->go("mycard"),surface(),false,g->{text(g,t("phone.mycard").getString(),34,90,muted(),180);text(g,PhoneNumbers.format(state.number()),34,107,ink(),180);});
+                tap(24,82,200,43,t("phone.mycard"),()->go("mycard"),numberSurface(),false,g->{
+                    text(g,t("phone.mycard").getString(),34,90,muted(),161);
+                    drawNumber(g,state.number(),113,106,158,1.08f);
+                    center(g,"›",207,102,numberInk(),18);
+                }).setTooltip(null);
                 tap(201,43,25,25,Component.literal("+"),()->go("add_contact"),0,false);
                 edit(24,137,200,27,query,64,t("phone.search"),v->{query=v;page=0;filterDirty=true;});
                 var contacts=filteredContacts(true);int start=pageStart(contacts.size(),4);
@@ -157,8 +177,8 @@ final class PhoneScreen extends Screen {
                 tap(24,241,200,32,t("phone.exchange"),()->go("share"),surface(),false);
             }
             case "mycard"->{
-                tap(24,236,200,37,t("phone.copy_number"),()->{minecraft.keyboardHandler.setClipboard(PhoneNumbers.format(state.number()));notice(t("phone.copied"));},accent(),true);
-                tap(24,289,200,37,t("phone.exchange"),()->go("share"),surface(),false);
+                tap(24,258,200,38,t("phone.copy_number"),()->copyNumber(state.number()),accent(),true);
+                tap(24,311,200,37,t("phone.exchange"),()->go("share"),surface(),false);
             }
             case "share","offers"->{
                 tabs(new String[]{"share","offers"},new String[]{"phone.nearby","phone.requests"});
@@ -180,7 +200,7 @@ final class PhoneScreen extends Screen {
                     tap(24,239,97,37,t("phone.call"),()->{request("call",c.id().toString(),"");go("calls");},accent(),true);
                     tap(127,239,97,37,t("phone.messages"),()->chat(c.id()),surface(),false);
                     tap(24,295,200,35,t(c.saved()?"phone.remove_contact":"phone.save_contact"),()->request(c.saved()?"remove_contact":"add_contact",c.saved()?c.id().toString():c.number(),""),surface(),false);
-                    tap(24,346,200,35,t("phone.copy_number"),()->{minecraft.keyboardHandler.setClipboard(PhoneNumbers.format(c.number()));notice(t("phone.copied"));},surface(),false);
+                    tap(24,346,200,35,t("phone.copy_number"),()->copyNumber(c.number()),surface(),false);
                 }
             }
             case "calls","recents"->{
@@ -200,7 +220,7 @@ final class PhoneScreen extends Screen {
                         for(int i=0;i<keys.length;i++){String key=keys[i];int bx=37+i%3*61,by=190+i/3*47;
                             tap(bx,by,51,40,Component.literal(key),()->{if(key.equals("⌫"))dial=dial.isEmpty()?"":dial.substring(0,dial.length()-1);else if(dial.length()<32)dial+=key;input.setValue(dial);},surface(),false,g->large(g,key,bx+25,by+11,ink(),1.7f));
                         }
-                        tap(70,399,108,39,t("phone.call"),()->{if(!dial.isBlank()){request("call",dial,"");if(PhoneNumbers.normalize(dial).equals(PhoneNumbers.normalize(PhoneServices.TAXI_NUMBER)))go("taxi");}},0xff2caa6e,true);
+                        tap(70,399,108,39,t("phone.call"),()->{if(!dial.isBlank()){request("call",dial,"");if(PhoneNumbers.normalize(dial).equals(PhoneNumbers.normalize(PhoneServices.TAXI_NUMBER)))go("taxi");}},0xff226d52,true);
                         tap(24,443,200,24,t("phone.services"),()->go("services"),surface(),false);
                     }else{
                         var history=new ArrayList<>(state.personal().history());Collections.reverse(history);int start=pageStart(history.size(),5);
@@ -250,8 +270,13 @@ final class PhoneScreen extends Screen {
             case "battery"->tap(24,313,200,40,t("phone.recharge"),()->request("charge","",""),accent(),true);
             case "about"->paging(12,6,434);
             case "camera"->{
-                tap(98,415,52,46,t("phone.capture"),this::photo,0xffeeeeee,false);
-                tap(26,425,60,30,t("phone.photos"),()->go("photos"),0,true);
+                tap(99,414,50,50,t("phone.capture"),camera::request,0,false,g->{
+                    int ring=0xfff5f7fb;
+                    rounded(g,99,414,50,50,25,ring);
+                    rounded(g,102,417,44,44,22,0xff121824);
+                    rounded(g,104,419,40,40,20,ring);
+                });
+                tap(25,423,65,32,t("phone.photos"),()->go("photos"),0xff2a3447,true);
             }
             case "photos"->{
                 gallery.load(minecraft);var photos=gallery.photos();int start=pageStart(photos.size(),6);
@@ -292,23 +317,37 @@ final class PhoneScreen extends Screen {
         }
     }
     private void edit(int bx,int by,int bw,int bh,String value,int max,Component hint,java.util.function.Consumer<String> listener){
-        input=new EditBox(font,px(bx),py(by),Math.round(bw*scale),Math.max(12,Math.round(bh*scale)),hint);input.setMaxLength(max);input.setValue(value);input.setHint(hint);input.setResponder(listener);addRenderableWidget(input);
+        int left=px(bx+9), right=px(bx+bw-9);
+        input=new EditBox(font,left,py(by),Math.max(1,right-left),Math.max(12,py(by+bh)-py(by)),hint){
+            @Override public void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
+                g.pose().pushMatrix();g.pose().translate(PhoneScreen.this.x,PhoneScreen.this.y);g.pose().scale(scale);
+                rounded(g,bx,by,bw,bh,10,isFocused()?accentInk():numberSurface());
+                rounded(g,bx+1,by+1,bw-2,bh-2,9,surface());
+                g.pose().popMatrix();
+                g.pose().pushMatrix();g.pose().translate(0,(getHeight()-PhoneScreen.this.font.lineHeight)/2);
+                super.extractWidgetRenderState(g,mx,my,dt);
+                g.pose().popMatrix();
+            }
+        };
+        input.setBordered(false);input.setTextShadow(false);input.setTextColor(ink());input.setTextColorUneditable(muted());
+        input.setMaxLength(max);input.setValue(value);input.setHint(hint.copy().withColor(muted()&0xffffff));input.setResponder(listener);addRenderableWidget(input);
     }
     private void tabs(String[] targets,String[] labels){int w=200/targets.length;for(int i=0;i<targets.length;i++){String target=targets[i];tap(24+i*w,82,w-3,25,t(labels[i]),()->go(target),app.equals(target)?accent():surface(),app.equals(target));}}
     private void toggleDark(){PhoneClient.dark=!PhoneClient.dark;CompanionOptions.current.phoneDark=PhoneClient.dark;CompanionOptions.current.save();refreshWidgets();}
     private void toggleSilent(){CompanionOptions.current.phoneSilent=!CompanionOptions.current.phoneSilent;CompanionOptions.current.save();notice(t(CompanionOptions.current.phoneSilent?"phone.silent_on":"phone.silent_off"));refreshWidgets();}
+    private void copyNumber(String number){minecraft.keyboardHandler.setClipboard(PhoneNumbers.format(number));notice(t("phone.copied"));}
     private void icon(int bx,int by,String id,Runnable action){
         tap(bx-3,by-3,45,59,t("phone."+id),action,0,false,g->{
             rounded(g,bx+1,by+3,37,37,12,0x35000000);g.blit(Napuli.id("textures/phone/icons/"+id+".png"),bx,by,bx+38,by+38,0,1,0,1);
-            center(g,t("phone."+id).getString(),bx+19,by+44,0xffffffff,49);
+            scaledText(g,t("phone."+id).getString(),bx+19,by+44,by>=417?61:49,1,0xffffffff);
             long badge=id.equals("messages")?unread():id.equals("contacts")||id.equals("share")?state.personal().offers().size():0;
             if(badge>0){rounded(g,bx+29,by-4,16,15,7,0xffed525c);center(g,Long.toString(Math.min(99,badge)),bx+37,by,0xffffffff,15);}
         });
     }
     private void contact(int bx,int by,PhonePacket.Contact c,Runnable action,String preview){
         tap(bx,by,200,preview.isEmpty()?51:60,Component.literal(c.name()),action,surface(),false,g->{
-            avatar(g,c.name(),bx+9,by+10,30);text(g,c.name(),bx+48,by+11,ink(),143);
-            String detail=preview.isEmpty()?PhoneNumbers.format(c.number()):preview;text(g,detail,bx+48,by+30,muted(),143);
+            avatar(g,c.name(),bx+9,by+10,30);text(g,c.name(),bx+48,by+11,ink(),130);
+            String detail=preview.isEmpty()?PhoneNumbers.format(c.number()):preview;text(g,detail,bx+48,by+30,preview.isEmpty()?numberInk():muted(),143);
             if(c.online())rounded(g,bx+31,by+32,7,7,3,0xff41bd80);
             if(state.messages().stream().anyMatch(m->m.peer().equals(c.id())&&!m.outgoing()&&!m.read()))rounded(g,bx+183,by+11,7,7,3,accent());
         });
@@ -318,8 +357,8 @@ final class PhoneScreen extends Screen {
         var button=new Button(px(bx),py(by),Math.max(1,Math.round(bw*scale)),Math.max(1,Math.round(bh*scale)),label,b->action.run(),s->s.get()){
             @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt){
                 g.pose().pushMatrix();g.pose().translate(PhoneScreen.this.x,PhoneScreen.this.y);g.pose().scale(scale);
-                if(color!=0){rounded(g,bx,by+1,bw,bh,Math.min(colorOS()?13:17,bh/2),0x10000000);rounded(g,bx,by,bw,bh,Math.min(colorOS()?13:17,bh/2),color);}
-                if(isHoveredOrFocused())rounded(g,bx,by,bw,bh,Math.min(12,bh/2),0x254b88c9);
+                if(color!=0){rounded(g,bx,by+1,bw,bh,Math.min(colorOS()?12:15,bh/2),0x16000000);rounded(g,bx,by,bw,bh,Math.min(colorOS()?12:15,bh/2),color);}
+                if(isHoveredOrFocused())rounded(g,bx,by,bw,bh,Math.min(12,bh/2),white?0x24ffffff:0x254b88c9);
                 if(contents!=null)contents.accept(g);else center(g,label.getString(),bx+bw/2,by+(bh-8)/2,white?0xffffffff:ink(),bw-12);
                 g.pose().popMatrix();
             }
@@ -349,32 +388,62 @@ final class PhoneScreen extends Screen {
         if(app.equals("calculator")){if(event.key()==InputConstants.KEY_RETURN){calculate("=");return true;}if(event.key()==InputConstants.KEY_BACKSPACE){calculate("⌫");return true;}}
         return super.keyPressed(event);
     }
+    @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick){
+        if(app.equals("camera")&&event.button()==InputConstants.MOUSE_BUTTON_LEFT
+                &&event.x()>=px(PhonePhoto.FRAME_X)&&event.x()<px(PhonePhoto.FRAME_X+PhonePhoto.FRAME_WIDTH)
+                &&event.y()>=py(PhonePhoto.FRAME_Y)&&event.y()<py(PhonePhoto.FRAME_Y+PhonePhoto.FRAME_HEIGHT)){
+            aiming=true;return true;
+        }
+        return super.mouseClicked(event,doubleClick);
+    }
+    @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy){
+        if(aiming&&event.button()==InputConstants.MOUSE_BUTTON_LEFT&&minecraft.player!=null){
+            minecraft.player.turn(dx/scale,dy/scale);return true;
+        }
+        return super.mouseDragged(event,dx,dy);
+    }
+    @Override public boolean mouseReleased(MouseButtonEvent event){
+        if(aiming&&event.button()==InputConstants.MOUSE_BUTTON_LEFT){aiming=false;return true;}
+        return super.mouseReleased(event);
+    }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
-        if(!app.equals("camera"))g.fill(0,0,width,height,0xa0080d18);
+        g.fill(0,0,width,height,app.equals("camera")?0xcb080d18:0xa0080d18);
         g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(scale);
-        g.blit(Napuli.id("textures/phone/"+model().id+(app.equals("camera")?"_viewfinder":"_front")+".png"),0,0,W,H,0,1,0,1);
-        boolean wallpaper=app.equals("home")||app.equals("camera");
-        if(!wallpaper)rounded(g,13,33,222,445,23,background());
-        int statusColor=app.equals("home")?homeInk():app.equals("camera")?0xffffffff:ink();
-        text(g,clock(),29,18,statusColor,48);text(g,state.airplane()?"✈":"5G",171,18,statusColor,24);
-        rounded(g,201,17,21,9,3,statusColor);rounded(g,202,18,Math.max(1,state.charge()*19/100),7,2,state.charge()<20?0xffe65e68:0xff53cd93);
+        boolean viewfinder=app.equals("camera"),home=app.equals("home");
+        g.blit(Napuli.id("textures/phone/"+model().id+(viewfinder?"_viewfinder":"_front")+".png"),0,0,W,H,0,1,0,1);
+        if(!home){
+            rounded(g,13,32,222,454,23,viewfinder?0xff121824:background());
+            rounded(g,18,38,212,37,14,viewfinder?0xff202a3a:surface());
+        }
+        int statusColor=home?homeInk():viewfinder?0xfff3f5fa:ink();
+        if(!home){
+            int statusSurface=viewfinder?0xff202a3a:background();
+            rounded(g,22,12,58,21,10,statusSurface);rounded(g,159,12,67,21,10,statusSurface);
+        }
+        text(g,clock(),31,18,statusColor,48);text(g,state.airplane()?"✈":"5G",169,18,statusColor,24);
+        rounded(g,196,17,21,9,3,statusColor);rounded(g,197,18,Math.max(1,state.charge()*19/100),7,2,state.charge()<20?0xffe65e68:0xff53cd93);
         if(app.equals("home"))home(g);else{
-            if(!app.equals("thread"))text(g,t("phone."+titleKey()).getString(),50,52,ink(),149);
+            if(!app.equals("thread"))text(g,t("phone."+titleKey()).getString(),50,52,viewfinder?0xfff3f5fa:ink(),145);
             switch(app){
                 case "contacts"->{if(filteredContacts(true).isEmpty())paragraph(g,t("phone.no_contacts"),28,190,190,8,muted());}
                 case "messages"->{if(conversations().isEmpty())paragraph(g,t("phone.no_messages"),28,145,190,8,muted());}
                 case "calls","recents"->{if(state.call()!=null)call(g);else if(app.equals("recents")&&state.personal().history().isEmpty())empty(g,"phone.no_calls",140);}
                 case "thread"->messages(g);
                 case "compose","add_contact"->paragraph(g,t("phone.add_help"),28,91,190,3,muted());
-                case "contact"->{var c=selected();if(c!=null){avatar(g,c.name(),87,104,74);center(g,c.name(),124,192,ink(),192);center(g,PhoneNumbers.format(c.number()),124,213,muted(),195);}}
-                case "mycard"->{avatar(g,minecraft.player==null?"?":minecraft.player.getGameProfile().name(),88,96,72);center(g,minecraft.player==null?"":minecraft.player.getGameProfile().name(),124,187,ink(),190);center(g,PhoneNumbers.format(state.number()),124,210,accent(),200);paragraph(g,t("phone.mycard_help"),28,354,190,6,muted());}
+                case "contact"->{var c=selected();if(c!=null){avatar(g,c.name(),87,99,74);center(g,c.name(),124,186,ink(),192);numberPanel(g,c.number(),203,31,1.22f);}}
+                case "mycard"->{
+                    String playerName=minecraft.player==null?"?":minecraft.player.getGameProfile().name();
+                    avatar(g,playerName,88,96,72);center(g,playerName,124,182,ink(),190);
+                    numberPanel(g,state.number(),199,42,1.45f);
+                    paragraph(g,t("phone.mycard_help"),30,372,188,5,muted());
+                }
                 case "share"->{text(g,t("phone.nearby_help").getString(),26,118,muted(),196);if(state.personal().nearby().isEmpty())empty(g,"phone.share_near",175);}
                 case "offers"->{if(state.personal().offers().isEmpty())empty(g,"phone.no_requests",143);}
                 case "confirm_delete"->paragraph(g,t("phone.delete_thread_help"),28,112,190,6,ink());
                 case "gps"->map(g);
-                case "battery"->{center(g,state.charge()+"%",124,126,accent(),180);rounded(g,54,162,140,45,11,muted());rounded(g,58,166,Math.max(1,state.charge()*132/100),37,8,0xff49bb83);center(g,model().battery+" mAh",124,226,ink(),190);paragraph(g,t("phone.battery_help"),28,253,190,5,muted());}
+                case "battery"->{center(g,state.charge()+"%",124,126,accentInk(),180);rounded(g,54,162,140,45,11,muted());rounded(g,58,166,Math.max(1,state.charge()*132/100),37,8,0xff49bb83);center(g,model().battery+" mAh",124,226,ink(),190);paragraph(g,t("phone.battery_help"),28,253,190,5,muted());}
                 case "about"->about(g);
-                case "camera"->{g.fill(26,99,222,100,0x90ffffff);g.fill(26,365,222,366,0x90ffffff);g.fill(89,100,90,366,0x60ffffff);g.fill(158,100,159,366,0x60ffffff);center(g,"1×",124,382,0xffffffff,100);}
+                case "camera"->viewfinder(g);
                 case "photos"->{if(gallery.photos().isEmpty())empty(g,gallery.loading()?"phone.loading":gallery.failed()?"phone.photos_error":"phone.no_photos",145);}
                 case "photo"->{var photos=gallery.photos();if(!photos.isEmpty()){photoIndex=Math.clamp(photoIndex,0,photos.size()-1);drawPhoto(g,photos.get(photoIndex),24,104,200,304);}}
                 case "notes"->{if(state.personal().notes().isEmpty())empty(g,"phone.no_notes",126);}
@@ -384,26 +453,29 @@ final class PhoneScreen extends Screen {
                 default->{}
             }
         }
-        rounded(g,96,490,56,3,2,wallpaper?0xeeffffff:ink());
+        rounded(g,96,490,56,3,2,home||viewfinder?0xeeffffff:ink());
         g.pose().popMatrix();super.extractRenderState(g,mx,my,dt);
-        if(toastTicks>0){g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(scale);rounded(g,22,455,204,29,12,PhoneClient.dark?0xff354258:0xffdce5f1);paragraph(g,toast,31,460,186,2,ink());g.pose().popMatrix();}
+        if(toastTicks>0){g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(scale);rounded(g,22,467,204,21,9,PhoneClient.dark?0xff354258:0xffdce5f1);paragraph(g,toast,31,469,186,2,ink());g.pose().popMatrix();}
     }
     private String titleKey(){return switch(app){case "contact"->"contact_details";case "note_edit"->"notes";case "photo"->"photos";case "offers"->"share";case "confirm_delete"->"delete_thread";default->app;};}
     private void home(GuiGraphicsExtractor g){
         if(colorOS()){
             clockGlyphs(g,clock(),30,76,38,62);center(g,t("phone.game_day",day()).getString(),124,147,homeInk(),195);
-            rounded(g,22,176,204,65,19,0x42ffffff);text(g,t("phone.weather").getString(),34,186,homeInk(),178);text(g,weather(),34,202,homeInk(),179);text(g,PhoneNumbers.format(state.number()),34,223,homeInk(),179);
+            rounded(g,22,168,204,41,15,0x780f1c2b);text(g,t("phone.weather").getString(),34,176,0xffdbe5f0,178);text(g,weather(),34,191,0xfff5f8fc,179);
         }else{
             rounded(g,22,78,95,126,23,0x3bffffff);clockGlyphs(g,clock().substring(0,2),29,88,39,46);clockGlyphs(g,clock().substring(3),29,141,39,46);
-            rounded(g,124,78,102,57,19,0x42ffffff);text(g,t("phone.weather").getString(),134,89,homeInk(),82);text(g,weather(),134,111,homeInk(),82);
-            rounded(g,124,143,102,61,19,0x42ffffff);text(g,t("phone.battery").getString(),134,153,homeInk(),82);text(g,state.charge()+"% · "+(state.airplane()?"OFF":"5G"),134,177,homeInk(),83);
-            rounded(g,22,216,204,26,13,0x40ffffff);center(g,PhoneNumbers.format(state.number()),124,225,homeInk(),190);
+            rounded(g,124,78,102,57,17,0x8c141e2e);text(g,t("phone.weather").getString(),134,89,0xffdbe5f0,82);text(g,weather(),134,111,0xfff5f8fc,82);
+            rounded(g,124,143,102,61,17,0x8c141e2e);text(g,t("phone.battery").getString(),134,153,0xffdbe5f0,82);text(g,state.charge()+"% · "+(state.airplane()?"OFF":"5G"),134,177,0xfff5f8fc,83);
         }
-        rounded(g,colorOS()?24:20,419,colorOS()?200:208,64,colorOS()?24:21,colorOS()?0x50edf5ff:0x75f4f5ff);
+        rounded(g,HOME_NUMBER_X,HOME_NUMBER_Y,HOME_NUMBER_WIDTH,HOME_NUMBER_HEIGHT,14,numberSurface());
+        text(g,t("phone.mycard").getString(),34,225,muted(),163);
+        drawNumber(g,state.number(),114,240,158,1.22f);
+        center(g,"›",207,234,numberInk(),18);
+        rounded(g,18,265,212,133,19,0x67131c2d);
+        rounded(g,colorOS()?24:20,417,colorOS()?200:208,66,colorOS()?24:21,0xc41c283e);
         rounded(g,215,42,10,9,4,0xeeffffff);if(unread()+state.personal().offers().size()>0)rounded(g,221,38,6,6,3,0xffed525c);
         if(state.call()!=null){rounded(g,67,37,126,19,10,0xdd1e392f);center(g,state.call().active()?t("phone.active_call",state.call().name()).getString():t("phone.ringing_in").getString(),130,43,0xffffffff,114);}
         else{rounded(g,92,42,64,3,2,0x60ffffff);}
-        text(g,model().os,26,250,homeInk(),196);
     }
     private void clockGlyphs(GuiGraphicsExtractor g,String value,int bx,int by,int width,int height){
         String texture=model()==PhoneModel.VIVO_X500_PRO_MAX?"clock_dark":"clock";for(int i=0;i<value.length();i++){int glyph=value.charAt(i)==':'?10:value.charAt(i)-'0';g.blit(Napuli.id("textures/phone/"+texture+".png"),bx+i*width,by,bx+(i+1)*width,by+height,glyph/11f,(glyph+1)/11f,0,1);}
@@ -412,7 +484,17 @@ final class PhoneScreen extends Screen {
     private long day(){return minecraft.level==null?1:Math.floorDiv(minecraft.level.getOverworldClockTime(),24000)+1;}
     private String clock(){return minecraft.level==null?"08:30":time(minecraft.level.getOverworldClockTime());}
     private static String time(long tick){long value=Math.floorMod(tick+6000,24000);return String.format(Locale.ROOT,"%02d:%02d",value/1000,value%1000*60/1000);}
-    private void call(GuiGraphicsExtractor g){var c=state.call();avatar(g,c.name(),84,103,80);center(g,c.name(),124,204,ink(),196);var contact=selectedCallContact(c.peer());center(g,contact==null?"":PhoneNumbers.format(contact.number()),124,225,muted(),196);center(g,c.active()?String.format(Locale.ROOT,"%02d:%02d",c.seconds()/60,c.seconds()%60):t(c.incoming()?"phone.ringing_in":"phone.ringing_out").getString(),124,250,accent(),196);if(!PhoneAudio.error.isEmpty())paragraph(g,t(PhoneAudio.error),27,337,194,2,muted());}
+    private void call(GuiGraphicsExtractor g){
+        var call=state.call();
+        avatar(g,call.name(),84,103,80);
+        center(g,call.name(),124,196,ink(),196);
+        var contact=selectedCallContact(call.peer());
+        if(contact!=null)numberPanel(g,contact.number(),211,32,1.22f);
+        String status=call.active()?String.format(Locale.ROOT,"%02d:%02d",call.seconds()/60,call.seconds()%60)
+                :t(call.incoming()?"phone.ringing_in":"phone.ringing_out").getString();
+        center(g,status,124,255,accentInk(),196);
+        if(!PhoneAudio.error.isEmpty())paragraph(g,t(PhoneAudio.error),27,337,194,2,muted());
+    }
     private PhonePacket.Contact selectedCallContact(UUID id){return state.contacts().stream().filter(c->c.id().equals(id)).findFirst().orElse(null);}
     private void messages(GuiGraphicsExtractor g){
         var pages=messagePages();page=Math.clamp(page,0,pages.size()-1);var entries=pages.get(page);int by=345-entries.stream().mapToInt(this::messageHeight).sum();
@@ -435,14 +517,51 @@ final class PhoneScreen extends Screen {
     private void calculate(String key){
         switch(key){case "C"->{calculator="";answer="";}case "⌫"->{if(!calculator.isEmpty())calculator=calculator.substring(0,calculator.length()-1);}case "±"->{int start=calculator.length();while(start>0&&(Character.isDigit(calculator.charAt(start-1))||calculator.charAt(start-1)=='.'||calculator.charAt(start-1)=='%'))start--;boolean negative=start>0&&calculator.charAt(start-1)=='-'&&(start==1||"+−×÷-*/".indexOf(calculator.charAt(start-2))>=0);calculator=negative?calculator.substring(0,start-1)+calculator.substring(start):calculator.substring(0,start)+"-"+calculator.substring(start);}case "="->{try{answer=PhoneCalculator.calculate(calculator);calculator=answer;}catch(RuntimeException invalid){answer=t("phone.calculation_error").getString();}}default->{if(calculator.length()<64)calculator+=key;}}
     }
-    private void photo(){minecraft.gui.setScreen(null);PhonePhoto.capture(this);}
+    private void viewfinder(GuiGraphicsExtractor g){
+        int left=PhonePhoto.FRAME_X,top=PhonePhoto.FRAME_Y;
+        int right=left+PhonePhoto.FRAME_WIDTH,bottom=top+PhonePhoto.FRAME_HEIGHT;
+        g.fill(left-1,top-1,right+1,bottom+1,0xff556279);
+        g.fill(left,top,right,bottom,0xff0a0f18);
+        if(PhonePhoto.active(minecraft)==camera)camera.extractPreview(minecraft,g);
+        for(int i=1;i<3;i++){
+            int col=left+i*PhonePhoto.FRAME_WIDTH/3,row=top+i*PhonePhoto.FRAME_HEIGHT/3;
+            g.fill(col,top,col+1,bottom,0x55ffffff);
+            g.fill(left,row,right,row+1,0x55ffffff);
+        }
+        center(g,t("phone.camera_aim").getString(),124,382,0xffb7c5d9,192);
+        center(g,"3:4",124,400,0xffb7c5d9,40);
+    }
     private void drawPhoto(GuiGraphicsExtractor g,PhoneGallery.Photo photo,int bx,int by,int width,int height){float factor=Math.min(width/(float)photo.width(),height/(float)photo.height());int w=Math.round(photo.width()*factor),h=Math.round(photo.height()*factor),left=bx+(width-w)/2,top=by+(height-h)/2;g.blit(photo.texture(),left,top,left+w,top+h,0,1,0,1);}
     private void avatar(GuiGraphicsExtractor g,String name,int bx,int by,int size){rounded(g,bx,by,size,size,size/2,PhoneClient.dark?0xff3d526e:0xffdce9f9);large(g,name.isEmpty()?"?":name.substring(0,1).toUpperCase(Locale.ROOT),bx+size/2,by+size/2-5,0xff356292,size>50?2.2f:1.2f);}
+    private void numberPanel(GuiGraphicsExtractor g,String number,int top,int height,float size){
+        rounded(g,24,top,200,height,12,numberSurface());
+        drawNumber(g,number,124,top+(height-Math.round(font.lineHeight*size))/2,178,size);
+    }
+    private void drawNumber(GuiGraphicsExtractor g,String number,int centerX,int top,int width,float size){
+        scaledText(g,PhoneNumbers.format(number),centerX,top,width,size,numberInk());
+    }
+    private void scaledText(GuiGraphicsExtractor g,String value,int centerX,int top,int width,float size,int color){
+        int textWidth=font.width(value);
+        if(textWidth==0)return;
+        float factor=Math.min(size,width/(float)textWidth);
+        g.pose().pushMatrix();g.pose().translate(centerX,top);g.pose().scale(factor);
+        g.text(font,value,-textWidth/2,0,color,false);
+        g.pose().popMatrix();
+    }
     private void empty(GuiGraphicsExtractor g,String key,int by){paragraph(g,t(key),29,by,188,10,muted());}
     private void text(GuiGraphicsExtractor g,String value,int tx,int ty,int color,int max){g.text(font,NapoliScreen.fit(font,value,max),tx,ty,color,false);}
     private void center(GuiGraphicsExtractor g,String value,int cx,int cy,int color,int max){String fit=NapoliScreen.fit(font,value,max);g.text(font,fit,cx-font.width(fit)/2,cy,color,false);}
     private void large(GuiGraphicsExtractor g,String value,int cx,int cy,int color,float factor){String fit=NapoliScreen.fit(font,value,(int)(194/factor));g.pose().pushMatrix();g.pose().translate(cx,cy);g.pose().scale(factor);g.text(font,fit,-font.width(fit)/2,0,color,false);g.pose().popMatrix();}
     private void paragraph(GuiGraphicsExtractor g,Component value,int tx,int ty,int max,int rows,int color){var lines=font.split(value,max);for(int i=0;i<Math.min(rows,lines.size());i++)g.text(font,lines.get(i),tx,ty+i*10,color,false);}
-    static void rounded(GuiGraphicsExtractor g,int x,int y,int w,int h,int r,int color){for(int row=0;row<h;row++){int edge=0;if(row<r)edge=(int)Math.ceil(r-Math.sqrt(r*r-Math.pow(r-row-.5,2)));else if(row>=h-r)edge=(int)Math.ceil(r-Math.sqrt(r*r-Math.pow(row-(h-r)+.5,2)));g.fill(x+edge,y+row,x+w-edge,y+row+1,color);}}
+    static void rounded(GuiGraphicsExtractor g,int x,int y,int w,int h,int r,int color){
+        int radius=Math.clamp(r,0,Math.min(w,h)/2);
+        if(h>2*radius)g.fill(x,y+radius,x+w,y+h-radius,color);
+        for(int row=0;row<radius;row++){
+            double distance=radius-row-.5;
+            int edge=(int)Math.ceil(radius-Math.sqrt(radius*radius-distance*distance));
+            g.fill(x+edge,y+row,x+w-edge,y+row+1,color);
+            g.fill(x+edge,y+h-row-1,x+w-edge,y+h-row,color);
+        }
+    }
     private static void line(GuiGraphicsExtractor g,int x,int y,int dx,int dy,int color){int n=Math.max(Math.abs(dx-x),Math.abs(dy-y));for(int i=0;i<=n;i++){int px=x+(dx-x)*i/Math.max(1,n),py=y+(dy-y)*i/Math.max(1,n);g.fill(px,py,px+3,py+3,color);}}
 }

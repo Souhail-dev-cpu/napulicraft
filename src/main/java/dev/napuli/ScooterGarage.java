@@ -40,7 +40,7 @@ final class ScooterGarage {
     static boolean matches(Bike b,ServerPlayer p,ItemStack item){return b!=null&&b.stored()&&b.owner().equals(p.getUUID())&&b.generation()==item.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getIntOr("napuli_generation",-1);}
     static boolean prepare(ServerPlayer p,ItemStack item,Motorino m){
         if(marked(item)){var id=tokenId(item);var b=id==null?null:get(p.level(),id);if(!matches(b,p,item)){p.sendOverlayMessage(t("scooter.invalid"));return false;}m.setUUID(b.id());m.setAttached(GENERATION,b.generation());m.setStation(b.station());m.setStation(Radio.OFF);}
-        m.setAttached(OWNER,p.getUUID());return true;
+        m.setAttached(OWNER,p.getUUID());VehicleMechanics.restore(m);return true;
     }
     static void placed(ServerPlayer p,Motorino m){put(p.level(),new Bike(m.getUUID(),p.getUUID(),dimension(p.level()),m.blockPosition().immutable(),m.getAttachedOrElse(GENERATION,0),false,false,m.savedStation()));p.setAttached(LAST,m.getUUID());}
     static Bike stored(Bike b){return new Bike(b.id(),b.owner(),b.dimension(),b.position(),b.generation()+1,true,false,b.station());}

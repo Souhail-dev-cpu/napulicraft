@@ -3,5 +3,6 @@
     "package": "dev.napuli.mixin",
     "compatibilityLevel": "JAVA_25",
     "mixins": ["ConsumableMixin", "CraftedStackMixin", "PlacedBlockMixin", "SeatMarkerAccessor", "CityEntityManagerAccessor", "ProximityChatMixin", "FirstLoginSpawnMixin", "NapoliWorldLoadMixin", "CityGenerationMixin"],
+    "server": ["DedicatedWorldStartupMixin", "NapoliPrimaryWorldMixin"],
     "injectors": {"defaultRequire": 1}
 }

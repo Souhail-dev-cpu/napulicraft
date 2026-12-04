@@ -17,11 +17,12 @@ final class CityHomeUse {
         final String home;final Activity action;
         Step step;CityHomeStations.Station station;BlockPos resource;
         int progress;long last,finished=-1,recovered;
-        boolean atFixture;
+        boolean atFixture;BlockPos failed;long retry,approach;net.minecraft.world.phys.Vec3 checkpoint;int candidate;
         Session(String home,Activity action,long now){this.home=home;this.action=action;last=now;}
     }
     private static final AttachmentType<Session> SESSION=AttachmentRegistry.create(Napuli.id("home_furniture_session"));
     static void register() {}
+    static String diagnostics(NapoliResident npc,ServerLevel city){if(npc==null)return "none";var s=npc.getAttached(SESSION);return npc.position()+" "+npc.activity()+" vehicle="+(npc.getVehicle()==null?"none":npc.getVehicle().blockPosition())+" session="+(s==null?"none":s.action+" station="+s.station+" resource="+s.resource+" available="+(s.resource!=null&&CityMovement.available(city,s.resource,npc.getUUID()))+" reached="+(s.station!=null&&CityHomeStations.reached(npc,s.station))+" stuck="+(city.getGameTime()-s.approach));}
     static boolean handles(Activity action){return action==Activity.WASH||action==Activity.SLEEP||action==Activity.STUDY||action==Activity.REST||action==Activity.MATCH;}
     static void cancel(NapoliResident npc,ServerLevel city) {
         var state=npc.removeAttached(SESSION);
@@ -104,17 +105,31 @@ final class CityHomeUse {
         if(state.station!=null&&(!CityHomeStations.valid(city,state.station)
                 ||state.station.chair()!=null&&CityHomeStations.occupied(city,state.station.chair(),npc))){CityMovement.stand(npc);release(npc,city,state);state.station=null;}
         if(state.station==null){
-            var options=study?CityHomeStations.desks(city,home):CityHomeStations.seats(city,home,action==Activity.MATCH);
-            int start=study?Math.floorMod(c.id().hashCode(),Math.max(1,options.size())):0;
+            var prepared=new HashSet<>(city.getAttachedOrElse(HomeCustomization.FURNITURE,Map.of()).getOrDefault(home.id(),List.of()));
+            var options=(study?CityHomeStations.desks(city,home):CityHomeStations.seats(city,home,action==Activity.MATCH)).stream().sorted(java.util.Comparator.comparingDouble(s->{
+                double cost=s.stand().distToCenterSqr(npc.position());
+                if(study&&s.chair()==null)cost+=400;
+                // Prefer the shared living floor; player-prepared rooms can become equally good alternatives.
+                if(!study&&s.block().getY()>home.ground()+1&&!prepared.contains(s.block()))cost+=256;
+                return cost;
+            })).toList();
+            int start=Math.floorMod(state.candidate,Math.max(1,options.size())),checks=0;
             for(int i=0;i<options.size();i++){
-                var choice=options.get((start+i)%options.size());
+                int index=(start+i)%options.size();var choice=options.get(index);state.candidate=index+1;
+                if(choice.block().equals(state.failed)&&city.getGameTime()<state.retry)continue;
                 if(choice.chair()!=null&&CityHomeStations.occupied(city,choice.chair(),npc)||!CityMovement.available(city,choice.block(),npc.getUUID()))continue;
-                state.station=choice;state.resource=choice.block();break;
+                // Check short room paths before reserving a chair. Vertical trips still use the ladder waypoints.
+                if(!CityHomeStations.reached(npc,choice)&&Math.abs(npc.getY()-choice.stand().getY())<1.5){if(checks++>=4){state.candidate=index;break;}var path=npc.getNavigation().createPath(choice.stand(),0);if(path==null||!path.canReach())continue;}
+                state.station=choice;state.resource=choice.block();state.approach=city.getGameTime();state.checkpoint=npc.position();state.candidate=0;break;
             }
         }
         if(state.station==null){npc.setActivity(Activity.WAIT);npc.getNavigation().stop();return true;}
         if(!CityMovement.acquire(city,state.resource,npc.getUUID(),240)){npc.setActivity(Activity.WAIT);return true;}
-        if(!CityHomeStations.reached(npc,state.station)){move(npc,city,home,state.station.stand());return true;}
+        if(!CityHomeStations.reached(npc,state.station)){
+            if(state.checkpoint==null||npc.position().distanceToSqr(state.checkpoint)>.25){state.checkpoint=npc.position();state.approach=city.getGameTime();}
+            if(city.getGameTime()-state.approach>300){state.failed=state.station.block();state.retry=city.getGameTime()+600;release(npc,city,state);state.station=null;npc.getNavigation().stop();return true;}
+            move(npc,city,home,state.station.stand());return true;
+        }
         npc.getNavigation().stop();
         if(state.station.chair()!=null&&!CityMovement.sit(npc,state.station.chair())){release(npc,city,state);state.station=null;return true;}
         npc.setActivity(action);

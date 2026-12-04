@@ -18,6 +18,7 @@ final class CityVenues {
             .buildAndRegister(Napuli.id("registered_venues"));
     private static final Set<String> TYPES = Set.of("casa","negozio","ufficio","scuola","ospedale","stazione","fabbrica","discoteca","mercato","ristorante");
     private static final String STAFF = "napuli_admin_resident";
+    static boolean adminSpawned(NapoliResident npc) { return npc.entityTags().contains(STAFF); }
     static void register() { CityDanceFloor.register(); }
     private record VenueIndex(Map<String,String> source,Map<String,List<BlockPos>> byType){}
     private static final Map<ServerLevel,VenueIndex> INDEX=new WeakHashMap<>();

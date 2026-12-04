@@ -28,6 +28,13 @@ import net.minecraft.world.phys.Vec3;
  * Sneak + right click to pick it up when empty. Riding it turns the radio on.
  */
 public class Motorino extends Mob {
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> MECHANICAL=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
+    private final VehicleMechanics mechanics=new VehicleMechanics(this);
+    public VehicleMechanics mechanics(){return mechanics;}
+    int mechanicalFlags(){return entityData.get(MECHANICAL);}
+    void setMechanicalFlags(int flags){entityData.set(MECHANICAL,flags);}
+    @Override public void tick(){super.tick();mechanics.tick();}
+    @Override public void move(net.minecraft.world.entity.MoverType type,Vec3 requested){var before=position();super.move(type,mechanics==null?requested:mechanics.limitMotion(requested));if(mechanics!=null)mechanics.moved(requested,position().subtract(before));}
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> CITIZEN=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> POLICE=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> STOLEN=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
@@ -99,6 +106,7 @@ public class Motorino extends Mob {
 		b.define(CITIZEN,false);
         b.define(POLICE,false);
         b.define(STOLEN,false);
+        b.define(MECHANICAL,0);
 	}
 
 	/** every rider wears something on the head */
@@ -111,6 +119,7 @@ public class Motorino extends Mob {
 	@Override
 	protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput out) {
 		super.addAdditionalSaveData(out);
+        mechanics.save(out);
         out.putBoolean("npc_vehicle_stolen",stolenVehicle());out.putBoolean("npc_vehicle_police",policeVehicle());
 		out.putInt("napuli_parade_ticks", paradeTicks);
 		out.putInt("napuli_station", station());
@@ -120,6 +129,7 @@ public class Motorino extends Mob {
 	@Override
 	protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput in) {
 		super.readAdditionalSaveData(in);
+        mechanics.load(in);
         entityData.set(STOLEN,in.getBooleanOr("npc_vehicle_stolen",false));entityData.set(POLICE,in.getBooleanOr("npc_vehicle_police",false));
 		paradeTicks = in.getIntOr("napuli_parade_ticks", 0);
 		entityData.set(PARADE, paradeTicks > 0);
@@ -188,6 +198,7 @@ public class Motorino extends Mob {
 
 	@Override
 	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        var repaired=VehicleMechanics.repair(player,this,hand);if(repaired!=InteractionResult.PASS)return repaired;
         if(VehicleTheft.eligible(this))return VehicleTheft.interact(player,this,hand);
 		if(CityMobility.managed(this)||PoliceVehicles.managed(this))return InteractionResult.PASS;
 		if (inParade()) return InteractionResult.PASS;
@@ -218,6 +229,7 @@ public class Motorino extends Mob {
 
 	@Override
 	protected boolean canAddPassenger(Entity passenger) {
+        if(!level().isClientSide()&&CityPassengers.mayBoard(this,passenger))return true;
         if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().isEmpty();
         if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);
 		if(CityMobility.managed(this))return getPassengers().isEmpty()&&CityMobility.mayBoard(this,passenger);
@@ -259,13 +271,14 @@ public class Motorino extends Mob {
 
 	@Override
 	protected Vec3 getRiddenInput(Player controller, Vec3 selfInput) {
+		if(mechanics.disabled())return Vec3.ZERO;
 		float forward = controller.zza;
 		if (forward < 0) forward *= 0.3f;
 		return new Vec3(0, 0, forward);
 	}
 
 	@Override
-	protected float getRiddenSpeed(Player controller) { return (float) this.getAttributeValue(Attributes.MOVEMENT_SPEED); }
+	protected float getRiddenSpeed(Player controller) { return (float) this.getAttributeValue(Attributes.MOVEMENT_SPEED)*mechanics.speedFactor(); }
 
 	@Override
 	protected void positionRider(Entity passenger, Entity.MoveFunction move) {
@@ -295,7 +308,7 @@ public class Motorino extends Mob {
 	}
 
 	@Override
-	public boolean causeFallDamage(double distance, float multiplier, DamageSource source) { return false; }
+	public boolean causeFallDamage(double distance, float multiplier, DamageSource source) { return mechanics.fall(distance); }
 
 	@Override
 	public boolean isPushable() { return false; }

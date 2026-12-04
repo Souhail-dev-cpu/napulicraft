@@ -85,6 +85,7 @@ final class CityStreets {
     private record SignMove(BlockPos position,BlockState state,SignText front,SignText back){}
     private record PropMove(BlockPos position,BlockState state){}
     static int fit(ServerLevel city,LevelChunk chunk){
+        if(CityLifeConfig.settings.preserveExistingMap)return 0;
         if(((AttachmentTarget)chunk).getAttachedOrElse(GRADED,0)>=REVISION||NapoliExpansion.revision(chunk)<1)return 0;
         var signs=new ArrayList<SignMove>();var props=new ArrayList<PropMove>();moveAuthoredSigns(city,chunk,signs,props);
         int changed=0;var cp=chunk.getPos();

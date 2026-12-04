@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.function.*;
 import net.fabricmc.fabric.api.attachment.v1.*;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.*;
 import net.minecraft.network.chat.Component;
@@ -22,6 +23,7 @@ import net.minecraft.world.item.*;
 /** Five individual items per victim and day, shared by every visitor and saved with the world. */
 final class Pickpocket {
     static final int LIMIT = 5;
+    private static final long SESSION_TIMEOUT = 100;
     private static final List<EquipmentSlot> GEAR = List.of(EquipmentSlot.OFFHAND, EquipmentSlot.HEAD,
             EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
     record Choice(int slot, ItemStack kind, int remaining) {
@@ -39,7 +41,10 @@ final class Pickpocket {
         private static final Codec<Pocket> CURRENT=RecordCodecBuilder.create(i->i.group(ItemStack.OPTIONAL_CODEC.listOf().fieldOf("items").forGetter(Pocket::items),Codec.INT.fieldOf("version").forGetter(Pocket::version),Codec.STRING.fieldOf("theme").forGetter(Pocket::theme)).apply(i,Pocket::new));
         static final Codec<Pocket> CODEC=Codec.either(CURRENT,ItemStack.OPTIONAL_CODEC.listOf()).xmap(e->e.map(p->p,items->new Pocket(items,0,"")),p->com.mojang.datafixers.util.Either.left(p));
     }
-    record Session(LivingEntity target, UUID token, long day, boolean reported) {}
+    record Session(LivingEntity target, UUID token, long day, long until, boolean reported) {
+        Session refresh(long now) { return new Session(target, token, day, now + SESSION_TIMEOUT, reported); }
+        Session afterTheft() { return new Session(target, token, day, until, true); }
+    }
     record Slot(Component label, Supplier<ItemStack> read, Consumer<ItemStack> write) {
         ItemStack get() { return read.get(); }
         void set(ItemStack stack) { write.accept(stack); }
@@ -49,6 +54,7 @@ final class Pickpocket {
     static final AttachmentType<Map<String, Pocket>> POCKETS = AttachmentRegistry.<Map<String, Pocket>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING, Pocket.CODEC)).buildAndRegister(Napuli.id("citizen_pockets"));
     static final AttachmentType<Session> OPEN = AttachmentRegistry.create(Napuli.id("pickpocket_open"));
+    private static final AttachmentType<Set<UUID>> SEARCHERS = AttachmentRegistry.create(Napuli.id("pickpocket_searchers"));
 
     static void register() {
         PayloadTypeRegistry.clientboundPlay().register(PickpocketView.TYPE, PickpocketView.CODEC);
@@ -64,8 +70,12 @@ final class Pickpocket {
             if (server.getTickCount() % 10 != 0) return;
             for (var player : server.getPlayerList().getPlayers()) {
                 var session = player.getAttached(OPEN);
-                if (session != null && (!valid(player, session.target) || session.day != day(player))) close(player, session);
+                if (session != null && !validSession(player, session)) finish(player, true);
             }
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> finish(handler.player, false));
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof ServerPlayer player) finish(player, false);
         });
     }
     static boolean supported(Entity target) {
@@ -87,10 +97,38 @@ final class Pickpocket {
     }
     static boolean open(ServerPlayer player, LivingEntity target) {
         if (!valid(player, target)) {if(!behind(player,target))NapoliNotice.show(player,t("pick.behind"));return false;}
-        var session = new Session(target, UUID.randomUUID(), day(player), false);
+        finish(player, false);
+        var session = new Session(target, UUID.randomUUID(), day(player), player.level().getGameTime() + SESSION_TIMEOUT, false);
         player.setAttached(OPEN, session);
         send(player, session, true, Component.empty());
         return true;
+    }
+
+    static boolean holding(NapoliResident npc) { return npc.hasAttached(SEARCHERS); }
+
+    private static void hold(ServerPlayer player, NapoliResident npc) {
+        var before = npc.getAttachedOrElse(SEARCHERS, Set.of());
+        if (before.contains(player.getUUID())) return;
+        var searchers = new HashSet<>(before);
+        searchers.add(player.getUUID());
+        npc.setAttached(SEARCHERS, Set.copyOf(searchers));
+        npc.getNavigation().stop();
+        npc.setDeltaMovement(npc.getDeltaMovement().multiply(0, 1, 0));
+        npc.setGesture(CityGestures.Gesture.NONE);
+    }
+
+    private static void release(ServerPlayer player, NapoliResident npc) {
+        var before = npc.getAttachedOrElse(SEARCHERS, Set.of());
+        if (!before.contains(player.getUUID())) return;
+        var searchers = new HashSet<>(before);
+        searchers.remove(player.getUUID());
+        if (searchers.isEmpty()) npc.removeAttached(SEARCHERS);
+        else npc.setAttached(SEARCHERS, Set.copyOf(searchers));
+
+    }
+
+    private static boolean validSession(ServerPlayer player, Session session) {
+        return player.level().getGameTime() < session.until && session.day == day(player) && valid(player, session.target);
     }
     static List<Slot> inventory(LivingEntity target) {
         var slots = new ArrayList<Slot>();
@@ -168,12 +206,13 @@ final class Pickpocket {
     }
     static boolean take(ServerPlayer player, UUID token, int index) {
         var session = player.getAttached(OPEN);
-        if (session == null || !session.token.equals(token) || session.day != day(player) || !valid(player, session.target)) return false;
+        if (session == null || !session.token.equals(token)) return false;
+        if (!validSession(player, session)) { finish(player, true); return false; }
         var slots = inventory(session.target);
         if (index < 0 || index >= slots.size()) return false;
         var slot = slots.get(index); var present = slot.get(); var daily = daily(session.target, slots);
         if (available(daily, index, present) == 0) return false;
-        var loot = present.copyWithCount(1);
+        var loot = CityCrimeEvidence.mark(present.copyWithCount(1),session.target,player.getUUID());
         var destination = PlayerInventoryPlan.copy(player);
         if (!PlayerInventoryPlan.add(destination, loot)) return false;
         var choices = new ArrayList<Choice>();
@@ -190,11 +229,11 @@ final class Pickpocket {
             victim.sendOverlayMessage(t("pick.victim", loot.getHoverName()));
         }
         if (!session.reported) {
-            player.setAttached(OPEN, new Session(session.target, session.token, session.day, true));
+            session = session.afterTheft();
+            player.setAttached(OPEN, session);
             Carabinieri.crime(player, Carabinieri.Crime.THEFT);
-            if (session.target instanceof NapoliResident && NapoliCivicLife.profile(player.level(), session.target.getUUID()) != null)
-                CitySocial.harm(player.level(), session.target.getUUID(), player.getUUID());
         }
+        if (session.target instanceof NapoliResident npc && (daily.stolen + 1 >= LIMIT || choices.isEmpty())) release(player, npc);
         return true;
     }
     private static void send(ServerPlayer player, Session session, boolean open, Component status) {
@@ -204,28 +243,44 @@ final class Pickpocket {
             var slot = slots.get(i); var stack = slot.get();
             entries.add(new PickpocketView.Entry(slot.label, stack.copy(), available(daily, i, stack)));
         }
+        if (session.target instanceof NapoliResident npc) {
+            if (entries.stream().anyMatch(entry -> entry.available() > 0)) hold(player, npc);
+            else release(player, npc);
+        }
         if (ServerPlayNetworking.canSend(player, PickpocketView.TYPE))
             ServerPlayNetworking.send(player, new PickpocketView(session.token, session.target.getName(), daily.stolen, List.copyOf(entries), status, open, false, !(session.target instanceof Player)));
     }
-    private static void request(ServerPlayer player, PickpocketView.Take request) {
+    static void request(ServerPlayer player, PickpocketView.Take request) {
         var session = player.getAttached(OPEN);
         if (session == null || !session.token.equals(request.token())) return;
-        if (request.slot() == -2) { player.removeAttached(OPEN); return; }
-        if (!valid(player, session.target) || session.day != day(player)) { close(player, session); return; }
+        if (request.slot() == -2) { finish(player, false); return; }
+        if (!validSession(player, session)) { finish(player, true); return; }
         if (request.slot() == -3 && !(session.target instanceof Player)) {
-            close(player, session);
+            finish(player, true);
             if (session.target instanceof NapoliResident npc) npc.mobInteract(player, InteractionHand.MAIN_HAND);
             else session.target.interact(player, InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO);
             return;
         }
-        if (request.slot() == -1) { send(player, session, false, Component.empty()); return; }
+        if (request.slot() == -1) {
+            var refreshed = session.refresh(player.level().getGameTime());
+            player.setAttached(OPEN, refreshed);
+            send(player, refreshed, false, Component.empty());
+            return;
+        }
         if (request.slot() < 0 || request.slot() >= PickpocketView.MAX_SLOTS) return;
         boolean success = take(player, request.token(), request.slot());
-        send(player, session, false, t(success ? "pick.taken" : "pick.cannot_take"));
+        var remaining = player.getAttached(OPEN);
+        if (remaining != null) send(player, remaining, false, t(success ? "pick.taken" : "pick.cannot_take"));
     }
-    private static void close(ServerPlayer player, Session session) {
-        player.removeAttached(OPEN);
-        if (ServerPlayNetworking.canSend(player, PickpocketView.TYPE)) ServerPlayNetworking.send(player,
+    static void finish(ServerPlayer player, boolean notify) {
+        var session = player.removeAttached(OPEN);
+        if (session == null) return;
+        if (session.target instanceof NapoliResident npc) {
+            release(player, npc);
+            if (session.reported && npc.level() instanceof ServerLevel city && NapoliCivicLife.profile(city, npc.getUUID()) != null)
+                CitySocial.harm(city, npc.getUUID(), player.getUUID());
+        }
+        if (notify && ServerPlayNetworking.canSend(player, PickpocketView.TYPE)) ServerPlayNetworking.send(player,
                 new PickpocketView(session.token, session.target.getName(), 0, List.of(), t("pick.closed"), false, true, false));
     }
     private Pickpocket() {}

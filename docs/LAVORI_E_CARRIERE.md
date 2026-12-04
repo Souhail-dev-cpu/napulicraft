@@ -1,14 +1,27 @@
 # Lavori, carriere e risorse della città
 
-Questa guida descrive gli otto contratti del giocatore e il loro collegamento con magazzini, botteghe e mestieri degli abitanti. Le 85 professioni dell'anagrafe NPC restano un catalogo distinto: alcune hanno una filiera materiale più approfondita delle altre.
+## Catalogo di mille mestieri
+
+`/mestieri` apre le 85 professioni dell'anagrafe e 915 specializzazioni aggiuntive. Con `/mestieri cerca falegname` trovi le schede corrispondenti. Ogni specializzazione indica attrezzatura, quantità, materiali, prodotto, luogo di lavoro e paga.
+
+1. Apri una scheda con `/mestieri info <id>` e firma con `/mestieri assumi <id>`.
+2. Usa `/mestieri vai` e porta l'attrezzatura e i materiali indicati. Un serramentista, per esempio, consegna tre porte realizzate con sei assi del legno scelto. Un grossista ittico conferisce quattro pesci della specie indicata.
+3. Esegui `/mestieri lavora` sul posto durante il turno. Il fondo comunale paga un lotto al giorno per giocatore. La lavorazione deposita i prodotti nel magazzino e restituisce eventuali contenitori vuoti.
+4. Consulta le scorte con `/mestieri magazzino`. Usa `/mestieri vai_magazzino` e ritira gli articoli disponibili con `/mestieri ritira <oggetto> <quantità>` a 6 € l'uno.
+
+Napoli assegna automaticamente una specializzazione disponibile ai residenti censiti in età lavorativa che soddisfano i requisiti del loro mestiere. La scelta dipende dalla professione già registrata e si applica anche ai residenti dei salvataggi esistenti. Si può consultare con `/napuli npc info`. L'operatore può scegliere una specializzazione precisa con `/napuli job assign <UUID> <id>`. Una scelta manuale conserva la priorità finché il residente mantiene la professione associata.
+
+Il residente svolge la specializzazione dopo una presenza registrata durante il turno. Usa le scorte del magazzino e, se necessario, compra i materiali mancanti dai banchi aperti con il fondo comunale. Il magazzino, i contratti e le assegnazioni vengono salvati.
+
+Gli otto contratti a ore seguono il percorso qui sotto.
 
 ## Mestieri dei residenti e attività private
 
-Gli 85 mestieri del censimento comprendono 1.020 specializzazioni. Il fornaio, ad esempio, può lavorare il pane cafone, i taralli o il lievito madre. La specializzazione compare quando si parla con il residente. Il mestiere di base determina mansioni simulate, strumenti, idoneità, orari e stipendio. Il file `src/main/resources/data/napuli/city/jobs.txt` elenca tutte le specializzazioni nell'ordine del catalogo. Il salvataggio conserva l'identificativo testuale.
+Per assumere un residente in un'attività privata puoi scegliere fra 1.020 mansioni legate agli 85 mestieri di base. Il file `src/main/resources/data/napuli/city/jobs.txt` elenca gli identificativi, come `baker.pane_cafone`. Durante il contratto privato la specializzazione del magazzino resta sospesa e riprende quando il contratto termina, se il residente torna alla professione associata.
 
 | Comando | Uso |
 | --- | --- |
-| `/napuli job list` | Sfoglia il catalogo. Aggiungi un numero di pagina oppure un filtro, ad esempio `/napuli job list baker 2`. |
+| `/napuli job list` | Sfoglia il catalogo di mille mestieri. Per cercare nelle mansioni dei contratti privati puoi usare un filtro, ad esempio `/napuli job list baker 2`. |
 | `/napuli job info baker.pane_cafone` | Mostra reparto, orario, strumento e stipendio base del mestiere. |
 | `/napuli job nearby` | Mostra nome e UUID dei residenti vicini. |
 | `/napuli job hire <uuid> <mansione> <turni>` | Assume un adulto idoneo entro otto blocchi e anticipa da uno a sette turni. |

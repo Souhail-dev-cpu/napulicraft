@@ -248,6 +248,7 @@ public class Napuli implements ModInitializer {
 		CityMobility.register();
         PoliceVehicles.register();
         VehicleTheft.register();
+        VehicleMechanics.register();
         CityResidentSafety.register();
 		NapoliAtlasGuide.register();
 		NapoliStreet.register();
@@ -279,6 +280,13 @@ public class Napuli implements ModInitializer {
 		CityRoutines.register();
 		CityMovement.register();
 		CitySocial.register();
+        CityCompanionship.register();
+        CityPassengers.register();
+        CityRequests.register();
+        CityCrimeEvidence.register();
+        HomeCustomization.register();
+        WorkApprenticeship.register();
+        DistrictCulture.register();
 		CityPersonalGoals.register();
 		CityGatherings.register();
 		CityReputation.register();
@@ -287,6 +295,12 @@ public class Napuli implements ModInitializer {
 		CityAtmosphere.register();
 		CityNeighborhood.register();
 		CityNightlife.register();
+		CityPlaces.register();
+		CityPopulationReserve.register();
+		CityMarket.register();
+		CityTrades.register();
+		CityMovida.registerTick();
+		CityAdmin.register();
 		CityCalendar.register();
 		NapoliEmployment.register();
 		NapoliShower.register();
@@ -312,6 +326,7 @@ public class Napuli implements ModInitializer {
 		HousingCapacity.register();
 		CommandRegistrationCallback.EVENT.register((d, ctx, sel) -> {
 			NapuliCommand.register(d);
+			ServerHardwareCommand.register(d);
 			NapoliDialogue.register(d);
 			NapoliStreet.commands(d);
 			GiorgiaMeloni.register(d);

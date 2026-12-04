@@ -145,3 +145,45 @@ percorsi e del paesaggio specifiche per luogo.
 - [Napoli Centrale, Censimento delle architetture contemporanee](https://censimentoarchitetturecontemporanee.cultura.gov.it/scheda-opera?id=3869)
 - [Stadio Maradona, planimetrie del Comune di Napoli](https://static-www.comune.napoli.it/wp-content/uploads/2026/02/Maradona-prog-preliminare-sintesi_compressed-1.pdf)
 - [Città della Scienza, mappa del complesso](https://static-www.cittadellascienza.it/wp-content/uploads/2025/03/MAPPA_Citta_della_Scienza_2024-2025.pdf)
+
+## Attività negli edifici esistenti
+
+Il registro della dimensione `napuli:napoli` conserva ID, tipo, ingresso e area. Si possono collegare addetti e proprietà già censite. Registrazione e analisi leggono il terreno nei chunk caricati. Per una mappa importata, abilita `preserveExistingMap` in `config/napulicraft-city.json` prima di avviare il salvataggio. Questa opzione sospende la costruzione iniziale della città, i ritocchi automatici a strade, edifici, arredi e ferrovia. I banchi e la serata alle coordinate predefinite lasciano spazio ai riferimenti registrati per quella mappa.
+
+| Comando | Uso |
+|---|---|
+| `/luoghi` | Elenco paginato di edifici e banchi, con indicazioni a piedi |
+| `/movida` | Orari e ingressi. Nella mappa inclusa la pista notturna è nella Galleria Umberto I a `118, 64, -40` |
+| `/movida entra` · `/movida balla serata_umberto` | Apre il locale in cui ti trovi e avvia la danza sulla pista aperta |
+| `/attivita apri ID` · `/attivita vendite ID` | Catalogo, prezzi di ritiro e scorte del negozio |
+| `/attivita ordina ID minecraft:stone 8` | Riserva 8 pezzi al prezzo corrente, con pagamento al ritiro in giornata |
+| `/attivita ritira ID` · `/attivita annulla` | Ritira merce o libera la riserva |
+| `/attivita avvia ID` | Prende in gestione un banco commerciale libero |
+| `/attivita versa ID 20` · `/attivita incassa ID 10` | Trasferisce euro tra portafoglio e cassa dell'attività |
+| `/attivita assumi ID UUID` · `/attivita promuovi ID` · `/attivita licenzia ID` | Gestisce l'addetto. Il residente presente riceve una commissione dai ricavi |
+
+I banchi sono suddivisi per agricoltura, legno, miniera, ferramenta, edilizia, decorazioni, alimentari e pescheria. Nei bar e nei locali si possono ordinare bevande fittizie. Il prezzo di acquisto sale quando la scorta scende e le consegne quotidiane ricostituiscono parte dell'inventario. I DJ riusano il musicista presente oppure il residente indicato dall'operatore. Gli adulti che stanno già socializzando si animano sul posto. L'audio e le particelle si attivano presso il pubblico e rispettano le preferenze personali degli effetti cittadini.
+
+### Operatori
+
+| Comando | Uso |
+|---|---|
+| `/napuli map register discoteca ID X1 Y1 Z1 X2 Y2 Z2 Nome del locale` | Registra una stanza esistente. La posizione del comando diventa l'ingresso |
+| `/napuli map staff ID UUID` · `/napuli map property ID CASA` | Collega personale o un immobile esistente alla regione registrata |
+| `/napuli shop sector ID edilizia` · `/napuli shop open ID` | Seleziona un settore ed esamina il banco registrato |
+| `/napuli map remove ID` · `/napuli map analyze` | Rimuove il riferimento di un luogo libero da attività in gestione e verifica gli ingressi caricati |
+| `/napuli npc info` | Legge ruolo, UUID, casa, mestiere e saldo del residente vicino |
+| `/napuli npc spawn musicista 2` · `/napuli npc remove 8` | Aggiunge residenti con ruoli supportati. La rimozione riguarda le sole entità generate con questo comando |
+| `/napuli npc profilo 5000000` · `/napuli npc ammetti NUMERO CASA` | Legge un candidato della riserva e lo ammette nel censimento se c'è posto in una casa esistente |
+| `/mestieri` · `/napuli job list` | Consulta i 1.000 mestieri, fra professioni originarie e specializzazioni |
+| `/napuli job assign UUID fabbrica_oak_door` | Sceglie manualmente una specializzazione al posto della scelta automatica |
+| `/napuli property buy CASA` · `/napuli economy balance` | Preventivo di acquisto e portafoglio esistenti |
+| `/napuli city stats` · `/napuli debug performance` | Censimento, residenti attivi, luoghi, articoli, tick medi, heap e CPU osservata |
+| `/napuli city catalog` | Esporta il TSV in `napulicraft/reports/catalogo-citta.tsv` |
+| `/napuli config` · `/napuli reload` | Mostra i limiti e rilegge la configurazione dal disco. La ricarica richiede i permessi di amministratore |
+
+Registra l'ingresso da un blocco percorribile dentro l'area. Il limite per luogo è 128 × 48 × 128 blocchi. I tipi comprendono `casa`, `negozio`, `ufficio`, `scuola`, `ospedale`, `stazione`, `mercato`, `porto`, `chiesa`, `fabbrica`, `ristorante`, `bar`, `discoteca`, `piazza` e `strada`.
+
+La riserva predefinita ha cinque milioni di profili derivati dal seme e accessibili per numero. Le ammissioni vengono salvate, e solo i profili ammessi entrano nella simulazione esistente entro il limite del censimento. Il catalogo elenca i mestieri effettivamente supportati. Le attività usano registri separati dagli NPC, collegando i residenti tramite UUID.
+
+Le impostazioni `maxRegisteredPlaces`, `manualResidentLimit` e `virtualPopulation` controllano i limiti. `nightlifeEnabled`, `nightlifeLights` e `nightlifeVolume` controllano le serate. `marketEnabled`, `marketStock` e `marketPriceOffset` controllano il mercato. Per raccogliere campioni di prestazioni abilita `-Dnapuli.performance=true` e consulta `server-performance.csv` e il rapporto client. I dati dei GameTest e dei server di prova descrivono i rispettivi scenari. Caricamento, FPS e limiti per molti giocatori vanno misurati sul salvataggio e sull'hardware di destinazione.

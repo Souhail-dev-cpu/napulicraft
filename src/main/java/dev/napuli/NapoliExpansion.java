@@ -67,6 +67,7 @@ public final class NapoliExpansion {
     static int revision(LevelChunk chunk){return ((AttachmentTarget)chunk).getAttachedOrElse(GENERATED,0);}
     private static boolean intersects(LevelChunk c){var p=c.getPos();return writable(p.getMinBlockX(),p.getMinBlockZ())||writable(p.getMaxBlockX(),p.getMaxBlockZ());}
     static boolean generate(ServerLevel city,LevelChunk chunk){
+        if(CityLifeConfig.settings.preserveExistingMap)return false;
         if(!intersects(chunk)||revision(chunk)>=REVISION)return false;
         // Old, unexplored saves may already contain player buildings outside the former town.
         if(CityProperty.playerBuiltInChunk(city,chunk.getPos())||custom(chunk)){
@@ -119,6 +120,7 @@ public final class NapoliExpansion {
         return true;
     }
     static boolean upgradeArchitecture(ServerLevel city, LevelChunk chunk) {
+        if(CityLifeConfig.settings.preserveExistingMap)return false;
         if (!intersects(chunk) || revision(chunk) < REVISION || chunk.getAttachedOrElse(ARCHITECTURE, false)
                 || CityProperty.playerBuiltInChunk(city, chunk.getPos())) return false;
         var w = new Writer(city, chunk);
@@ -139,6 +141,7 @@ public final class NapoliExpansion {
     }
 
     static boolean upgradeInteriors(ServerLevel city, LevelChunk chunk) {
+        if(CityLifeConfig.settings.preserveExistingMap)return false;
         if (!intersects(chunk) || revision(chunk) < REVISION || chunk.getAttachedOrElse(INTERIORS, false)
                 || CityProperty.playerBuiltInChunk(city, chunk.getPos())) return false;
         var w = new Writer(city, chunk);
@@ -169,6 +172,7 @@ public final class NapoliExpansion {
     }
 
     static boolean repairFrontages(ServerLevel city, LevelChunk chunk) {
+        if(CityLifeConfig.settings.preserveExistingMap)return false;
         if (!intersects(chunk) || revision(chunk) < REVISION || chunk.getAttachedOrElse(FRONTAGES, false)
                 || CityProperty.playerBuiltInChunk(city, chunk.getPos())) return false;
         var writer = new Writer(city, chunk);
@@ -491,6 +495,7 @@ public final class NapoliExpansion {
 
     /** Repairs only the old doorway template in the supplied loaded chunk, once per save. */
     static int repairEntrances(ServerLevel city,LevelChunk chunk){
+        if(CityLifeConfig.settings.preserveExistingMap)return 0;
         if(((AttachmentTarget)chunk).getAttachedOrElse(ENTRANCES_FIXED,false))return 0;
         int changed=0;var cp=chunk.getPos();
         if(revision(chunk)>=REVISION){
@@ -538,7 +543,7 @@ public final class NapoliExpansion {
         // CHUNK_LOAD runs before the full-chunk future is completed. Editing through Level there
         // would wait on that same future; defer until the next server tick and cap the work per tick.
         ServerChunkEvents.CHUNK_LOAD.register((city, chunk, newlyGenerated) -> {
-            if (city.dimension() != NapoliMap.LEVEL) return;
+            if (city.dimension() != NapoliMap.LEVEL || CityLifeConfig.settings.preserveExistingMap) return;
             boolean atlas = NapoliAtlas.EXPANDED.contains(chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ());
             if (atlas || !chunk.getAttachedOrElse(NapoliGround.FINISHED, false)) {
                 var pending = PENDING.computeIfAbsent(city, level -> new HashMap<>());
@@ -550,7 +555,7 @@ public final class NapoliExpansion {
             var pending=PENDING.get(city);
             if(pending!=null)pending.remove(chunk.getPos().pack(),chunk);
         });
-        ServerTickEvents.START_SERVER_TICK.register(server->{var city=server.getLevel(NapoliMap.LEVEL);if(city==null)return;var pending=PENDING.get(city);if(pending==null||pending.isEmpty())return;
+        ServerTickEvents.START_SERVER_TICK.register(server->{var city=server.getLevel(NapoliMap.LEVEL);if(city==null)return;if(CityLifeConfig.settings.preserveExistingMap){PENDING.remove(city);return;}var pending=PENDING.get(city);if(pending==null||pending.isEmpty())return;
             boolean busy = CityLoading.pressure();
             if (busy && server.getTickCount() % 3 != 0) return;
             int limit = busy ? 1 : 4;

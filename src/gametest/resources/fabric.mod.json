@@ -51,7 +51,11 @@
       "dev.napuli.ResidentSafetyGameTest",
       "dev.napuli.PoliceVehicleGameTest",
       "dev.napuli.VehicleTheftGameTest",
-      "dev.napuli.VehicleCabinGameTest"
+      "dev.napuli.VehicleCabinGameTest",
+      "dev.napuli.VehicleMechanicsGameTest",
+      "dev.napuli.CityExpansionGameTest",
+      "dev.napuli.RegisteredCityGameTest",
+      "dev.napuli.CityTradesGameTest"
     ]
   },
   "depends": {

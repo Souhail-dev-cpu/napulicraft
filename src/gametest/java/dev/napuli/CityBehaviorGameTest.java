@@ -18,6 +18,7 @@ public final class CityBehaviorGameTest {
         h.assertTrue(ids.size()==CityJobCatalogue.size(),"Every specialty has a unique save ID");
         h.assertTrue(CityJobCatalogue.page("baker",2).size()==2,"Filtered catalogues paginate without truncation");
         var city=h.getLevel();var previous=city.getAttached(NapoliCivicLife.CENSUS);var attendance=city.getAttached(CityRoutines.WORK);
+        var savedTrades=city.getAttached(CityTrades.RESIDENTS);
         HousingCapacityGameTest.withPlayers(h,2,players->{
             var owner=players.getFirst();var guest=players.getLast();var location=h.absolutePos(new BlockPos(0,2,0));
             owner.snapTo(location.getX()+.5,location.getY(),location.getZ()+.5,0,0);
@@ -28,8 +29,13 @@ public final class CityBehaviorGameTest {
             try {
                 NapoliStreet.credit(owner,100);int initial=NapoliStreet.cash(owner);
                 var src=owner.createCommandSourceStack();
+                var trade=CityTradesCatalog.trade("fabbrica_bread");
+                CityTrades.assign(city,c,trade);
                 h.assertTrue(CityJobCatalogue.set(src,city,id,"baker.pane_cafone",2,true)==1,"A nearby employer can fund two baker shifts");
                 var deal=CityJobCatalogue.contract(city,c.id());int price=deal.wage();
+                CityTrades.processResidents(city,NapoliBroadcast.day(city),5000);
+                h.assertTrue(CityTrades.specialty(city,c)==null&&city.getAttached(CityTrades.RESIDENTS).get(id).active()==trade,
+                        "A private contract pauses the public specialty without overwriting it");
                 h.assertTrue(NapoliStreet.cash(owner)==initial-2*price&&CityJobCatalogue.specialty(city,NapoliCivicLife.profile(city,c.id())).id().equals("baker.pane_cafone"),"Assignment and debit use the same contract");
                 h.assertTrue(CityJobCatalogue.set(src,city,id,"baker.rosette",1,true)==0&&NapoliStreet.cash(owner)==initial-2*price,"Duplicate hire never charges twice");
                 h.assertTrue(CityJobCatalogue.close(guest.createCommandSourceStack(),city,id)==0,"A second player cannot cancel someone else's contract");
@@ -41,9 +47,19 @@ public final class CityBehaviorGameTest {
                 CitySimulation.daily(city,employed,workDay+1,employed.profession().wage);
                 h.assertTrue(CityJobCatalogue.contract(city,c.id()).worked()==1,"Replaying the settlement date leaves the contract unchanged");
                 h.assertTrue(CityJobCatalogue.close(src,city,id)==1&&NapoliStreet.cash(owner)==initial-price,"Unused shifts are refunded once");
+                h.assertTrue(CityTrades.specialty(city,NapoliCivicLife.profile(city,c.id()))==trade,"Closing the private contract restores the same public specialty");
                 h.assertTrue(CityJobCatalogue.close(src,city,id)==0&&NapoliStreet.cash(owner)==initial-price,"A closed contract cannot pay out twice");
+                h.assertTrue(CityJobCatalogue.set(src,city,id,"baker.pane_cafone",1,true)==1,"The resident may complete a new one-shift private contract");
+                var rehired=NapoliCivicLife.profile(city,c.id());
+                city.setAttached(CityRoutines.WORK,Map.of(id,new CityRoutines.Work(workDay,3)));
+                var completed=CitySimulation.daily(city,rehired,workDay+1,rehired.profession().wage);
+                city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(workDay+1,List.of(completed)));
+                CityTrades.processResidents(city,workDay+1,0);
+                h.assertTrue(CityJobCatalogue.activeContract(city,c.id())==null&&CityTrades.specialty(city,completed)==trade,
+                        "A fully worked private contract also restores the public specialty before the employer collects");
+                CityJobCatalogue.close(src,city,id);
             } catch(com.mojang.brigadier.exceptions.CommandSyntaxException ex){throw new AssertionError(ex);}
-            finally{npc.discard();restore(city,NapoliCivicLife.CENSUS,previous);restore(city,CityRoutines.WORK,attendance);}
+            finally{npc.discard();restore(city,NapoliCivicLife.CENSUS,previous);restore(city,CityRoutines.WORK,attendance);restore(city,CityTrades.RESIDENTS,savedTrades);}
         });
         h.succeed();
     }

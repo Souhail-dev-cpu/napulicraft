@@ -117,7 +117,7 @@ public final class CompanionScreen extends NapoliScreen {
     private static boolean belongs(CompanionBoard.Entry entry,Category category){
         String c=entry.command();
         if(category==Category.ALL)return true;
-        if(category==Category.FEATURED)return c.isEmpty()||List.of("compagno atlante","compagno carriera","compagno case","compagno trasporti","negozio","compagno diario").contains(c);
+        if(category==Category.FEATURED)return c.isEmpty()||List.of("incarichi","arreda","quartiere","compagno atlante","compagno carriera","compagno case","compagno trasporti","negozio","compagno diario").contains(c);
         return category==switch(CompanionTheme.icon(c)){
             case MAP,STAR,TRANSIT,SCOOTER,SHOP->Category.CITY;
             case WORK,HOME,BOOK,JOURNAL,HELP,TARGET,CITY,SETTINGS,SEARCH->Category.DAILY;

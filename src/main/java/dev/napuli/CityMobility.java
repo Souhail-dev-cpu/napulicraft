@@ -95,6 +95,7 @@ final class CityMobility {
         var approach=exit(city,owned.parked());if(approach==null)return CityNetwork.commute(npc,city,goal);
         if(owned.parked().distToCenterSqr(npc.position())>9){CityMovement.stand(npc);npc.setActivity(NapoliHouseholds.Activity.COMMUTE);CityDomestic.move(npc,CityRoutines.localGoal(city,npc,approach));return true;}
         var vehicle=city.getEntity(identity(c.id()));if(vehicle==null){if(count(city)>=CityLifeConfig.settings.citizenVehicleLimit)return CityNetwork.commute(npc,city,goal);vehicle=create(city,c,owned.kind(),owned.parked());}
+        if(vehicle!=null&&VehicleMechanics.of(vehicle).disabled())return CityNetwork.commute(npc,city,goal);
         if(vehicle==null||!vehicle.getPassengers().isEmpty()||!npc.hasLineOfSight(vehicle)||!npc.startRiding(vehicle,false,false))return false;
         putRide(city,c.id(),new Ride(owned.kind(),journey(path,city.getGameTime(),owned.kind()),1,goal.immutable()));
         CityOccupations.money(city,c.id(),-cost);WorkEconomy.revenue(city,cost);CityMovement.release(city,c.id());npc.setActivity(NapoliHouseholds.Activity.COMMUTE);return true;
@@ -104,6 +105,7 @@ final class CityMobility {
         var entity=kind.equals("scooter")?Napuli.MOTORINO.create(city,EntitySpawnReason.EVENT):Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);if(entity==null)return null;
         entity.setUUID(identity(c.id()));entity.addTag(TAG);entity.setAttached(DRIVER,c.id());entity.setPos(Vec3.atBottomCenterOf(at));if(entity instanceof Motorino bike)bike.configureResident();else if(entity instanceof CityVehicle car){car.configureResident();car.setNoAi(true);}
         entity.setCustomName(Component.literal((kind.equals("scooter")?"Motorino di ":"Auto di ")+c.name()));
+        VehicleMechanics.restore(entity);
         if(city.getBlockCollisions(entity,entity.getBoundingBox()).iterator().hasNext()||!city.getEntities(entity,entity.getBoundingBox(),e->e.isAlive()&&!e.isSpectator()&&!e.getUUID().equals(c.id())).isEmpty())return null;
         return city.addFreshEntity(entity)?entity:null;
     }
@@ -113,10 +115,10 @@ final class CityMobility {
         if(city.players().stream().noneMatch(p->p.distanceToSqr(vehicle)<112*112)){virtualize(vehicle,city);return true;}
         if(r==null){vehicle.setDeltaMovement(Vec3.ZERO);return true;}
         var owner=city.getEntity(id);if(!(owner instanceof NapoliResident npc)||npc.getVehicle()!=vehicle){park(city,id,new Owned(r.kind(),vehicle.blockPosition()));putRide(city,id,null);return true;}
-        if(r.next()>=r.road().route().size()){finish(city,vehicle,r);return true;}
+        if(r.next()>=r.road().route().size()||VehicleMechanics.of(vehicle).disabled()){finish(city,vehicle,r);return true;}
         var point=r.road().route().get(r.next());Vec3 target=Vec3.atBottomCenterOf(point),delta=target.subtract(vehicle.position());
         if(delta.horizontalDistanceSqr()<.35*.35){putRide(city,id,new Ride(r.kind(),r.road(),r.next()+1,r.goal()));vehicle.removeAttached(BLOCKED);return true;}
-        double pace=speed(r.kind())*(city.isRaining()?.75:1);var motion=delta.normalize().scale(Math.min(pace,delta.length()));
+        double pace=speed(r.kind())*VehicleMechanics.of(vehicle).speedFactor()*(city.isRaining()?.75:1);var motion=delta.normalize().scale(Math.min(pace,delta.length()));
         var next=vehicle.position().add(motion.scale(4));if(!city.hasChunkAt(BlockPos.containing(next))){virtualize(vehicle,city);return true;}
         var ahead=vehicle.getBoundingBox().expandTowards(motion.scale(4)).inflate(.12,.1,.12);
         boolean blocked=!city.getEntities(vehicle,ahead,e->e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle)&&!e.isPassenger()&&!e.isSpectator()&&(e instanceof LivingEntity)).isEmpty();

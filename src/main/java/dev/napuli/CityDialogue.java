@@ -66,7 +66,7 @@ final class CityDialogue {
     static int ask(ServerPlayer p,UUID id,String topic,UUID subject){
         if(!topic.equals("visto"))return CityConversation.talk(p,id,topic);
         var citizen=CitySocial.nearby(p,id);if(citizen==null||!(p.level().getEntity(id) instanceof NapoliResident npc)||!npc.hasLineOfSight(p))return 0;
-        if(npc.isSleeping())return 0;
+        if(npc.isSleeping()||Pickpocket.holding(npc))return 0;
         CitySocial.meet(p.level(),id,p.getUUID(),NapoliBroadcast.day(p.level()));String reply=topic.equals("visto")?where(p.level(),id,subject):answer(p.level(),citizen,topic);
         npc.getLookControl().setLookAt(p,30,30);if(npc.gesture()==CityGestures.Gesture.NONE)npc.animate(CityGestures.Gesture.WAVE,45);
         NpcSpeech.reply(p,npc,Component.literal(reply));CityConversation.show(p,citizen,reply);return 1;

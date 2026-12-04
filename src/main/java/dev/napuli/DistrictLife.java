@@ -107,6 +107,7 @@ final class DistrictLife {
         if(complete){var l=CitySimulation.life(city,c.id());if(school)CitySimulation.put(city,c.id(),l.career(l.health(),l.reputation(),l.experience()+1,l.rank(),l.absences(),CitySimulation.memory(l,"Lezione nel quartiere: "+provider(city,c,true).name())));else{CityOccupations.supply(city,"medicine",CityOccupations.supply(city,"medicine")-1);CitySimulation.put(city,c.id(),l.career(Math.min(100,l.health()+25),l.reputation(),l.experience(),l.rank(),l.absences(),CitySimulation.memory(l,"Visita da "+staff.name())));if(c.balance()>=2){CityOccupations.money(city,c.id(),-2);CityOccupations.money(city,staff.id(),2);}}}
     }
     static void fit(ServerLevel city,net.minecraft.world.level.chunk.LevelChunk chunk){
+        if(CityLifeConfig.settings.preserveExistingMap)return;
         String key=chunk.getPos().x()+"/"+chunk.getPos().z();boolean legacyDone=city.getAttachedOrElse(FITTED,Set.of()).contains(key);
         if (NapoliExpansion.revision(chunk) < 1 || CityProperty.playerBuiltInChunk(city, chunk.getPos())) return;
         repairKitchenStorage(city, chunk);

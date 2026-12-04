@@ -10,6 +10,11 @@ final class CompanionTheme {
     static final int SEA=0xff83dfd2, SAND=0xffefc48c, CORAL=0xffffac99, LILAC=0xffc1b5f2;
     enum Icon { CITY, MAP, WORK, HOME, TRANSIT, SHOP, BOOK, JOURNAL, HELP, TARGET, WALLET, GROUP, TRADE, SCOOTER, CHART, STAR, SETTINGS, SEARCH }
     static Icon icon(String command){
+        if(command.startsWith("incarichi"))return Icon.JOURNAL;
+        if(command.startsWith("arreda"))return Icon.HOME;
+        if(command.startsWith("quartiere"))return Icon.MAP;
+        if(command.startsWith("amicizia"))return Icon.GROUP;
+        if(command.startsWith("apprendistato"))return Icon.WORK;
         if(command.contains("preferiti")||command.contains("preferito"))return Icon.STAR;
         if(command.contains("atlante")||command.contains("luogo ")||command.contains("segui "))return Icon.MAP;
         if(command.contains("carriera")||command.contains("lavoro"))return Icon.WORK;

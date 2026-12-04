@@ -22,10 +22,12 @@ final class CompanionWork {
         var entries=new ArrayList<CompanionBoard.Entry>();var c=WorkCareer.selected(p);
         entries.add(new CompanionBoard.Entry(t("work.shift"),summary(p),"compagno obiettivo lavoro"));
         entries.add(new CompanionBoard.Entry(t("work.offers"),t("work.choose"),"lavoro"));
+        entries.add(new CompanionBoard.Entry("Mestieri di Napoli","Contratti a lotto, attrezzature e magazzino.","mestieri"));
         var active=p.getAttached(NapoliEmployment.WORK);
         if(active!=null&&active.stage()==2)
             entries.add(new CompanionBoard.Entry("Riscuoti paga","Chiudi il turno e ricevi il compenso per il tempo lavorato.","lavoro paga"));
         if(c!=null){var a=WorkCareer.get(p,c);
+            entries.add(CityCompanionship.row("Apprendistato e incarichi","Impara tecniche al banco e scegli consegne di difficoltà diversa.","apprendistato"));
             entries.add(new CompanionBoard.Entry(t("work.career",c.nameLabel(),t("work.rank."+a.rank())),t("work.career_stats",a.xp(),a.shifts(),a.earned(),WorkCareer.hourly(p,c),a.tier()+1),""));
             if(a.rank()<3){int next=a.rank()+1;entries.add(new CompanionBoard.Entry(t("work.next",t("work.rank."+next)),t("work.requirements",a.xp(),WorkCareer.threshold(next),a.shifts(),next*2,next*20),"lavoro rango"));}
             entries.add(new CompanionBoard.Entry(t("work.station"),t("work.station_help"),"compagno banco_carriera"));

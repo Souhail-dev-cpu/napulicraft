@@ -250,7 +250,7 @@ public final class Carabinieri {
 	private static void chase(ServerLevel city, ServerPlayer p, Wanted w, long now) {
         // Sample sight together with cover, then share only confirmed sightings by radio.
         if(now>=w.nextSight){var observers=carabinieri(city,p.blockPosition(),160).stream().filter(cc->!cc.isSleeping()&&!npcJailed(cc.getUUID())&&!CityPublicOrder.jailed(city,cc.getUUID())).toList();w.visible=observers.stream().anyMatch(cc->PoliceSearch.sees(cc,p));w.covered=!w.visible&&PoliceSearch.covered(p,observers,w.position);w.nextSight=now+5;
-            if(w.visible){w.lastSeen=now;w.position=p.blockPosition();w.velocity=p.getDeltaMovement();}
+            if(w.visible){w.lastSeen=now;w.position=p.blockPosition();w.velocity=p.getDeltaMovement();PoliceManhunt.observe(p);}
         }
         w.hidden=PoliceSearch.advance(w.hidden,w.visible,w.covered);
 		List<NapoliResident> near = PoliceDispatch.team(p);
@@ -258,7 +258,8 @@ public final class Carabinieri {
 		for (NapoliResident cc : near) {
 			if (!PoliceTactics.assignedTo(cc, p)) continue;
             int role=PoliceDispatch.order(cc).role();
-            if(!PoliceVehicles.pursue(cc,p,w.position,w.lastSeen,role))PoliceTactics.pursue(cc,p,now,w.position,w.velocity,w.lastSeen,role);
+            var search=PoliceManhunt.goal(cc,p,w.position,role);
+            if(!PoliceVehicles.pursue(cc,p,search,w.lastSeen,role))PoliceTactics.pursue(cc,p,now,search,w.velocity,w.lastSeen,role);
             if (PoliceTactics.canGrab(cc, p)) caught = true;
 		}
         if(now%40==0){siren(city,p);p.sendOverlayMessage(Component.translatable(w.visible?"napuli.cc.search.visible":w.covered?"napuli.cc.search.hidden":"napuli.cc.search.cover",wantedSecondsLeft(p)));}
@@ -304,6 +305,7 @@ public final class Carabinieri {
 	}
 
 	private static void arrest(ServerLevel city, ServerPlayer p, Wanted w) {
+        CityCrimeEvidence.confiscate(p);
 		WANTED.remove(p.getUUID());
         PoliceVehicles.finish(p);
 		PoliceDispatch.invalidate(city);

@@ -22,6 +22,7 @@ final class CityArchitecture {
     static int roof(NapoliMergellina.House h){return h.ground()+h.floors()*storey(h);}
     static void register(){}
     static void fit(ServerLevel city,LevelChunk chunk){
+        if(CityLifeConfig.settings.preserveExistingMap)return;
         if(chunk.getAttachedOrElse(FITTED,false)||CityProperty.playerBuiltInChunk(city,chunk.getPos()))return;
         if(NapoliAtlas.ORIGINAL.contains(chunk.getPos().getMiddleBlockX(),chunk.getPos().getMiddleBlockZ())&&!NapoliInteriors.upgradedWorkplaces(city))return;
         if(!NapoliAtlas.ORIGINAL.contains(chunk.getPos().getMiddleBlockX(),chunk.getPos().getMiddleBlockZ())&&NapoliExpansion.revision(chunk)<1)return;

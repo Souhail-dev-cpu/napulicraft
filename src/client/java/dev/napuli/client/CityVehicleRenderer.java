@@ -15,11 +15,12 @@ import net.minecraft.world.phys.Vec3;
 final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRenderer.State,CityVehicleRenderer.Model> {
     static final ModelLayerLocation LAYER=new ModelLayerLocation(Napuli.id("city_vehicle"),"main");
     private static final String[] COLORS={"car_blue","car_red","car_cream","car_green"};
-    static final class State extends LivingEntityRenderState {int kind,color;boolean police,taxi,ambulance;float doors,steering;}
+    static final class State extends LivingEntityRenderState {int kind,color;boolean police,taxi,ambulance,headlights;float doors,steering;}
     CityVehicleRenderer(EntityRendererProvider.Context context){super(context,new Model(context.bakeLayer(LAYER)),1.25f);}
     @Override public State createRenderState(){return new State();}
     @Override public void extractRenderState(CityVehicle vehicle,State state,float delta){
         super.extractRenderState(vehicle,state,delta);state.kind=vehicle.kind();state.police=vehicle.policeVehicle()||vehicle.serviceKind()==2;state.taxi=vehicle.taxi()&&vehicle.serviceKind()==0;state.ambulance=vehicle.serviceKind()==1;
+        state.headlights=vehicle.mechanics().headlights();
         state.color=Math.floorMod(vehicle.getUUID().hashCode(),COLORS.length);state.doors=vehicle.doorOpening(delta);
         state.steering=net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(vehicle.getYRot()-vehicle.yRotO)*.07f,-.4f,.4f);
     }
@@ -114,7 +115,8 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
         }
         box(root,RUBBER,-half,.32,front-.03,w,.16,.13);box(root,RUBBER,-half,.32,back-.08,w,.16,.13);
         if(kind==0)box(root,RUBBER,-.55,.59,front+.025,1.1,.16,.03);
-        for(int side:new int[]{-1,1}){double x=side<0?-half+.12:half-.47;box(root,LAMP,x,.67,front+.01,.35,.18,.035);box(root,RED,x,.72,back-.035,.35,.17,.035);box(root,AMBER,x,.57,front+.015,.35,.07,.035);}
+        var lamps=root.addOrReplaceChild("headlights",CubeListBuilder.create(),PartPose.ZERO);
+        for(int side:new int[]{-1,1}){double x=side<0?-half+.12:half-.47;box(root,RUBBER,x,.67,front+.01,.35,.18,.035);box(lamps,LAMP,x,.67,front+.05,.35,.18,.02);box(root,RED,x,.72,back-.035,.35,.17,.035);box(root,AMBER,x,.57,front+.015,.35,.07,.035);}
         box(root,LAMP,-.24,.48,front+.09,.48,.1,.015);box(root,LAMP,-.24,.48,back-.10,.48,.1,.015);
     }
     private static void seat(PartDefinition root,Vec3 at,boolean coach){
@@ -132,6 +134,7 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
         @Override public void setupAnim(State s){
             super.setupAnim(s);for(int kind=0;kind<4;kind++)root.getChild("kind"+kind).visible=kind==s.kind;
             var body=root.getChild("kind"+s.kind);
+            body.getChild("headlights").visible=s.kind>0||s.headlights;
             if(s.kind==0){body.getChild("medical").visible=s.ambulance;body.getChild("beacon").visible=s.police||s.ambulance;body.getChild("taxi").visible=s.taxi;for(int side:new int[]{-1,1})body.getChild("door"+side).yRot=side*s.doors*1.05f;}
             else for(int i=0;i<2;i++)body.getChild("door"+i).z=(i==0?1:-1)*s.doors*11;
             for(int i=0;i<4;i++){var wheel=body.getChild("wheel"+i);wheel.xRot=s.walkAnimationPos*2;wheel.yRot=i<2?s.steering:0;}

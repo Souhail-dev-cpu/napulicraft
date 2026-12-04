@@ -185,6 +185,7 @@ public final class PhoneServices {
 
     static boolean tickTaxi(CityVehicle vehicle,ServerLevel city){
         if(vehicle.taxiId()==null)return false;
+        vehicle.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(.42*vehicle.mechanics().speedFactor());
         var p=city.getServer().getPlayerList().getPlayer(vehicle.taxiOwner());var ride=p==null?null:p.getAttached(TAXI);
         if(ride==null||!ride.id().equals(vehicle.taxiId())||p.level()!=city||!p.isAlive()){
             removeCrew(vehicle);vehicle.ejectPassengers();vehicle.discard();return true;

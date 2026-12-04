@@ -699,8 +699,9 @@ phone.route_started|Navigazione avviata.|Navigation started.|Navigazzione accumm
 phone.route_stopped|Navigazione interrotta.|Navigation stopped.|Navigazzione fernuta.
 phone.stop_gps|Interrompi navigazione|Stop navigation|Ferma 'a navigazzione
 phone.capture|Scatta|Capture|Scatta
+phone.camera_aim|Trascina per inquadrare|Drag to aim|Strascina pe' 'nquadrà
 phone.photos_folder|Apri cartella delle foto|Open photos folder|Apre 'a cartella d''e fotografie
-phone.photos_help|Le foto del telefono sono screenshot reali del tuo mondo. Le trovi nella cartella screenshots di Minecraft, con nome telefono-….png.|Phone photos are real screenshots of your world. Find telefono-….png in Minecraft's screenshots folder.|'E fotografie d''o telefono so' screenshot vere d''o munno tuo. Stanno dint'a screenshots, cu nomme telefono-….png.
+phone.photos_help|Le foto della fotocamera sono nella cartella screenshots di Minecraft, con nome telefono-….png.|Photos from the phone camera are in Minecraft's screenshots folder, named telefono-….png.|'E fotografie d''o telefono stanno dint'a screenshots, cu nomme telefono-….png.
 phone.unknown_number|Numero inesistente o non disponibile. Controlla il prefisso +39.|Number not found or unavailable. Check the +39 prefix.|Nummero inesistente o nun disponibile. Cuntrolla +39.
 phone.contacts_full|Una delle rubriche è piena: massimo 128 contatti.|One contact list is full: 128 contacts maximum.|Na rubrica è chiena: massimo 128 cuntatte.
 phone.contact_saved|%s è stato salvato nei contatti.|%s was saved to contacts.|%s è stato salvato dint'ê cuntatte.

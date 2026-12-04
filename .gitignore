@@ -53,6 +53,12 @@ run-autotest/
 *.wav
 *.flac
 *.m4a
+# Original generated vehicle effects ship with the mod; personal music remains excluded.
+!/src/main/resources/assets/napuli/sounds/vehicle/car_engine.ogg
+!/src/main/resources/assets/napuli/sounds/vehicle/bike_engine.ogg
+!/src/main/resources/assets/napuli/sounds/vehicle/car_horn.ogg
+!/src/main/resources/assets/napuli/sounds/vehicle/bike_horn.ogg
+!/src/main/resources/assets/napuli/sounds/vehicle/crash.ogg
 napulicraft/
 canzoni/
 # local logs and previews

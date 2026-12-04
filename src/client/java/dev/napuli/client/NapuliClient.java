@@ -34,12 +34,12 @@ public class NapuliClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(NapoliResidentModel.LAYER, NapoliResidentModel::layer);
 		EntityRendererRegistry.register(Napuli.RESIDENT, ResidentRenderer::new);
 		RadioClient.register();
+        VehicleDrivingClient.register();
 		HudClient.register();
 		CompanionScreen.register();
 		PickpocketScreen.register();
 		PickpocketClientTest.register();
 		PhoneClient.register();
-		PhonePhoto.register();
 		PhoneClientTest.register();
 		CompanionClientTest.register();
 		NapoliRadar.register();
@@ -71,6 +71,8 @@ public class NapuliClient implements ClientModInitializer {
         dev.napuli.PoliceVehicleClientTest.register();
         dev.napuli.VehicleTheftClientTest.register();
         dev.napuli.VehicleInteriorClientTest.register();
+        dev.napuli.VehicleDrivingClientTest.register();
+        dev.napuli.CityExpansionClientTest.register();
 		dev.napuli.AtlasTest.register();
 		dev.napuli.DistrictClientTest.register();
 		dev.napuli.EntranceClientTest.register();
@@ -206,7 +208,7 @@ public class NapuliClient implements ClientModInitializer {
 		MotorinoRenderer(EntityRendererProvider.Context ctx) { super(ctx, new MotorinoModel(ctx.bakeLayer(MotorinoModel.LAYER)), 0.5f); }
 
 		@Override public Identifier getTextureLocation(MotorinoModel.State s) { return TEX; }
-        @Override public void extractRenderState(Motorino bike,MotorinoModel.State state,float delta){super.extractRenderState(bike,state,delta);state.police=bike.policeVehicle();}
+        @Override public void extractRenderState(Motorino bike,MotorinoModel.State state,float delta){super.extractRenderState(bike,state,delta);state.police=bike.policeVehicle();state.headlights=bike.mechanics().headlights();}
 		@Override public MotorinoModel.State createRenderState() { return new MotorinoModel.State(); }
 	}
 }

@@ -33,7 +33,7 @@ final class WorkCareer {
     static void put(ServerPlayer p,NapoliEmployment.Contract c,Career next){var all=new HashMap<>(p.getAttachedOrElse(CAREERS,Map.of()));all.put(c.id(),next);p.setAttached(CAREERS,Map.copyOf(all));}
     static String rank(int level){return new String[]{"Apprendista","Qualificato","Specialista","Maestro"}[Math.clamp(level,0,3)];}
     static int threshold(int next){return new int[]{0,60,180,400}[Math.clamp(next,0,3)];}
-    static int hourly(ServerPlayer p,NapoliEmployment.Contract c){return c.hourlyPay+get(p,c).rank()*2;}
+    static int hourly(ServerPlayer p,NapoliEmployment.Contract c){return c.hourlyPay+get(p,c).rank()*2+WorkApprenticeship.level(p,c)*2;}
     static int toolCost(Career career){return career.tier()==0?30:90;}
     static Item material(Career career){return career.tier()==0?Items.DIAMOND:Items.NETHERITE_INGOT;}
     static Item tool(NapoliEmployment.Contract c,int tier){return switch(c){
@@ -61,7 +61,7 @@ final class WorkCareer {
     }
     static void completed(ServerPlayer p,NapoliEmployment.Contract c,int hours,int pay){var a=get(p,c);put(p,c,new Career(Math.min(1000000,a.xp()+20+hours*5),a.rank(),a.tier(),a.shifts()+1,Math.min(100000000,a.earned()+pay),a.serial(),a.issued()));}
     static BlockPos station(ServerLevel city,NapoliEmployment.Contract c){return city.getAttachedOrElse(STATIONS,Map.of()).getOrDefault(c.id(),c.clock.east(5));}
-    static void fixtures(ServerLevel city){var all=new HashMap<>(city.getAttachedOrElse(STATIONS,Map.of()));
+    static void fixtures(ServerLevel city){if(CityLifeConfig.settings.preserveExistingMap)return;var all=new HashMap<>(city.getAttachedOrElse(STATIONS,Map.of()));
         for(var c:NapoliEmployment.Contract.values()){
             if(all.containsKey(c.id())||!city.hasChunkAt(c.clock)||city.players().stream().noneMatch(p->c.clock.distToCenterSqr(p.position())<48*48))continue;
             var candidates=new ArrayList<BlockPos>(List.of(c.clock.east(5),c.clock.west(5),c.clock.south(5),c.clock.north(5),c.clock.offset(5,0,3),c.clock.offset(-5,0,3)));
@@ -78,7 +78,8 @@ final class WorkCareer {
         city.setAttached(STATIONS,Map.copyOf(all));
     }
     static NapoliEmployment.Contract selected(ServerPlayer p){var state=p.getAttached(NapoliEmployment.WORK);return state==null||FootballEmployment.hasContract(p)?null:NapoliEmployment.find(state.contract());}
-    static boolean near(ServerPlayer p,NapoliEmployment.Contract c){return p.level().dimension()==NapoliMap.LEVEL&&p.isAlive()&&!p.isSpectator()&&!Carabinieri.isJailed(p)&&p.level().getAttachedOrElse(STATIONS,Map.of()).containsKey(c.id())&&p.level().getBlockState(station(p.level(),c)).is(Blocks.SMITHING_TABLE)&&station(p.level(),c).distToCenterSqr(p.position())<=36;}
+    static boolean near(ServerPlayer p,NapoliEmployment.Contract c){return p.level().dimension()==NapoliMap.LEVEL&&nearAt(p,c);}
+    static boolean nearAt(ServerPlayer p,NapoliEmployment.Contract c){return p.isAlive()&&!p.isSpectator()&&!Carabinieri.isJailed(p)&&p.level().getAttachedOrElse(STATIONS,Map.of()).containsKey(c.id())&&p.level().getBlockState(station(p.level(),c)).is(Blocks.SMITHING_TABLE)&&station(p.level(),c).distToCenterSqr(p.position())<=36;}
     static int promote(ServerPlayer p){var c=selected(p);return c==null||!near(p,c)?0:promoteAt(p,c);}
     static int promoteAt(ServerPlayer p,NapoliEmployment.Contract c){var a=get(p,c);if(a.rank()>=3)return 0;int next=a.rank()+1,cost=next*20;
         if(a.xp()<threshold(next)||a.shifts()<next*2||NapoliStreet.cash(p)<cost){tell(p,t("career.requirements",t("work.rank."+next),threshold(next),next*2,cost));return 0;}

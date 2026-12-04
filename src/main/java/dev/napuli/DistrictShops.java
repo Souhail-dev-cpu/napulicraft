@@ -45,14 +45,14 @@ final class DistrictShops {
         return result;
     }
     static void put(ServerLevel city,String id,Ledger l){var all=new HashMap<>(city.getAttachedOrElse(LEDGERS,Map.of()));all.put(id,l);city.setAttached(LEDGERS,Map.copyOf(all));}
-    static NapoliCivicLife.Citizen staff(ServerLevel city,DistrictLife.District d){var census=NapoliCivicLife.census(city);if(census==null)return null;return census.people().stream().filter(c->DistrictLife.resident(c)&&DistrictLife.district(c).id().equals(d.id())&&(c.profession()==NapoliCivicLife.Job.BAKER||CityNightlife.vendor(c))&&CityHabits.working(c,NapoliBroadcast.time(city),NapoliBroadcast.day(city))&&CitySimulation.life(city,c.id()).health()>=45&&CityJourneys.at(city,c,DistrictLife.work(c),12)).findFirst().orElse(null);}
+    static NapoliCivicLife.Citizen staff(ServerLevel city,DistrictLife.District d){var census=NapoliCivicLife.census(city);if(census==null)return null;return census.people().stream().filter(c->DistrictLife.resident(c)&&DistrictLife.district(c).id().equals(d.id())&&(c.profession()==NapoliCivicLife.Job.BAKER||CityNightlife.vendor(c))&&CityHabits.working(c,NapoliBroadcast.time(city),NapoliBroadcast.day(city))&&CitySimulation.life(city,c.id()).health()>=45&&(CityJourneys.at(city,c,DistrictLife.work(c),12)||DistrictCulture.selling(city,c,d))).findFirst().orElse(null);}
     static int quantity(ServerLevel city,DistrictLife.District d,String product){return product.equals("pane")?CityEconomy.stock(city,key(d)).bread():ledger(city,d.id()).goods().getOrDefault(product,0);}
     static boolean reserve(ServerLevel city,DistrictLife.District d,String product,int units){if(units<=0||quantity(city,d,product)<units)return false;if(product.equals("pane"))return CityEconomy.reserveBread(city,key(d),units);var l=ledger(city,d.id());var goods=new HashMap<>(l.goods());goods.put(product,goods.getOrDefault(product,0)-units);put(city,d.id(),new Ledger(Map.copyOf(goods),l.till(),l.delivered()));return true;}
     static void credit(ServerLevel city,DistrictLife.District d,int amount){var l=ledger(city,d.id());put(city,d.id(),new Ledger(l.goods(),Math.clamp(l.till()+amount,0,100000),l.delivered()));}
     static int buy(ServerPlayer p,String district,String item){var d=DistrictLife.byId(district);
         if(d==null||p.level().dimension()!=NapoliMap.LEVEL)return CityCompanion.fail(p,t("error.city"));
         if(!p.isAlive()||p.isSpectator()||Carabinieri.isJailed(p))return CityCompanion.fail(p,t("shop.state"));
-        if(p.blockPosition().distSqr(d.business().entrance())>14*14)return CityCompanion.fail(p,t("shop.approach"));
+        if(p.blockPosition().distSqr(d.business().entrance())>14*14&&!DistrictCulture.shopHere(p,d))return CityCompanion.fail(p,t("shop.approach"));
         var seller=staff(p.level(),d);if(seller==null)return CityCompanion.fail(p,t("shop.closed"));
         var product=products().stream().filter(x->x.id().equals(item)).findFirst().orElse(null);if(product==null)return CityCompanion.fail(p,t("shop.unknown"));
         var entity=p.level().getEntity(seller.id());if(entity==null||entity.distanceToSqr(p)>10*10||!p.hasLineOfSight(entity))return CityCompanion.fail(p,t("shop.sight"));

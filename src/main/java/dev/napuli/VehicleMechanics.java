@@ -1,0 +1,117 @@
+package dev.napuli;
+
+import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
+import java.util.*;
+import net.fabricmc.fabric.api.attachment.v1.*;
+import net.fabricmc.fabric.api.networking.v1.*;
+import net.minecraft.core.*;
+import net.minecraft.network.codec.*;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.*;
+import net.minecraft.sounds.*;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.shapes.Shapes;
+
+/** Server-authoritative condition, controls and collision energy; clients only request horn/light actions. */
+public final class VehicleMechanics {
+    public static final SoundEvent CAR_ENGINE=sound("vehicle.car_engine"),BIKE_ENGINE=sound("vehicle.bike_engine"),CAR_HORN=sound("vehicle.car_horn"),BIKE_HORN=sound("vehicle.bike_horn"),CRASH=sound("vehicle.crash");
+    private static final AttachmentType<Map<String,Float>> CONDITION=AttachmentRegistry.<Map<String,Float>>builder().persistent(Codec.unboundedMap(Codec.STRING,Codec.floatRange(.05f,1f))).buildAndRegister(Napuli.id("vehicle_condition"));
+    public record Control(int action) implements CustomPacketPayload {
+        public static final Type<Control> TYPE=new Type<>(Napuli.id("vehicle_control"));
+        public static final StreamCodec<ByteBuf,Control> CODEC=ByteBufCodecs.VAR_INT.map(Control::new,Control::action);
+        @Override public Type<Control> type(){return TYPE;}
+    }
+    private final Mob vehicle;
+    private Vec3 previousPosition,previousMotion=Vec3.ZERO;
+    private long lastCrash=Long.MIN_VALUE/2,lastHorn=Long.MIN_VALUE/2,lastLights=Long.MIN_VALUE/2;
+    private int lightMode;
+    private float observedCondition=1;
+    public VehicleMechanics(Mob vehicle){this.vehicle=vehicle;}
+    private static SoundEvent sound(String key){return net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT,Napuli.id(key),SoundEvent.createVariableRangeEvent(Napuli.id(key)));}
+    public static VehicleMechanics of(Entity e){return e instanceof CityVehicle car?car.mechanics():e instanceof Motorino bike?bike.mechanics():null;}
+    public static boolean supported(Entity e){return e instanceof CityVehicle c&&c.kind()==0||e instanceof Motorino m&&!m.inParade();}
+    public float condition(){return vehicle.getMaxHealth()==0?1:Math.clamp(vehicle.getHealth()/vehicle.getMaxHealth(),0,1);}
+    public boolean disabled(){return condition()<=.1001f;}
+    public float speedFactor(){return disabled()?0:.35f+.65f*condition();}
+    public boolean engineRunning(){return (flags()&2)!=0;}
+    public boolean headlights(){return (flags()&1)!=0;}
+    private int flags(){return vehicle instanceof CityVehicle c?c.mechanicalFlags():((Motorino)vehicle).mechanicalFlags();}
+    private void flags(int value){if(vehicle instanceof CityVehicle c)c.setMechanicalFlags(value);else ((Motorino)vehicle).setMechanicalFlags(value);}
+    public void save(net.minecraft.world.level.storage.ValueOutput out){out.putInt("vehicle_lights_mode",lightMode);}
+    public void load(net.minecraft.world.level.storage.ValueInput in){lightMode=Math.clamp(in.getIntOr("vehicle_lights_mode",0),0,2);}
+    public void tick(){
+        if(!(vehicle.level() instanceof ServerLevel city)||!supported(vehicle))return;
+        if(!vehicle.isAlive()){flags(0);return;}
+        Vec3 current=vehicle.position(),motion=previousPosition==null?Vec3.ZERO:current.subtract(previousPosition);previousPosition=current;
+        if(motion.length()>2){previousMotion=Vec3.ZERO;return;}
+        if(previousMotion.horizontalDistance()>.24&&motion.horizontalDistance()<previousMotion.horizontalDistance()*.35){
+            Vec3 probe=previousMotion.multiply(1,0,1).normalize().scale(.09);
+            var box=vehicle.getBoundingBox().move(probe).deflate(.015,.03,.015);
+            if(city.getBlockCollisions(vehicle,box).iterator().hasNext())impact(previousMotion.horizontalDistance());
+            else for(var other:city.getEntities(vehicle,box,e->supported(e)&&!e.isPassengerOfSameVehicle(vehicle)&&e.isAlive())){impact(previousMotion.horizontalDistance());var m=of(other);if(m!=null)m.impact(previousMotion.horizontalDistance()*.8);break;}
+        }
+        previousMotion=motion;
+        boolean running=!disabled()&&(vehicle.isVehicle()||motion.horizontalDistanceSqr()>.0004);
+        long time=NapoliBroadcast.time(city);boolean dark=time>=12500&&time<=23500||city.isRaining();
+        boolean lights=condition()>.15f&&(lightMode==1||lightMode==0&&running&&dark);
+        flags((lights?1:0)|(running?2:0));
+        if(condition()<.35f&&vehicle.tickCount%12==0)city.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,vehicle.getX(),vehicle.getY()+.9,vehicle.getZ(),2,.12,.1,.12,.02);
+        if(vehicle.tickCount%20==0&&Math.abs(observedCondition-condition())>.001){remember();observedCondition=condition();}
+    }
+    /** Restrict driven cars against other physical vehicles; transit retains its dedicated right-of-way logic. */
+    public Vec3 limitMotion(Vec3 requested){
+        if(!supported(vehicle)||!(vehicle.getControllingPassenger() instanceof Player)||requested.horizontalDistanceSqr()<.0001)return requested;
+        var others=vehicle.level().getEntities(vehicle,vehicle.getBoundingBox().expandTowards(requested).inflate(.05),e->supported(e)&&e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle));
+        if(others.isEmpty())return requested;
+        return Entity.collideBoundingBox(vehicle,requested,vehicle.getBoundingBox(),vehicle.level(),others.stream().map(e->Shapes.create(e.getBoundingBox())).toList());
+    }
+    public void moved(Vec3 requested,Vec3 actual){
+        if(!supported(vehicle)||vehicle.level().isClientSide()||Math.abs(actual.y)>.12||requested.horizontalDistance()<.22)return;
+        double loss=Math.hypot(Math.max(0,Math.abs(requested.x)-Math.abs(actual.x)),Math.max(0,Math.abs(requested.z)-Math.abs(actual.z)));
+        if(loss>.16&&impact(loss)){var probe=vehicle.getBoundingBox().move(requested.multiply(1,0,1).normalize().scale(.09)).inflate(.02);for(var other:vehicle.level().getEntities(vehicle,probe,e->supported(e)&&e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle))){of(other).impact(loss*.8);}}
+    }
+    public boolean impact(double normalSpeed){
+        if(!(vehicle.level() instanceof ServerLevel city)||!supported(vehicle)||vehicle.tickCount<10||!Double.isFinite(normalSpeed)||normalSpeed<=.2||city.getGameTime()-lastCrash<12)return false;
+        lastCrash=city.getGameTime();double severity=Math.min(.85,Math.pow(normalSpeed-.16,2)*2.3*(vehicle instanceof Motorino?1.3:1));
+        float remaining=Math.max(.05f,condition()-(float)severity);vehicle.setHealth(vehicle.getMaxHealth()*remaining);
+        vehicle.setDeltaMovement(vehicle.getDeltaMovement().multiply(.15,1,.15));
+        if(vehicle instanceof Motorino m)m.setStation(Radio.OFF);
+        city.playSound(null,vehicle.getX(),vehicle.getY(),vehicle.getZ(),CRASH,SoundSource.NEUTRAL,(float)Math.min(1.8,.5+normalSpeed),.9f+vehicle.getRandom().nextFloat()*.15f);
+        city.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,vehicle.getX(),vehicle.getY()+.65,vehicle.getZ(),8,.5,.2,.5,.08);
+        remember();return true;
+    }
+    public boolean fall(double distance){if(distance>3)impact(Math.min(1,Math.sqrt((distance-3)*.08)));return false;}
+    private void remember(){
+        if(!(vehicle.level() instanceof ServerLevel city))return;var world=city.getServer().overworld();var all=new HashMap<>(world.getAttachedOrElse(CONDITION,Map.of()));
+        if(condition()>=.999f)all.remove(vehicle.getUUID().toString());else all.put(vehicle.getUUID().toString(),Math.clamp(condition(),.05f,1f));world.setAttached(CONDITION,Map.copyOf(all));
+    }
+    static void restore(Entity e){if(!(e instanceof Mob mob)||!(e.level() instanceof ServerLevel city)||!supported(e))return;Float value=city.getServer().overworld().getAttachedOrElse(CONDITION,Map.of()).get(e.getUUID().toString());if(value!=null)mob.setHealth(mob.getMaxHealth()*value);}
+    public static boolean control(ServerPlayer p,int action){
+        if(!(p.getVehicle() instanceof Mob mob)||!supported(mob)||mob.getControllingPassenger()!=p||!p.isAlive()||p.isSpectator())return false;
+        var m=of(mob);long now=p.level().getGameTime();
+        if(action==0)return m.horn();
+        if(action!=1||now-m.lastLights<5)return false;m.lastLights=now;m.lightMode=m.headlights()?2:1;m.flags((m.flags()&2)|(m.lightMode==1&&m.condition()>.15f?1:0));return true;
+    }
+    public boolean horn(){
+        if(!(vehicle.level() instanceof ServerLevel city)||disabled()||city.getGameTime()-lastHorn<12)return false;lastHorn=city.getGameTime();
+        city.playSound(null,vehicle.getX(),vehicle.getY()+.7,vehicle.getZ(),vehicle instanceof Motorino?BIKE_HORN:CAR_HORN,SoundSource.NEUTRAL,1.8f,1f);return true;
+    }
+    long lastHornTick(){return lastHorn;}
+    public static InteractionResult repair(Player p,Mob vehicle,InteractionHand hand){
+        if(!supported(vehicle)||!p.isSecondaryUseActive()||!p.getItemInHand(hand).is(Items.IRON_INGOT))return InteractionResult.PASS;
+        if(p.level().isClientSide())return InteractionResult.SUCCESS;
+        var m=of(vehicle);if(p.distanceToSqr(vehicle)>16||m.previousMotion.horizontalDistance()>.05||vehicle.getHealth()>=vehicle.getMaxHealth())return InteractionResult.FAIL;
+        vehicle.setHealth(Math.min(vehicle.getMaxHealth(),vehicle.getHealth()+vehicle.getMaxHealth()*.25f));if(!p.getAbilities().instabuild)p.getItemInHand(hand).shrink(1);
+        m.remember();vehicle.level().playSound(null,vehicle.blockPosition(),SoundEvents.ANVIL_USE,SoundSource.NEUTRAL,.4f,1.4f);return InteractionResult.SUCCESS;
+    }
+    static void register(){
+        PayloadTypeRegistry.serverboundPlay().register(Control.TYPE,Control.CODEC);ServerPlayNetworking.registerGlobalReceiver(Control.TYPE,(packet,ctx)->control(ctx.player(),packet.action()));VehicleHeadlights.register();
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((e,source)->{if(!supported(e)||!(e.level() instanceof ServerLevel city))return;var world=city.getServer().overworld();var all=new HashMap<>(world.getAttachedOrElse(CONDITION,Map.of()));if(all.remove(e.getUUID().toString())!=null)world.setAttached(CONDITION,Map.copyOf(all));});
+    }
+}

@@ -1,9 +1,11 @@
 package dev.napuli;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.serialization.Codec;
 import java.util.Set;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,10 +23,13 @@ import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.dimension.LevelStem;
 
 /** A compact, explorable interpretation of the city inside its own dimension. */
 public final class NapoliMap {
     public static final ResourceKey<Level> LEVEL = ResourceKey.create(Registries.DIMENSION, Napuli.id("napoli"));
+    public static final ResourceKey<LevelStem> STEM = ResourceKey.create(Registries.LEVEL_STEM, LEVEL.identifier());
+    public static final String PRIMARY_WORLD_MARKER = "napulicraft-primary-world";
     static final int STREET = 64;
     static final BlockPos CAFE = new BlockPos(16, 64, -25);
     static final BlockPos GALLERY = NapoliDistrict.GALLERIA; // the complete Galleria Umberto I (v3)
@@ -36,7 +41,7 @@ public final class NapoliMap {
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("napoli_built"));
     private static final AttachmentType<Boolean> TRACK_UNDERGROUND = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("track_underground"));
-    private static final BlockPos ENTRANCE = new BlockPos(0, 64, -37);
+    public static final BlockPos ENTRANCE = new BlockPos(0, 64, -37);
     private static final Block[] FACADES = {Blocks.SMOOTH_SANDSTONE, Blocks.TERRACOTTA,
             block("orange_terracotta"), block("yellow_terracotta"), block("white_terracotta")};
 
@@ -49,7 +54,7 @@ public final class NapoliMap {
     static void buildHome(ServerLevel world, int x, int z, int index) { new NapoliMap(world).home(x, z, index); }
 
     static void upgradeIfBuilt(ServerLevel city) {
-        if (!city.getAttachedOrElse(BUILT, false)) return;
+        if (CityLifeConfig.settings.preserveExistingMap || !city.getAttachedOrElse(BUILT, false)) return;
         if (CityLifeConfig.settings.allowLegacyLandmarkRebuilds) NapoliInteriors.upgrade(city);
         NapoliRoofRepairs.upgrade(city);
     }
@@ -58,7 +63,20 @@ public final class NapoliMap {
         d.register(net.minecraft.commands.Commands.literal("napoli")
                 .executes(c -> visit(c.getSource().getPlayerOrException()))
                 .then(net.minecraft.commands.Commands.literal("sotterranea").executes(c -> trackUnderground(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("euro").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("soldi", IntegerArgumentType.integer(1, NapoliStreet.MAX_CASH))
+                                .executes(c -> grantEuros(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "soldi")))))
                 .then(net.minecraft.commands.Commands.literal("esci").executes(c -> leave(c.getSource().getPlayerOrException()))));
+    }
+
+    private static int grantEuros(ServerPlayer player, int amount) {
+        if (!NapoliStreet.canCredit(player, amount)) {
+            player.sendSystemMessage(Component.translatable("napuli.city.euro_limit", NapoliStreet.MAX_CASH));
+            return 0;
+        }
+        NapoliStreet.credit(player, amount, "income", "/napoli euro");
+        player.sendSystemMessage(Component.translatable("napuli.city.euro_granted", amount, NapoliStreet.cash(player)));
+        return amount;
     }
 
     private static int trackUnderground(ServerPlayer player) {
@@ -82,7 +100,7 @@ public final class NapoliMap {
             return 0;
         }
         if (player.level().dimension() == LEVEL) {
-            NapoliNotice.show(player, Component.translatable("napuli.city.guide"));
+            guide(player);
             return 1;
         }
         ensureBuilt(city);
@@ -92,11 +110,16 @@ public final class NapoliMap {
                 Set.of(), 0, 0, true)) return 0;
         player.setAttached(RETURN, origin);
         NapoliScenes.motorino(player);
-        NapoliNotice.show(player, Component.translatable("napuli.city.guide"));
+        guide(player);
         return 1;
     }
 
-    static void ensureBuilt(ServerLevel city) { new NapoliMap(city).build(); }
+    private static void guide(ServerPlayer player) {
+        var key = player.level().getServer().overworld() == player.level() ? "napuli.city.guide_primary" : "napuli.city.guide";
+        NapoliNotice.show(player, Component.translatable(key));
+    }
+
+    public static void ensureBuilt(ServerLevel city) { new NapoliMap(city).build(); }
 
     private static final AttachmentType<Boolean> WELCOMED = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("napoli_welcomed"));
@@ -106,8 +129,9 @@ public final class NapoliMap {
         if (!server.isSameThread()) return server.submit(() -> firstLoginPosition(server,person)).join();
         var city = server.getLevel(LEVEL);
         if (city == null) return ServerPlayer.SavedPosition.EMPTY;
-        var home = StarterHomes.choose(city,person);
-        var position = home == null ? NapoliMergellina.familyHome().approach(2) : safeHomeSpawn(city,home);
+        var home = CityLifeConfig.settings.preserveExistingMap ? null : StarterHomes.choose(city,person);
+        var position = CityLifeConfig.settings.preserveExistingMap ? ENTRANCE
+                : home == null ? NapoliMergellina.familyHome().approach(2) : safeHomeSpawn(city,home);
         return new ServerPlayer.SavedPosition(java.util.Optional.of(LEVEL),
                 java.util.Optional.of(net.minecraft.world.phys.Vec3.atBottomCenterOf(position)),
                 java.util.Optional.of(new net.minecraft.world.phys.Vec2(180, 0)));
@@ -115,7 +139,8 @@ public final class NapoliMap {
 
     public static void prepareInitialSpawn(net.minecraft.server.MinecraftServer server) {
         var city = server.getLevel(LEVEL);
-        if (city != null && !city.getAttachedOrElse(BUILT, false)) CityLoading.build(city, () -> ensureBuilt(city));
+        if (city != null && !CityLifeConfig.settings.preserveExistingMap && !city.getAttachedOrElse(BUILT, false))
+            CityLoading.build(city, () -> ensureBuilt(city));
     }
 
     static void registerSpawn() {
@@ -127,10 +152,13 @@ public final class NapoliMap {
             if (player.getAttachedOrElse(WELCOMED, false) || player.level().dimension() != LEVEL) return;
             StarterHomes.arrived(player);
             player.setAttached(WELCOMED, true);
-            var home = StarterHomes.home(player);
-            if (home == null) NapoliNotice.show(player,Component.translatable("napuli.mamma.waiting"));
-            else if (home.contains(player.blockPosition()))
-                NapoliNotice.show(player, Component.translatable("napuli.mamma.welcome",home.address()));
+            if (!CityLifeConfig.settings.preserveExistingMap) {
+                var home = StarterHomes.home(player);
+                if (home == null) NapoliNotice.show(player,Component.translatable("napuli.mamma.waiting"));
+                else if (home.contains(player.blockPosition()))
+                    NapoliNotice.show(player, Component.translatable("napuli.mamma.welcome",home.address()));
+            }
+            guide(player);
         });
         // after a death without a bed you wake up in Napoli. Wait a moment: teleporting while the respawn
         // is still being set up makes the server add the player twice ("UUID already exists").
@@ -191,8 +219,12 @@ public final class NapoliMap {
 
     static int leave(ServerPlayer player) {
         if (player.level().dimension() != LEVEL) return 0;
-        var origin = player.getAttached(RETURN);
         var server = player.level().getServer();
+        if (server.overworld() == player.level()) {
+            player.sendSystemMessage(Component.translatable("napuli.city.primary_no_exit"));
+            return 0;
+        }
+        var origin = player.getAttached(RETURN);
         ServerLevel destination = origin == null ? null : server.getLevel(origin.dimension());
         BlockPos spawn;
         if (destination == null || destination == player.level()) {
@@ -220,6 +252,7 @@ public final class NapoliMap {
     }
 
     private void build() {
+        if (CityLifeConfig.settings.preserveExistingMap) return;
         if (world.getAttachedOrElse(BUILT, false)) { upgradeIfBuilt(world); return; }
         Napuli.LOGGER.info("Building Napoli");
         fill(-73, 63, -66, 73, 63, 56, Blocks.STONE_BRICKS);

@@ -154,7 +154,8 @@ public final class PickpocketGameTest {
                 var encoded = Pickpocket.Pocket.CODEC.encodeStart(ops, pocket).getOrThrow();
                 var restored = new HashMap<>(pockets); restored.put(npc.getUUID().toString(), Pickpocket.Pocket.CODEC.parse(ops, encoded).getOrThrow());
                 storage.setAttached(Pickpocket.POCKETS, Map.copyOf(restored));
-                thief.removeAttached(Pickpocket.OPEN); Pickpocket.open(thief, npc);
+                h.assertTrue(!Pickpocket.holding(npc), "Spending the last unit releases the hold while the bag is visible");
+                Pickpocket.finish(thief, false); Pickpocket.open(thief, npc);
                 h.assertTrue(count(npc) == before - 5 && count(thief) == 5 && !takeNext(thief, npc), "Saving and reopening restores depleted pockets and the consumed allowance");
             } finally { npc.discard(); }
         }); h.succeed();
@@ -208,6 +209,48 @@ public final class PickpocketGameTest {
         HousingCapacityGameTest.withPlayers(h,1,ps->{place(h,ps);var thief=ps.getFirst();var npc=NapoliResident.spawn(h.getLevel(),NapoliResident.Role.CARABINIERE,thief.blockPosition().east(2),-90);npc.setNoAi(true);npc.setYHeadRot(-90);npc.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.DIAMOND_SWORD));
             try{h.assertTrue(Pickpocket.open(thief,npc),"The actual pockets are reachable from behind");var bag=Pickpocket.inventory(npc);var daily=Pickpocket.daily(npc,bag);h.assertTrue(daily.choices().stream().allMatch(c->c.slot()<9)&&!Pickpocket.take(thief,thief.getAttached(Pickpocket.OPEN).token(),9),"Equipment supplied by work or police routines cannot be stolen through slot forgery");h.assertTrue(npc.getMainHandItem().is(Items.DIAMOND_SWORD),"The NPC retains the equipment it is using");}finally{npc.discard();}
         });h.succeed();
+    }
+
+    @GameTest public void residentStaysStillUntilTheThievesCloseTheirPockets(GameTestHelper h) {
+        HousingCapacityGameTest.withPlayers(h, 2, ps -> {
+            place(h, ps);
+            var city = h.getLevel();
+            var thief = ps.getFirst();
+            var other = ps.getLast();
+            var npc = NapoliResident.spawn(city, NapoliResident.Role.CIVIC_MAN, thief.blockPosition().east(3), -90);
+            npc.setYHeadRot(-90);
+            var savedCensus = city.getAttached(NapoliCivicLife.CENSUS);
+            var savedBonds = city.getAttached(CitySocial.BONDS);
+            var savedStories = city.getAttached(CityReputation.STORIES);
+            var citizen = MobilityGameTest.person(city, npc.getUUID(), 30);
+            city.setAttached(NapoliCivicLife.CENSUS, new NapoliCivicLife.Census(NapoliBroadcast.day(city), List.of(citizen)));
+            try {
+                npc.setDeltaMovement(.3, 0, .1);
+                h.assertTrue(Pickpocket.open(thief, npc) && Pickpocket.open(other, npc), "Both players can reach the resident from behind");
+                h.assertTrue(npc.isImmobile() && !npc.isNoAi() && npc.getDeltaMovement().horizontalDistanceSqr() == 0,
+                        "A live theft holds movement without changing the resident's AI flag");
+                h.assertTrue(takeNext(thief, npc) && CitySocial.bond(city, npc.getUUID(), thief.getUUID()).grievances() == 0,
+                        "The resident's reaction waits until the attempt ends");
+                var token = thief.getAttached(Pickpocket.OPEN).token();
+                Pickpocket.request(thief, new PickpocketView.Take(token, -2));
+                h.assertTrue(npc.isImmobile() && CitySocial.bond(city, npc.getUUID(), thief.getUUID()).grievances() == 1,
+                        "Closing settles the thief's reaction while a second visitor still holds the resident");
+                token = other.getAttached(Pickpocket.OPEN).token();
+                other.setPos(other.getX() - 15, other.getY(), other.getZ());
+                Pickpocket.request(other, new PickpocketView.Take(token, -1));
+                h.assertTrue(!npc.isImmobile() && other.getAttached(Pickpocket.OPEN) == null
+                        && CitySocial.bond(city, npc.getUUID(), other.getUUID()).grievances() == 0,
+                        "Distance cancels the last hold without penalizing a player who took nothing");
+            } finally {
+                Pickpocket.finish(thief, false);
+                Pickpocket.finish(other, false);
+                city.setAttached(NapoliCivicLife.CENSUS, savedCensus);
+                city.setAttached(CitySocial.BONDS, savedBonds);
+                city.setAttached(CityReputation.STORIES, savedStories);
+                npc.discard();
+            }
+        });
+        h.succeed();
     }
     private static void place(GameTestHelper h, List<ServerPlayer> players) {
         var at = h.absolutePos(new BlockPos(1, 40, 1));

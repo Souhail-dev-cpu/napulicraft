@@ -1,15 +1,19 @@
 package dev.napuli.client;
 
 import static dev.napuli.CityText.t;
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.napuli.*;
 import java.nio.file.*;
 import java.util.*;
+import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.*;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.*;
@@ -23,6 +27,7 @@ final class PhoneClientTest {
     private static String destination;
     private static String destinationName;
     private static long photos;
+    private static CameraType originalPerspective;
     static void register(){if(!Boolean.getBoolean("napuli.phonetest"))return;
         ClientTickEvents.END_CLIENT_TICK.register(mc->{
             if(done||failed){mc.stop();return;}
@@ -37,8 +42,13 @@ final class PhoneClientTest {
                 var screen=mc.gui.screen() instanceof PhoneScreen phone?phone:null;
                 switch(phase){
                     case 0->{if(age>30&&Phones.model(mc.player.getMainHandItem())==PhoneModel.ONEPLUS_16){mc.gameMode.useItem(mc.player,InteractionHand.MAIN_HAND);phase=1;}}
-                    case 1->{if(screen!=null&&age>10){layouts(screen);shot(mc,"telefono-"+PhoneModel.values()[model].id+"-home");press(screen,"phone.about");phase=2;}}
-                    case 2->{if(screen!=null&&screen.app().equals("about")&&age>8){layouts(screen);shot(mc,"telefono-"+PhoneModel.values()[model].id+"-hardware");press(screen,"phone.home");if(++model<5){int next=model;server(mc,p->PhoneClientFixture.model(p,next));phase=3;}else{press(screen,"phone.messages");phase=4;}}}
+                    case 1->{if(screen!=null&&age>10){layouts(screen);press(screen,"phone.tor");layouts(screen);pressLabel(screen,"‹");shot(mc,"telefono-"+PhoneModel.values()[model].id+"-home");press(screen,"phone.about");phase=2;}}
+                    case 2->{if(screen!=null&&screen.app().equals("about")&&age>8){layouts(screen);shot(mc,"telefono-"+PhoneModel.values()[model].id+"-hardware");press(screen,"phone.home");if(++model<5){int next=model;server(mc,p->PhoneClientFixture.model(p,next));phase=3;}else{press(screen,"phone.contacts");layouts(screen);press(screen,"phone.mycard");phase=34;}}}
+                    case 34->{if(screen!=null&&screen.app().equals("mycard")&&age>10){
+                        layouts(screen);shot(mc,"telefono-numero");
+                        check(!PhoneNumbers.normalize(screen.snapshot().number()).isEmpty()&&hasButton(screen,"phone.copy_number"),"The personal card shows a valid number and offers a copy action");
+                        press(screen,"phone.home");press(screen,"phone.messages");phase=4;
+                    }}
                     case 3->{if(screen!=null&&screen.snapshot().model()==model&&age>10){shot(mc,"telefono-"+PhoneModel.values()[model].id+"-home");press(screen,"phone.about");phase=2;}}
                     case 4->{if(screen!=null&&age>8){pressLabel(screen,"+");phase=32;}}
                     case 32->{if(screen!=null&&screen.app().equals("compose")&&age>6){edit(screen).setValue(PhoneClientFixture.peerNumber);press(screen,"phone.save_write");phase=5;}}
@@ -55,8 +65,26 @@ final class PhoneClientTest {
                     case 14->{if(screen!=null&&!screen.snapshot().goal().isEmpty()&&age>10){check(hasButton(screen,"phone.stop_gps"),"Starting GPS immediately updates its stop button without resizing");layouts(screen);shot(mc,"telefono-gps");server(mc,p->PhoneClientFixture.pin(p,destination));press(screen,"phone.home");press(screen,"phone.settings");server(mc,PhoneClientFixture::emptyBattery);phase=15;}}
                     case 15->{if(screen!=null&&screen.snapshot().charge()<30&&age>10){press(screen,"phone.battery");press(screen,"phone.recharge");phase=16;}}
                     case 16->{if(screen!=null&&screen.snapshot().charge()>35&&age>10){server(mc,PhoneClientFixture::charged);pressLabel(screen,"‹");press(screen,"phone.dark_off");press(screen,"phone.airplane_off");phase=17;}}
-                    case 17->{if(screen!=null&&screen.snapshot().airplane()&&age>8){check(hasButton(screen,"phone.airplane_on"),"Airplane mode immediately updates its button without resizing");layouts(screen);shot(mc,"telefono-impostazioni");server(mc,PhoneClientFixture::airplane);press(screen,"phone.airplane_on");press(screen,"phone.home");press(screen,"phone.camera");photos=photoCount(mc);shot(mc,"telefono-fotocamera");press(screen,"phone.capture");phase=18;}}
-                    case 18->{if(screen!=null&&screen.app().equals("camera")&&age>10&&photoCount(mc)>photos){press(screen,"phone.home");press(screen,"phone.photos");layouts(screen);shot(mc,"telefono-foto");server(mc,PhoneClientFixture::prepareServices);phase=22;}}
+                    case 17->{if(screen!=null&&screen.snapshot().airplane()&&age>8){check(hasButton(screen,"phone.airplane_on"),"Airplane mode immediately updates its button without resizing");layouts(screen);shot(mc,"telefono-impostazioni");server(mc,PhoneClientFixture::airplane);press(screen,"phone.airplane_on");press(screen,"phone.home");originalPerspective=mc.options.getCameraType();mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);press(screen,"phone.camera");phase=33;}}
+                    case 33->{if(screen!=null&&screen.app().equals("camera")&&age>10){
+                        var lens=mc.gameRenderer.mainCamera();
+                        double offset=lens.position().distanceTo(mc.player.getEyePosition());
+                        check(!lens.isDetached()&&offset>0.1&&offset<0.7,"The phone lens is offset from the eye, even in third person");
+                        check(mc.options.getCameraType()==CameraType.THIRD_PERSON_BACK,"The preview leaves the normal camera preference intact");
+                        var click=new MouseButtonEvent(screen.width/2.0,screen.height/2.0,new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0));
+                        float yaw=mc.player.getYRot();
+                        check(screen.mouseClicked(click,false)&&screen.mouseDragged(click,12,0)&&mc.player.getYRot()!=yaw,"Dragging inside the live viewfinder changes the aim");
+                        screen.mouseDragged(click,-12,0);screen.mouseReleased(click);
+                        layouts(screen);photos=photoCount(mc);shot(mc,"telefono-fotocamera");press(screen,"phone.capture");
+                        check(mc.gui.screen()==screen,"The shutter keeps the camera app open");phase=18;
+                    }}
+                    case 18->{if(screen!=null&&screen.app().equals("camera")&&age>10&&photoCount(mc)>photos){
+                        verifyPhoto(mc);press(screen,"phone.home");press(screen,"phone.photos");layouts(screen);phase=35;
+                    }}
+                    case 35->{if(screen!=null&&screen.app().equals("photos")&&age>12){
+                        check(mc.gameRenderer.mainCamera().isDetached(),"Leaving the viewfinder restores the third-person camera");
+                        mc.options.setCameraType(originalPerspective);shot(mc,"telefono-foto");server(mc,PhoneClientFixture::prepareServices);phase=22;
+                    }}
                     case 22->{if(screen!=null&&PhoneClientFixture.servicesReady&&age>30){press(screen,"phone.home");press(screen,"phone.calls");press(screen,"phone.services");layouts(screen);shot(mc,"telefono-servizi");press(screen,"phone.service.pizza_button");phase=23;}}
                     case 23->{if(age%20==0&&age>20)server(mc,PhoneClientFixture::awaitPizza);if(PhoneClientFixture.pizzaReady&&screen!=null){screen.onClose();phase=24;}}
                     case 24->{var npc=mc.level.getEntity(PhoneClientFixture.pizzaActor);if(npc!=null&&age>10){shot(mc,"telefono-fattorino");mc.gameMode.interact(mc.player,npc,new net.minecraft.world.phys.EntityHitResult(npc),InteractionHand.MAIN_HAND);phase=25;}}
@@ -67,12 +95,24 @@ final class PhoneClientTest {
                     case 29->{if(age%20==0&&age>20)server(mc,PhoneClientFixture::taxiBooked);if(screen!=null&&PhoneClientFixture.taxiBooked){screen.onClose();phase=30;}}
                     case 30->{var taxi=mc.level.getEntity(PhoneClientFixture.taxiActor);if(taxi!=null&&age>12){mc.gameMode.interact(mc.player,taxi,new net.minecraft.world.phys.EntityHitResult(taxi),InteractionHand.MAIN_HAND);phase=31;}}
                     case 31->{if(age==20)server(mc,PhoneClientFixture::taxiPaid);if(PhoneClientFixture.taxiPaid){mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));phase=19;}}
-                    case 19->{if(age>20){Screenshot.grab(mc.gameDirectory,"telefoni-modelli-3d.png",mc.gameRenderer.mainRenderTarget(),1,m->{});server(mc,p->{PhoneClientFixture.cleanup(p);Napuli.LOGGER.info("[PHONETEST] ALL PASSED: five models, four GUI sizes, private calls, GPS, charger, photos, pizza delivery and payment, 112 dispatch and taxi booking and boarding");done=true;});phase=20;}}
+                    case 19->{if(age>20){Screenshot.grab(mc.gameDirectory,"telefoni-modelli-3d.png",mc.gameRenderer.mainRenderTarget(),1,m->{});server(mc,p->{PhoneClientFixture.cleanup(p);Napuli.LOGGER.info("[PHONETEST] ALL PASSED: five models, four GUI sizes, personal number, portrait camera lens and photos, private calls, GPS, charger, pizza delivery and payment, 112 dispatch and taxi booking and boarding");done=true;});phase=20;}}
                 }
             }catch(Throwable error){failed=true;Napuli.LOGGER.error("[PHONETEST] FAILED in phase "+phase,error);}
         });
     }
     private static long photoCount(Minecraft mc)throws Exception{var dir=mc.gameDirectory.toPath().resolve("screenshots");if(!Files.isDirectory(dir))return 0;try(var files=Files.list(dir)){return files.filter(p->p.getFileName().toString().matches("telefono-[0-9]+\\.png")).count();}}
+    private static void verifyPhoto(Minecraft mc)throws Exception{
+        Path newest;
+        try(var files=Files.list(mc.gameDirectory.toPath().resolve("screenshots"))){
+            newest=files.filter(p->p.getFileName().toString().matches("telefono-[0-9]+\\.png")).max(Comparator.naturalOrder()).orElseThrow();
+        }
+        var image=ImageIO.read(newest.toFile());
+        int width=image.getWidth(),height=image.getHeight();
+        check(width*4==height*3&&height>100,"The saved PNG uses the portrait sensor dimensions");
+        var colors=new HashSet<Integer>();
+        for(int y=1;y<8;y++)for(int x=1;x<8;x++)colors.add(image.getRGB(x*width/8,y*height/8));
+        check(colors.size()>8,"The PNG contains a rendered scene");
+    }
     private static void layouts(PhoneScreen screen){int w=screen.width,h=screen.height;InterfaceClientChecks.layouts(screen);screen.init(w,h);}
     private static EditBox edit(PhoneScreen screen){return screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();}
     private static void press(PhoneScreen screen,String key){pressLabel(screen,t(key).getString());}

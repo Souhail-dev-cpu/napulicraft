@@ -51,6 +51,8 @@ final class ResidentNavigation extends GroundPathNavigation {
                 moveTo(detour, speed); stalled = 0; nextPlan = now + 40; return;
             }
         }
+        // Spread failed searches over time. A sealed room must not trigger six paths every second forever.
+        nextPlan=now+Math.min(160,40+stalled*20)+Math.floorMod(mob.getUUID().hashCode(),13);
         stop();
     }
 

@@ -97,6 +97,7 @@ final class NapoliFurniture {
                     .persistent(com.mojang.serialization.Codec.BOOL).buildAndRegister(Napuli.id("functional_furniture"));
 
     static void fit(net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.LevelChunk chunk) {
+        if(CityLifeConfig.settings.preserveExistingMap)return;
         if (chunk.getAttachedOrElse(FITTED, false) || CityProperty.playerBuiltInChunk(level, chunk.getPos())) return;
         for (var house : CityLivingHomes.all()) {
             if (((house.x() + 7) >> 4 > chunk.getPos().x() || (house.x() + 12) >> 4 < chunk.getPos().x())

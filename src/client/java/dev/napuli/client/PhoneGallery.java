@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
-/** Bounded thumbnails of actual phone screenshots, decoded off the render thread. */
+/** Bounded phone photo thumbnails, decoded off the render thread. */
 final class PhoneGallery {
     record Photo(String name,Identifier texture,int width,int height) {}
     private final List<Photo> photos=new ArrayList<>();

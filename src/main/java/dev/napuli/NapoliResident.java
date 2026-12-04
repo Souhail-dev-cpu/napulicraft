@@ -207,11 +207,17 @@ public final class NapoliResident extends PathfinderMob {
     }
 
     @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || Pickpocket.holding(this);
+    }
+
+    @Override
     public void aiStep() {
         super.aiStep();
-        if (level().isClientSide()) return;
+        if (level().isClientSide() || Pickpocket.holding(this)) return;
         CityGestures.tick(this,(ServerLevel)level());
         if (NapoliStreetMemes.actor(this)) return;
+        if(CityPassengers.hold(this))return;
         if(CityResidentSafety.react(this,(ServerLevel)level()))return;
         if (PhoneServices.tickActor(this, (ServerLevel)level())) return;
         if (role() == Role.GIORGIA_MELONI) { GiorgiaMeloni.residentTick(this); return; }
@@ -388,8 +394,9 @@ public final class NapoliResident extends PathfinderMob {
         }
         if (hand == InteractionHand.MAIN_HAND && FootballPractice.interact(this, player)) return InteractionResult.SUCCESS;
         if (hand == InteractionHand.MAIN_HAND && NapoliEmployment.interact(this, player)) return InteractionResult.SUCCESS;
-        if (hand == InteractionHand.MAIN_HAND && (role().civic() || level() instanceof ServerLevel sl && NapoliCivicLife.profile(sl,getUUID())!=null)) {
-            if (player instanceof ServerPlayer sp) CityConversation.talk(sp, getUUID(), "ciao");
+        if (hand == InteractionHand.MAIN_HAND && (role().civic() || role() == Role.PASSERBY
+                || level() instanceof ServerLevel sl && NapoliCivicLife.profile(sl,getUUID())!=null)) {
+            if (player instanceof ServerPlayer sp) CityConversation.open(sp, this);
             return InteractionResult.SUCCESS;
         }
         if (hand == InteractionHand.MAIN_HAND && NapoliHouseholds.family(role())) {

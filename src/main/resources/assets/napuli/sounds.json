@@ -1,4 +1,9 @@
 {
+    "vehicle.car_engine": {"subtitle":"subtitles.napuli.vehicle.car_engine","sounds":[{"name":"napuli:vehicle/car_engine","attenuation_distance":32}]},
+    "vehicle.bike_engine": {"subtitle":"subtitles.napuli.vehicle.bike_engine","sounds":[{"name":"napuli:vehicle/bike_engine","attenuation_distance":32}]},
+    "vehicle.car_horn": {"subtitle":"subtitles.napuli.vehicle.car_horn","sounds":[{"name":"napuli:vehicle/car_horn","attenuation_distance":40}]},
+    "vehicle.bike_horn": {"subtitle":"subtitles.napuli.vehicle.bike_horn","sounds":[{"name":"napuli:vehicle/bike_horn","attenuation_distance":32}]},
+    "vehicle.crash": {"subtitle":"subtitles.napuli.vehicle.crash","sounds":[{"name":"napuli:vehicle/crash","attenuation_distance":32}]},
 	"radio": {
 		"subtitle": "subtitles.napuli.canzone",
 		"sounds": []

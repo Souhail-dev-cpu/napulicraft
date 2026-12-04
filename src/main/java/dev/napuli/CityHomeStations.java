@@ -58,7 +58,10 @@ final class CityHomeStations {
             addSeat(points,home,4,floor*5,11,4,12);
             addSeat(points,home,12,floor*5,19,11,19);
         }
-        return points.stream().filter(p->valid(city,p)).toList();
+        if(!television)points.addAll(HomeCustomization.stations(city,home,CityLivingHomes.Furniture.SOFA));
+        var approaches=new ArrayList<Station>();
+        for(var point:points){approaches.add(point);for(var stand:List.of(point.block().north(),point.block().south(),point.block().east(),point.block().west()))if(home.contains(stand))approaches.add(new Station(point.kind(),point.block(),stand,point.chair()));}
+        return approaches.stream().filter(p->valid(city,p)).distinct().toList();
     }
     private static void addSeat(List<Station> points,NapoliMergellina.House h,int x,int dy,int z,int sx,int sz) {
         var chair=new BlockPos(h.x()+x,h.ground()+dy,h.z()+z);
@@ -70,7 +73,8 @@ final class CityHomeStations {
             var block=new BlockPos(home.x()+19,home.ground()+floor*5,home.z()+4);
             points.add(new Station(CityLivingHomes.Furniture.DESK,block,block.south(2),block.south()));
         }
-        return points.stream().filter(p->valid(city,p)).map(p->{
+        points.addAll(HomeCustomization.stations(city,home,CityLivingHomes.Furniture.DESK));
+        return points.stream().filter(p->valid(city,p)).distinct().map(p->{
             if(p.chair()!=null&&seat(city.getBlockState(p.chair()).getBlock()))return p;
             for(var at:List.of(p.block().north(),p.block().south(),p.block().east(),p.block().west(),p.block().east().south()))
                 if(city.hasChunkAt(at)&&seat(city.getBlockState(at).getBlock())&&at.distSqr(p.stand())<=6)

@@ -59,7 +59,7 @@ final class CityConversation {
     }
     static boolean canPause(ServerLevel city,NapoliResident npc,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity action){
         var l=CitySimulation.life(city,c.id());
-        return !npc.isSleeping()&&!npc.isPassenger()&&npc.getTarget()==null&&!CityPublicOrder.jailed(city,c.id())
+        return !Pickpocket.holding(npc)&&!npc.isSleeping()&&!npc.isPassenger()&&npc.getTarget()==null&&!CityPublicOrder.jailed(city,c.id())
                 &&c.profession()!=NapoliCivicLife.Job.CARABINIERE&&l.health()>=45&&l.needs().hunger()>=30&&l.needs().bladder()>=25
                 &&l.needs().sleep()>=25&&switch(action){case SOCIAL,REST,PLAY,WAIT->true;default->false;};
     }
@@ -108,6 +108,7 @@ final class CityConversation {
             case TASTES->CityCharacter.tastes(c.id()).quiet()?"Quando c'è confusione cerco un posto tranquillo.":"Ritrovare gli amici rende migliore anche una giornata normale.";
             case PLANS->"Se ho fame, sono stanco o qualcuno ha bisogno di me, cambio i miei programmi.";
             default->"Se vuoi, possiamo parlare anche della mia giornata o del quartiere.";};
+        if(topic==Topic.GREETING||topic==Topic.HELP){String personal=CityCompanionship.memory(p,c.id());if(!personal.isEmpty())answer+=" "+personal;}
         return answer;
     }
     static String family(ServerLevel city,NapoliCivicLife.Citizen c,int trust){
@@ -130,6 +131,25 @@ final class CityConversation {
         var template=ParsedTemplate.CODEC.parse(JsonOps.INSTANCE,new JsonPrimitive("/parla "+id+" dice $(messaggio)")).getOrThrow();
         return new ActionButton(new CommonButtonData(Component.literal("Invia il messaggio"),250),Optional.of(new CommandTemplate(template)));
     }
+    static void open(ServerPlayer player, NapoliResident npc) {
+        if (player.level()!=npc.level()||!player.isAlive()||player.isSpectator()||Carabinieri.isJailed(player)
+                ||!npc.isAlive()||player.distanceToSqr(npc)>36||!npc.hasLineOfSight(player)) return;
+        var citizen = CitySocial.nearby(player, npc.getUUID());
+        if (npc.isSleeping()) { notice(player, npc, "Sto dormendo. Ne parliamo domattina?"); return; }
+        if (Pickpocket.holding(npc)) { notice(player, npc, "Un attimo, ti ascolto tra poco."); return; }
+        CityOnboarding.event(player, CityOnboarding.TALK);
+        if (citizen == null) { notice(player, npc, "Ciao! Buona giornata."); return; }
+        var city = player.level();
+        CitySocial.meet(city, citizen.id(), player.getUUID(), NapoliBroadcast.day(city));
+        show(player, citizen, reply(player, citizen, Topic.GREETING, "ciao", false));
+    }
+
+    private static void notice(ServerPlayer player, NapoliResident npc, String message) {
+        var content = new CommonDialogData(npc.getName(), Optional.empty(), true, false, DialogAction.CLOSE,
+                List.of(new PlainMessage(Component.literal(message), 290)), List.of());
+        player.openDialog(Holder.direct(new NoticeDialog(content, NoticeDialog.DEFAULT_ACTION)));
+    }
+
     static void show(ServerPlayer p,NapoliCivicLife.Citizen c,String reply){show(p,c,Component.literal(reply));}
     static void show(ServerPlayer p,NapoliCivicLife.Citizen c,Component reply){
         var buttons=new ArrayList<ActionButton>();buttons.add(inputButton(c.id()));
@@ -138,6 +158,10 @@ final class CityConversation {
         p.level().getAttachedOrElse(CityDialogue.SIGHTINGS,Map.of()).entrySet().stream().filter(e->e.getKey().startsWith(c.id()+"/")&&p.level().getGameTime()-e.getValue().at()<=48000)
                 .sorted(Comparator.comparingLong((Map.Entry<String,CityDialogue.Sighting> e)->e.getValue().at()).reversed()).limit(3).forEach(e->{
                     var target=NapoliCivicLife.profile(p.level(),UUID.fromString(e.getKey().substring(37)));if(target!=null)buttons.add(CitySocial.button("Hai visto "+target.name()+"?","/parla "+c.id()+" visto "+target.id()));});
+        if(p.level().getEntity(c.id()) instanceof NapoliResident npc){
+            var business=CityMarket.staffedPlace(p,npc);
+            if(business!=null)buttons.add(CitySocial.button("Apri il banco","/attivita apri "+business.id()));
+        }
         buttons.add(CitySocial.button("Servizi e favori","/parla "+c.id()+" vicino"));buttons.add(CitySocial.button("A presto","/parla "+c.id()+" arrivederci"));
         var input=new Input("messaggio",new TextInput(270,Component.literal("Scrivi una domanda (max 160 caratteri)"),true,"",160,Optional.empty()));
         p.openDialog(Holder.direct(new MultiActionDialog(new CommonDialogData(Component.literal(c.name()),Optional.empty(),true,false,DialogAction.CLOSE,
@@ -146,6 +170,7 @@ final class CityConversation {
     static int talk(ServerPlayer p,UUID id,String message){
         if(message==null||message.isBlank()||message.length()>160||message.codePoints().anyMatch(Character::isISOControl))return 0;
         var c=CitySocial.nearby(p,id);if(c==null||!(p.level().getEntity(id) instanceof NapoliResident npc)||!npc.hasLineOfSight(p))return 0;
+        if(Pickpocket.holding(npc))return 0;
         if(npc.isSleeping()){NpcSpeech.say(p,npc,Component.literal("Sto dormendo. Ne parliamo domattina?"));return 0;}
         if(!attend(p,npc,c))return 0;
         CitySocial.meet(p.level(),id,p.getUUID(),NapoliBroadcast.day(p.level()));CityOnboarding.event(p,CityOnboarding.TALK);

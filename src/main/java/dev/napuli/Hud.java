@@ -33,6 +33,11 @@ public final class Hud {
 		@Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 	}
 
+    private static final java.time.format.DateTimeFormatter DATE = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu");
+    public static String date(long gameDay) {
+        return DATE.format(java.time.LocalDate.of(2026, 1, 1).plusDays(gameDay));
+    }
+
     public static String clock(int ticks) {
         int minutes = Math.floorMod(ticks * 60 / 1000 + 360, 1440);
         return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);

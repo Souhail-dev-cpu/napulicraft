@@ -119,8 +119,9 @@ final class PhoneScreen extends Screen {
                 String[] icons={"gps","contacts","photos","notes","calculator","settings","about","share"};
                 for(int i=0;i<icons.length;i++){String id=icons[i];icon(27+i%4*51,268+i/4*68,id,()->go(id));}
                 icon(39,422,"calls",()->go("calls"));icon(103,422,"messages",()->go("messages"));icon(167,422,"camera",()->go("camera"));
-                tap(24,396,97,18,t("phone.sport"),()->request("sport","",""),surface(),false);
-                tap(127,396,97,18,t("phone.tor"),()->go("tor"),surface(),false);
+                tap(24,396,53,18,t("phone.sport"),()->request("sport","",""),surface(),false);
+                tap(81,396,98,18,Component.literal("Ultimate Team"),()->request("ultimate","",""),surface(),false);
+                tap(183,396,41,18,t("phone.tor"),()->go("tor"),surface(),false);
                 tap(208,35,21,22,t("phone.notifications"),()->go("notifications"),0,false);
                 tap(HOME_NUMBER_X,HOME_NUMBER_Y,HOME_NUMBER_WIDTH,HOME_NUMBER_HEIGHT,t("phone.mycard"),()->go("mycard"),0,false,g->{}).setTooltip(null);
                 if(state.call()!=null)tap(67,37,126,19,t("phone.active_call",state.call().name()),()->go("calls"),0,false);

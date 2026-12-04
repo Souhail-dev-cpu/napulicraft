@@ -52,7 +52,7 @@ final class InterfaceClientChecks {
                     new CompanionScreen(new CompanionBoard("preferiti", t("atlas.favorites"), List.of())),
                     new EmploymentScreen(new EmploymentOffers(offers, "cleaner")),
                     new EmploymentScreen(new EmploymentOffers(List.of(), "")),
-                    new FootballMenuScreen(new FootballMenu(false)), new FootballMenuScreen(new FootballMenu(true)),
+                    new FootballMenuScreen(new FootballMenu(false, false)), new FootballMenuScreen(new FootballMenu(true, true)),
                     new FootballMovesScreen(), new TelevisionScreen(new TelevisionProgram("SPORT", "Juventus", 2, 1, 30, 0, 1200)),
                     new TelevisionScreen(new TelevisionProgram("NEWS", "", 0, 0, 0, 0, 1200)), new SongsScreen(null))) {
                 mc.gui.setScreen(screen); layouts(screen);
@@ -69,7 +69,7 @@ final class InterfaceClientChecks {
         Screen screen = switch (index) {
             case 0 -> new EmploymentScreen(new EmploymentOffers(offers, "cleaner"));
             case 1, 2 -> new SongsScreen(null);
-            case 3 -> new FootballMenuScreen(new FootballMenu(true));
+            case 3 -> new FootballMenuScreen(new FootballMenu(true, true));
             default -> new TelevisionScreen(new TelevisionProgram("SPORT", "Juventus", 2, 1, 30, 0, 1200));
         };
         mc.gui.setScreen(screen);

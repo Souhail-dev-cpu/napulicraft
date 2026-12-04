@@ -7,7 +7,7 @@
   "napuli.ui.phone.Armeria": "Armeria",
   "napuli.ui.phone.Tabacchi": "Tabacchi",
   "napuli.ui.phone.SoloFans · meme": "SoloFans · meme",
-	"napuli.hud.day_clock": "Day %s · %s",
+	"napuli.hud.day_clock": "%s · %s",
 	"napuli.mamma.lunch": "Lunch is ready! Come and eat.",
 	"napuli.mamma.dinner": "Dinner is ready! Come home.",
 	"napuli.mamma.home": "Family home",

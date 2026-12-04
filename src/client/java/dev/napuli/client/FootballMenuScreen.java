@@ -16,20 +16,23 @@ final class FootballMenuScreen extends NapoliScreen {
     }
     @Override protected Component subtitle() { return t("screen.football_help"); }
     @Override protected void init() {
-        layout(520, menu.canReturn() ? 226 : 198);
+        int roleSpace = menu.roleChosen() ? 42 : 0;
+        layout(520, (menu.canReturn() ? 226 : 198) - roleSpace);
         int third = (panelWidth - 28) / 3, half = (panelWidth - 24) / 2;
         option("watch_option", "guarda", left + 10, top + 44, third);
         option("play_option", "gioca napoli", left + 14 + third, top + 44, third);
         option("away_option", "gioca ospiti", left + 18 + 2 * third, top + 44, third);
         option("training_option", "palestra", left + 10, top + 72, half);
         option("profile_option", "", left + 14 + half, top + 72, half);
-        option("role.attack", "ruolo attaccante", left + 10, top + 114, third);
-        option("role.midfield", "ruolo centrocampista", left + 14 + third, top + 114, third);
-        option("role.defense", "ruolo difensore", left + 18 + 2 * third, top + 114, third);
-        option("league_option", "campionato", left + 10, top + 142, third);
-        option("cards_option", "carte", left + 14 + third, top + 142, third);
-        option("ultimate_option", "ultimate", left + 18 + 2 * third, top + 142, third);
-        if (menu.canReturn()) option("return_option", "torna", left + 10, top + 168, panelWidth - 20);
+        if (!menu.roleChosen()) {
+            option("role.attack", "ruolo attaccante", left + 10, top + 114, third);
+            option("role.midfield", "ruolo centrocampista", left + 14 + third, top + 114, third);
+            option("role.defense", "ruolo difensore", left + 18 + 2 * third, top + 114, third);
+        }
+        option("league_option", "campionato", left + 10, top + 142 - roleSpace, third);
+        option("cards_option", "carte", left + 14 + third, top + 142 - roleSpace, third);
+        option("ultimate_option", "ultimate", left + 18 + 2 * third, top + 142 - roleSpace, third);
+        if (menu.canReturn()) option("return_option", "torna", left + 10, top + 168 - roleSpace, panelWidth - 20);
         button(left + 10, bottom - 26, panelWidth - 20, t("close"), this::onClose);
     }
     private void option(String key, String command, int x, int y, int w) {
@@ -39,6 +42,6 @@ final class FootballMenuScreen extends NapoliScreen {
         });
     }
     @Override protected void extractPanel(GuiGraphicsExtractor g, int mx, int my, float delta) {
-        g.text(font, t("screen.football_role"), left + 12, top + 101, GOLD, false);
+        if (!menu.roleChosen()) g.text(font, t("screen.football_role"), left + 12, top + 101, GOLD, false);
     }
 }

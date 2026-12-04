@@ -224,13 +224,9 @@ final class FootballCardBook {
         if (weekly) {
             var fixtures = new HashMap<>(city.getAttachedOrElse(CityLeague.ARCHIVE, Map.of()));
             CityLeague.season(city).fixtures().forEach(f -> fixtures.put(f.id(), f));
-            if (requestedWeek != null) week = Math.min(week, requestedWeek);
-            else {
-                week = fixtures.values().stream().filter(f -> f.completedDay() >= 0 && Math.floorDiv(f.completedDay(), 7) < currentWeek)
-                        .filter(f -> f.state().equals("played"))
-                        .mapToInt(f -> Math.toIntExact(Math.floorDiv(f.completedDay(), 7))).max().orElse(currentWeek);
-            }
-            cards.addAll(teamOfWeek(fixtures.values(), week));
+            week = requestedWeek == null ? currentWeek - 1 : Math.min(currentWeek - 1, requestedWeek);
+            if (week >= 0) cards.addAll(teamOfWeek(fixtures.values(), week));
+            else week = 0;
         } else {
             var member = player.getAttached(CityLeague.MEMBER);
             var division = member == null ? null : FootballDivisions.division(member.team());

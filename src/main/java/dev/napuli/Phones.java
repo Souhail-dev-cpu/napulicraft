@@ -112,6 +112,7 @@ public final class Phones {
             case "call" -> {if(!PhoneServices.dial(p,request.target()))dial(p,resolve(p,request.target()));}
             case "taxi" -> PhoneServices.bookTaxi(p,request.target());
             case "tor" -> VicoliMarket.action(p,request.target(),request.text());
+            case "ultimate" -> UltimateTeam.open(p);
             case "sport" -> ContinentalFootball.media(p);
             case "cancel_service" -> PhoneServices.cancel(p,request.target());
             case "answer" -> answer(p,request.target());

@@ -58,7 +58,7 @@ final class FuorigrottaSports {
         fill(357, 63, 4, 374, 63, 6, Blocks.POLISHED_ANDESITE);
         fill(357, 63, 7, 359, 63, 62, Blocks.POLISHED_ANDESITE);
         fill(358, 63, 62, 440, 63, 63, Blocks.POLISHED_ANDESITE);
-        fill(439, 63, 8, 441, 63, 62, Blocks.POLISHED_ANDESITE);
+        fill(FootballGround.MAX_X + 4, 63, 8, FootballGround.MAX_X + 6, 63, 62, Blocks.POLISHED_ANDESITE);
         for (int x : new int[]{367, 379, 391, 407, 419, 431}) {
             for (int z : new int[]{7, 59}) {
                 if (city.getBlockState(new BlockPos(x, 64, z)).isAir())
@@ -77,7 +77,7 @@ final class FuorigrottaSports {
             city.setBlock(sign, Blocks.AIR.defaultBlockState(), FLAGS);
             if (city.getBlockState(oldMarker).is(Blocks.OAK_FENCE)) put(oldMarker, Blocks.AIR);
         }
-        fill(442, 63, 57, 448, 63, 60, Blocks.POLISHED_ANDESITE);
+        fill(442, 63, 58, 448, 63, 60, Blocks.POLISHED_ANDESITE);
         CityPlayerImprovements.parking(city, city.getChunkAt(PARKING.east(2)));
     }
 

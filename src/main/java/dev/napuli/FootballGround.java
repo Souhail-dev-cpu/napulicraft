@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 final class FootballGround {
-    static final int MID_X = 399, MID_Z = 33, MIN_X = 363, MAX_X = 435, MIN_Z = 10, MAX_Z = 56;
+    static final int MID_X = 411, MID_Z = 33, MIN_X = 363, MAX_X = 459, MIN_Z = 9, MAX_Z = 57;
     static final BlockPos STAND = new BlockPos(MID_X, 70, 3);
     static final BlockPos START_RUN = new BlockPos(354, 64, 19), FINISH_RUN = new BlockPos(354, 64, 35);
 
@@ -20,9 +20,10 @@ final class FootballGround {
             int fromCenter = Math.abs(z - MID_Z);
             boolean inside = goalDepth >= 0 && z >= MIN_Z && z <= MAX_Z;
             boolean line = inside && (goalDepth == 0 || z == MIN_Z || z == MAX_Z || x == MID_X
-                    || goalDepth < 10 && Math.abs(Math.hypot(goalDepth, Math.max(0, fromCenter - 3)) - 9) < .5
+                    || (goalDepth == 16 && fromCenter <= 19 || fromCenter == 19 && goalDepth <= 16)
+                    || (goalDepth == 5 && fromCenter <= 9 || fromCenter == 9 && goalDepth <= 5)
                     || fromCenter == 0 && (goalDepth == 6 || goalDepth == 11)
-                    || Math.abs(Math.hypot(x - MID_X, z - MID_Z) - 6) < .5);
+                    || Math.abs(Math.hypot(x - MID_X, z - MID_Z) - 9) < .5);
             boolean runoff = x >= MIN_X - 3 && x <= MAX_X + 3 && z >= MIN_Z - 2 && z <= MAX_Z + 2;
             set(level, new BlockPos(x, 63, z), line ? Blocks.CALCITE
                     : runoff ? ((x / 6) % 2 == 0 ? green : light) : Blocks.POLISHED_ANDESITE);
@@ -55,6 +56,11 @@ final class FootballGround {
     }
 
     private static void clearOldFixtures(ServerLevel level) {
+        for (BlockPos p : BlockPos.betweenClosed(435, 64, 30, 438, 67, 36)) {
+            var state = level.getBlockState(p);
+            if (state.is(Blocks.QUARTZ_PILLAR) || state.is(Blocks.SMOOTH_QUARTZ) || state.is(colour("white_stained_glass")))
+                set(level, p, Blocks.AIR);
+        }
         for (BlockPos p : BlockPos.betweenClosed(361, 64, 20, 407, 67, 26)) {
             if (p.getX() != 361 && p.getX() != 363 && p.getX() != 405 && p.getX() != 407) continue;
             var state = level.getBlockState(p);

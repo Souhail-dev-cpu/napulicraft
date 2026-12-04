@@ -3,7 +3,7 @@ package dev.napuli;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.time.LocalDate;
-import java.time.ZoneId;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -19,11 +19,22 @@ import net.minecraft.server.level.ServerLevel;
 import static dev.napuli.UltimatePromotions.Edition;
 
 final class UltimateSpecials {
-    private static final ZoneId ROME = ZoneId.of("Europe/Rome");
+    private static final AttachmentType<Long> CALENDAR_ORIGIN = AttachmentRegistry.<Long>builder()
+            .persistent(Codec.LONG).buildAndRegister(Napuli.id("ultimate_calendar_origin"));
     private static final int LIVE_CYCLE = 56, YOUTH_TRACKING_DAYS = 28;
     private static final int AWARD_SIZE = 12, PROMO_SIZE = 20, MAX_LIVE_BOOST = 5;
 
-    static long today() { return LocalDate.now(ROME).toEpochDay(); }
+    static long calendarOrigin(ServerLevel city) {
+        return city.getAttachedOrCreate(CALENDAR_ORIGIN, () -> {
+            // Recover the mapping between the two clocks from an existing campaign.
+            var campaign = ContinentalFootball.latestCalendarCampaign(city);
+            if (campaign != null) return campaign.published() - campaign.opened();
+            return city.getAttachedOrElse(SPECIAL_LAUNCH, city.getAttachedOrElse(UltimateTeam.LAUNCH,
+                    LocalDate.of(2026, 1, 1).toEpochDay()));
+        });
+    }
+
+    static long today(ServerLevel city) { return calendarOrigin(city) + NapoliBroadcast.day(city); }
 
     enum Kind {
         FUTURE("Future Stars", "future", PROMO_SIZE), ROAD("Road to the Final", "road", PROMO_SIZE),
@@ -101,7 +112,7 @@ final class UltimateSpecials {
         var known = level.getAttachedOrElse(CAREER_DEBUTS, Map.of());
         if (known.containsKey(player)) return;
         var updated = new HashMap<>(known);
-        updated.put(player, today());
+        updated.put(player, today(level));
         level.setAttached(CAREER_DEBUTS, Map.copyOf(updated));
     }
 
@@ -299,7 +310,7 @@ final class UltimateSpecials {
 
     static void record(ServerLevel level, List<CityLeague.Fixture> fixtures) {
         if (fixtures.isEmpty()) return;
-        long day = today();
+        long day = today(level);
         int year = LocalDate.ofEpochDay(day).getYear();
         String yearKey = Integer.toString(year);
         var years = new HashMap<>(level.getAttachedOrElse(YEARS, Map.of()));

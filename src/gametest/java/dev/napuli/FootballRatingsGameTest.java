@@ -139,8 +139,9 @@ public final class FootballRatingsGameTest {
             h.assertTrue(FootballPractice.overall(player) == 55, "Overall is the rounded mean of the five ratings");
             h.assertTrue(FootballGym.earnXp(player, "shooting") == 40 && FootballPractice.shooting(player) == base,
                     "A completed primary drill awards XP before increasing the rating");
-            FootballGym.earnXp(player, "shooting");
-            FootballGym.earnXp(player, "shooting");
+            player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            FootballGym.completeDrill(player, FootballGym.Drill.ACCURACY);
+            FootballGym.completeDrill(player, FootballGym.Drill.ACCURACY);
             h.assertTrue(FootballPractice.shooting(player) == base + 1 && FootballGym.progressXp(player, "shooting") == 20
                             && FootballPractice.pace(player) == pace,
                     "Three primary sessions earn one point and carry 20 XP forward for that rating only");
@@ -219,7 +220,7 @@ public final class FootballRatingsGameTest {
     }
 
     private static double shoot(FootballPractice.Game game, ServerPlayer player, int slot) {
-        player.setPos(421, 64, 33.5);
+        player.setPos(FootballGround.MAX_X - 14, 64, FootballGround.MID_Z + .5);
         player.setYRot(-61);
         game.setOwner(slot);
         game.playBall();

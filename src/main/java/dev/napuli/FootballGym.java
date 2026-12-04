@@ -262,13 +262,12 @@ public final class FootballGym {
         }
     }
 
-    private static void completeDrill(ServerPlayer p, Drill drill) {
+    static void completeDrill(ServerPlayer p, Drill drill) {
         int before = FootballPractice.rating(p, drill.rating);
-        int earned = p.isCreative() ? 0 : earnXp(p, drill.rating);
+        int earned = earnXp(p, drill.rating);
         int after = FootballPractice.rating(p, drill.rating);
         if (earned == 0) {
-            p.sendOverlayMessage(p.isCreative() ? Component.translatable("napuli.gym.complete_practice")
-                    : capMessage(p, drill.rating, drill.label()));
+            p.sendOverlayMessage(capMessage(p, drill.rating, drill.label()));
         } else if (after > before) {
             p.sendOverlayMessage(Component.translatable("napuli.gym.level_up", drill.label(), after));
         } else {

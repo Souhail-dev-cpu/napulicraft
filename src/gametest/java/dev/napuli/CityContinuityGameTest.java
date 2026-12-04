@@ -294,8 +294,8 @@ public final class CityContinuityGameTest {
                 var fixtures = schedule.fixtures().stream().filter(f -> FootballDivisions.club(f.home()).group().equals(group)).toList();
                 var calendar = CityLeague.calendar(3, 10, "", division, fixtures, false);
                 int clubs = FootballDivisions.group(group).size();
-                h.assertTrue(calendar.rounds().size() == (group.equals("DL") ? 3 : 2 * (clubs - 1))
-                                && calendar.rounds().getFirst().matches().size() == clubs / 2,
+                h.assertTrue(calendar.rounds().stream().filter(r -> r.day() < 17).mapToInt(r -> r.matches().size()).sum() == clubs / 2
+                                && calendar.rounds().stream().anyMatch(r -> r.day() == 17),
                         "Each group has its own chronological rounds");
                 h.assertTrue(calendar.rounds().getFirst().matches().stream().allMatch(m -> m.status() == FootballBoards.Status.TODAY
                                 && !m.playable()), "Today's fixtures are visible but spectators cannot start someone else's match");

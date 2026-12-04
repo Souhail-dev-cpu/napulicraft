@@ -249,7 +249,7 @@ public final class CompanionScreen extends NapoliScreen {
                 String name=minecraft.player==null?t("hub.welcome_short").getString():minecraft.player.getName().getString();
                 g.text(font,fit(font,name,92),left+22,by+10,INK,false);var hud=HudClient.state();
                 g.text(font,hud==null?"Napoli":"€ "+hud.cash(),left+22,by+27,SAND,false);
-                if(hud!=null)g.text(font,Component.translatable("napuli.hud.day_clock",hud.cityDay(),dev.napuli.Hud.clock(hud.cityTime())),left+22,by+42,SOFT,false);
+                if(hud!=null)g.text(font,Component.translatable("napuli.hud.day_clock",dev.napuli.Hud.date(hud.cityDay()),dev.napuli.Hud.clock(hud.cityTime())),left+22,by+42,SOFT,false);
             }
             g.text(font,fit(font,t("hub.keyboard").getString(),110),left+14,bottom-30,DIM,false);
             g.text(font,fit(font,t("hub.keyboard_close").getString(),110),left+14,bottom-17,DIM,false);

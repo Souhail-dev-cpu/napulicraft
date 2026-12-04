@@ -3,8 +3,8 @@ package dev.napuli;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -27,7 +27,7 @@ final class UltimateTeam {
     private static final String ROOT = "ultimateteam";
     private static final int PAGE_SIZE = 24;
     private static final int DAILY_REWARDS = 8;
-    private static final DateTimeFormatter PROMO_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private static final List<FootballLineup.Position> POSITIONS = FootballLineup.POSITIONS;
 
     record Owned(Edition edition, int copies) {
@@ -226,6 +226,8 @@ final class UltimateTeam {
         });
     }
 
+    static int open(ServerPlayer p) { return route(p, "", ""); }
+
     private static int route(ServerPlayer p, String action, String detail) {
         if (!CityCompanion.inCity(p) || !p.isAlive() || p.isSpectator())
             return CityCompanion.fail(p, "Ultimate Team è disponibile a Napoli.");
@@ -233,7 +235,7 @@ final class UltimateTeam {
             return CityCompanion.fail(p, "Aggiorna Napulicraft per aprire Ultimate Team.");
         syncCareer(p);
         var existing = p.getAttachedOrCreate(CLUB, Club::starter);
-        long today = UltimateSpecials.today();
+        long today = UltimateSpecials.today(p.level());
         var club = existing.expanded().refreshSpecials(UltimateSpecials.stored(p.level()), today);
         if (club != existing) p.setAttached(CLUB, club);
         long launch = p.level().getAttachedOrElse(LAUNCH, today);
@@ -280,7 +282,7 @@ final class UltimateTeam {
                 row("Collezione", club.collection.size() + " edizioni possedute", cmd("collezione")),
                 row("Negozio pacchetti", "Crediti guadagnati in partita", cmd("negozio")),
                 row("Carte dei tesserati", "Calciatori della città", cmd("carriera")),
-                row(promo.label(), "20 carte · fino al " + date(launch + promo.nextDay() - 1), cmd("promo")),
+                row(promo.label(), "20 carte · fino al " + date(p, launch + promo.nextDay() - 1), cmd("promo")),
                 row("Calendario promo", "Uscite ed eventi speciali", cmd("calendario")),
                 row("Simula contro NPC", "Dalla Serie D alla Serie A", cmd("avversari")),
                 row("Sfida le rose dei giocatori", "Rose pubblicate, anche offline", cmd("avversari player"))));
@@ -342,13 +344,13 @@ final class UltimateTeam {
                 row(Pack.BASE.label, "40 crediti · 3 carte base", cmd("offerta base")),
                 row(Pack.PROMO.label, "95 crediti · 1 " + promo.label() + " + 3 base", cmd("offerta promo")),
                 row(Pack.WEEKLY.label, "85 crediti · 1 carta della settimana + 2 base", cmd("offerta weekly")),
-                row("Sfoglia le 20 carte promo", "Disponibili fino al " + date(launch + promo.nextDay() - 1), cmd("promo")),
+                row("Sfoglia le 20 carte promo", "Disponibili fino al " + date(p, launch + promo.nextDay() - 1), cmd("promo")),
                 row("Sfoglia la Squadra della settimana", "Dai risultati del campionato", cmd("totw")),
                 row("Eventi speciali", "Promo live, festive e premi", cmd("eventi"))), ROOT);
     }
 
     private static int preview(ServerPlayer p, UltimatePromotions.Release promo, long launch) {
-        return gallery(p, promo.label(), "20 carte · OVR fino a " + promo.ceiling() + " · fino al " + date(launch + promo.nextDay() - 1),
+        return gallery(p, promo.label(), "20 carte · OVR fino a " + promo.ceiling() + " · fino al " + date(p, launch + promo.nextDay() - 1),
                 cmd("negozio"), "", "", promo.cards().stream().map(e -> entry(e, 0, "")).toList());
     }
 
@@ -358,7 +360,7 @@ final class UltimateTeam {
         var release = current;
         for (int i = 0; i < 6; i++) {
             entries.add(row(release.label(),
-                    date(launch + release.firstDay()) + " → " + date(launch + release.nextDay() - 1)
+                    date(p, launch + release.firstDay()) + " → " + date(p, launch + release.nextDay() - 1)
                             + " · 20 carte · max " + release.ceiling() + " OVR", i == 0 ? cmd("promo") : ""));
             release = UltimatePromotions.release(release.nextDay());
         }
@@ -419,7 +421,7 @@ final class UltimateTeam {
         var rows = new ArrayList<CompanionBoard.Entry>();
         var windows = UltimateSpecials.windows(p.level(), today);
         for (var window : windows) {
-            rows.add(row(specialTitle(window), date(window.start()) + " – " + date(window.end() - 1)
+            rows.add(row(specialTitle(window), date(p, window.start()) + " – " + date(p, window.end() - 1)
                     + " · " + window.kind().count + " carte", window.active(today) ? cmd("evento " + window.id()) : ""));
         }
         if (windows.stream().noneMatch(w -> w.kind() == UltimateSpecials.Kind.SEASON))
@@ -427,7 +429,7 @@ final class UltimateTeam {
         var past = UltimateSpecials.stored(p.level()).values().stream().map(UltimateSpecials.Drop::window)
                 .filter(w -> w.end() <= today).sorted(Comparator.comparingLong(UltimateSpecials.Window::start).reversed())
                 .limit(8).toList();
-        for (var window : past) rows.add(row(specialTitle(window), "Edizione passata · " + date(window.start()),
+        for (var window : past) rows.add(row(specialTitle(window), "Edizione passata · " + date(p, window.start()),
                 cmd("evento " + window.id())));
         return board(p, "Eventi speciali", rows, cmd("negozio"));
     }
@@ -460,8 +462,8 @@ final class UltimateTeam {
     private static int specialCards(ServerPlayer p, long launch, long today, String key) {
         var drop = UltimateSpecials.find(p.level(), launch, today, key);
         if (drop == null) return CityCompanion.fail(p, "Edizione non disponibile.");
-        return gallery(p, specialTitle(drop.window()), drop.cards().size() + " carte · " + date(drop.window().start())
-                + " – " + date(drop.window().end() - 1), cmd("evento " + key), "", "",
+        return gallery(p, specialTitle(drop.window()), drop.cards().size() + " carte · " + date(p, drop.window().start())
+                + " – " + date(p, drop.window().end() - 1), cmd("evento " + key), "", "",
                 drop.liveCards(today).stream().map(e -> entry(e, 0, "")).toList());
     }
 
@@ -512,10 +514,8 @@ final class UltimateTeam {
         var fixtures = new HashMap<>(level.getAttachedOrElse(CityLeague.ARCHIVE, Map.of()));
         CityLeague.season(level).fixtures().forEach(f -> fixtures.put(f.id(), f));
         int current = (int) Math.floorDiv(NapoliBroadcast.day(level), 7);
-        var weeks = fixtures.values().stream().filter(f -> f.completedDay() >= 0 && f.state().equals("played"))
-                .map(f -> (int) Math.floorDiv(f.completedDay(), 7)).filter(week -> week <= current).distinct()
-                .sorted(Comparator.comparingInt((Integer w) -> w == current ? Integer.MIN_VALUE : w).reversed()).toList();
-        for (int week : weeks) {
+        if (current > 0) {
+            int week = current - 1;
             var cards = FootballCardBook.teamOfWeek(fixtures.values(), week);
             var editions = cards.stream().filter(card -> !card.identity().portrait().isBlank()).map(card -> {
                 String player = FootballCardBook.personKey(card);
@@ -699,7 +699,9 @@ final class UltimateTeam {
     }
 
     private static String cmd(String action) { return ROOT + " " + action; }
-    private static String date(long day) { return PROMO_DATE.format(LocalDate.ofEpochDay(day)); }
+    private static String date(ServerPlayer p, long day) {
+        return Hud.date(day - UltimateSpecials.calendarOrigin(p.level()));
+    }
 
     private static Pack pack(String key) {
         return switch (key) {

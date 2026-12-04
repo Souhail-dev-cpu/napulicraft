@@ -53,6 +53,11 @@ final class ContinentalFootball {
         return city.getAttachedOrElse(CAMPAIGNS, Map.of()).get(Integer.toString(season));
     }
 
+    static Campaign latestCalendarCampaign(ServerLevel city) {
+        return city.getAttachedOrElse(CAMPAIGNS, Map.of()).values().stream()
+                .max(java.util.Comparator.comparingInt(Campaign::season)).orElse(null);
+    }
+
     static Campaign current(ServerLevel city) {
         var season = CityLeague.season(city);
         var existing = campaign(city, season.number());
@@ -61,7 +66,7 @@ final class ContinentalFootball {
         var previous = city.getAttachedOrElse(CityLeague.ARCHIVE, Map.of()).values().stream()
                 .filter(f -> f.id().startsWith((season.number() - 1) + "/") && f.state().equals("played"))
                 .toList();
-        var created = create(season.number(), day, UltimateSpecials.today(), previous);
+        var created = create(season.number(), day, UltimateSpecials.today(city), previous);
         save(city, created);
         return created;
     }

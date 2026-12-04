@@ -100,7 +100,7 @@ final class HudClient {
 			g.text(f, d, x + f.width("€ " + s.cash()) + 6, y, (cashDelta > 0 ? 0x66BB6A : 0xEF5350) | (Math.min(255, cashFlash * 8) << 24), true);
 		}
 		y += lh;
-		g.text(f, Component.translatable("napuli.hud.day_clock", s.cityDay(), Hud.clock(s.cityTime())), x, y, 0xffb5dfed, false);
+		g.text(f, Component.translatable("napuli.hud.day_clock", Hud.date(s.cityDay()), Hud.clock(s.cityTime())), x, y, 0xffb5dfed, false);
 		y += lh;
 		if (s.stars() > 0) {
 			StringBuilder st = new StringBuilder();

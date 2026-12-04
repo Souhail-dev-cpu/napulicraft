@@ -49,7 +49,9 @@ final class CityLeague {
                 Codec.INT.fieldOf("home_goals").forGetter(Fixture::homeGoals),Codec.INT.fieldOf("away_goals").forGetter(Fixture::awayGoals),Codec.INT.fieldOf("elapsed").forGetter(Fixture::elapsed),Codec.STRING.fieldOf("state").forGetter(Fixture::state),Codec.unboundedMap(Codec.STRING,Participant.CODEC).fieldOf("players").forGetter(Fixture::players),
                 Codec.LONG.optionalFieldOf("completed_day", -1L).forGetter(Fixture::completedDay)).apply(i,Fixture::new));
     }
-    record Season(int number,long opened,List<Fixture> fixtures){static final Codec<Season> CODEC=RecordCodecBuilder.create(i->i.group(Codec.INT.fieldOf("number").forGetter(Season::number),Codec.LONG.fieldOf("opened").forGetter(Season::opened),Fixture.CODEC.listOf().fieldOf("fixtures").forGetter(Season::fixtures)).apply(i,Season::new));}
+    record Season(int number,long opened,List<Fixture> fixtures,boolean weeklyCalendar){
+        Season(int number,long opened,List<Fixture> fixtures){this(number,opened,fixtures,true);}
+        static final Codec<Season> CODEC=RecordCodecBuilder.create(i->i.group(Codec.INT.fieldOf("number").forGetter(Season::number),Codec.LONG.fieldOf("opened").forGetter(Season::opened),Fixture.CODEC.listOf().fieldOf("fixtures").forGetter(Season::fixtures),Codec.BOOL.optionalFieldOf("weekly_calendar",false).forGetter(Season::weeklyCalendar)).apply(i,Season::new));}
     record Standing(String team,int points,int goals,int conceded,int played){}
     static final AttachmentType<Season> SEASON=AttachmentRegistry.<Season>builder().persistent(Season.CODEC).buildAndRegister(Napuli.id("neighborhood_league"));
     static final AttachmentType<Map<String,Fixture>> ARCHIVE=AttachmentRegistry.<Map<String,Fixture>>builder().persistent(Codec.unboundedMap(Codec.STRING,Fixture.CODEC)).buildAndRegister(Napuli.id("league_archive"));
@@ -57,7 +59,7 @@ final class CityLeague {
     static final AttachmentType<Set<String>> RECEIPTS=AttachmentRegistry.<Set<String>>builder().persistent(Codec.STRING.listOf().xmap(Set::copyOf,List::copyOf)).copyOnDeath().buildAndRegister(Napuli.id("league_prizes"));
     static Season schedule(int number,long day){
         int[][] pairs={{0,1},{2,3},{0,2},{1,3},{0,3},{1,2}};var fixtures=new ArrayList<Fixture>();
-        for(int i=0;i<pairs.length;i++)fixtures.add(new Fixture(number+"/"+i,TEAMS.get(pairs[i][0]),TEAMS.get(pairs[i][1]),day+i/2*2,0,0,0,"scheduled",Map.of()));
+        for(int i=0;i<pairs.length;i++)fixtures.add(new Fixture(number+"/"+i,TEAMS.get(pairs[i][0]),TEAMS.get(pairs[i][1]),day+i/2*7+i%2,0,0,0,"scheduled",Map.of()));
         return withDivisions(new Season(number,day,fixtures), day);
     }
     private static Season withDivisions(Season season, long firstDay) {
@@ -73,10 +75,12 @@ final class CityLeague {
                         var second = rotation.get(count - 1 - i);
                         var home = (round + i) % 2 == 0 ? first : second;
                         var away = home == first ? second : first;
+                        int slot = i * 10 / (count / 2);
+                        int matchDay = slot == 0 ? 0 : slot <= 3 ? 1 : slot <= 8 ? 2 : 3;
                         String id = season.number() + "/it_" + group + "_" + round + "_" + i;
-                        fixtures.add(new Fixture(id + "_a", home.id(), away.id(), firstDay + round,
+                        fixtures.add(new Fixture(id + "_a", home.id(), away.id(), firstDay + 7L * round + matchDay,
                                 0, 0, 0, "scheduled", Map.of()));
-                        fixtures.add(new Fixture(id + "_r", away.id(), home.id(), firstDay + count - 1 + round,
+                        fixtures.add(new Fixture(id + "_r", away.id(), home.id(), firstDay + 7L * (count - 1 + round) + matchDay,
                                 0, 0, 0, "scheduled", Map.of()));
                     }
                     rotation.add(1, rotation.removeLast());
@@ -91,6 +95,18 @@ final class CityLeague {
         else if ((s.fixtures().size() == 6 || s.fixtures().size() == 33)
                 && s.fixtures().stream().anyMatch(f -> f.id().endsWith("/0") && TEAMS.contains(f.home()))) {
             s = withDivisions(s, Math.max(s.opened(), NapoliBroadcast.day(city)));
+            city.setAttached(SEASON, s);
+        }
+        if (!s.weeklyCalendar()) {
+            var days = new java.util.HashMap<String,Long>();
+            for (var f : schedule(s.number(), s.opened()).fixtures()) days.put(f.id(), f.day());
+            long today = NapoliBroadcast.day(city);
+            var revised = s.fixtures().stream().map(f -> {
+                if (!f.state().equals("scheduled") || f.day() <= today) return f;
+                return new Fixture(f.id(), f.home(), f.away(), days.getOrDefault(f.id(), f.day()),
+                        f.homeGoals(), f.awayGoals(), f.elapsed(), f.state(), f.players(), f.completedDay());
+            }).toList();
+            s = new Season(s.number(), s.opened(), revised);
             city.setAttached(SEASON, s);
         }
         return s;
@@ -143,7 +159,7 @@ final class CityLeague {
                 f.elapsed(), "played", f.players(), NapoliBroadcast.day(city));
         put(city, played);
         UltimateSpecials.record(city, List.of(played));
-        if (!ContinentalFootball.isFixture(id)) UltimateSpecials.seasonComplete(city, season(city), UltimateSpecials.today());
+        if (!ContinentalFootball.isFixture(id)) UltimateSpecials.seasonComplete(city, season(city), UltimateSpecials.today(city));
         for(var p:city.players())NapoliNotice.show(p,Component.literal(name(f.home())+" "+f.homeGoals()+" – "+f.awayGoals()+" "+name(f.away())));
     }
     static List<Standing> standings(Collection<Fixture> fixtures){
@@ -170,7 +186,7 @@ final class CityLeague {
     }
     static int next(ServerPlayer p){
         if(p.level().dimension()!=NapoliMap.LEVEL||p.isSpectator())return 0;var city=p.level();var s=season(city);if(s.fixtures().stream().anyMatch(f->!f.state().equals("played")))return 0;
-        UltimateSpecials.seasonComplete(city, s, UltimateSpecials.today());
+        UltimateSpecials.seasonComplete(city, s, UltimateSpecials.today(city));
         var archive = new HashMap<>(city.getAttachedOrElse(ARCHIVE, Map.of()));
         for (var f : s.fixtures()) archive.put(f.id(), f);
         int cutoff = s.number() - 1;
@@ -378,7 +394,7 @@ final class CityLeague {
             var updated = new Season(s.number(), s.opened(), List.copyOf(fixtures));
             city.setAttached(SEASON, updated);
             UltimateSpecials.record(city, completed);
-            UltimateSpecials.seasonComplete(city, updated, UltimateSpecials.today());
+            UltimateSpecials.seasonComplete(city, updated, UltimateSpecials.today(city));
         }
     }
     static void register(){

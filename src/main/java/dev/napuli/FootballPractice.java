@@ -244,7 +244,7 @@ public final class FootballPractice {
     private static void menu(ServerPlayer player) {
         if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, FootballMenu.TYPE)) {
             net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player,
-                    new FootballMenu(player.getAttached(RETURN_POINT) != null));
+                    new FootballMenu(player.getAttached(RETURN_POINT) != null, player.getAttached(POSITION) != null));
             return;
         }
         var actions = new java.util.ArrayList<>(List.of(
@@ -1128,7 +1128,9 @@ public final class FootballPractice {
                 held++;
                 for (int i = owner < XI ? XI : 0; i < (owner < XI ? team.length : XI); i++) {
                     if (held > (carrier == null ? 24 : 18) && players[i] == null && (carrier != null
-                            ? playerDuel(carrier, i) : ball.distanceToSqr(position(i)) < .62)) {
+                            ? playerDuel(carrier, i) : ball.distanceToSqr(position(i)) < .62
+                                    && travel.normalize().dot(flat(position(i).subtract(pos)).normalize()) > .55
+                                    && flat(motion[i]).dot(flat(pos.subtract(position(i)))) > .015)) {
                         interceptions++;
                         npcStats[i].recoveries++;
                         setOwner(i);
@@ -1252,7 +1254,7 @@ public final class FootballPractice {
         private void npcKick() {
             int sign = owner < XI ? 1 : -1, goal = owner < XI ? venue.maxX + 1 : venue.minX;
             double distance = (goal - ball.x) * sign;
-            if (distance < 15 && Math.abs(ball.z - venue.midZ()) < 13 && owner % XI != 0) {
+            if (distance < 19 && Math.abs(ball.z - venue.midZ()) < 13 && owner % XI != 0) {
                 Vec3 target = new Vec3(goal, venue.y, venue.midZ() + (ticks % 2 == 0 ? -1.6 : 2.4));
                 shots++;
                 npcStats[owner].shots++;
@@ -1271,7 +1273,8 @@ public final class FootballPractice {
                 if (length < 4 || length > 29) continue;
                 double score = delta.x * sign * .32 - length * .12 + Math.abs(delta.z) * .11;
                 for (int foe = owner < XI ? XI : 0; foe < (owner < XI ? team.length : XI); foe++)
-                    if (segmentDistance(position(foe), ball, receiver) < 3.25) score -= 6;
+                    if (segmentDistance(position(foe), ball, receiver) < 1.5) { score = Double.NEGATIVE_INFINITY; break; }
+                    else if (segmentDistance(position(foe), ball, receiver) < 3.25) score -= 6;
                 if (players[i] != null && ticks < players[i].requestUntil && score > -4) score += 10;
                 if (score > best) { target = receiver; best = score; }
             }

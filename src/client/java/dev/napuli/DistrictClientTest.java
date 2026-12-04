@@ -1510,7 +1510,7 @@ public final class DistrictClientTest {
             }).toList();
             city.setAttached(CityLeague.SEASON, new CityLeague.Season(season.number(), season.opened(), seeded));
             p.setAttached(UltimateTeam.CLUB, UltimateTeam.Club.starter());
-            long day = UltimateSpecials.today();
+            long day = UltimateSpecials.today(city);
             var windows = UltimateSpecials.windows(city, day);
             specialYouth = windows.stream().filter(w -> w.kind() == UltimateSpecials.Kind.FUTURE && w.active(day))
                     .findFirst().orElseThrow().id();
@@ -1582,7 +1582,7 @@ public final class DistrictClientTest {
             var season = CityLeague.season(p.level());
             check(season.fixtures().stream().anyMatch(f -> f.home().equals("nocerina")), "The existing world receives the new Serie D fixtures");
             p.level().setAttached(CityLeague.SEASON, CityLeague.schedule(season.number() + 1, NapoliBroadcast.day(p.level())));
-            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, new FootballMenu(false));
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, new FootballMenu(false, false));
         });
         if (tick == 40) pressCardButton(mc, "napuli.football.ultimate_option");
         if (tick == 75) {
@@ -1697,7 +1697,7 @@ public final class DistrictClientTest {
                         week * 7)).toList();
                 city.setAttached(CityLeague.ARCHIVE, java.util.Map.of());
                 city.setAttached(CityLeague.SEASON, new CityLeague.Season(1, schedule.opened(), fixtures));
-                net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, new FootballMenu(false));
+                net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, new FootballMenu(false, false));
             });
             if (tick == 45) pressCardButton(mc, "napuli.football.cards_option");
             if (tick == 80) {

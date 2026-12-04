@@ -95,7 +95,23 @@ final class PhoneClientTest {
                     case 29->{if(age%20==0&&age>20)server(mc,PhoneClientFixture::taxiBooked);if(screen!=null&&PhoneClientFixture.taxiBooked){screen.onClose();phase=30;}}
                     case 30->{var taxi=mc.level.getEntity(PhoneClientFixture.taxiActor);if(taxi!=null&&age>12){mc.gameMode.interact(mc.player,taxi,new net.minecraft.world.phys.EntityHitResult(taxi),InteractionHand.MAIN_HAND);phase=31;}}
                     case 31->{if(age==20)server(mc,PhoneClientFixture::taxiPaid);if(PhoneClientFixture.taxiPaid){mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));phase=19;}}
-                    case 19->{if(age>20){Screenshot.grab(mc.gameDirectory,"telefoni-modelli-3d.png",mc.gameRenderer.mainRenderTarget(),1,m->{});server(mc,p->{PhoneClientFixture.cleanup(p);Napuli.LOGGER.info("[PHONETEST] ALL PASSED: five models, four GUI sizes, personal number, portrait camera lens and photos, private calls, GPS, charger, pizza delivery and payment, 112 dispatch and taxi booking and boarding");done=true;});phase=20;}}
+                    case 19->{if(age>20){Screenshot.grab(mc.gameDirectory,"telefoni-modelli-3d.png",mc.gameRenderer.mainRenderTarget(),1,m->{});server(mc,PhoneClientFixture::prepareVicoli);phase=36;}}
+                    case 36->{if(age>10&&mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inventory
+                            &&VicoliItems.profile(mc.player.getInventory().getItem(PhoneClientFixture.VICOLI_SLOT))==VicoliItems.Profile.TOBACCO){
+                        pressLabel(inventory,t("vicoli.title").getString());phase=37;
+                    }}
+                    case 37->{if(mc.gui.screen() instanceof VicoliInventoryScreen supplies&&age>10){
+                        int w=supplies.width,h=supplies.height;InterfaceClientChecks.layouts(supplies);supplies.init(w,h);
+                        shot(mc,"vicoli-scorte");pressLabel(supplies,t("vicoli.use").getString());phase=38;
+                    }}
+                    case 38->{if(mc.player.isUsingItem()&&VicoliInventoryScreen.holdMenuUse(mc.player)){
+                        check(mc.gui.screen()==null&&mc.player.getUseItem().getUseAnimation()==net.minecraft.world.item.ItemUseAnimation.TOOT_HORN,
+                                "An inventory selection plays the native animation without holding right click");
+                        phase=39;
+                    }}
+                    case 39->{if(!mc.player.isUsingItem()&&mc.player.getMainHandItem().getCount()==1){
+                        server(mc,p->{PhoneClientFixture.verifyVicoli(p);PhoneClientFixture.cleanup(p);Napuli.LOGGER.info("[PHONETEST] ALL PASSED: phone interfaces, portraits, calls, GPS, public services and animated inventory consumption");done=true;});phase=20;
+                    }}
                 }
             }catch(Throwable error){failed=true;Napuli.LOGGER.error("[PHONETEST] FAILED in phase "+phase,error);}
         });
@@ -117,7 +133,7 @@ final class PhoneClientTest {
     private static EditBox edit(PhoneScreen screen){return screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();}
     private static void press(PhoneScreen screen,String key){pressLabel(screen,t(key).getString());}
     private static boolean hasButton(PhoneScreen screen,String key){return screen.children().stream().filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast).anyMatch(b->b.getMessage().equals(t(key)));}
-    private static void pressLabel(PhoneScreen screen,String label){screen.children().stream().filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast).filter(b->b.active&&b.getMessage().getString().equals(label)).findFirst().orElseThrow(()->new AssertionError("Missing phone button: "+label+" in "+screen.app())).onPress(new KeyEvent(257,0,0));}
+    private static void pressLabel(Screen screen,String label){screen.children().stream().filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast).filter(b->b.active&&b.getMessage().getString().equals(label)).findFirst().orElseThrow(()->new AssertionError("Missing button: "+label+" in "+screen.getTitle().getString())).onPress(new KeyEvent(257,0,0));}
     private static void shot(Minecraft mc,String name){mc.gui.toastManager().clear();if(mc.gui.screen()!=null)InterfaceClientChecks.bounds(mc.gui.screen());Screenshot.grab(mc.gameDirectory,name+".png",mc.gameRenderer.mainRenderTarget(),1,m->{});}
     private static void server(Minecraft mc,java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> action){mc.getSingleplayerServer().execute(()->{try{action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID()));}catch(Throwable error){failed=true;Napuli.LOGGER.error("[PHONETEST] FAILED on server",error);}});}
     private static void check(boolean value,String message){if(!value)throw new AssertionError(message);}

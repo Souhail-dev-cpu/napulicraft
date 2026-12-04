@@ -866,3 +866,25 @@ vehicle.theft.car_controls|Sei alla guida dell'auto rubata: W/S per accelerare e
 vehicle.theft.bike_controls|Sei alla guida del motorino rubato: W/S, mouse per sterzare, Shift per scendere.|Driving the stolen scooter: W/S, mouse to steer, Shift to get off.|
 vehicle.theft.calling|Fermati! Stai rubando quel mezzo! Chiamo il 112!|Stop! You're stealing that vehicle! I'm calling 112!|
 vehicle.theft.reported|Ho denunciato il furto del mezzo ai carabinieri!|I've reported the stolen vehicle to the carabinieri!|
+vicoli.title|Scorte dei vicoli|Street supplies|Scorte d''e viche
+vicoli.owned|Tipi di oggetti nell'inventario: %s|Item types in your inventory: %s|Tipi d'oggette dint'ô zaino: %s
+vicoli.empty|Qui compaiono le sostanze e il tabacco che porti con te.|Substances and tobacco you are carrying appear here.|Ccà vesce 'o tabbacco e 'e sostanze ca tie' cu tte.
+vicoli.use|Usa|Use|Ausa
+vicoli.stack|%s ×%s|%s ×%s|%s ×%s
+vicoli.missing|L'oggetto non è più in quello slot.|The item is no longer in that slot.|L'oggetto nun sta cchiù llà.
+vicoli.unavailable|Adesso non puoi usare questo oggetto.|You can't use this item right now.|Mò nun può ausà chist'oggetto.
+vicoli.cooldown|Aspetta prima di usare un altro oggetto dei vicoli.|Wait before using another street item.|Aspetta primma 'ausà n'ato oggetto d''e viche.
+vicoli.retry|Il server non ha risposto. Riprova.|The server did not respond. Try again.|'O server nun ha rispunnuto. Pruova n'ata vota.
+vicoli.used|Hai usato %s.|Used %s.|Hê ausato %s.
+vicoli.stimulant|Stimolante|Stimulant|Stimolante
+vicoli.depressant|Depressore|Depressant|Depressore
+vicoli.hallucinogen|Allucinogeno|Hallucinogen|Allucinoggeno
+vicoli.dissociative|Dissociativo|Dissociative|Dissuciativo
+vicoli.other|Altre sostanze|Other substances|Ate sostanze
+vicoli.tobacco|Tabacco|Tobacco|Tabbacco
+vicoli.stimulant_effects|Velocità e nausea|Speed and nausea|Velucità e nausea
+vicoli.depressant_effects|Lentezza e debolezza|Slowness and weakness|Lentezza e debbulezza
+vicoli.hallucinogen_effects|Nausea e oscurità|Nausea and darkness|Nausea e scurità
+vicoli.dissociative_effects|Oscurità e lentezza|Darkness and slowness|Scurità e lentezza
+vicoli.other_effects|Lentezza e nausea|Slowness and nausea|Lentezza e nausea
+vicoli.tobacco_effects|Animazione e fumo|Animation and smoke|Animazzione e fummo

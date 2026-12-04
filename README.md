@@ -366,6 +366,10 @@ Ogni giocatore riceve un **numero personale casuale +39**, persistente nel mondo
 
 Le interfacce ColorOS e OriginOS hanno widget e dock distinti, badge e centro notifiche. Le app includono GPS e navigazione pedonale a Napoli, tastierino, chiamate vocali con accettazione e cronologia, messaggi privati con ricevute di lettura e invio della posizione, contatti, fotocamera, galleria fotografica, note persistenti, calcolatrice e impostazioni. Il microfono parte spento. Un caricatore USB-C e redstone ripristinano la batteria. Modelli, ricette, hardware e comandi sono nella [guida ai telefoni](docs/TELEFONI.md).
 
+### Scorte dei vicoli
+
+Apri **E → Scorte dei vicoli** per vedere le sostanze e il tabacco che porti con te, la quantità e gli effetti di gioco. **Usa** mette l'oggetto in mano e avvia l'animazione. Puoi usare gli stessi oggetti con il tasto destro. Alla fine viene consumata una sola unità e scatta una breve attesa condivisa. Gli acquisti e i ritiri continuano dal mercato simulato del telefono. Le vecchie scorte su carta vengono convertite quando entrano nell'inventario.
+
 ## Chat di prossimità
 
 La chat normale raggiunge soltanto i giocatori nella **stessa dimensione, entro 15 blocchi** dal mittente. La distanza include altezza e dislivelli; il confine dei 15 blocchi è incluso. Anche il mittente vede il proprio messaggio. La selezione dei destinatari avviene sul server, mantenendo firme e filtri nativi dei messaggi.

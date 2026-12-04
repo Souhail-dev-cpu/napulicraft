@@ -5,13 +5,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.fabricmc.fabric.api.attachment.v1.*;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.CustomData;
@@ -74,10 +72,9 @@ public final class VicoliMarket {
             else {
                 var stack = stack(product);
                 if (tobacco) {
-                    var inventory = new ArrayList<ItemStack>();
-                    for (int i=0;i<36;i++) inventory.add(p.getInventory().getItem(i).copy());
+                    var inventory = PlayerInventoryPlan.copy(p);
                     if (!PlayerInventoryPlan.add(inventory,stack)) { tell(p,"Inventario pieno"); return; }
-                    for (int i=0;i<36;i++) p.getInventory().setItem(i,inventory.get(i));
+                    PlayerInventoryPlan.apply(p,inventory);
                     NapoliStreet.credit(p, -product.price(), "tobacco");
                     message = "Acquisto completato";
                 } else {
@@ -101,7 +98,9 @@ public final class VicoliMarket {
         tell(p,message);
     }
     private static void tell(ServerPlayer p, String message) { Phones.feedback(p,Component.literal(message)); }
-    private static ItemStack stack(Product product) {
+    static ItemStack stack(Product product) {
+        var supply = VicoliItems.forProduct(product.name());
+        if (supply != null) return new ItemStack(supply, product.name().equals("Sigarette") ? 20 : 1);
         Item item = switch(product.name()) {
             case "Pistola" -> Napuli.PISTOL; case "Tirapugni" -> Napuli.KNUCKLES;
             case "Coltellino" -> Napuli.KNIFE; case "Manganello" -> Napuli.BATON;
@@ -109,7 +108,7 @@ public final class VicoliMarket {
             case "Balestra" -> Items.CROSSBOW; case "Mazza" -> Items.MACE;
             default -> Items.PAPER;
         };
-        var stack = new ItemStack(item, product.name().equals("Sigarette") ? 20 : 1);
+        var stack = new ItemStack(item);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(product.name()));
         var tag = new CompoundTag(); tag.putString("vicoli_product", product.name());
         stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
@@ -137,6 +136,8 @@ public final class VicoliMarket {
         if (p.level().addFreshEntity(npc)) tell(p,"Ritira dal contatto a "+at.toShortString());
     }
     static void register() {
+        VicoliItems.register();
+        VicoliInventory.register();
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player,world,hand,entity,hit)->{
             if (!entity.entityTags().contains("napuli_market_contact")) return InteractionResult.PASS;
             if (player instanceof ServerPlayer p && entity.getUUID().equals(contactId(p)) && entity.distanceToSqr(p)<25) {
@@ -147,44 +148,17 @@ public final class VicoliMarket {
             }
             return InteractionResult.SUCCESS;
         });
-        UseItemCallback.EVENT.register((player,level,hand)->{
-            var stack = player.getItemInHand(hand);
-            if (!stack.is(Items.PAPER)) return InteractionResult.PASS;
-            var tag = stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
-            var product = find(tag.getStringOr("vicoli_product",""));
-            if (product == null) return InteractionResult.PASS;
-            if (player instanceof ServerPlayer p && !p.isSpectator()) {
-                boolean prepare = product.name().equals("Tabacco") || product.name().equals("Cannabis");
-                if (prepare && !tag.getBooleanOr("vicoli_ready",false)) {
-                    var one = stack.copyWithCount(1); tag.putBoolean("vicoli_ready",true);
-                    one.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
-                    one.set(DataComponents.CUSTOM_NAME,Component.literal(product.name()+" · rollato"));
-                    if (stack.getCount()==1) p.setItemInHand(hand,one);
-                    else if (p.getInventory().add(one)) stack.shrink(1);
-                    else { tell(p,"Libera uno spazio per prepararlo"); return InteractionResult.SUCCESS; }
-                    p.swing(hand,net.minecraft.world.item.component.SwingAnimation.DEFAULT,true);
-                } else {
-                    stack.shrink(1);
-                    if (!product.category().equals("Tabacchi")) {
-                        p.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 240));
-                        var effect = switch(product.category()) {
-                            case "Stimolanti" -> MobEffects.SPEED;
-                            case "Allucinogeni", "Dissociativi" -> MobEffects.DARKNESS;
-                            default -> MobEffects.SLOWNESS;
-                        };
-                        p.addEffect(new MobEffectInstance(effect,300));
-                        p.setAttached(IMPAIRED,level.getGameTime()+600);
-                    }
-                    p.level().sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,p.getX(),p.getEyeY(),p.getZ(),3,.1,.1,.1,.01);
-                }
-            }
-            return InteractionResult.SUCCESS;
-        });
     }
     private static final AttachmentType<Long> TEST_STARTED=AttachmentRegistry.create(Napuli.id("market_police_test"));
+    static void markImpaired(ServerPlayer p) {
+        p.setAttached(IMPAIRED,p.level().getGameTime()+600);
+    }
     static void treat(ServerPlayer p) { p.removeAttached(IMPAIRED); p.removeAttached(TEST_STARTED); }
     static void inspect(ServerPlayer p) {
-        if (p.getAttachedOrElse(IMPAIRED,0L) <= p.level().getGameTime() || Carabinieri.isWanted(p)) return;
+        if (p.getAttachedOrElse(IMPAIRED,0L) <= p.level().getGameTime() || Carabinieri.isWanted(p)) {
+            p.removeAttached(TEST_STARTED);
+            return;
+        }
         var officer = Carabinieri.carabinieri(p.level(),p.blockPosition(),5).stream().filter(n->n.hasLineOfSight(p)).findFirst();
         if (officer.isEmpty()) { p.removeAttached(TEST_STARTED); return; }
         long now=p.level().getGameTime();

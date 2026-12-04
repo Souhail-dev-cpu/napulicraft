@@ -38,6 +38,7 @@ public class NapuliClient implements ClientModInitializer {
 		HudClient.register();
 		CompanionScreen.register();
 		PickpocketScreen.register();
+		VicoliInventoryScreen.register();
 		PickpocketClientTest.register();
 		PhoneClient.register();
 		PhoneClientTest.register();

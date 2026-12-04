@@ -33,6 +33,58 @@ public final class PhoneServicesGameTest {
         h.assertTrue(VicoliMarket.xmr(10).equals("0,10 XMR") && VicoliMarket.xmr(1800).equals("18,00 XMR"),"Exchange and weapon prices use the same integer unit");
         h.succeed();
     }
+
+    @GameTest public void vicoliUsesRealItemsAndMigratesSavedPockets(GameTestHelper h) {
+        var catalog = VicoliMarket.PRODUCTS.stream().filter(p -> !p.category().equals("Armeria")).toList();
+        h.assertTrue(VicoliItems.all().size() == catalog.size(), "Every existing substance and tobacco product has a distinct item");
+        for (var product : catalog) {
+            var stack = VicoliMarket.stack(product);
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+            h.assertTrue(VicoliItems.profile(stack) != null && PhoneServicesGameTest.class.getResource("/assets/napuli/textures/item/" + id + ".png") != null,
+                    "The parcel delivers a usable item with a packaged texture: " + id);
+        }
+        HousingCapacityGameTest.withPlayers(h, 1, players -> {
+            var player = players.getFirst();
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            var inventory = player.getInventory();
+            inventory.clearContent();
+            int held = inventory.getSelectedSlot();
+            inventory.setItem(held, new ItemStack(Items.APPLE, 2));
+            var legacy = new ItemStack(Items.PAPER, 3);
+            var tag = new net.minecraft.nbt.CompoundTag();
+            tag.putString("vicoli_product", "Cocaina");
+            tag.putBoolean("vicoli_ready", true);
+            tag.putString("provenance", "saved");
+            legacy.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    net.minecraft.world.item.component.CustomData.of(tag));
+            legacy.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Cocaina · rollato"));
+            inventory.setItem(12, legacy);
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(VicoliItems.forProduct("Cocaina"));
+            var token = java.util.UUID.randomUUID();
+            h.assertTrue(!VicoliInventory.equip(player, new VicoliInventory.Select(token, 500, id)).accepted()
+                    && !VicoliInventory.equip(player, new VicoliInventory.Select(token, held, id)).accepted(),
+                    "Out-of-bounds slots and forged items cannot be equipped");
+            h.assertTrue(VicoliInventory.equip(player, new VicoliInventory.Select(token, 12, id)).accepted(), "The saved item can be selected immediately");
+            var equipped = player.getMainHandItem();
+            h.assertTrue(equipped.getCount() == 3 && inventory.getItem(12).is(Items.APPLE)
+                    && inventory.getItem(12).getCount() == 2, "Conversion and the swap preserve both stacks");
+            h.assertTrue(equipped.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag().getStringOr("provenance", "").equals("saved")
+                    && equipped.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME) == null, "Old data is migrated without discarding unrelated metadata");
+
+            equipped.use(player.level(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            h.assertTrue(player.isUsingItem() && equipped.getUseDuration(player) > 20, "Consumption starts a timed hand animation");
+            player.stopUsingItem();
+            h.assertTrue(equipped.getCount() == 3 && !player.hasEffect(net.minecraft.world.effect.MobEffects.SPEED), "Cancelling does not consume or apply effects");
+            var remaining = equipped.finishUsingItem(player.level(), player);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, remaining);
+            h.assertTrue(remaining.getCount() == 2, "A finished use consumes exactly one unit in survival");
+            h.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.SPEED)
+                    && player.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA), "A finished use applies its game effects");
+            h.assertTrue(!VicoliInventory.equip(player, new VicoliInventory.Select(token, held, id)).accepted(),
+                    "The shared cooldown blocks immediate menu reuse");
+        });
+        h.succeed();
+    }
     @GameTest public void pizzaClockAndBookingsSurviveSaving(GameTestHelper h){
         h.assertTrue(PhoneServices.PIZZA_DELAY==334,"Twenty game minutes take 334 clock ticks, rather than twenty real minutes");
         var pizza=new PhoneServices.Pizza(UUID.randomUUID(),24334);

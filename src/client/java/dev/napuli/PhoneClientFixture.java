@@ -21,6 +21,7 @@ public final class PhoneClientFixture {
     private static EmbeddedChannel channel;
     public static volatile int pizzaActor,taxiActor;
     public static volatile boolean servicesReady,pizzaReady,pizzaPaid,policeCalled,taxiBooked,taxiPaid;
+    public static final int VICOLI_SLOT = 12;
     private static int serviceWallet;
     public static void prepare(ServerPlayer p){
         if(!Boolean.getBoolean("napuli.phonetest"))throw new IllegalStateException("Phone fixture disabled");
@@ -66,6 +67,20 @@ public final class PhoneClientFixture {
     public static void taxiPaid(ServerPlayer p){
         var ride=p.getAttached(PhoneServices.TAXI);check(ride!=null&&ride.paid()&&p.getVehicle() instanceof CityVehicle,"A native right-click boards the booked taxi");
         check(NapoliStreet.cash(p)==serviceWallet-PhoneServices.PIZZA_PRICE-ride.fare(),"Boarding charges the quoted taxi fare once");PhoneServices.cancel(p,"taxi");privateBedCrime(p);taxiPaid=true;
+    }
+    public static void prepareVicoli(ServerPlayer p) {
+        Carabinieri.endPursuit(p);
+        p.getInventory().setItem(p.getInventory().getSelectedSlot(), new ItemStack(Items.APPLE, 2));
+        p.getInventory().setItem(VICOLI_SLOT, new ItemStack(VicoliItems.forProduct("Sigarette"), 2));
+        p.inventoryMenu.broadcastChanges();
+    }
+
+    public static void verifyVicoli(ServerPlayer p) {
+        var supply = p.getMainHandItem();
+        var stored = p.getInventory().getItem(VICOLI_SLOT);
+        check(supply.is(VicoliItems.forProduct("Sigarette")) && supply.getCount() == 1
+                && stored.is(Items.APPLE) && stored.getCount() == 2, "Inventory use consumes one unit and preserves the previous held stack");
+        check(p.getCooldowns().isOnCooldown(supply), "The completed hand animation enables the shared cooldown");
     }
     private static void privateBedCrime(ServerPlayer p){
         var city=p.level();var home=NapoliMergellina.PROPERTIES.stream().min(Comparator.comparingDouble(h->h.entrance().distToCenterSqr(p.position()))).orElseThrow();var bed=CityLivingHomes.use(home,CityLivingHomes.Furniture.BED).block();city.getChunkAt(bed);

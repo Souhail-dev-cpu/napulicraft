@@ -177,6 +177,7 @@ public class Napuli implements ModInitializer {
 							NAPULETANO_EGG, MUNACIELLO_EGG, GIGANTE_EGG}) out.accept(i);
 					NapoliKitchen.ITEMS.values().forEach(out::accept);
 					Phones.ITEMS.values().forEach(out::accept);
+					VicoliItems.all().forEach(out::accept);
 					out.accept(Phones.CHARGER);
 					out.accept(NapoliFurniture.WORKTOP);
 					CityMaterials.ALL.forEach(out::accept);

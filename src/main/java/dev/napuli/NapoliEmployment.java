@@ -108,8 +108,9 @@ public final class NapoliEmployment {
             if (level.dimension() != NapoliMap.LEVEL || hand != InteractionHand.MAIN_HAND || player.isSpectator()) return InteractionResult.PASS;
             BlockPos pos = hit.getBlockPos();
 
-            if (player.getMainHandItem().is(Items.BRUSH) && patchIndex(pos) >= 0) {
-                if (player instanceof ServerPlayer p) sweep(p, pos);
+            if (player instanceof ServerPlayer p && player.getMainHandItem().is(Items.BRUSH) && pos.distSqr(Contract.CLEANER.task) <= 16 * 16
+                    && p.getAttached(WORK) != null && Contract.CLEANER.id().equals(p.getAttached(WORK).contract())) {
+                sweep(p, pos);
                 return InteractionResult.SUCCESS;
             }
             return InteractionResult.PASS;
@@ -321,7 +322,7 @@ public final class NapoliEmployment {
         if(resource!=null)return new NapoliFactions.Objective("napuli.work.resource_"+contract.id(),resource);
         return new NapoliFactions.Objective("napuli.work." + (stage == 0 ? "clock_in" : stage == 1 ? "task_" + contract.id() : "clock_out"),
                 stage == 1 && contract == Contract.CLEANER
-                        ? patch(Math.min(PATCHES - 1, timecard(player, day).sweeps() / SWEEPS)).above()
+                        ? cleaningSpot(player.level(), Math.min(PATCHES - 1, timecard(player, day).sweeps() / SWEEPS))
                         : stage == 1 ? staffTarget(player.level(), contract.task, ASSISTANT + contract.id())
                         : staffTarget(player.level(), contract.clock, SUPERVISOR + contract.id()));
     }
@@ -430,13 +431,18 @@ public final class NapoliEmployment {
         return true;
     }
 
-    private static BlockPos patch(int index) {
-        return Contract.CLEANER.task.offset(index % 2 * 2, -1, index / 2 * 2);
-    }
-
-    private static int patchIndex(BlockPos pos) {
-        for (int i = 0; i < PATCHES; i++) if (patch(i).equals(pos)) return i;
-        return -1;
+    private static BlockPos cleaningSpot(ServerLevel city, int index) {
+        BlockPos preferred = Contract.CLEANER.task.offset(index % 2 * 2, 0, index / 2 * 2);
+        if (!city.hasChunkAt(preferred)) return Contract.CLEANER.clock;
+        for (BlockPos pos : BlockPos.withinManhattan(preferred, 8)) {
+            if (Math.abs(pos.getY() - preferred.getY()) > 1) continue;
+            if (NapoliResidentHomes.walkable(city, pos)
+                    && city.getFluidState(pos.below()).isEmpty()
+                    && city.getFluidState(pos.above()).isEmpty()
+                    && city.getBlockState(pos.below()).isFaceSturdy(city, pos.below(), net.minecraft.core.Direction.UP))
+                return pos.immutable();
+        }
+        return null;
     }
 
     static Timecard timecard(ServerPlayer p, long day) {
@@ -455,7 +461,7 @@ public final class NapoliEmployment {
         long now = p.level().getGameTime();
         if (now - card.lastSweep() < 7) return;
         int made = card.sweeps() % (PATCHES * SWEEPS);
-        if (patchIndex(pos) != made / SWEEPS) { say(p, "sweep_target"); return; }
+        if (!pos.above().equals(cleaningSpot(p.level(), made / SWEEPS))) { say(p, "sweep_target"); return; }
         int advance=1+Math.min(1,WorkCareer.get(p,Contract.CLEANER).tier());
         int next = card.sweeps() + Math.min(advance,SWEEPS-card.sweeps()%SWEEPS);
         p.setAttached(HOURS, new Timecard(day, card.ticks(), next, now, now));
@@ -484,9 +490,10 @@ public final class NapoliEmployment {
         Timecard card = timecard(p, day);
         long now = city.getGameTime();
         if (contract == Contract.CLEANER && work.stage() == 1) {
-            BlockPos dirt = patch(card.sweeps() % (PATCHES*SWEEPS) / SWEEPS);
+            BlockPos dirt = cleaningSpot(city, card.sweeps() % (PATCHES*SWEEPS) / SWEEPS);
+            if (dirt == null) return;
             CityEffects.particles(city,p, ParticleTypes.DUST_PLUME, false, false,
-                    dirt.getX() + .5, dirt.getY() + 1.02, dirt.getZ() + .5, 3, .21, .01, .21, .004);
+                    dirt.getX() + .5, dirt.getY() + .02, dirt.getZ() + .5, 3, .21, .01, .21, .004);
         }
         if (card.ticks() >= CLOSE - OPEN || card.action() < 0 || now - card.action() > 2L * HOUR) return;
         int ticks = card.ticks() + 10;

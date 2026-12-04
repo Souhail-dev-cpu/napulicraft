@@ -85,7 +85,8 @@ final class RadioWheelScreen extends Screen {
 				String live = player != null && player.getVehicle() instanceof Motorino bike && bike.station() == Radio.TALK
 						? RadioTalkClient.onAir(bike) : "";
 				line = live.isEmpty() ? t("radio.talk").getString() : live;
-			} else line = t("radio.station_info", st.get(hovered).dj(), st.get(hovered).songs().size()).getString();
+			} else if (Radio.isLive(RadioStations.channelAt(hovered))) line = st.get(hovered).dj();
+            else line = t("radio.station_info", st.get(hovered).dj(), st.get(hovered).songs().size()).getString();
 		}
 		int centerWidth = Math.max(80, r * 2 - 56);
 		g.centeredText(font, NapoliScreen.fit(font, name, centerWidth), width / 2, height / 2 - 10, NapoliScreen.TEXT);

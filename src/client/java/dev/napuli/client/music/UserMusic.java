@@ -178,7 +178,9 @@ public final class UserMusic {
 	public static net.minecraft.client.sounds.AudioStream open(Identifier location) throws IOException {
 		String p = location.getPath();
 		String token = p.substring(p.lastIndexOf('/') + 1).replace(".ogg", "");
-		Track t = TOKENS.remove(token);
+		if (token.equals("live_bella")) return LiveRadioStream.open("https://server.bellaradio.it:8091/bellaradio.mp3");
+        if (token.equals("live_radio24")) return LiveRadioStream.open("http://shoutcast2.radio24.it:8000/");
+        Track t = TOKENS.remove(token);
 		if (t == null) throw new IOException("Unknown song token " + location);
 		return UserAudio.open(t.file(), t.start(), t.max());
 	}
@@ -199,7 +201,7 @@ public final class UserMusic {
 		public final Song song;
 
 		public FileSound(Song song, double start, double maxSeconds, Entity follow, float volume) {
-			super(register(song.path(), start, maxSeconds), SoundSource.RECORDS, SoundInstance.createUnseededRandom());
+			super(song.path() == null ? Identifier.fromNamespaceAndPath(NS, song.file()) : register(song.path(), start, maxSeconds), SoundSource.RECORDS, SoundInstance.createUnseededRandom());
 			this.song = song;
 			this.follow = follow;
 			this.baseVolume = volume;

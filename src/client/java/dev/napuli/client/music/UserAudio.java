@@ -59,7 +59,11 @@ public final class UserAudio {
 		private boolean ended;
 
 		Mp3Pcm(File f, double skipSeconds) throws IOException {
-			in = new BufferedInputStream(new FileInputStream(f), 1 << 16);
+			this(new FileInputStream(f), skipSeconds);
+        }
+
+        Mp3Pcm(InputStream source, double skipSeconds) throws IOException {
+            in = new BufferedInputStream(source, 1 << 16);
 			bits = new Bitstream(in);
 			try {
 				// skip whole frames without decoding them
@@ -71,7 +75,8 @@ public final class UserAudio {
 				}
 				first = next();
 			} catch (Exception e) {
-				throw new IOException("MP3 non leggibile: " + f.getName(), e);
+				in.close();
+                throw new IOException("MP3 non leggibile", e);
 			}
 		}
 

@@ -120,7 +120,7 @@ public final class RadioClient {
 			int st = bike.station();
 			boolean audible = !scenePlaying && talk == null && (parade == null ? st != Radio.PARADE : bike == parade);
 			Tuned t = PLAYING.get(bike.getId());
-			if (st == Radio.OFF || st == Radio.TALK) {
+			if (st == Radio.OFF || st == Radio.TALK || (Radio.isLive(st) && mc.player.getVehicle() != bike)) {
 				if (t != null) { stopTrack(mc, t); PLAYING.remove(bike.getId()); }
 				continue;
 			}
@@ -136,7 +136,7 @@ public final class RadioClient {
 				continue;
 			}
 			t.age++;
-			if (!t.finished && t.age > 40 && t.sound != null && !sounds.isActive(t.sound)) {
+			if (!t.finished && t.age > (Radio.isLive(st) ? 300 : 40) && t.sound != null && !sounds.isActive(t.sound)) {
 				if (st == Radio.PARADE) { t.finished = true; continue; }  // the boys' song plays once
 				next(mc, bike, t, true);                                   // the radio goes on: next song
 			}
@@ -182,8 +182,13 @@ public final class RadioClient {
 		UserMusic.Song song;
 		String stationName;
 		int color, start = 0;
-		if (t.station == Radio.PARADE) {
-			// the boys' scooter plays the song picked for the fights ("lite"), from its chorus
+		if (Radio.isLive(t.station)) {
+            var station = stations().get(RadioStations.indexOf(t.station));
+            song = new UserMusic.Song(t.station == Radio.BELLA ? "live_bella" : "live_radio24", "In diretta", null);
+            stationName = station.name();
+            color = station.color();
+        } else if (t.station == Radio.PARADE) {
+            // the boys' scooter plays the song picked for the fights ("lite"), from its chorus
 			song = UserMusic.songFor("lite");
 			stationName = "Corteo d'o motorino";
 			color = 0xFFFF5252;

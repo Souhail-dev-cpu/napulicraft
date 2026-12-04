@@ -170,7 +170,7 @@ public final class CompanionScreen extends NapoliScreen {
     private void refreshRows(){
         for(var widget:rowWidgets)removeWidget(widget);rowWidgets.clear();
         boolean league=leagueRoute().length==3;
-        visible=board.entries().stream().filter(e->league?!e.command().startsWith("calcio campionato ")||e.title().getString().equals("Scegli il tuo club"):CompanionBoard.matches(e,query)&&(!home()||!query.isBlank()||belongs(e,category))).toList();
+        visible=board.entries().stream().filter(e->league||CompanionBoard.matches(e,query)&&(!home()||!query.isBlank()||belongs(e,category))).toList();
         for(var e:categories.entrySet()){selected.remove(e.getValue());e.getValue().active=true;if(query.isBlank()&&e.getKey()==category){selected.add(e.getValue());e.getValue().active=false;}}
         page=Math.clamp(page,0,pageCount()-1);int cellWidth=(mainWidth-(columns-1)*8)/columns;
         for(int i=page*pageSize();i<Math.min(visible.size(),(page+1)*pageSize());i++){

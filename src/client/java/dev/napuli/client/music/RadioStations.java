@@ -31,14 +31,22 @@ public final class RadioStations {
 
 	public static List<UserMusic.Station> music() {
 		var all = all();
-		return all.subList(0, all.size() - 1);
+		return all.subList(0, all.size() - 3);
 	}
 
 	public static int channelAt(int index) {
-		return index == all().size() - 1 ? Radio.TALK : index;
+		int offset = index - music().size();
+        return switch (offset) {
+            case 0 -> Radio.BELLA;
+            case 1 -> Radio.RADIO24;
+            case 2 -> Radio.TALK;
+            default -> index;
+        };
 	}
 
 	public static int indexOf(int channel) {
+		if (channel == Radio.BELLA) return music().size();
+        if (channel == Radio.RADIO24) return music().size() + 1;
 		if (channel == Radio.TALK) return all().size() - 1;
 		return channel >= 0 && channel < music().size() ? channel : Radio.OFF;
 	}
@@ -66,6 +74,8 @@ public final class RadioStations {
 		for (var e : folders.entrySet())
 			out.add(new UserMusic.Station(e.getKey(), "La stazione toja", 0xFF000000 | COLORS[out.size() % COLORS.length], e.getValue()));
 		if (out.size() > Radio.MAX_STATIONS) out.subList(Radio.MAX_STATIONS, out.size()).clear();
+		out.add(new UserMusic.Station("Bella Radio", "Canzoni napoletane in diretta", 0xFFE84881, List.of()));
+        out.add(new UserMusic.Station("Radio 24", "Diretta · La Zanzara in palinsesto", 0xFF287647, List.of()));
 		out.add(new UserMusic.Station(TALK_NAME, "", TALK_COLOR, List.of()));
 		return List.copyOf(out);
 	}

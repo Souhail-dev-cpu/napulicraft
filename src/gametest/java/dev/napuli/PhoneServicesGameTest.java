@@ -401,21 +401,29 @@ public final class PhoneServicesGameTest {
         h.assertTrue(NapoliStreet.cash(p) == 100, "Custody never charges a taxi fare");
     }
 
-    @GameTest(structure="napuli:police_arena", maxTicks=500)
+    // Reserve room for the whole road so nearby tests cannot add a second passing lane.
+    @GameTest(structure="napuli:police_arena", maxTicks=500, padding=20)
     public void aTaxiBacksIntoABayAndAnOncomingAmbulancePasses(GameTestHelper h) {
+        var city = h.getLevel();
+        var chunks = ChunkPos.rangeClosed(ChunkPos.containing(h.absolutePos(new BlockPos(-2, 20, -12))),
+                ChunkPos.containing(h.absolutePos(new BlockPos(11, 20, 36)))).toList();
+        var forced = chunks.stream().filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
         for (int x = 1; x <= 8; x++) for (int z = -9; z <= 33; z++) {
             boolean road = x >= 5 || z >= 3 && z <= 8;
             h.setBlock(x, 20, z, road ? Blocks.POLISHED_DEEPSLATE : Blocks.GRASS_BLOCK);
         }
-        var city = h.getLevel();
+        h.startSequence().thenWaitUntil(() -> {
+            for (var chunk : chunks) h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),
+                    "The whole road is loaded for entities");
+        }).thenExecute(() -> verifyTrafficPullOver(h));
+    }
+
+    private static void verifyTrafficPullOver(GameTestHelper h) {
         var taxiStart = h.absolutePos(new BlockPos(6, 21, 9));
         var ambulanceStart = h.absolutePos(new BlockPos(6, 21, 17));
         var taxiGoal = h.absolutePos(new BlockPos(6, 21, 32));
         var clinic = h.absolutePos(new BlockPos(6, 21, -6));
-        var forced = ChunkPos.rangeClosed(ChunkPos.containing(h.absolutePos(new BlockPos(1,20,-9))),
-                ChunkPos.containing(h.absolutePos(new BlockPos(8,20,33))))
-                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
-        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
         var taxiPassenger = player(h, "YieldTaxi");
         var patient = player(h, "YieldMedical");
         patient.setHealth(6);
@@ -431,8 +439,10 @@ public final class PhoneServicesGameTest {
         h.succeedWhen(() -> {
             h.assertTrue(!taxiPassenger.hasAttached(PhoneServices.TAXI) && !patient.hasAttached(PhoneServices.TAXI),
                     "Both vehicles deliver their passengers after the head-on encounter");
-            h.assertTrue(backedIntoBay[0] && taxi.isRemoved() && ambulance.isRemoved(), "The civilian ride backs into a bay before continuing");
-            h.assertTrue(ambulance.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(clinic)) < 100
+            h.assertTrue(backedIntoBay[0], "The civilian ride backs into a bay before continuing");
+            h.assertTrue(taxi.isRemoved() && taxi.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(taxiGoal)) < 100,
+                    "The taxi resumes its trip and reaches its destination after yielding");
+            h.assertTrue(ambulance.isRemoved() && ambulance.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(clinic)) < 100
                     && patient.getHealth() >= 14 && !patient.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA),
                     "The ambulance crosses the conflict and treats the patient once at arrival");
         });

@@ -20,6 +20,9 @@ final class PhoneScreen extends Screen {
     private final Map<UUID,String> drafts=new HashMap<>();
     private final PhoneGallery gallery=new PhoneGallery();
     private final PhonePhoto camera=new PhonePhoto(this);
+    private final OnionBrowser browser=new OnionBrowser();
+    private String browserAddress="";
+    private VicoliMarket.Product browserProduct;
     private UUID peer,note;
     private int page,ticks,x,y,toastTicks,sendTicks,noteTicks,photoIndex,lastGallerySize=-1;
     private float scale;
@@ -82,7 +85,7 @@ final class PhoneScreen extends Screen {
     @Override protected void init(){saveInput();scale=Math.max(.1f,Math.min((width-16f)/W,(height-12f)/H));x=Math.round((width-W*scale)/2);y=Math.round((height-H*scale)/2);build();}
     private void saveInput(){
         if(input==null)return;
-        switch(app){case "thread"->{draft=input.getValue();if(peer!=null)drafts.put(peer,draft);}case "note_edit"->noteDraft=input.getValue();case "calls"->dial=input.getValue();case "add_contact","compose"->numberDraft=input.getValue();default->query=input.getValue();}
+        switch(app){case "thread"->{draft=input.getValue();if(peer!=null)drafts.put(peer,draft);}case "note_edit"->noteDraft=input.getValue();case "calls"->dial=input.getValue();case "add_contact","compose"->numberDraft=input.getValue();case "tor"->browserAddress=input.getValue();default->query=input.getValue();}
     }
     private void refreshWidgets(){boolean focus=input!=null&&input.isFocused();int cursor=input==null?0:input.getCursorPosition();saveInput();rebuildWidgets();if(focus&&input!=null){input.setCursorPosition(Math.min(cursor,input.getValue().length()));setFocused(input);}}
     private void go(String next){
@@ -92,7 +95,14 @@ final class PhoneScreen extends Screen {
     }
     private void chat(UUID id){saveInput();peer=id;draft=drafts.getOrDefault(id,"");pendingSend=null;app="thread";query="";page=0;request("read",id.toString(),"");rebuildWidgets();}
     private void detail(UUID id){saveInput();peer=id;app="contact";query="";page=0;rebuildWidgets();}
-    private void back(){go(switch(app){case "Doraemon","Armeria","Tabacchi","SoloFans · meme"->"tor";case "thread","compose","confirm_delete"->"messages";case "contact","add_contact","mycard"->"contacts";case "offers"->"share";case "recents","services"->"calls";case "taxi"->"services";case "note_edit"->"notes";case "photo"->"photos";case "battery"->"settings";default->"home";});}
+    private void back(){
+        if(app.equals("tor") && (browserProduct!=null || browser.canBack())){
+            if(browserProduct==null)browser.back();
+            refreshBrowser();
+            return;
+        }
+        go(switch(app){case "thread","compose","confirm_delete"->"messages";case "contact","add_contact","mycard"->"contacts";case "offers"->"share";case "recents","services"->"calls";case "taxi"->"services";case "note_edit"->"notes";case "photo"->"photos";case "battery"->"settings";default->"home";});
+    }
     private void request(String op,String target,String body){PhoneClient.request(op,target,body);}
     private void sendMessage(){
         if(peer==null||input==null||input.getValue().isBlank()||pendingSend!=null)return;
@@ -121,31 +131,15 @@ final class PhoneScreen extends Screen {
                 icon(39,422,"calls",()->go("calls"));icon(103,422,"messages",()->go("messages"));icon(167,422,"camera",()->go("camera"));
                 tap(24,396,53,18,t("phone.sport"),()->request("sport","",""),surface(),false);
                 tap(81,396,98,18,Component.literal("Ultimate Team"),()->request("ultimate","",""),surface(),false);
-                tap(183,396,41,18,t("phone.tor"),()->go("tor"),surface(),false);
+                tap(183,396,41,18,t("phone.tor"),()->go("tor"),surface(),false,g->{
+                    g.blit(Napuli.id("textures/phone/icons/tor.png"),187,399,199,411,0,1,0,1);
+                    text(g,"Tor",202,401,ink(),20);
+                });
                 tap(208,35,21,22,t("phone.notifications"),()->go("notifications"),0,false);
                 tap(HOME_NUMBER_X,HOME_NUMBER_Y,HOME_NUMBER_WIDTH,HOME_NUMBER_HEIGHT,t("phone.mycard"),()->go("mycard"),0,false,g->{}).setTooltip(null);
                 if(state.call()!=null)tap(67,37,126,19,t("phone.active_call",state.call().name()),()->go("calls"),0,false);
             }
-            case "tor" -> {
-                String[] sections={"Doraemon","Armeria","Tabacchi","SoloFans · meme"};
-                for(int i=0;i<sections.length;i++){String section=sections[i];tap(24,95+i*48,200,38,Component.literal(section),()->go(section),surface(),false);}
-                tap(24,403,98,36,Component.literal("Consegna ⇄"),()->request("tor","consegna",""),surface(),false);
-                tap(126,403,98,36,Component.literal("Cerca contatto"),()->request("tor","ritiro",""),surface(),false);
-                tap(24,310,200,38,Component.literal("Saldo XMR"),()->request("tor","saldo",""),surface(),false);
-                tap(24,360,200,38,Component.literal("Cambia 10 € in 0,10 XMR"),()->request("tor","cambio",""),accent(),true);
-            }
-            case "SoloFans · meme" -> tap(24,140,200,52,Component.literal("Foto hot: pizza a 450 °C"),()->go("tor"),surface(),false);
-            case "Doraemon","Armeria","Tabacchi" -> {
-                var products=VicoliMarket.PRODUCTS.stream().filter(v->app.equals("Doraemon")
-                        ? !v.category().equals("Armeria") && !v.category().equals("Tabacchi") : app.equals(v.category())).toList();
-                int start=pageStart(products.size(),6);
-                for(int i=start;i<Math.min(start+6,products.size());i++) {
-                    var v=products.get(i);
-                    String price=app.equals("Tabacchi") ? v.price()+" €" : VicoliMarket.xmr(v.price());
-                    tap(24,90+(i-start)*50,200,40,Component.literal(v.name()+" · "+price),()->request("tor","compra",v.name()),surface(),false);
-                }
-                paging(products.size(),6,420);
-            }
+            case "tor" -> buildBrowser();
             case "contacts"->{
                 tap(24,82,200,43,t("phone.mycard"),()->go("mycard"),numberSurface(),false,g->{
                     text(g,t("phone.mycard").getString(),34,90,muted(),161);
@@ -231,12 +225,14 @@ final class PhoneScreen extends Screen {
                 }
             }
             case "services"->{
-                tap(24,112,200,50,t("phone.service.pizza_button"),()->request("call",PhoneServices.PIZZA_NUMBER,""),accent(),true);
-                tap(24,183,200,50,t("phone.service.police_button"),()->request("call","112",""),surface(),false);
-                tap(24,254,200,50,t("phone.service.taxi_button"),()->go("taxi"),surface(),false);
-                tap(24,310,200,32,Component.literal("118 · Ambulanza"),()->request("call","118",""),accent(),true);
-                tap(24,351,200,34,t("phone.service.cancel_pizza"),()->request("cancel_service","pizza",""),surface(),false);
-                tap(24,400,200,34,t("phone.service.cancel_taxi"),()->request("cancel_service","taxi",""),surface(),false);
+                tap(24,108,200,36,t("phone.service.pizza_button"),()->request("call",PhoneServices.PIZZA_NUMBER,""),accent(),true);
+                tap(24,156,200,36,t("phone.service.police_button"),()->request("call","112",""),surface(),false);
+                tap(24,204,200,36,t("phone.service.taxi_button"),()->go("taxi"),surface(),false);
+                tap(24,252,200,36,Component.literal("118 · Ambulanza"),()->request("call","118",""),accent(),true);
+                tap(24,300,200,36,t("phone.mechanic.button",PhoneServices.MECHANIC_PRICE),()->request("call",PhoneServices.MECHANIC_NUMBER,""),accent(),true);
+                tap(24,356,200,30,t("phone.service.cancel_pizza"),()->request("cancel_service","pizza",""),surface(),false);
+                tap(24,393,200,30,t("phone.service.cancel_taxi"),()->request("cancel_service","taxi",""),surface(),false);
+                tap(24,430,200,30,t("phone.mechanic.cancel"),()->request("cancel_service","mechanic",""),surface(),false);
             }
             case "taxi"->{
                 edit(24,84,200,27,query,64,t("phone.search"),v->{query=v;page=0;filterDirty=true;});
@@ -331,7 +327,115 @@ final class PhoneScreen extends Screen {
             }
         };
         input.setBordered(false);input.setTextShadow(false);input.setTextColor(ink());input.setTextColorUneditable(muted());
-        input.setMaxLength(max);input.setValue(value);input.setHint(hint.copy().withColor(muted()&0xffffff));input.setResponder(listener);addRenderableWidget(input);
+        input.setMaxLength(max);input.setValue(value);
+        input.setHint(Component.literal(NapoliScreen.fit(font,hint.getString(),Math.max(1,right-left))).withColor(muted()&0xffffff));
+        input.setResponder(listener);addRenderableWidget(input);
+    }
+
+    private void refreshBrowser(){
+        browserAddress=browser.current().address();
+        browserProduct=null;
+        page=0;
+        rebuildWidgets();
+    }
+
+    private void browse(){
+        browser.navigate(browserAddress);
+        refreshBrowser();
+    }
+
+    private void buildBrowser(){
+        var current=browser.current();
+        int violet=PhoneClient.dark?0xff8e64c7:0xff64418b;
+        edit(24,82,167,28,browserAddress,384,t("phone.tor_address"),v->browserAddress=v);
+        input.setCursorPosition(0);
+        tap(196,82,28,28,t("phone.tor_go"),this::browse,violet,true,g->large(g,"›",210,89,0xffffffff,1.3f));
+        if(browser.canForward() && browserProduct==null)
+            tap(203,44,21,24,t("phone.tor_forward"),()->{browser.forward();refreshBrowser();},surface(),false,
+                    g->center(g,"›",213,51,ink(),15));
+        if(current.site()==null){
+            if(current.external()!=null){
+                tap(24,257,200,34,t("phone.tor_external"),()->openInTor(current),violet,true);
+            }else{
+                var results=current.results();
+                for(int i=0;i<results.size();i++){
+                    var site=results.get(i);int top=202+i*43;
+                    tap(24,top,200,39,Component.literal(site.name()),()->{browser.open(site);refreshBrowser();},surface(),false,g->{
+                        rounded(g,32,top+8,22,22,6,site.color());
+                        center(g,site.name().substring(0,1),43,top+15,0xffffffff,18);
+                        text(g,site.name(),62,top+7,ink(),148);
+                        text(g,site.host(),62,top+22,muted(),148);
+                    });
+                }
+                tap(24,385,200,31,t(current.home()?"phone.tor_external":"phone.tor_web_search"),()->openInTor(current),violet,true);
+            }
+        }else if(browserProduct!=null){
+            var product=browserProduct;
+            tap(24,297,200,33,t("phone.tor_buy",current.site().price(product)),
+                    ()->request("tor","compra",product.name()),violet,true);
+        }else{
+            tap(194,126,24,23,t("phone.copy_address"),()->{
+                minecraft.keyboardHandler.setClipboard(current.site().host());
+                notice(t("phone.copied"));
+            },0,false,g->{
+                rounded(g,200,132,9,10,2,0xffccb9ed);
+                rounded(g,203,134,9,10,2,0xfff5efff);
+            });
+            var products=current.site().products();
+            int start=pageStart(products.size(),8);
+            for(int i=start;i<Math.min(start+8,products.size());i++){
+                var product=products.get(i);int col=(i-start)%2,row=(i-start)/2;
+                int left=24+col*102,top=185+row*55;
+                tap(left,top,98,50,Component.literal(product.name()),()->{browserProduct=product;rebuildWidgets();},surface(),false,g->{
+                    rounded(g,left+7,top+7,23,23,6,numberSurface());
+                    g.item(VicoliMarket.stack(product),left+10,top+10);
+                    text(g,current.site().price(product),left+35,top+16,accentInk(),58);
+                    text(g,product.name(),left+8,top+36,ink(),82);
+                });
+            }
+            paging(products.size(),8,409);
+        }
+        tap(24,437,62,24,t("phone.tor_wallet"),()->request("tor","saldo",""),surface(),false);
+        tap(92,437,60,24,t("phone.tor_exchange"),()->request("tor","cambio",""),surface(),false);
+        tap(158,437,66,24,t("phone.tor_delivery"),()->request("tor","ritiro",""),surface(),false);
+    }
+
+    private void openInTor(OnionBrowser.Page current){
+        if(state.airplane()){notice(t("phone.airplane"));return;}
+        var address=current.externalAddress();
+        if(!OnionBrowser.launch(address)){
+            minecraft.keyboardHandler.setClipboard(address.toString());
+            notice(t("phone.tor_install"));
+        }
+    }
+
+    private void browserArt(GuiGraphicsExtractor g){
+        var current=browser.current();
+        if(current.site()!=null){
+            var site=current.site();
+            rounded(g,24,122,200,53,12,site.color());
+            text(g,site.name(),35,132,0xffffffff,173);
+            scaledText(g,site.host(),124,154,174,.87f,0xffeee6fa);
+            if(browserProduct!=null){
+                rounded(g,24,185,200,103,10,surface());
+                g.pose().pushMatrix();g.pose().translate(42,205);g.pose().scale(2);
+                g.item(VicoliMarket.stack(browserProduct),0,0);g.pose().popMatrix();
+                text(g,browserProduct.name(),90,213,ink(),126);
+                text(g,browserProduct.category(),90,230,muted(),126);
+                text(g,site.price(browserProduct),90,248,accentInk(),126);
+            }else if(site.id().equals("solofans")){
+                rounded(g,24,185,200,93,12,surface());
+                g.item(new net.minecraft.world.item.ItemStack(Napuli.PIZZA),36,208);
+                paragraph(g,t("phone.tor_pizza"),61,213,150,3,ink());
+            }
+        }else if(current.external()!=null){
+            paragraph(g,t("phone.tor_external_help"),33,159,181,4,muted());
+        }else{
+            g.blit(Napuli.id("textures/phone/icons/tor.png"),106,121,142,157,0,1,0,1);
+            large(g,"Startpage",124,165,ink(),1.45f);
+            center(g,t(current.home()?"phone.tor_bookmarks":"phone.tor_results").getString(),124,190,muted(),190);
+            if(current.results().isEmpty())empty(g,"phone.tor_no_results",235);
+        }
     }
     private void tabs(String[] targets,String[] labels){int w=200/targets.length;for(int i=0;i<targets.length;i++){String target=targets[i];tap(24+i*w,82,w-3,25,t(labels[i]),()->go(target),app.equals(target)?accent():surface(),app.equals(target));}}
     private void toggleDark(){PhoneClient.dark=!PhoneClient.dark;CompanionOptions.current.phoneDark=PhoneClient.dark;CompanionOptions.current.save();refreshWidgets();}
@@ -385,6 +489,7 @@ final class PhoneScreen extends Screen {
     }
     @Override public boolean keyPressed(KeyEvent event){
         if(event.key()==InputConstants.KEY_RETURN&&app.equals("thread")){sendMessage();return true;}
+        if(event.key()==InputConstants.KEY_RETURN&&app.equals("tor")&&input!=null&&input.isFocused()){browse();return true;}
         if(event.key()==InputConstants.KEY_ESCAPE&&!app.equals("home")){back();return true;}
         if(app.equals("calculator")){if(event.key()==InputConstants.KEY_RETURN){calculate("=");return true;}if(event.key()==InputConstants.KEY_BACKSPACE){calculate("⌫");return true;}}
         return super.keyPressed(event);
@@ -413,7 +518,8 @@ final class PhoneScreen extends Screen {
         boolean viewfinder=app.equals("camera"),home=app.equals("home");
         g.blit(Napuli.id("textures/phone/"+model().id+(viewfinder?"_viewfinder":"_front")+".png"),0,0,W,H,0,1,0,1);
         if(!home){
-            rounded(g,13,32,222,454,23,viewfinder?0xff121824:background());
+            int panel=app.equals("tor")?(PhoneClient.dark?0xff181424:0xfff2edf7):background();
+            rounded(g,13,32,222,454,23,viewfinder?0xff121824:panel);
             rounded(g,18,38,212,37,14,viewfinder?0xff202a3a:surface());
         }
         int statusColor=home?homeInk():viewfinder?0xfff3f5fa:ink();
@@ -426,6 +532,7 @@ final class PhoneScreen extends Screen {
         if(app.equals("home"))home(g);else{
             if(!app.equals("thread"))text(g,t("phone."+titleKey()).getString(),50,52,viewfinder?0xfff3f5fa:ink(),145);
             switch(app){
+                case "tor"->browserArt(g);
                 case "contacts"->{if(filteredContacts(true).isEmpty())paragraph(g,t("phone.no_contacts"),28,190,190,8,muted());}
                 case "messages"->{if(conversations().isEmpty())paragraph(g,t("phone.no_messages"),28,145,190,8,muted());}
                 case "calls","recents"->{if(state.call()!=null)call(g);else if(app.equals("recents")&&state.personal().history().isEmpty())empty(g,"phone.no_calls",140);}
@@ -458,7 +565,7 @@ final class PhoneScreen extends Screen {
         g.pose().popMatrix();super.extractRenderState(g,mx,my,dt);
         if(toastTicks>0){g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(scale);rounded(g,22,467,204,21,9,PhoneClient.dark?0xff354258:0xffdce5f1);paragraph(g,toast,31,469,186,2,ink());g.pose().popMatrix();}
     }
-    private String titleKey(){return switch(app){case "contact"->"contact_details";case "note_edit"->"notes";case "photo"->"photos";case "offers"->"share";case "confirm_delete"->"delete_thread";default->app;};}
+    private String titleKey(){return switch(app){case "tor"->"tor_title";case "contact"->"contact_details";case "note_edit"->"notes";case "photo"->"photos";case "offers"->"share";case "confirm_delete"->"delete_thread";default->app;};}
     private void home(GuiGraphicsExtractor g){
         if(colorOS()){
             clockGlyphs(g,clock(),30,76,38,62);center(g,t("phone.game_day",day()).getString(),124,147,homeInk(),195);

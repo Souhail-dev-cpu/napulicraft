@@ -10,7 +10,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
 
@@ -19,6 +21,8 @@ public final class MobilityClientTest {
     private static int titles,ticks,phase,age,mode;
     private static volatile boolean done;
     private static volatile String picture;
+    private static volatile boolean ambulanceVisible;
+    private static final boolean AMBULANCE_ONLY = Boolean.getBoolean("napuli.mobilitytest.ambulanceOnly");
     private static NapoliResident actor;
     private static Entity vehicle;
     private static Vec3 start;
@@ -31,6 +35,13 @@ public final class MobilityClientTest {
             if(done){mc.stop();return;}
             if(mc.player==null){if(mc.gui.screen() instanceof TitleScreen&&++titles==60){var settings=new LevelSettings("Residenti in viaggio",GameType.CREATIVE,new LevelSettings.DifficultySettings(Difficulty.PEACEFUL,false,false),true,WorldDataConfiguration.DEFAULT);mc.createWorldOpenFlows().createFreshLevel("mobility-"+System.currentTimeMillis(),settings,SelectWorldScreen.TEST_OPTIONS,WorldPresets::createTestWorldDimensions,new TitleScreen());}return;}
             mc.options.pauseOnLostFocus=false;if(picture!=null){var name=picture;picture=null;Screenshot.grab(mc.gameDirectory,name+".png",mc.gameRenderer.mainRenderTarget(),1,message->{});}
+            if(AMBULANCE_ONLY&&!ambulanceVisible&&mc.getConnection().hasClientLoaded()){
+                ambulanceVisible=!mc.level.getEntitiesOfClass(CityVehicle.class,mc.player.getBoundingBox().inflate(12),
+                        car->car.ambulance()&&car.getBbHeight()>2.5
+                                &&mc.level.getBlockState(car.blockPosition().below()).is(Blocks.POLISHED_DEEPSLATE)
+                                &&mc.level.getBrightness(LightLayer.SKY,car.blockPosition().above())>8).isEmpty();
+                if(ambulanceVisible&&!mc.gui.hud.isHidden())mc.gui.hud.toggle();
+            }
         });
         ServerTickEvents.END_SERVER_TICK.register(MobilityClientTest::tick);
     }
@@ -43,6 +54,7 @@ public final class MobilityClientTest {
             switch(phase){
                 case 0->{
                     if(age<30)return;CityLifeConfig.settings.policePatrolLimit=0;CityLifeConfig.settings.nightThieves=0;CityLifeConfig.settings.citizenVehicleLimit=24;
+                    if(AMBULANCE_ONLY){if(!player.connection.hasClientLoaded())return;stageAmbulance(city,player);next(8);return;}
                     DistrictLife.seed(city);var residents=new ArrayList<NapoliResident>();for(var e:city.getAllEntities())if(e instanceof NapoliResident n&&(NapoliCivicLife.profile(city,n.getUUID())!=null||n.role()==NapoliResident.Role.CARABINIERE))residents.add(n);residents.forEach(NapoliResident::discard);
                     city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of()));
                     server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set 5000");player.setGameMode(GameType.CREATIVE);preparePrivate(city,player);next(1);
@@ -68,9 +80,29 @@ public final class MobilityClientTest {
                     if(++mode<PUBLIC.length){preparePublic(city,player);next(4);}else next(7);
                 }
                 case 7->{if(age<30)return;Napuli.LOGGER.info("[MOBILITY] ALL PASSED: real scooter and car commuting, physical driving and parking, bus/tram/metro boarding, movement, fares and destination exits");done=true;}
+                case 8->{if(age>100&&ambulanceVisible){picture="ambulanza-118";next(9);}}
+                case 9->{if(age>15){Napuli.LOGGER.info("[MOBILITY] ALL PASSED: ambulance mesh and synced vehicle dimensions");done=true;}}
             }
         }catch(Throwable failure){Napuli.LOGGER.error("[MOBILITY] FAILED",failure);done=true;}
     }
+
+    private static void stageAmbulance(ServerLevel city, ServerPlayer player) {
+        var at = PhoneServices.clinicEntrance().south(8);
+        city.getServer().getCommands().performPrefixedCommand(city.getServer().createCommandSourceStack(),"time set 5000");
+        for (var pavement : BlockPos.betweenClosed(at.offset(-6,-1,-6),at.offset(6,-1,7))) {
+            city.setBlockAndUpdate(pavement,Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+            for(int dy=1;dy<=4;dy++)city.setBlockAndUpdate(pavement.above(dy),Blocks.AIR.defaultBlockState());
+        }
+        var vehicle = Napuli.CITY_VEHICLE.create(city, EntitySpawnReason.EVENT);
+        vehicle.configureTaxi(vehicle.getUUID(), player.getUUID());
+        vehicle.serviceKind(1);
+        vehicle.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+        player.setAttached(PhoneServices.TAXI,new PhoneServices.Taxi(vehicle.getUUID(),at,PhoneServices.clinicEntrance(),
+                PhoneServices.MEDICAL,0,Long.MAX_VALUE,false));
+        check(city.addFreshEntity(vehicle),"The graphical fixture has a real ambulance");
+        player.teleportTo(city,at.getX()+4.8,at.getY()+.4,at.getZ()+5.9,Set.of(),141.5f,12,true);
+    }
+
     private static void preparePrivate(ServerLevel city,ServerPlayer player){
         var job=mode==0?NapoliCivicLife.Job.COOK:Arrays.stream(NapoliCivicLife.Job.values()).filter(j->j.category==CityProfessions.Category.OFFICE).findFirst().orElseThrow();
         var at=new BlockPos(-335,64,102);for(int x=-24;x<=-20;x++)for(int z=-4;z<=8;z++)city.getChunk(x,z);

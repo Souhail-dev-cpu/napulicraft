@@ -10,7 +10,7 @@ import net.minecraft.world.phys.*;
 final class PoliceSearch {
     static final int HIDE_TICKS=400;
     static int advance(int hidden,boolean visible,boolean covered){return visible||!covered?0:Math.min(HIDE_TICKS,hidden+1);}
-    static boolean sees(NapoliResident officer,ServerPlayer player){return officer.isAlive()&&!officer.isSleeping()&&!Carabinieri.npcJailed(officer.getUUID())&&!CityPublicOrder.jailed(player.level(),officer.getUUID())&&officer.distanceToSqr(player)<(PoliceVehicles.riding(officer)?96*96:64*64)&&officer.hasLineOfSight(player);}
+    static boolean sees(NapoliResident officer,ServerPlayer player){return officer.isAlive()&&!officer.isSleeping()&&!Carabinieri.npcJailed(officer)&&officer.distanceToSqr(player)<(PoliceVehicles.riding(officer)?96*96:64*64)&&officer.hasLineOfSight(player);}
     static boolean covered(ServerPlayer player,List<NapoliResident> observers,BlockPos scene){
         var eye=player.getEyePosition();
         // Distant officers with a clear view still prevent "hiding" on an empty road.

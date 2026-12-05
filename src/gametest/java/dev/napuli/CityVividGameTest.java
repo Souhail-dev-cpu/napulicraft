@@ -66,7 +66,7 @@ public final class CityVividGameTest {
         var npc=VirtualPopulation.visitorEntity(city,p,h.absolutePos(new BlockPos(1,2,1)),90);
         try {
             city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(0,List.of()));
-            h.assertTrue(VirtualPopulation.managed(npc) && !npc.shouldBeSaved(),"A streamed visitor never leaves a duplicate entity in chunk storage");
+            h.assertTrue(VirtualPopulation.managed(npc) && npc.shouldBeSaved(),"A visitor keeps its entity and position through chunk storage");
             h.assertTrue(VirtualPopulation.settle(city,npc,p),"The same visitor can become a permanent contact");
             var citizen=NapoliCivicLife.profile(city,p.id());
             h.assertTrue(citizen!=null && citizen.balance()==p.balance(NapoliBroadcast.day(city)) && citizen.profession()==p.job()
@@ -82,7 +82,7 @@ public final class CityVividGameTest {
         h.succeed();
     }
 
-    @GameTest(maxTicks=300) public void virtualPedestriansShareOneIdentityAcrossTwoViewersAndReactivation(GameTestHelper h) {
+    @GameTest(maxTicks=300) public void twoViewersShareAPedestrianWhoStaysWhenNewArrivalsAreDisabled(GameTestHelper h) {
         var city=h.getLevel(); var venue=NapoliAtlas.find("duomo"); var arrival=venue.arrival();
         var forced=new HashSet<net.minecraft.world.level.ChunkPos>();
         var needed=new HashSet<net.minecraft.world.level.ChunkPos>();
@@ -97,6 +97,7 @@ public final class CityVividGameTest {
         }).thenExecute(()->{
             var saved=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
             var cfg=CityLifeConfig.settings; int maximum=cfg.virtualResidentsMaximum;
+            var admitted=city.removeAttached(VirtualPopulation.ADMITTED);
             try {
                 for(var at:BlockPos.betweenClosed(arrival.offset(-4,-1,-3),arrival.offset(4,1,3))){
                     saved.put(at.immutable(),city.getBlockState(at));
@@ -104,7 +105,10 @@ public final class CityVividGameTest {
                             :net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),2);
                 }
                 HousingCapacityGameTest.withPlayers(h,2,players->{
-                    for(var player:players)player.setPos(venue.x()+.5,arrival.getY(),venue.z()+.5);
+                    for(var player:players){
+                        player.setPos(arrival.getX()+.5,arrival.getY(),arrival.getZ()-18.5);
+                        player.setYRot(180);
+                    }
                     cfg.virtualResidentsMaximum=1;
                     VirtualPopulation.update(city,1);
                     var box=new net.minecraft.world.phys.AABB(arrival).inflate(9);
@@ -115,13 +119,17 @@ public final class CityVividGameTest {
                     h.assertTrue(VirtualPopulation.active(city)==1 && city.getEntity(first)!=null,"Subsequent scans keep the original representative");
                     cfg.virtualResidentsMaximum=0;
                     VirtualPopulation.update(city,1);
-                    h.assertTrue(VirtualPopulation.active(city)==0 && city.getEntity(first)==null,"Disabling streaming removes active representatives");
+                    h.assertTrue(VirtualPopulation.active(city)==1 && city.getEntity(first)==arrivals.getFirst(),
+                            "Disabling new arrivals leaves the same physical pedestrian in the world");
                     cfg.virtualResidentsMaximum=1;
                     VirtualPopulation.update(city,1);
-                    h.assertTrue(city.getEntity(first) instanceof NapoliResident,"Reactivation recovers the same deterministic identity");
+                    h.assertTrue(city.getEntity(first)==arrivals.getFirst(),"Resuming arrivals does not duplicate that identity");
                 });
             } finally {
-                cfg.virtualResidentsMaximum=0;VirtualPopulation.update(city,0);cfg.virtualResidentsMaximum=maximum;
+                city.getEntitiesOfClass(NapoliResident.class,new net.minecraft.world.phys.AABB(arrival).inflate(9),
+                        VirtualPopulation::managed).forEach(NapoliResident::discard);
+                cfg.virtualResidentsMaximum=maximum;
+                restore(city,VirtualPopulation.ADMITTED,admitted);
                 saved.forEach((at,state)->city.setBlock(at,state,2));
             }
         }).thenSucceed();

@@ -31,7 +31,7 @@ final class ScooterGarage {
         var owner=m.getAttached(OWNER);if(owner==null){if(driver==null)return true;owner=driver.getUUID();m.setAttached(OWNER,owner);}
         var old=get(level,m.getUUID());int generation=m.getAttachedOrElse(GENERATION,0);
         if(old!=null&&(old.stored()||old.generation()!=generation||!old.owner().equals(owner))){m.discard();return false;}
-        var snapshot=new Bike(m.getUUID(),owner,dimension(level),m.blockPosition().immutable(),generation,false,m.isVehicle(),m.savedStation());if(!snapshot.equals(old))put(level,snapshot);
+        var snapshot=new Bike(m.getUUID(),owner,dimension(level),m.blockPosition().immutable(),generation,false,m.isVehicle()||RoadsideMechanic.onFlatbed(m),m.savedStation());if(!snapshot.equals(old))put(level,snapshot);
         if(driver!=null&&owner.equals(driver.getUUID()))driver.setAttached(LAST,m.getUUID());return true;
     }
     static ItemStack token(Bike b){var item=new ItemStack(Napuli.MOTORINO_ITEM);var tag=new CompoundTag();tag.putString("napuli_bike",b.id().toString());tag.putInt("napuli_generation",b.generation());item.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));return item;}
@@ -46,7 +46,7 @@ final class ScooterGarage {
     static Bike stored(Bike b){return new Bike(b.id(),b.owner(),b.dimension(),b.position(),b.generation()+1,true,false,b.station());}
     static boolean pickup(ServerPlayer p,Motorino m){
         if(!observe(m,p)||!p.getUUID().equals(m.getAttached(OWNER))){p.sendOverlayMessage(t("scooter.owner_only"));return false;}
-        if(m.isVehicle())return false;var next=stored(get(p.level(),m.getUUID()));var inventory=PlayerInventoryPlan.copy(p);if(!PlayerInventoryPlan.add(inventory,token(next))){p.sendOverlayMessage(t("scooter.full"));return false;}
+        if(m.isVehicle()||RoadsideMechanic.onFlatbed(m))return false;var next=stored(get(p.level(),m.getUUID()));var inventory=PlayerInventoryPlan.copy(p);if(!PlayerInventoryPlan.add(inventory,token(next))){p.sendOverlayMessage(t("scooter.full"));return false;}
         put(p.level(),next);PlayerInventoryPlan.apply(p,inventory);m.discard();return true;
     }
     static Motorino loaded(ServerLevel level,UUID id){for(var world:level.getServer().getAllLevels()){var entity=world.getEntity(id);if(entity instanceof Motorino m)return m;}return null;}

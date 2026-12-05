@@ -47,7 +47,7 @@ final class RoadTraffic {
     private static int priority(Entity vehicle) {
         if (vehicle instanceof CityVehicle car) {
             if (!car.networkKey().isEmpty()) return 4; // Fixed routes have no space to pull aside.
-            if (car.serviceKind() == 1) return 3;
+            if (car.ambulance()) return 3;
             if (car.serviceKind() == 2) return 2;
         }
         return PoliceVehicles.managed(vehicle) ? 2 : 1;
@@ -93,7 +93,7 @@ final class RoadTraffic {
     }
 
     static double halfLength(Entity vehicle) {
-        return vehicle instanceof CityVehicle car ? VehicleCabin.layout(car.kind()).length() / 2 : halfWidth(vehicle);
+        return vehicle instanceof CityVehicle car ? car.cabin().length() / 2 : halfWidth(vehicle);
     }
 
     static double halfWidth(Entity vehicle) { return vehicle.getBbWidth() / 2; }

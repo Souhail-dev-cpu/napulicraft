@@ -1,0 +1,5 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "napuli:item/vicoli_syringe" },
+  "display": { "thirdperson_righthand": { "rotation": [0, 0, 180], "translation": [0, 3, 1], "scale": [0.47, 0.47, 0.47] } }
+}

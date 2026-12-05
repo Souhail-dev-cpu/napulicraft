@@ -38,6 +38,62 @@ public final class PhoneServicesGameTest {
         h.succeed();
     }
 
+    @GameTest(maxTicks=500)
+    public void aMarketOrderIsCarriedAroundAnObstacleByAnExistingCitizen(GameTestHelper h) {
+        var city=h.getLevel();
+        var fixture=h.absolutePos(new BlockPos(512,0,512));
+        var origin=new BlockPos(fixture.getX(),120,fixture.getZ());
+        var chunks=ChunkPos.rangeClosed(ChunkPos.containing(origin),ChunkPos.containing(origin.offset(32,0,13))).toList();
+        var forced=chunks.stream().filter(chunk->city.setChunkForced(chunk.x(),chunk.z(),true)).toList();
+        h.runBeforeTestEnd(()->forced.forEach(chunk->city.setChunkForced(chunk.x(),chunk.z(),false)));
+        for (int x=1; x<=31; x++) for (int z=4; z<=12; z++) {
+            city.setBlockAndUpdate(origin.offset(x,0,z),Blocks.STONE_BRICKS.defaultBlockState());
+            for (int y=1; y<=3; y++) city.setBlockAndUpdate(origin.offset(x,y,z),Blocks.AIR.defaultBlockState());
+        }
+        for (int z=7; z<=9; z++) for (int y=1; y<=3; y++) city.setBlockAndUpdate(origin.offset(14,y,z),Blocks.STONE.defaultBlockState());
+        var p=player(h,"MarketDelivery");
+        var customer=origin.offset(4,1,8);
+        p.teleportTo(city,customer.getX()+.5,customer.getY(),customer.getZ()+.5,Set.of(),0,0,true);
+        p.setGameMode(GameType.SURVIVAL);
+        h.startSequence().thenWaitUntil(()->{
+            for(var chunk:chunks)h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),
+                    "The delivery corridor is loaded for entities");
+        }).thenExecute(()->verifyMarketDelivery(h,p,origin));
+    }
+
+    private static void verifyMarketDelivery(GameTestHelper h,ServerPlayer p,BlockPos origin) {
+        var city=h.getLevel();
+        var start=origin.offset(25,1,8);
+        var courier=NapoliResident.create(city,NapoliResident.Role.PASSERBY,start,0);
+        h.assertTrue(city.addFreshEntity(courier),"The existing courier is present on the far side of the street");
+        courier.setOnGround(true);
+        h.runBeforeTestEnd(courier::discard);
+        NapoliStreet.credit(p,100-NapoliStreet.cash(p));
+        var product=VicoliMarket.PRODUCTS.stream().filter(item->item.name().equals("Sigarette")).findFirst().orElseThrow();
+        h.assertTrue(VicoliMarket.order(p,product),"The order creates a parcel for hand-off");
+        h.assertTrue(PlayerNavigator.search(city,courier.blockPosition(),p.blockPosition(),1800).reached(),
+                "The loaded fixture has a walkable route around the obstacle");
+        var before=courier.position();
+        h.assertTrue(VicoliDelivery.assign(p)==courier,"Dispatch selects the existing NPC in the street");
+        h.assertTrue(courier.position().equals(before),"Dispatch keeps the chosen NPC in their present location");
+        h.assertTrue(!VicoliDelivery.receive(p,courier),"The parcel cannot cross the distance remotely");
+        var progress=new ArrayList<net.minecraft.world.phys.Vec3>();
+        progress.add(courier.position());
+        h.onEachTick(()->{
+            var old=progress.getLast();
+            var next=courier.position();
+            h.assertTrue(old.distanceToSqr(next)<1,"The NPC reaches every intermediate position through movement");
+            progress.add(next);
+        });
+        h.succeedWhen(()->{
+            h.assertTrue(courier.distanceToSqr(p)<12 && courier.hasLineOfSight(p),
+                    "The courier walks around the wall. Courier "+courier.blockPosition()+", customer "+p.blockPosition());
+            h.assertTrue(VicoliDelivery.receive(p,courier),"The nearby NPC hands over the parcel");
+            h.assertTrue(courier.isAlive() && !VicoliMarket.hasParcel(p) && NapoliStreet.cash(p)==94,
+                    "The same NPC stays in the world and the order is charged once");
+        });
+    }
+
     @GameTest public void lsdVisionsBeginAfterUseAndBelongToTheConsumer(GameTestHelper h) {
         HousingCapacityGameTest.withPlayers(h, 2, players -> {
             var consumer = players.getFirst();
@@ -71,6 +127,11 @@ public final class PhoneServicesGameTest {
             String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
             h.assertTrue(VicoliItems.profile(stack) != null && PhoneServicesGameTest.class.getResource("/assets/napuli/textures/item/" + id + ".png") != null,
                     "The parcel delivers a usable item with a packaged texture: " + id);
+            var form = VicoliItems.form(stack);
+            var prop = VicoliItems.handModel(stack, form).get(net.minecraft.core.component.DataComponents.ITEM_MODEL);
+            h.assertTrue(stack.getUseAnimation() == ItemUseAnimation.NONE
+                            && PhoneServicesGameTest.class.getResource("/assets/napuli/items/" + prop.getPath() + ".json") != null,
+                    "Every supply has a dedicated gesture and a held prop: " + id);
         }
         HousingCapacityGameTest.withPlayers(h, 1, players -> {
             var player = players.getFirst();
@@ -111,6 +172,51 @@ public final class PhoneServicesGameTest {
                     && player.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA), "A finished use applies its game effects");
             h.assertTrue(!VicoliInventory.equip(player, new VicoliInventory.Select(token, held, id)).accepted(),
                     "The shared cooldown blocks immediate menu reuse");
+        });
+        h.succeed();
+    }
+
+    @GameTest public void syringeUseAndMedicinesCompleteAtomically(GameTestHelper h) {
+        HousingCapacityGameTest.withPlayers(h, 1, players -> {
+            var player = players.getFirst();
+            player.setGameMode(GameType.SURVIVAL);
+            var main = net.minecraft.world.InteractionHand.MAIN_HAND;
+            var other = net.minecraft.world.InteractionHand.OFF_HAND;
+            var dose = new ItemStack(VicoliItems.forProduct("Morfina"), 2);
+            player.setItemInHand(main, dose);
+            dose.use(player.level(), player, main);
+            h.assertTrue(!player.isUsingItem(), "An injection requires a syringe");
+            player.setItemInHand(other, new ItemStack(VicoliItems.syringe(), 2));
+            dose.use(player.level(), player, main);
+            h.assertTrue(player.isUsingItem(), "The syringe in the support hand enables the gesture");
+            player.stopUsingItem();
+            h.assertTrue(dose.getCount() == 2 && player.getOffhandItem().getCount() == 2,
+                    "Releasing the use key keeps both items");
+            dose.use(player.level(), player, main);
+            var syringe = player.getOffhandItem();
+            player.setItemInHand(other, ItemStack.EMPTY);
+            dose.onUseTick(player.level(), player, dose.getUseDuration(player) - 1);
+            h.assertTrue(!player.isUsingItem() && dose.getCount() == 2,
+                    "Losing the syringe interrupts the gesture before either item is charged");
+            player.setItemInHand(other, syringe);
+            dose.use(player.level(), player, main);
+            player.setItemInHand(main, dose.finishUsingItem(player.level(), player));
+            player.stopUsingItem();
+            h.assertTrue(dose.getCount() == 1 && player.getOffhandItem().getCount() == 1
+                            && player.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS),
+                    "Completion consumes exactly one item of each kind and applies the reaction");
+
+            h.assertTrue(Pharmacy.Medicine.values().length == 10, "The pharmacy stocks ten distinct medicines");
+            var medicine = Pharmacy.Medicine.TACHIPIRINA.item.getDefaultInstance();
+            player.setHealth(10f);
+            player.setItemInHand(main, medicine);
+            medicine.use(player.level(), player, main);
+            h.assertTrue(player.isUsingItem() && player.getHealth() == 10f,
+                    "The medicine uses its own cooldown and waits for the gesture");
+            player.setItemInHand(main, medicine.finishUsingItem(player.level(), player));
+            player.stopUsingItem();
+            h.assertTrue(player.getMainHandItem().isEmpty() && player.getHealth() == 14f,
+                    "Tachipirina is consumed once and applies its in-game healing effect");
         });
         h.succeed();
     }
@@ -347,6 +453,49 @@ public final class PhoneServicesGameTest {
         h.runBeforeTestEnd(vehicle::discard);
         return vehicle;
     }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=540)
+    public void anAmbulanceDetoursAroundAStreetClosureDuringTheTrip(GameTestHelper h) {
+        var city = h.getLevel();
+        var from = h.absolutePos(new BlockPos(4, 20, 1));
+        var to = h.absolutePos(new BlockPos(20, 20, 33));
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(from), ChunkPos.containing(to))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+        for (int x = 4; x <= 20; x++) for (int z = 1; z <= 33; z++) {
+            boolean road = x >= 5 && x <= 9 || x >= 15 && x <= 19 || z <= 6 || z >= 25;
+            h.setBlock(x, 20, z, road ? Blocks.POLISHED_DEEPSLATE : Blocks.GRASS_BLOCK);
+            for (int y = 21; y <= 24; y++) h.setBlock(x, y, z, Blocks.AIR);
+        }
+        var start = h.absolutePos(new BlockPos(7, 21, 4));
+        var clinic = h.absolutePos(new BlockPos(7, 21, 30));
+        var patient = player(h, "ClosureMedical");
+        patient.setHealth(6);
+        var ambulance = trafficRide(h, patient, start, clinic, 0, PhoneServices.MEDICAL);
+        h.assertTrue(ambulance.getBbHeight() > VehicleCabin.layout(0).height(), "The rescue van checks its own roof clearance");
+
+        h.runAtTickTime(10, () -> {
+            for (int x = 5; x <= 9; x++) for (int y = 21; y <= 24; y++)
+                h.setBlock(x, y, 15, Blocks.STONE);
+        });
+        var detour = new boolean[1];
+        var previous = new net.minecraft.world.phys.Vec3[]{ambulance.position()};
+        h.onEachTick(() -> {
+            if (ambulance.isRemoved()) return;
+            var at = ambulance.position();
+            h.assertTrue(at.distanceToSqr(previous[0]) < 1, "The ambulance reaches every intermediate position");
+            h.assertTrue(RoadDriving.paved(city, ambulance.blockPosition()), "The ambulance stays on paved streets");
+            previous[0] = at;
+            if (ambulance.getX() >= h.absolutePos(new BlockPos(15, 21, 1)).getX()) detour[0] = true;
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(detour[0], "The ambulance takes the parallel street around the closure");
+            h.assertTrue(ambulance.isRemoved() && !patient.hasAttached(PhoneServices.TAXI)
+                    && patient.getHealth() >= 14 && clinic.distToCenterSqr(ambulance.position()) < 16,
+                    "The ambulance treats the patient once it reaches the clinic");
+        });
+    }
+
     @GameTest public void batchesAndExtraMinutesIncreaseWorkAndPay(GameTestHelper h){
         for(var c:NapoliEmployment.Contract.values())h.assertTrue(c.quantity()>=3,"Each job requires a batch, repeated deliveries or sustained cleaning");
         h.assertTrue(NapoliEmployment.Contract.CARPENTER.quantity()==16,"A carpenter supplies four logs' worth of boards");
@@ -370,7 +519,7 @@ public final class PhoneServicesGameTest {
     private static ServerPlayer player(GameTestHelper h){
         return player(h, "TaxiTest");
     }
-    private static ServerPlayer player(GameTestHelper h, String name){
+    static ServerPlayer player(GameTestHelper h, String name){
         var city=h.getLevel();var server=city.getServer();var profile=new GameProfile(UUID.randomUUID(),name);var p=new ServerPlayer(server,city,profile,ClientInformation.createDefault());
         var connection=new Connection(PacketFlow.SERVERBOUND);var channel=new EmbeddedChannel(connection);server.getPlayerList().placeNewPlayer(connection,p,CommonListenerCookie.createInitial(profile,false));
         h.runBeforeTestEnd(()->{server.getPlayerList().remove(p);channel.finishAndReleaseAll();});return p;

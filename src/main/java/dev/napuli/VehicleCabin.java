@@ -12,6 +12,11 @@ public final class VehicleCabin {
     }
     private static final Layout CAR=new Layout(2.15f,4.6f,1.95f,.3,List.of(
             new Vec3(-.48,-.05,.36),new Vec3(.48,-.05,.36),new Vec3(-.48,-.05,-.85),new Vec3(.48,-.05,-.85)));
+    public static final Layout AMBULANCE = new Layout(2.15f, 4.6f, 2.64f, .34, List.of(
+            new Vec3(-.48, -.01, .76), new Vec3(.48, -.01, .76),
+            new Vec3(-.49, .08, -.95), new Vec3(.49, .08, -.95)));
+    public static final Layout TOW_TRUCK = new Layout(2.28f, 6.4f, 3.05f, .36, List.of(
+            new Vec3(-.48, .18, 1.94), new Vec3(.48, .18, 1.94)));
     private static Layout coach(float width,float length,float height,int rows,double first){
         return new Layout(width,length,height,.46,IntStream.range(0,rows*2).mapToObj(i->new Vec3(i%2==0?-.82:.82,.08,first-(i/2)*1.1)).toList());
     }

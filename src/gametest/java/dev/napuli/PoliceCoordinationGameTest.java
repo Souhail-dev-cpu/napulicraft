@@ -5,6 +5,7 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.*;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
@@ -35,7 +36,7 @@ public final class PoliceCoordinationGameTest {
         h.assertTrue(PoliceDispatch.assign(List.of(far),List.of(a)).isEmpty(),"A report does not draw distant officers across the entire city");h.succeed();
     }
     @GameTest(structure="napuli:police_arena") public void repeatedMaintenanceKeepsPairsAndThePopulationLimit(GameTestHelper h){
-        floor(h,0,15);HousingCapacityGameTest.withPlayers(h,1,players->{var p=players.getFirst();var city=h.getLevel();var at=h.absolutePos(new BlockPos(4,1,4));p.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+        floor(h,0,15);HousingCapacityGameTest.withPlayers(h,1,players->{var p=players.getFirst();var city=h.getLevel();var at=h.absolutePos(new BlockPos(4,1,4));p.snapTo(at.getX()+.5,at.getY(),at.getZ()-24.5,180,0);
             var zones=List.of(new PolicePatrols.Zone("pair-a",at),new PolicePatrols.Zone("pair-b",at.east(6)),new PolicePatrols.Zone("pair-c",at.south(6)));
             int previous=CityLifeConfig.settings.policePatrolLimit;int initial=city.getEntities(Napuli.RESIDENT,PolicePatrols::managed).size();CityLifeConfig.settings.policePatrolLimit=initial+4;
             try{
@@ -52,12 +53,31 @@ public final class PoliceCoordinationGameTest {
         PolicePatrols.maintain(city,List.of(new PolicePatrols.Zone("unloaded",remote)));
         h.assertTrue(!city.hasChunkAt(remote),"Maintaining patrols does not generate or load remote neighbourhoods");h.succeed();
     }
-    @GameTest(structure="napuli:police_arena",maxTicks=140) public void managedOfficersPhysicallyWalkTheirStreetPatrol(GameTestHelper h){
-        floor(h,-8,24);var p=player(h);var at=h.absolutePos(new BlockPos(8,1,8));p.snapTo(at.getX()+.5,at.getY(),at.getZ()+10.5,0,0);
-        var zone=new PolicePatrols.Zone("walking",at);PolicePatrols.maintain(h.getLevel(),List.of(zone));var patrol=owned(h.getLevel(),List.of(zone));
-        h.assertTrue(patrol.size()==2,"A visited street receives its pair of officers");var npc=patrol.getFirst();var start=npc.position();
-        h.runBeforeTestEnd(()->patrol.forEach(NapoliResident::discard));
-        h.runAtTickTime(100,()->{h.assertTrue(npc.position().distanceToSqr(start)>4,"Patrols follow actual paths instead of standing at spawn");h.assertTrue(npc.position().distanceToSqr(Vec3.atBottomCenterOf(at))<48*48,"Routine patrols stay in their assigned neighbourhood");h.succeed();});
+    @GameTest(maxTicks=240) public void managedOfficersPhysicallyWalkTheirStreetPatrol(GameTestHelper h){
+        var city=h.getLevel();var fixture=h.absolutePos(new BlockPos(-512,0,512));var at=new BlockPos(fixture.getX(),115,fixture.getZ());
+        var chunks=ChunkPos.rangeClosed(ChunkPos.containing(at.offset(-18,0,-18)),
+                ChunkPos.containing(at.offset(18,0,29))).toList();
+        var forced=chunks.stream().filter(chunk->city.setChunkForced(chunk.x(),chunk.z(),true)).toList();
+        h.runBeforeTestEnd(()->forced.forEach(chunk->city.setChunkForced(chunk.x(),chunk.z(),false)));
+        for(int x=-18;x<=18;x++)for(int z=-18;z<=29;z++){
+            city.setBlockAndUpdate(at.offset(x,-1,z),Blocks.STONE.defaultBlockState());
+            for(int y=0;y<3;y++)city.setBlockAndUpdate(at.offset(x,y,z),Blocks.AIR.defaultBlockState());
+        }
+        var p=player(h);p.teleportTo(city,at.getX()+.5,at.getY(),at.getZ()+24.5,Set.of(),0,0,true);
+        h.startSequence().thenWaitUntil(()->{
+            for(var chunk:chunks)h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),"The isolated patrol area is loaded");
+        }).thenExecute(()->{
+            var zone=new PolicePatrols.Zone("walking",at);
+            PolicePatrols.maintain(city,List.of(zone));
+            var patrol=owned(city,List.of(zone));
+            h.runBeforeTestEnd(()->patrol.forEach(NapoliResident::discard));
+            h.assertTrue(patrol.size()==2,"A visited street receives its pair of officers outside the viewer's sight");
+            var npc=patrol.getFirst();var start=npc.position();
+            h.succeedWhen(()->{
+                h.assertTrue(npc.position().distanceToSqr(start)>4,"Patrols follow actual paths instead of standing at spawn");
+                h.assertTrue(npc.position().distanceToSqr(Vec3.atBottomCenterOf(at))<48*48,"Routine patrols stay in their assigned neighbourhood");
+            });
+        });
     }
     @GameTest(structure="napuli:police_arena") public void losingSightSearchesTheObservedSceneInsteadOfTheHiddenPlayer(GameTestHelper h){
         floor(h,0,15);HousingCapacityGameTest.withPlayers(h,1,players->{var p=players.getFirst();var city=h.getLevel();var npc=officer(h,3,3);var known=h.absolutePos(new BlockPos(12,1,3));
@@ -89,6 +109,70 @@ public final class PoliceCoordinationGameTest {
             city.removeAttached(CityPublicOrder.INCIDENTS);h.assertTrue(!CityPublicOrder.tickEntity(officer,city),"Resolved incidents release the officer immediately");
         }finally{officer.discard();near.discard();far.discard();if(previous==null)city.removeAttached(CityPublicOrder.INCIDENTS);else city.setAttached(CityPublicOrder.INCIDENTS,previous);}h.succeed();
     }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=210)
+    public void aPatrolApproachesAndCompletesAControlWhenThePlayerStops(GameTestHelper h) {
+        floor(h, 0, 15);
+        var city = h.getLevel();
+        var subject = PhoneServicesGameTest.player(h, "RoadsideCheck");
+        subject.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        putPlayer(h, subject, 8, 8);
+        var post = officer(h, 7, 9);
+        post.setNoAi(true);
+        h.runBeforeTestEnd(post::discard);
+        VicoliMarket.markImpaired(subject, 700);
+        long first = city.getGameTime() - Math.floorMod(city.getGameTime(), 20);
+        PoliceInspection.tick(subject, first);
+        h.assertTrue(!PoliceInspection.holds(post), "An immobile guard does not issue a check that it cannot carry out");
+
+        var patrol = officer(h, 3, 8);
+        h.runBeforeTestEnd(patrol::discard);
+        var start = patrol.position();
+        var contact = new long[]{-1};
+        h.onEachTick(() -> {
+            long now = city.getGameTime();
+            PoliceInspection.tick(subject, now);
+            if (PoliceInspection.holds(patrol) && PoliceTactics.canGrab(patrol, subject) && contact[0] < 0)
+                contact[0] = h.getTick();
+            h.assertTrue(!Carabinieri.isWanted(subject), "A cooperating player is checked without a pursuit");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(patrol.position().distanceToSqr(start) > 4 && contact[0] >= 0,
+                    "The assigned officer walks to the player");
+            h.assertTrue(Carabinieri.restrained(subject) && h.getTick() - contact[0] >= 55,
+                    "The physical check must finish before custody starts");
+            h.assertTrue(!VicoliMarket.impaired(subject) && !PoliceInspection.holds(patrol),
+                    "The completed check clears the pending result and releases the officer");
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=120)
+    public void movingAwayInterruptsTheControlAndReleasesThePatrol(GameTestHelper h) {
+        floor(h, 0, 15);
+        var city = h.getLevel();
+        var subject = PhoneServicesGameTest.player(h, "InterruptedCheck");
+        subject.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        putPlayer(h, subject, 2, 2);
+        var patrol = officer(h, 5, 2);
+        h.runBeforeTestEnd(patrol::discard);
+        VicoliMarket.markImpaired(subject, 700);
+        long first = city.getGameTime() - Math.floorMod(city.getGameTime(), 20);
+        PoliceInspection.tick(subject, first);
+        h.assertTrue(PoliceInspection.holds(patrol), "A nearby patrol takes responsibility for the warning");
+        putPlayer(h, subject, 13, 13);
+        PoliceInspection.tick(subject, first + 5);
+        h.assertTrue(!PoliceInspection.holds(patrol) && PoliceDispatch.eligible(patrol),
+                "The interrupted check returns the officer to duty");
+        h.assertTrue(VicoliMarket.impaired(subject) && !Carabinieri.restrained(subject) && !Carabinieri.isWanted(subject),
+                "There is no confirmed result when the player leaves before the check");
+        h.succeed();
+    }
+
+    private static void putPlayer(GameTestHelper h, ServerPlayer player, int x, int z) {
+        var at = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(x, 1, z)));
+        player.teleportTo(h.getLevel(), at.x, at.y, at.z, Set.of(), 0, 0, true);
+    }
+
     private static List<NapoliResident> owned(ServerLevel city,List<PolicePatrols.Zone> zones){var ids=new HashSet<UUID>();for(var zone:zones)for(int slot=0;slot<2;slot++)ids.add(PolicePatrols.identity(zone,slot));return new ArrayList<>(city.getEntities(Napuli.RESIDENT,n->ids.contains(n.getUUID())));}
     private static NapoliResident officer(GameTestHelper h,int x,int z){var n=NapoliResident.spawn(h.getLevel(),NapoliResident.Role.CARABINIERE,h.absolutePos(new BlockPos(x,1,z)),0);n.setOnGround(true);return n;}
     private static void floor(GameTestHelper h,int min,int max){for(int x=min;x<=max;x++)for(int z=min;z<=max;z++){h.setBlock(x,0,z,Blocks.STONE);for(int y=1;y<5;y++)h.setBlock(x,y,z,Blocks.AIR);}}

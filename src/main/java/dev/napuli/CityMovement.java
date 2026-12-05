@@ -59,7 +59,8 @@ final class CityMovement {
         }
         BlockPos nextDoor=null;double closest=Double.MAX_VALUE;var direction=Vec3.atBottomCenterOf(goal).subtract(npc.position()).multiply(1,0,1).normalize();
         for(var p:BlockPos.betweenClosed(npc.blockPosition().offset(-1,0,-1),npc.blockPosition().offset(1,1,1))){
-            var state=city.getBlockState(p);if(!(state.getBlock() instanceof DoorBlock door)||state.getValue(DoorBlock.HALF)!=DoubleBlockHalf.LOWER)continue;
+            var state=city.getBlockState(p);if(!(state.getBlock() instanceof DoorBlock)
+                    ||state.is(net.minecraft.world.level.block.Blocks.IRON_DOOR)||state.getValue(DoorBlock.HALF)!=DoubleBlockHalf.LOWER)continue;
             var relative=Vec3.atBottomCenterOf(p).subtract(npc.position()).multiply(1,0,1);double along=relative.dot(direction);
             if(along<-.5&&relative.lengthSqr()>.8*.8)continue;
             double sideways=relative.subtract(direction.scale(along)).lengthSqr();if(sideways>1)continue;

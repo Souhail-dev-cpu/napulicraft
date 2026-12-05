@@ -21,18 +21,32 @@ final class CityPublicOrder {
     static final AttachmentType<Map<String,Incident>> INCIDENTS=AttachmentRegistry.<Map<String,Incident>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING,Incident.CODEC)).buildAndRegister(Napuli.id("citizen_incidents"));
     private static final AttachmentType<UUID> NPC_TARGET=AttachmentRegistry.create(Napuli.id("police_citizen_target"));
-    static boolean jailed(ServerLevel city,UUID id){var state=city.getAttachedOrElse(INCIDENTS,Map.of()).get(id.toString());return state!=null&&state.release()>city.getGameTime();}
+    static boolean jailed(ServerLevel city,UUID id){var state=city.getAttachedOrElse(INCIDENTS,Map.of()).get(id.toString());return state!=null&&state.release()!=0;}
     static void report(ServerLevel city,UUID id,Offence offence){
         var cases=new HashMap<>(city.getAttachedOrElse(INCIDENTS,Map.of()));
         if(cases.containsKey(id.toString()))return;
-        cases.put(id.toString(),new Incident(offence.name(),city.getGameTime()+1200,0,Carabinieri.CELLS.get(Math.floorMod(id.hashCode(),Carabinieri.CELLS.size()))));
+        var cells = NapoliPrison.cells(city);
+        cases.put(id.toString(),new Incident(offence.name(),city.getGameTime()+1200,0,cells.get(Math.floorMod(id.hashCode(),cells.size()))));
         city.setAttached(INCIDENTS,Map.copyOf(cases));
         var l=CitySimulation.life(city,id);CitySimulation.put(city,id,l.career(l.health(),Math.max(0,l.reputation()-20),l.experience(),l.rank(),l.absences(),CitySimulation.memory(l,"Segnalazione: "+offence.name())));
     }
     static boolean tickEntity(NapoliResident npc,ServerLevel city){
         var cases=city.getAttachedOrElse(INCIDENTS,Map.of());var incident=cases.get(npc.getUUID().toString());long now=city.getGameTime();
-        if(incident!=null&&incident.release()>now){
-            npc.getNavigation().stop();if(npc.blockPosition().distSqr(incident.cell())>9&&city.hasChunkAt(incident.cell()))npc.snapTo(incident.cell().getX()+.5,incident.cell().getY(),incident.cell().getZ()+.5,0,0);return true;
+        if(incident!=null&&incident.release()!=0){
+            if(incident.release()<0){
+                if(PrisonResidentWalk.enter(city,npc,incident.cell())){
+                    long duration=incident.offence().equals("CASCO")?3600:1800;
+                    updateCustody(city,npc.getUUID(),new Incident(incident.offence(),incident.wantedUntil(),now+duration,incident.cell()));
+                }else if(now+incident.release()>6000){
+                    PrisonSecurity.endTransfer(city,npc);
+                    updateCustody(city,npc.getUUID(),null);
+                }
+            }else if(incident.release()<=now){
+                if(PrisonResidentWalk.leave(city,npc,incident.cell()))updateCustody(city,npc.getUUID(),null);
+            }else if(NapoliPrison.installed(city)&&!NapoliPrison.inCell(incident.cell(),npc.blockPosition())){
+                PrisonResidentWalk.enter(city,npc,incident.cell());
+            }else npc.getNavigation().stop();
+            return true;
         }
         if(npc.role()!=NapoliResident.Role.CARABINIERE)return false;
         UUID target=npc.getAttached(NPC_TARGET);
@@ -43,7 +57,7 @@ final class CityPublicOrder {
         if((npc.tickCount+npc.getId())%20!=0)return active;
         NapoliResident closest=null;double distance=48*48;
         for(var entry:cases.entrySet()){
-            var state=entry.getValue();if(state.release()>0||state.wantedUntil()<=now)continue;
+            var state=entry.getValue();if(state.release()!=0||state.wantedUntil()<=now)continue;
             var entity=city.getEntity(UUID.fromString(entry.getKey()));
             if(!(entity instanceof NapoliResident suspect)||!suspect.isAlive()||!npc.hasLineOfSight(suspect))continue;
             double next=suspect.distanceToSqr(npc);if(next<distance){closest=suspect;distance=next;}
@@ -52,15 +66,28 @@ final class CityPublicOrder {
             var suspect=closest;var state=cases.get(suspect.getUUID().toString());npc.setAttached(NPC_TARGET,suspect.getUUID());
             npc.getNavigation().moveTo(suspect,1.3);
             if(PoliceTactics.canGrab(npc,suspect)){
-                var updated=new HashMap<>(cases);updated.put(suspect.getUUID().toString(),new Incident(state.offence(),state.wantedUntil(),now+1800,state.cell()));city.setAttached(INCIDENTS,Map.copyOf(updated));
+                detain(city,suspect,state.offence(),state.cell());
                 CityThieves.recover(city,suspect.getUUID());
-                suspect.stopRiding();city.getChunkAt(state.cell());suspect.getNavigation().stop();suspect.snapTo(state.cell().getX()+.5,state.cell().getY(),state.cell().getZ()+.5,0,0);
                 for(var p:city.players())if(p.distanceToSqr(npc)<40*40)NpcSpeech.say(p,npc,Component.literal("Fermato "+suspect.getDisplayName().getString()+" per "+state.offence().toLowerCase(Locale.ROOT)+"."));
                 npc.removeAttached(NPC_TARGET);npc.getNavigation().stop();
             }
             return true;
         }
         return active;
+    }
+
+    static void detain(ServerLevel city,NapoliResident npc,String offence,BlockPos cell){
+        if(npc.isPassenger())npc.stopRiding();
+        if(npc.isSleeping())npc.stopSleeping();
+        CityMovement.stand(npc);
+        npc.getNavigation().stop();
+        updateCustody(city,npc.getUUID(),new Incident(offence,city.getGameTime(),-city.getGameTime()-1,cell));
+    }
+
+    private static void updateCustody(ServerLevel city,UUID id,Incident incident){
+        var records=new HashMap<>(city.getAttachedOrElse(INCIDENTS,Map.of()));
+        if(incident==null)records.remove(id.toString());else records.put(id.toString(),incident);
+        city.setAttached(INCIDENTS,Map.copyOf(records));
     }
     private static final AttachmentType<java.util.UUID> REPORTED_PERSON = AttachmentRegistry.create(Napuli.id("street_report_person"));
     private static final AttachmentType<String> REPORT_KIND = AttachmentRegistry.create(Napuli.id("street_report_kind"));
@@ -100,12 +127,8 @@ final class CityPublicOrder {
             if(server.getTickCount()%100!=0)return;var city=server.getLevel(NapoliMap.LEVEL);if(city==null)return;
             if (city.getGameTime()%1200==0) streetReport(city);
             var cases=new HashMap<>(city.getAttachedOrElse(INCIDENTS,Map.of()));long now=city.getGameTime();
-            cases.entrySet().removeIf(e->{
-                var state=e.getValue();boolean expired=state.release()>0?state.release()<=now:state.wantedUntil()<=now;
-                if(expired&&state.release()>0&&city.getEntity(UUID.fromString(e.getKey())) instanceof NapoliResident npc){
-                    npc.getNavigation().stop();npc.snapTo(Carabinieri.RELEASE.getX()+.5,Carabinieri.RELEASE.getY(),Carabinieri.RELEASE.getZ()+.5,0,0);
-                }return expired;
-            });city.setAttached(INCIDENTS,Map.copyOf(cases));
+            cases.values().removeIf(state->state.release()==0&&state.wantedUntil()<=now);
+            city.setAttached(INCIDENTS,Map.copyOf(cases));
         });
     }
     private CityPublicOrder(){}

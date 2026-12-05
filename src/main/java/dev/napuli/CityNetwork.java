@@ -97,7 +97,7 @@ final class CityNetwork {
     static boolean commute(NapoliResident npc,ServerLevel city,BlockPos goal){var ticket=city.getAttachedOrElse(NPC,Map.of()).get(npc.getUUID().toString());long now=city.getGameTime();if(ticket!=null){if(ticket.state().equals("riding")||ticket.state().equals("exit")){npc.setActivity(NapoliHouseholds.Activity.COMMUTE);return true;}if(ticket.legs().isEmpty()||line(ticket.legs().getFirst().line())==null){npcTicket(city,npc.getUUID(),null);return false;}var leg=ticket.legs().getFirst();var l=line(leg.line());
             if(!open(city,l)||!nearest(goal).id().equals(ticket.legs().getLast().to())){npcTicket(city,npc.getUUID(),null);return false;}
             long patience=Math.max(1200,Math.min(2400,eta(city,l,leg.from())+400));if(now-ticket.created()>patience){npcTicket(city,npc.getUUID(),null);WALK_UNTIL.put(npc.getUUID(),now+2400);return false;}
-            var origin=stop(leg.from());var target=l.mode()==Mode.METRO?origin.entrance():origin.boarding(l);npc.setActivity(NapoliHouseholds.Activity.WAIT);CityDomestic.move(npc,CityRoutines.localGoal(city,npc,target));return true;}
+            var origin=stop(leg.from());var target=origin.boarding(l);npc.setActivity(NapoliHouseholds.Activity.WAIT);CityDomestic.move(npc,CityRoutines.localGoal(city,npc,target));return true;}
         if(goal.distToCenterSqr(npc.position())<96*96||WALK_UNTIL.getOrDefault(npc.getUUID(),0L)>now)return false;var citizen=NapoliCivicLife.profile(city,npc.getUUID());if(citizen==null||citizen.balance()<2&&!hasPass(city,npc.getUUID()))return false;
         var from=nearest(npc.blockPosition());var to=nearest(goal);if(from.street().distToCenterSqr(npc.position())>180*180||to.street().distSqr(goal)>180*180)return false;var route=itinerary(city,from.id(),to.id());if(route.isEmpty()||!open(city,line(route.getFirst().line())))return false;npcTicket(city,npc.getUUID(),new Ticket(route,"waiting","",now,0,0,false));return true;
     }
@@ -168,13 +168,34 @@ final class CityNetwork {
     private static long arrivalDue(ServerLevel city,Line l,String key,String destination){int slot=Integer.parseInt(key.split("/")[1]);var p=position(city,l,slot);long wait=until(l,p.phase(),destination);return city.getGameTime()+Math.max(1,wait);}
     private static Ticket advance(Ticket t,long now){return t.legs().size()==1?null:new Ticket(List.copyOf(t.legs().subList(1,t.legs().size())),"transfer","",now,now+40,0,t.paid());}
     static Ticket process(ServerLevel city,LivingEntity actor,Ticket t,boolean player){if(t.legs().isEmpty())return null;var leg=t.legs().getFirst();var l=line(leg.line());var origin=stop(leg.from());var destination=stop(leg.to());long now=city.getGameTime();if(l==null||origin==null||destination==null)return null;
+        if(actor instanceof NapoliResident npc){
+            if(t.state().equals("exit")){
+                var exit=destination.entrance();
+                if(exit.distToCenterSqr(npc.position())<=4 || now-t.created()>1200)return null;
+                CityDomestic.move(npc,CityRoutines.localGoal(city,npc,exit));
+                return t;
+            }
+            if(t.state().equals("riding")){
+                if(!(npc.getVehicle() instanceof CityVehicle v) || !v.networkKey().equals(t.vehicle()))return null;
+                if(now<t.due()+Math.max(0,delay(city,t.vehicle())-t.delay())
+                        || destination.boarding(l).distToCenterSqr(v.position())>16*16)return t;
+                var outside=v.getDismountLocationForPassenger(npc);
+                if(!NapoliResidentHomes.walkable(city,BlockPos.containing(outside)))return t;
+                npc.stopRiding();
+                return t.legs().size()==1&&l.mode()==Mode.METRO
+                        ?new Ticket(t.legs(),"exit","",now,now,0,true):advance(t,now);
+            }
+            if(t.state().equals("transfer") || t.state().equals("lift")){
+                t=new Ticket(t.legs(),"waiting","",t.created(),0,0,t.paid());
+            }
+        }
         if(t.state().equals("exit")){if(now<t.due())return t;ensureStation(city,destination);var exit=destination.entrance();actor.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);return null;}
         if(t.state().equals("riding")){
             boolean voluntary=player&&ABOARD.contains(actor.getUUID())&&(!(actor.getVehicle() instanceof CityVehicle v)||!v.networkKey().equals(t.vehicle()));if(voluntary){ABOARD.remove(actor.getUUID());return null;}
             if(now>=t.due()+Math.max(0,delay(city,t.vehicle())-t.delay())){actor.stopRiding();ensureStation(city,destination);var p=destination.boarding(l);actor.teleportTo(p.getX()+.5,p.getY(),p.getZ()+.5);ABOARD.remove(actor.getUUID());return !player&&t.legs().size()==1&&l.mode()==Mode.METRO?new Ticket(t.legs(),"exit","",now,now+40,0,true):advance(t,now);}
             if(!(actor.getVehicle() instanceof CityVehicle)){var v=spawn(city,l,Integer.parseInt(t.vehicle().split("/")[1]),player);if(v!=null&&v.canAddPassenger(actor)){actor.teleportTo(v.getX(),v.getY()+1,v.getZ());if(actor.startRiding(v,true,false))ABOARD.add(actor.getUUID());}}return t;
         }
-        var board=origin.boarding(l);double horizontal=Math.hypot(actor.getX()-board.getX(),actor.getZ()-board.getZ());if(horizontal<10&&Math.abs(actor.getY()-board.getY())>5){
+        var board=origin.boarding(l);double horizontal=Math.hypot(actor.getX()-board.getX(),actor.getZ()-board.getZ());if(player&&horizontal<10&&Math.abs(actor.getY()-board.getY())>5){
             if(!t.state().equals("lift"))return new Ticket(t.legs(),"lift","",t.created(),now+40,0,t.paid());if(now<t.due())return t;ensureStation(city,origin);actor.teleportTo(board.getX()+.5,board.getY(),board.getZ()+.5);t=new Ticket(t.legs(),"waiting","",t.created(),0,0,t.paid());
         }else if(t.state().equals("transfer")){if(now<t.due())return t;ensureStation(city,origin);actor.teleportTo(board.getX()+.5,board.getY(),board.getZ()+.5);t=new Ticket(t.legs(),"waiting","",t.created(),0,0,t.paid());}
         if(!open(city,l)||actor.blockPosition().distSqr(board)>(player?12*12:4*4))return t;
@@ -236,7 +257,16 @@ final class CityNetwork {
     }
     static void register(){
         ServerTickEvents.END_SERVER_TICK.register(s->{var city=s.getLevel(NapoliMap.LEVEL);if(city!=null&&NapoliCivicLife.census(city)!=null)tick(city);});
-        ServerLifecycleEvents.SERVER_STOPPING.register(s->{var city=s.getLevel(NapoliMap.LEVEL);if(city!=null){city.setAttached(DELAYS,Map.copyOf(delays(city)));for(var p:city.players())if(p.getAttached(TICKET)!=null)p.stopRiding();}ABOARD.clear();});ServerLifecycleEvents.SERVER_STOPPED.register(s->{LIVE_DELAYS.clear();WALK_UNTIL.clear();});
+        ServerLifecycleEvents.SERVER_STOPPING.register(s->{
+            var city=s.getLevel(NapoliMap.LEVEL);
+            if(city!=null){
+                city.setAttached(DELAYS,Map.copyOf(delays(city)));
+                for(var p:city.players())if(p.getAttached(TICKET)!=null)p.stopRiding();
+                for(var entity:city.getAllEntities())if(entity instanceof CityVehicle vehicle && !vehicle.networkKey().isEmpty())
+                    for(var passenger:List.copyOf(vehicle.getPassengers()))if(passenger instanceof NapoliResident npc)virtualize(npc,city);
+            }
+            ABOARD.clear();
+        });ServerLifecycleEvents.SERVER_STOPPED.register(s->{LIVE_DELAYS.clear();WALK_UNTIL.clear();});
         ServerPlayConnectionEvents.DISCONNECT.register((handler,s)->ABOARD.remove(handler.player.getUUID()));
         UseBlockCallback.EVENT.register((p,level,hand,hit)->{if(!(p instanceof ServerPlayer player)||hand!=InteractionHand.MAIN_HAND||level.dimension()!=NapoliMap.LEVEL)return InteractionResult.PASS;for(var s:stops())if((hit.getBlockPos().equals(s.entrance().above())||hit.getBlockPos().equals(s.sign())||lines().stream().filter(l->l.mode()==Mode.METRO&&l.stops().contains(s.id())).anyMatch(l->hit.getBlockPos().equals(new BlockPos(s.street().getX()+5,l.level()+1,s.street().getZ()-4))))){stopMenu(player,s.id());return InteractionResult.SUCCESS;}return InteractionResult.PASS;});
         CommandRegistrationCallback.EVENT.register((d,r,e)->{var root=Commands.literal("trasporti").executes(c->menu(c.getSource().getPlayerOrException()));for(var action:List.of("linea","fermata","cerca","viaggia","ascensore"))root.then(Commands.literal(action).then(Commands.argument("id",StringArgumentType.word()).executes(c->{var p=c.getSource().getPlayerOrException();String id=StringArgumentType.getString(c,"id");return switch(action){case "linea"->lineMenu(p,id);case "fermata"->stopMenu(p,id);case "viaggia"->book(p,id);case "ascensore"->lift(p,id);default->{if(stop(id)==null)yield 0;p.removeAttached(NapoliAtlasGuide.TARGET);p.removeAttached(CityCompanion.GOAL);p.setAttached(CityCompanion.TRACK,"meta");p.setAttached(WAYPOINT,id);yield 1;}};})));root.then(Commands.literal("corsa").then(Commands.argument("linea",StringArgumentType.word()).then(Commands.argument("destinazione",StringArgumentType.word()).executes(c->book(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"destinazione"),StringArgumentType.getString(c,"linea"))))));root.then(Commands.literal("pagina").then(Commands.argument("fermata",StringArgumentType.word()).then(Commands.argument("numero",com.mojang.brigadier.arguments.IntegerArgumentType.integer(0)).executes(c->stopMenu(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"fermata"),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"numero"))))));root.then(Commands.literal("annulla").executes(c->{var p=c.getSource().getPlayerOrException();p.removeAttached(TICKET);p.removeAttached(WAYPOINT);ABOARD.remove(p.getUUID());p.stopRiding();return 1;}));root.then(Commands.literal("partenope").executes(c->CityTransit.legacyMenu(c.getSource().getPlayerOrException())));d.register(root);});

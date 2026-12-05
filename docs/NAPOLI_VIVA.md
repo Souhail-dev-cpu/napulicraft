@@ -37,10 +37,10 @@ Gli NPC sportivi possono restare svegli per festeggiare il Napoli. Meteo, salute
    urgente, igiene, salute e sonno cambiano la priorità del giorno. La pratica migliora la cucina e
    gli accordi familiari assegnano cucina, pulizie, spesa e accompagnamento dei bambini in base a
    capacità e disponibilità, senza assegnare i compiti in base al genere.
-3. **Continuità dei percorsi.** Un cittadino fuori campo conserva posizione, percorso, partenza e
-   arrivo previsto. Cambiare programma riparte dalla posizione raggiunta. Quando compare un'entità,
-   la sua posizione reale diventa autorevole; quando si allontana viene sostituita dal viaggio salvato.
-   Il sistema evita di salvare un secondo corpo dello stesso cittadino nei file delle entità.
+3. **Continuità dei percorsi.** Le prime presenze vengono introdotte lontano dallo sguardo dei
+   giocatori. I residenti fisici e i loro veicoli privati si salvano nei chunk, conservando identità
+   e posizione. Riprendono la routine quando il chunk si carica. I viaggi pubblici fuori campo
+   seguono l'orario della linea e tornano visibili attraverso la vettura.
 4. **Mestieri fisici.** Il fornaio prenota un ingrediente e completa preparazione e cottura prima
    di produrre pane. Il barista serve clienti presenti usando caffè e denaro reali; lo spazzino porta
    i rifiuti al bidone, il corriere consegna un pacco e il manutentore consuma un ricambio per riparare

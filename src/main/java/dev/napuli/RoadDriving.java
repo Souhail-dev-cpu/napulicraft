@@ -19,9 +19,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Local, loaded street routing and steering shared by the road vehicles driven by the city. */
@@ -31,6 +33,7 @@ final class RoadDriving {
     private static final TagKey<Block> PAVEMENT = TagKey.create(Registries.BLOCK, Napuli.id("road_surfaces"));
     private static final AttachmentType<Steering> STEERING = AttachmentRegistry.create(Napuli.id("road_steering"));
     private static final int SEARCH_RADIUS = 42, SEARCH_BUDGET = 1800;
+    private static final int AMBULANCE_DETOUR_RADIUS = 68, AMBULANCE_DETOUR_BUDGET = 5400;
     private static final int YIELD_TICKS = 220;
     private static final double BRAKING = .085;
 
@@ -41,6 +44,7 @@ final class RoadDriving {
         long retry, stoppedSince = -1, priorityUntil;
         double speed;
         PullOver yielding;
+        final Map<Leg, Long> blocked = new HashMap<>();
     }
 
     private record Leg(BlockPos position, Direction heading) {}
@@ -74,7 +78,10 @@ final class RoadDriving {
     }
 
     static Direction departure(ServerLevel city, BlockPos at, BlockPos goal) {
-        var layout = VehicleCabin.layout(0);
+        return departure(city, at, goal, VehicleCabin.layout(0));
+    }
+
+    static Direction departure(ServerLevel city, BlockPos at, BlockPos goal, VehicleCabin.Layout layout) {
         if (!fits(city, at, layout.width(), layout.height())) return null;
         var position = Vec3.atBottomCenterOf(at);
         Direction best = null;
@@ -82,7 +89,7 @@ final class RoadDriving {
         for (var direction : Direction.Plane.HORIZONTAL) {
             var ahead = at.relative(direction);
             if (!paved(city, ahead) || !paved(city, ahead.relative(direction))) continue;
-            if (!clear(city, null, CityVehicle.roadBox(position, direction.toYRot(), 0))) continue;
+            if (!clear(city, null, CityVehicle.roadBox(position, direction.toYRot(), layout))) continue;
             var distance = ahead.distSqr(goal);
             if (distance < score) { best = direction; score = distance; }
         }
@@ -116,7 +123,7 @@ final class RoadDriving {
         var state = vehicle.getAttachedOrCreate(STEERING, Steering::new);
         var position = vehicle.position();
         long now = city.getGameTime();
-        if (state.yielding == null && reached(position, destination, tolerance)) {
+        if (state.yielding == null && reachedDestination(city, vehicle, position, destination, tolerance)) {
             vehicle.setDeltaMovement(Vec3.ZERO);
             state.stoppedSince = -1;
             state.route = List.of();
@@ -125,6 +132,7 @@ final class RoadDriving {
         }
         if (!destination.equals(state.target)) {
             state.target = destination.immutable();
+            state.blocked.clear();
             if (state.yielding == null) {
                 state.route = List.of();
                 state.retry = 0;
@@ -154,14 +162,15 @@ final class RoadDriving {
         if (state.next >= state.route.size()) {
             if (now < state.retry) return waiting(vehicle, state, now);
             boolean detour = state.stoppedSince >= 0 && now - state.stoppedSince >= 16;
+            state.blocked.values().removeIf(until -> until <= now);
             var forward = Vec3.directionFromRotation(0, vehicle.getYRot());
             RoadTraffic.signal(vehicle, forward, now);
             var opposing = detour ? oncoming(city, vehicle, forward, now) : null;
             if (opposing != null && !RoadTraffic.goesFirst(vehicle, opposing, now)) {
-                state.route = route(city, vehicle, destination, tolerance, true, opposing, forward);
+                state.route = route(city, vehicle, destination, tolerance, true, opposing, forward, state.blocked);
                 if (!state.route.isEmpty()) state.yielding = new PullOver(opposing.getUUID(), forward, now + YIELD_TICKS);
             }
-            if (state.yielding == null) state.route = route(city, vehicle, destination, tolerance, detour, null, forward);
+            if (state.yielding == null) state.route = route(city, vehicle, destination, tolerance, detour, null, forward, state.blocked);
             state.next = 0;
             state.retry = now + (state.route.isEmpty() ? 18 : 0);
             if (state.route.isEmpty()) return waiting(vehicle, state, now);
@@ -179,9 +188,14 @@ final class RoadDriving {
         if (RoadTraffic.yieldAtCrossing(city, vehicle, direction)) return waiting(vehicle, state, now);
         double speedLimit = speed * (city.isRaining() ? .76 : 1);
         float yaw = leg.heading().toYRot();
+        if (detoursAroundClosures(vehicle)) {
+            if (now % 5 == 0 && !routeAheadOpen(city, vehicle, state)) return blocked(vehicle, state, now);
+            if (state.next + 2 < state.route.size() && state.route.get(state.next + 2).heading() != leg.heading())
+                speedLimit = Math.min(speedLimit, .24);
+        }
         if (direction.dot(Vec3.directionFromRotation(0, yaw)) < -.65) speedLimit = Math.min(speedLimit, .19);
         float turn = Mth.wrapDegrees(yaw - vehicle.getYRot());
-        if (direction.horizontalDistanceSqr() > 0 && !orient(city, vehicle, turn)) return waiting(vehicle, state, now);
+        if (direction.horizontalDistanceSqr() > 0 && !orient(city, vehicle, turn)) return blocked(vehicle, state, now);
         if (Math.abs(turn) > 25) {
             stop(vehicle);
             return Result.ADVANCING;
@@ -203,9 +217,30 @@ final class RoadDriving {
             return waiting(vehicle, state, now);
         vehicle.move(MoverType.SELF, motion.add(0, -.06, 0));
         vehicle.setDeltaMovement(Vec3.ZERO);
-        if (vehicle.position().subtract(position).horizontalDistanceSqr() < .00001) return waiting(vehicle, state, now);
+        if (vehicle.position().subtract(position).horizontalDistanceSqr() < .00001) return blocked(vehicle, state, now);
         state.stoppedSince = -1;
         return Result.ADVANCING;
+    }
+
+    private static boolean routeAheadOpen(ServerLevel city, Entity vehicle, Steering state) {
+        int end = Math.min(state.next + 4, state.route.size());
+        for (int i = state.next; i < end; i++) {
+            if (!open(city, vehicle, state.route.get(i), List.of())) {
+                state.route = state.route.subList(0, i);
+                return i != state.next;
+            }
+        }
+        return true;
+    }
+
+    private static Result blocked(Entity vehicle, Steering state, long now) {
+        if (detoursAroundClosures(vehicle) && state.yielding == null && state.next < state.route.size()
+                && state.stoppedSince >= 0 && now - state.stoppedSince >= 12) {
+            state.blocked.put(state.route.get(state.next), now + 90);
+            state.route = List.of();
+            state.retry = now + 4;
+        }
+        return waiting(vehicle, state, now);
     }
 
     private static boolean awaitingPullOver(Entity vehicle, ServerLevel city, long now) {
@@ -232,10 +267,10 @@ final class RoadDriving {
         return closest;
     }
 
-    private static boolean orient(ServerLevel city, Entity vehicle, float difference) {
+    static boolean orient(ServerLevel city, Entity vehicle, float difference) {
         float yaw = vehicle.getYRot() + Math.clamp(difference, -15, 15);
         if (vehicle instanceof CityVehicle car && Math.abs(difference) > .01) {
-            var box = CityVehicle.roadBox(vehicle.position(), yaw, car.kind());
+            var box = CityVehicle.roadBox(vehicle.position(), yaw, car.cabin());
             if (!clear(city, vehicle, box) || !RoadTraffic.clearStep(city, vehicle, vehicle.getBoundingBox(), box, .05)) return false;
         }
         vehicle.setYRot(yaw);
@@ -261,6 +296,20 @@ final class RoadDriving {
         return offset.horizontalDistanceSqr() <= tolerance * tolerance && Math.abs(offset.y) <= Math.max(.8, tolerance * .45);
     }
 
+    private static boolean isAmbulance(Entity vehicle) { return vehicle instanceof CityVehicle car && car.ambulance(); }
+    private static boolean detoursAroundClosures(Entity vehicle) {
+        return vehicle instanceof CityVehicle car && (car.ambulance() || car.towTruck());
+    }
+
+    private static boolean reachedDestination(ServerLevel city, Entity vehicle, Vec3 point, BlockPos destination, double tolerance) {
+        if (!reached(point, destination, tolerance)) return false;
+        if (!isAmbulance(vehicle)) return true;
+        var target = Vec3.atBottomCenterOf(destination);
+        if (!city.hasChunkAt(destination)) return false;
+        return city.clip(new ClipContext(point.add(0, 1, 0), target.add(0, 1, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, vehicle)).getType() == HitResult.Type.MISS;
+    }
+
     private static double trafficGap(ServerLevel city, Entity vehicle, Vec3 direction, double lookAhead) {
         double gap = Double.POSITIVE_INFINITY;
         var ahead = vehicle.getBoundingBox().expandTowards(direction.scale(lookAhead)).inflate(.14, .2, .14);
@@ -282,21 +331,24 @@ final class RoadDriving {
     }
 
     private static List<Leg> route(ServerLevel city, Entity vehicle, BlockPos destination, double tolerance,
-                                   boolean detour, Entity opposing, Vec3 forward) {
+                                   boolean detour, Entity opposing, Vec3 forward, Map<Leg, Long> blocked) {
         var start = new Leg(vehicle.blockPosition(), vehicle.getDirection());
         var queue = new PriorityQueue<Node>(Comparator.comparingDouble(Node::estimate));
         Map<Leg, Integer> costs = new HashMap<>();
         Map<Leg, Leg> previous = new HashMap<>();
         Map<Leg, Boolean> usable = new HashMap<>();
-        int radius = opposing == null ? SEARCH_RADIUS : 18;
-        int trafficRadius = opposing == null ? 13 : radius + 3;
+        Map<BlockPos, Boolean> turns = new HashMap<>();
+        boolean emergencyDetour = detour && opposing == null && detoursAroundClosures(vehicle);
+        int radius = emergencyDetour ? AMBULANCE_DETOUR_RADIUS : opposing == null ? SEARCH_RADIUS : 18;
+        int budget = emergencyDetour ? AMBULANCE_DETOUR_BUDGET : SEARCH_BUDGET;
+        int trafficRadius = emergencyDetour ? 22 : opposing == null ? 13 : radius + 3;
         var blockers = detour ? city.getEntities(vehicle, vehicle.getBoundingBox().inflate(trafficRadius, 2, trafficRadius), RoadTraffic::obstacle) : List.<Entity>of();
         double initial = distance(start.position(), destination), closest = initial;
         Leg best = start;
         costs.put(start, 0);
         queue.add(new Node(start, 0, initial * 10));
 
-        for (int visited = 0; !queue.isEmpty() && visited < SEARCH_BUDGET; visited++) {
+        for (int visited = 0; !queue.isEmpty() && visited < budget; visited++) {
             var node = queue.remove();
             var leg = node.leg();
             if (node.cost() != costs.get(leg)) continue;
@@ -304,7 +356,7 @@ final class RoadDriving {
             double remaining = distance(at, destination);
             if (opposing == null) {
                 if (remaining < closest) { closest = remaining; best = leg; }
-                if (reached(Vec3.atBottomCenterOf(at), destination, tolerance)) { best = leg; break; }
+                if (reachedDestination(city, vehicle, Vec3.atBottomCenterOf(at), destination, tolerance)) { best = leg; break; }
             } else if (awayFromTraffic(vehicle, opposing, leg, forward)) {
                 best = leg;
                 break;
@@ -314,11 +366,11 @@ final class RoadDriving {
                 boolean reverse = detour && direction == leg.heading().getOpposite();
                 boolean turn = !reverse && leg.heading() != direction;
                 if (Math.abs(ahead.getX() - start.position().getX()) > radius || Math.abs(ahead.getZ() - start.position().getZ()) > radius
-                        || turn && !canTurn(city, vehicle, at, blockers)) continue;
+                        || turn && !turns.computeIfAbsent(at, pos -> canTurn(city, vehicle, pos, blockers))) continue;
                 for (int dy : new int[]{0, 1, -1}) {
                     var next = ahead.offset(0, dy, 0);
                     var move = new Leg(next, reverse ? leg.heading() : direction);
-                    if (Math.abs(next.getY() - start.position().getY()) > 10 || !usable.computeIfAbsent(move, p ->
+                    if (blocked.containsKey(move) || Math.abs(next.getY() - start.position().getY()) > 10 || !usable.computeIfAbsent(move, p ->
                             open(city, vehicle, p, blockers))) continue;
                     int cost = node.cost() + (reverse ? 17 : turn ? 13 : 10) + Math.abs(dy) * 5 + surfaceCost(city, next);
                     if (cost < costs.getOrDefault(move, Integer.MAX_VALUE)) {
@@ -348,7 +400,7 @@ final class RoadDriving {
     private static boolean open(ServerLevel city, Entity vehicle, Leg leg, List<Entity> blockers) {
         var position = Vec3.atBottomCenterOf(leg.position());
         if (!fits(city, position, vehicle.getBbWidth(), vehicle.getBbHeight(), vehicle)) return false;
-        var envelope = vehicle instanceof CityVehicle car ? CityVehicle.roadBox(position, leg.heading().toYRot(), car.kind())
+        var envelope = vehicle instanceof CityVehicle car ? CityVehicle.roadBox(position, leg.heading().toYRot(), car.cabin())
                 : vehicle.getBoundingBox().move(position.subtract(vehicle.position()));
         if (!clear(city, vehicle, envelope)) return false;
         var box = envelope.inflate(.15, .1, .15);
@@ -357,7 +409,7 @@ final class RoadDriving {
 
     private static boolean canTurn(ServerLevel city, Entity vehicle, BlockPos at, List<Entity> blockers) {
         if (!(vehicle instanceof CityVehicle car)) return true;
-        var layout = VehicleCabin.layout(car.kind());
+        var layout = car.cabin();
         double radius = Math.hypot(layout.width(), layout.length()) / 2;
         var p = Vec3.atBottomCenterOf(at);
         var turn = new AABB(p.x - radius, p.y, p.z - radius, p.x + radius, p.y + layout.height(), p.z + radius);

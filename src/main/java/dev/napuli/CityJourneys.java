@@ -58,6 +58,7 @@ final class CityJourneys {
         if(city.getEntity(c.id())==null){var transit=CityNetwork.passengerPosition(city,c.id());if(transit!=null)return transit;}
         var previous=get(city,c.id());long now=city.getGameTime();
         if(city.getEntity(c.id()) instanceof NapoliResident npc){if(!npc.isNoAi())observe(city,npc,c,destination);return npc.blockPosition();}
+        if(c.spawned() && previous!=null && !previous.route().isEmpty())return previous.route().getFirst();
         if(previous==null){previous=plan(NapoliCivicLife.home(c),destination,now,CitySimulation.life(city,c.id()).needs().sleep());put(city,c.id(),previous);}
         else if(!previous.destination().equals(destination)){previous=plan(sample(previous,now),destination,now,CitySimulation.life(city,c.id()).needs().sleep());put(city,c.id(),previous);}
         return sample(previous,now);
@@ -66,7 +67,9 @@ final class CityJourneys {
         if(CityResidentSafety.absent(city,c.id()))return false;
         if(CityMobility.inTransit(city,c.id())||CityNetwork.inTransit(city,c.id()))return false;
         var entity=city.getEntity(c.id());if(entity!=null)return entity.blockPosition().distSqr(target)<=radius*radius;
-        var j=get(city,c.id());return (j==null?NapoliCivicLife.home(c):sample(j,city.getGameTime())).distSqr(target)<=radius*radius;
+        var j=get(city,c.id());
+        var at=j==null?NapoliCivicLife.home(c):c.spawned()&&!j.route().isEmpty()?j.route().getFirst():sample(j,city.getGameTime());
+        return at.distSqr(target)<=radius*radius;
     }
     static void observe(ServerLevel city,NapoliResident npc,NapoliCivicLife.Citizen c,BlockPos destination){
         if(CityMobility.inTransit(city,c.id())||CityNetwork.inTransit(city,c.id()))return;
@@ -90,11 +93,15 @@ final class CityJourneys {
     static void register(){
         ServerTickEvents.END_SERVER_TICK.register(server->{if(server.getTickCount()%20!=0)return;var city=server.getLevel(NapoliMap.LEVEL);if(city==null)return;var census=NapoliCivicLife.census(city);if(census==null)return;
             batch(city,()->{for(var c:census.people()){var e=city.getEntity(c.id());if(e instanceof NapoliResident npc&&!npc.isNoAi()){
-                observe(city,npc,c,CitySimulation.destination(city,c));if(city.players().stream().noneMatch(p->p.distanceToSqr(npc)<96*96))withdraw(city,npc);
+                observe(city,npc,c,CitySimulation.destination(city,c));
             }else if(e==null&&!c.spawned())position(city,c,CitySimulation.destination(city,c));}});
         });
-        ServerEntityEvents.ENTITY_UNLOAD.register((entity,city)->{if(entity instanceof NapoliResident npc&&managed(npc)){var c=NapoliCivicLife.profile(city,npc.getUUID());observe(city,npc,c,CitySimulation.destination(city,c));unmaterialized(city,c.id());}});
-        ServerLifecycleEvents.SERVER_STOPPING.register(server->{var city=server.getLevel(NapoliMap.LEVEL);if(city==null)return;var census=NapoliCivicLife.census(city);if(census==null)return;for(var c:census.people())if(city.getEntity(c.id()) instanceof NapoliResident npc&&managed(npc)){CityMovement.stand(npc);if(npc.isPassenger())npc.stopRiding();if(npc.isSleeping())npc.stopSleeping();observe(city,npc,c,CitySimulation.destination(city,c));unmaterialized(city,c.id());}});
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity,city)->{
+            if (!(entity instanceof NapoliResident npc) || !managed(npc)) return;
+            var c=NapoliCivicLife.profile(city,npc.getUUID());
+            observe(city,npc,c,CitySimulation.destination(city,c));
+            if (CityNetwork.inTransit(city,c.id())) unmaterialized(city,c.id());
+        });
     }
     private CityJourneys(){}
 }

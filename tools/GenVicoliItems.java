@@ -37,6 +37,88 @@ public final class GenVicoliItems {
         sprite("cannabis", g -> foliage(g, 0x769857, 0x344c31, true));
         sprite("sigarette", g -> cigarettes(g));
         sprite("tabacco", g -> tobacco(g));
+        sprite("lit_roll", g -> {
+            poly(g, 0x645546, 5,22, 23,11, 27,11, 28,14, 8,26);
+            poly(g, 0xe9e1d3, 8,22, 24,12, 26,14, 10,24);
+            poly(g, 0xb48c58, 5,22, 10,19, 13,22, 8,25);
+            poly(g, 0x9d4736, 23,12, 26,10, 28,12, 27,14, 25,15);
+            rect(g, 0xf6a052, 26, 11, 2, 2);
+            rect(g, 0xc3b9ab, 28, 10, 1, 2);
+        });
+        sprite("glass_pipe", g -> {
+            poly(g, 0x587479, 4,21, 19,14, 21,11, 26,11, 29,14, 28,19, 24,21, 20,19, 5,24);
+            poly(g, 0xa2c8ca, 5,21, 21,15, 23,12, 27,13, 27,17, 24,20, 20,18, 5,23);
+            rect(g, 0xe0efea, 23, 12, 3, 1);
+            rect(g, 0xb77355, 24, 16, 3, 2);
+        });
+        sprite("opened_packet", g -> sachet(g, 0xdfd5c8, 0x9eada5, 28, false));
+        sprite("loose_tablet", g -> tablet(g, 13, 15, 0xe0d5c0));
+        sprite("loose_strip", g -> {
+            poly(g, 0xcbbaa4, 10,16, 19,11, 23,17, 13,22);
+            poly(g, 0x9ca5c3, 12,16, 18,13, 21,17, 14,20);
+            rect(g, 0xd9c4b8, 16, 15, 2, 2);
+        });
+        sprite("open_vial", g -> {
+            vial(g, 0xc0ad8e, 0xcfcfe0, 0x9cb0b0, 8);
+            g.setComposite(java.awt.AlphaComposite.Clear);
+            g.fillRect(10, 3, 13, 6);
+            g.setComposite(java.awt.AlphaComposite.SrcOver);
+            oval(g, 0x97aaa8, 11, 7, 9, 4);
+            oval(g, 0x526962, 13, 8, 5, 2);
+        });
+        sprite("syringe", GenVicoliItems::syringe);
+        sprite("nasal_spray", g -> spray(g, 0x619ba8));
+        sprite("gel_tube", g -> tube(g, 0x516a9f));
+        icon("medicine_tachipirina", g -> medicineBox(g, 0xa83f3c, 0xebd2a3, false));
+        icon("medicine_aspirina", g -> medicineBox(g, 0x42918b, 0xc5e0d9, false));
+        icon("medicine_moment", g -> medicineBox(g, 0x4b669a, 0xe29b52, false));
+        icon("medicine_oki", g -> medicineBox(g, 0x5b7954, 0xd9d58f, true));
+        icon("medicine_gaviscon", g -> vial(g, 0xe2cdaa, 0x82a67e, 0x4c8270, 12));
+        icon("medicine_imodium", g -> medicineBox(g, 0x59895a, 0x98c481, false));
+        icon("medicine_zirtec", g -> medicineBox(g, 0x5b78a5, 0xa1c9d3, false));
+        icon("medicine_buscopan", g -> medicineBox(g, 0x72799f, 0xd0a6ce, true));
+        icon("medicine_rinazina", g -> spray(g, 0x5b7f9f));
+        icon("medicine_voltaren", g -> tube(g, 0x5478b1));
+    }
+
+    private static void syringe(Graphics2D g) {
+        poly(g, 0x586267, 3,23, 5,27, 8,25, 10,25, 22,16, 24,13, 26,11, 25,9, 23,10, 20,10, 9,19, 7,19, 6,21);
+        poly(g, 0xa9bbc0, 7,22, 9,21, 10,23, 8,24);
+        poly(g, 0xd0e5e3, 9,20, 20,11, 23,14, 12,23);
+        poly(g, 0x8db7bb, 11,20, 20,12, 21,14, 12,22);
+        rect(g, 0x57777c, 14, 18, 1, 2);
+        rect(g, 0x57777c, 17, 15, 1, 2);
+        rect(g, 0x57777c, 19, 13, 1, 2);
+        poly(g, 0x54968b, 21,11, 24,9, 26,11, 23,14);
+        poly(g, 0xc5ccce, 25,9, 30,5, 28,9, 26,11);
+        poly(g, 0xa9bbc0, 4,23, 6,22, 8,25, 6,26);
+    }
+
+    private static void spray(Graphics2D g, int color) {
+        vial(g, 0xcdd9d7, color, 0xd0dedc, 5);
+        poly(g, 0x536769, 11,9, 11,6, 14,6, 14,2, 19,2, 20,6, 23,6, 23,9);
+        poly(g, 0xdce9e7, 12,8, 12,7, 15,7, 15,3, 18,3, 19,7, 22,7, 22,8);
+    }
+
+    private static void tube(Graphics2D g, int color) {
+        poly(g, 0x555867, 8,24, 13,21, 20,6, 26,3, 30,10, 26,15, 15,24, 12,29);
+        poly(g, 0xdbdfdb, 12,23, 21,7, 26,5, 28,10, 25,14, 15,24);
+        poly(g, color, 15,20, 19,13, 24,15, 18,21);
+        poly(g, 0xaebad2, 9,24, 12,22, 15,25, 12,28);
+        rect(g, 0xf1eddf, 21, 8, 3, 1);
+    }
+
+    private static void medicineBox(Graphics2D g, int color, int accent, boolean sachet) {
+        poly(g, 0x4e5056, 3,12, 23,7, 29,11, 29,21, 8,27, 3,23);
+        poly(g, 0xe4e1d6, 4,12, 23,8, 28,11, 8,16);
+        poly(g, 0xece9df, 8,16, 28,12, 28,20, 8,25);
+        poly(g, 0xa4a8a9, 4,13, 7,16, 7,25, 4,22);
+        poly(g, color, 9,17, 25,13, 25,19, 9,23);
+        poly(g, accent, 10,19, 21,16, 21,17, 10,21);
+        if (sachet) {
+            poly(g, 0xbcc7cc, 19,26, 26,22, 29,26, 23,30);
+            poly(g, 0xe6e9e3, 21,26, 26,23, 27,25, 23,28);
+        }
     }
 
     private static void sachet(Graphics2D g, int material, int strip, int seed, boolean crystals) {
@@ -205,6 +287,10 @@ public final class GenVicoliItems {
     }
 
     private static void sprite(String name, java.util.function.Consumer<Graphics2D> draw) throws Exception {
+        icon("vicoli_" + name, draw);
+    }
+
+    private static void icon(String id, java.util.function.Consumer<Graphics2D> draw) throws Exception {
         var image = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         var graphics = image.createGraphics();
         try {
@@ -213,12 +299,21 @@ public final class GenVicoliItems {
         } finally {
             graphics.dispose();
         }
-        String id = "vicoli_" + name;
         ImageIO.write(image, "PNG", ASSETS.resolve("textures/item/" + id + ".png").toFile());
+        String display = switch (id) {
+            case "vicoli_lit_roll" -> thirdPerson(0, 0.39);
+            case "vicoli_syringe" -> thirdPerson(180, 0.47);
+            default -> "";
+        };
         Files.writeString(ASSETS.resolve("models/item/" + id + ".json"),
-                "{\n  \"parent\": \"minecraft:item/generated\",\n  \"textures\": { \"layer0\": \"napuli:item/" + id + "\" }\n}\n");
+                "{\n  \"parent\": \"minecraft:item/generated\",\n  \"textures\": { \"layer0\": \"napuli:item/" + id + "\" }" + display + "\n}\n");
         Files.writeString(ASSETS.resolve("items/" + id + ".json"),
                 "{\n  \"model\": { \"type\": \"minecraft:model\", \"model\": \"napuli:item/" + id + "\" }\n}\n");
+    }
+
+    private static String thirdPerson(int angle, double scale) {
+        return ",\n  \"display\": { \"thirdperson_righthand\": { \"rotation\": [0, 0, " + angle
+                + "], \"translation\": [0, 3, 1], \"scale\": [" + scale + ", " + scale + ", " + scale + "] } }";
     }
 
     private static void poly(Graphics2D g, int color, int... coordinates) {

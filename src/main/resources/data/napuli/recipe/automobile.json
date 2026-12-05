@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["IGI", "IRI", "M M"],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glass",
+    "R": "minecraft:redstone",
+    "M": "minecraft:minecart"
+  },
+  "result": { "id": "napuli:automobile", "count": 1 }
+}

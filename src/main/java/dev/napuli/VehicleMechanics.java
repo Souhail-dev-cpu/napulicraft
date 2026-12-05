@@ -38,6 +38,7 @@ public final class VehicleMechanics {
     public static boolean supported(Entity e){return e instanceof CityVehicle c&&c.kind()==0||e instanceof Motorino m&&!m.inParade();}
     public float condition(){return vehicle.getMaxHealth()==0?1:Math.clamp(vehicle.getHealth()/vehicle.getMaxHealth(),0,1);}
     public boolean disabled(){return condition()<=.1001f;}
+    boolean stationary(){return previousMotion.horizontalDistanceSqr()<=.05*.05&&vehicle.getDeltaMovement().horizontalDistanceSqr()<=.05*.05;}
     public float speedFactor(){return disabled()?0:.35f+.65f*condition();}
     public boolean engineRunning(){return (flags()&2)!=0;}
     public boolean headlights(){return (flags()&1)!=0;}
@@ -88,6 +89,7 @@ public final class VehicleMechanics {
     }
     public boolean fall(double distance){if(distance>3)impact(Math.min(1,Math.sqrt((distance-3)*.08)));return false;}
     private void remember(){
+        if(vehicle instanceof CityVehicle car&&car.personalCar())return;
         if(!(vehicle.level() instanceof ServerLevel city))return;var world=city.getServer().overworld();var all=new HashMap<>(world.getAttachedOrElse(CONDITION,Map.of()));
         if(condition()>=.999f)all.remove(vehicle.getUUID().toString());else all.put(vehicle.getUUID().toString(),Math.clamp(condition(),.05f,1f));world.setAttached(CONDITION,Map.copyOf(all));
     }
@@ -103,12 +105,18 @@ public final class VehicleMechanics {
         city.playSound(null,vehicle.getX(),vehicle.getY()+.7,vehicle.getZ(),vehicle instanceof Motorino?BIKE_HORN:CAR_HORN,SoundSource.NEUTRAL,1.8f,1f);return true;
     }
     long lastHornTick(){return lastHorn;}
+    boolean repairCondition(float amount){
+        if(!(vehicle.level() instanceof ServerLevel city)||!vehicle.isAlive()||!stationary()||vehicle.getHealth()>=vehicle.getMaxHealth())return false;
+        vehicle.setHealth(Math.min(vehicle.getMaxHealth(),vehicle.getHealth()+vehicle.getMaxHealth()*amount));
+        remember();city.playSound(null,vehicle.blockPosition(),SoundEvents.ANVIL_USE,SoundSource.NEUTRAL,.4f,1.4f);
+        return true;
+    }
     public static InteractionResult repair(Player p,Mob vehicle,InteractionHand hand){
         if(!supported(vehicle)||!p.isSecondaryUseActive()||!p.getItemInHand(hand).is(Items.IRON_INGOT))return InteractionResult.PASS;
         if(p.level().isClientSide())return InteractionResult.SUCCESS;
-        var m=of(vehicle);if(p.distanceToSqr(vehicle)>16||m.previousMotion.horizontalDistance()>.05||vehicle.getHealth()>=vehicle.getMaxHealth())return InteractionResult.FAIL;
-        vehicle.setHealth(Math.min(vehicle.getMaxHealth(),vehicle.getHealth()+vehicle.getMaxHealth()*.25f));if(!p.getAbilities().instabuild)p.getItemInHand(hand).shrink(1);
-        m.remember();vehicle.level().playSound(null,vehicle.blockPosition(),SoundEvents.ANVIL_USE,SoundSource.NEUTRAL,.4f,1.4f);return InteractionResult.SUCCESS;
+        if(p.distanceToSqr(vehicle)>16||!of(vehicle).repairCondition(.25f))return InteractionResult.FAIL;
+        if(!p.getAbilities().instabuild)p.getItemInHand(hand).shrink(1);
+        return InteractionResult.SUCCESS;
     }
     static void register(){
         PayloadTypeRegistry.serverboundPlay().register(Control.TYPE,Control.CODEC);ServerPlayNetworking.registerGlobalReceiver(Control.TYPE,(packet,ctx)->control(ctx.player(),packet.action()));VehicleHeadlights.register();

@@ -12,7 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.phys.*;
 
-/** Resident-owned vehicles follow real streets. Unobserved rides continue without loading chunks. */
+/** Resident-owned vehicles keep their real road position when their chunks unload. */
 final class CityMobility {
     static final String TAG="napuli_citizen_vehicle";
     record Owned(String kind,BlockPos parked){
@@ -23,11 +23,10 @@ final class CityMobility {
     }
     static final AttachmentType<Map<String,Owned>> OWNED=AttachmentRegistry.<Map<String,Owned>>builder().persistent(Codec.unboundedMap(Codec.STRING,Owned.CODEC)).buildAndRegister(Napuli.id("citizen_vehicles"));
     static final AttachmentType<Map<String,Ride>> RIDES=AttachmentRegistry.<Map<String,Ride>>builder().persistent(Codec.unboundedMap(Codec.STRING,Ride.CODEC)).buildAndRegister(Napuli.id("citizen_drives"));
-    private static final AttachmentType<UUID> DRIVER=AttachmentRegistry.create(Napuli.id("citizen_vehicle_driver"));
+    private static final AttachmentType<UUID> DRIVER=AttachmentRegistry.<UUID>builder()
+            .persistent(net.minecraft.core.UUIDUtil.CODEC).buildAndRegister(Napuli.id("citizen_vehicle_driver"));
     private static final AttachmentType<Long> WALK=AttachmentRegistry.create(Napuli.id("citizen_walk_until"));
     private static final AttachmentType<Boolean> LEAVING=AttachmentRegistry.create(Napuli.id("citizen_vehicle_leaving"));
-    // Unload callbacks run inside Minecraft's entity-section iterator. Defer removals until it ends.
-    private static final Map<ServerLevel,Set<Entity>> UNLOADING=new WeakHashMap<>();
     static boolean managed(Entity vehicle){return vehicle!=null&&(vehicle.entityTags().contains(TAG)||vehicle instanceof Motorino m&&m.residentOwned()||vehicle instanceof CityVehicle c&&c.residentOwned());}
     static boolean mayBoard(Entity vehicle,Entity actor){return vehicle.level().isClientSide()?actor instanceof NapoliResident:actor.getUUID().equals(vehicle.getAttached(DRIVER));}
     static UUID identity(UUID owner){return UUID.nameUUIDFromBytes(("napuli:personal_vehicle:"+owner).getBytes(StandardCharsets.UTF_8));}
@@ -40,7 +39,15 @@ final class CityMobility {
     static Ride ride(ServerLevel city,UUID id){return city.getAttachedOrElse(RIDES,Map.of()).get(id.toString());}
     static boolean inTransit(ServerLevel city,UUID id){return ride(city,id)!=null;}
     static void cancel(ServerLevel city,UUID id){var r=ride(city,id);var vehicle=city.getEntity(identity(id));if(r!=null&&vehicle!=null)park(city,id,new Owned(r.kind(),vehicle.blockPosition()));putRide(city,id,null);}
-    static BlockPos position(ServerLevel city,UUID id){var r=ride(city,id);return r==null?null:CityJourneys.sample(r.road(),city.getGameTime());}
+    static BlockPos position(ServerLevel city,UUID id){
+        var r=ride(city,id);
+        if(r==null)return null;
+        var vehicle=city.getEntity(identity(id));
+        if(vehicle!=null)return vehicle.blockPosition();
+        var resident=NapoliCivicLife.profile(city,id);
+        return resident!=null&&resident.spawned()&&!r.road().route().isEmpty()
+                ?r.road().route().getFirst():CityJourneys.sample(r.road(),city.getGameTime());
+    }
     private static void putRide(ServerLevel city,UUID id,Ride value){var all=new HashMap<>(city.getAttachedOrElse(RIDES,Map.of()));if(value==null)all.remove(id.toString());else all.put(id.toString(),value);city.setAttached(RIDES,Map.copyOf(all));}
     private static void park(ServerLevel city,UUID id,Owned value){var all=new HashMap<>(city.getAttachedOrElse(OWNED,Map.of()));all.put(id.toString(),value);city.setAttached(OWNED,Map.copyOf(all));}
     static boolean western(BlockPos p){return p.getX()>=-550&&p.getX()<=-325&&p.getZ()>=-200&&p.getZ()<=208&&Math.abs(p.getY()-64)<=12;}
@@ -130,13 +137,12 @@ final class CityMobility {
     static boolean drive(Entity vehicle,ServerLevel city){
         if(VehicleTheft.taken(vehicle))return false;
         if(!managed(vehicle))return false;UUID id=vehicle.getAttached(DRIVER);if(id==null){vehicle.discard();return true;}var r=ride(city,id);
-        if(city.players().stream().noneMatch(p->p.distanceToSqr(vehicle)<112*112)){virtualize(vehicle,city);return true;}
         if(r==null){RoadDriving.stop(vehicle);return true;}
         var owner=city.getEntity(id);if(!(owner instanceof NapoliResident npc)||npc.getVehicle()!=vehicle){park(city,id,new Owned(r.kind(),vehicle.blockPosition()));putRide(city,id,null);return true;}
         if(r.next()>=r.road().route().size()||VehicleMechanics.of(vehicle).disabled()){finish(city,vehicle,r);return true;}
         var point = r.road().route().get(r.next());
         var ahead = vehicle.position().add(Vec3.atBottomCenterOf(point).subtract(vehicle.position()).normalize().scale(1.5));
-        if (!city.hasChunkAt(BlockPos.containing(ahead))) { virtualize(vehicle, city); return true; }
+        if (!city.hasChunkAt(BlockPos.containing(ahead))) { RoadDriving.stop(vehicle); return true; }
         var result = RoadDriving.advance(vehicle, city, point, speed(r.kind()) * VehicleMechanics.of(vehicle).speedFactor(), 1.15);
         if (result == RoadDriving.Result.ARRIVED) putRide(city,id,new Ride(r.kind(),r.road(),r.next()+1,r.goal()));
         else if (RoadDriving.stoppedFor(vehicle, city.getGameTime(), 200)) finish(city, vehicle, r);
@@ -144,22 +150,34 @@ final class CityMobility {
     }
     private static boolean finish(ServerLevel city,Entity vehicle,Ride r){
         UUID id=vehicle.getAttached(DRIVER);var owner=city.getEntity(id);BlockPos at=vehicle.blockPosition();
-        if(owner instanceof NapoliResident npc&&npc.getVehicle()==vehicle){var outside=exit(city,at);if(outside==null)return false;npc.stopRiding();npc.snapTo(outside.getX()+.5,outside.getY(),outside.getZ()+.5,npc.getYRot(),0);npc.setAttached(WALK,city.getGameTime()+200);}
+        if(owner instanceof NapoliResident npc&&npc.getVehicle()==vehicle){
+            var outside=vehicle.getDismountLocationForPassenger(npc);
+            if(!NapoliResidentHomes.walkable(city,BlockPos.containing(outside)))return false;
+            npc.stopRiding();npc.setAttached(WALK,city.getGameTime()+200);
+        }
         park(city,id,new Owned(r.kind(),at));putRide(city,id,null);vehicle.setDeltaMovement(Vec3.ZERO);return true;
     }
     static boolean virtualize(NapoliResident npc,ServerLevel city){if(!managed(npc.getVehicle()))return false;virtualize(npc.getVehicle(),city);return true;}
     private static void virtualize(Entity vehicle,ServerLevel city){
         if(VehicleTheft.taken(vehicle))return;
-        if(vehicle.getAttachedOrElse(LEAVING,false))return;vehicle.setAttached(LEAVING,true);UUID id=vehicle.getAttached(DRIVER);if(id==null){vehicle.discard();return;}var r=ride(city,id);
-        if(r!=null){var points=new ArrayList<BlockPos>();points.add(vehicle.blockPosition());points.addAll(r.road().route().subList(Math.min(r.next(),r.road().route().size()-1),r.road().route().size()));putRide(city,id,new Ride(r.kind(),journey(List.copyOf(points),city.getGameTime(),r.kind()),1,r.goal()));}
+        if(vehicle.getAttachedOrElse(LEAVING,false))return;vehicle.setAttached(LEAVING,true);UUID id=vehicle.getAttached(DRIVER);if(id==null){vehicle.discard();return;}
+        rememberPosition(city,vehicle,id);
         for(var passenger:List.copyOf(vehicle.getPassengers()))if(passenger instanceof NapoliResident npc){npc.stopRiding();CityJourneys.unmaterialized(city,npc.getUUID());npc.discard();}
         vehicle.discard();
+    }
+    private static void rememberPosition(ServerLevel city,Entity vehicle,UUID owner){
+        var ride=ride(city,owner);
+        if(ride==null||ride.road().route().isEmpty())return;
+        var points=new ArrayList<BlockPos>();
+        points.add(vehicle.blockPosition());
+        points.addAll(ride.road().route().subList(Math.min(ride.next(),ride.road().route().size()-1),ride.road().route().size()));
+        putRide(city,owner,new Ride(ride.kind(),journey(List.copyOf(points),city.getGameTime(),ride.kind()),1,ride.goal()));
     }
     private static void tick(ServerLevel city){
         long now=city.getGameTime();int restored=0;
         for(var entry:List.copyOf(city.getAttachedOrElse(RIDES,Map.of()).entrySet())){
             UUID id=UUID.fromString(entry.getKey());var r=entry.getValue();var c=NapoliCivicLife.profile(city,id);
-            if(c==null){putRide(city,id,null);continue;}if(city.getEntity(identity(id))!=null)continue;
+            if(c==null){putRide(city,id,null);continue;}if(c.spawned()||city.getEntity(identity(id))!=null)continue;
             if(now>=r.road().arrives()){
                 park(city,id,new Owned(r.kind(),r.road().destination()));putRide(city,id,null);CityJourneys.put(city,id,CityJourneys.plan(r.road().destination(),r.goal(),now,80));continue;
             }
@@ -174,17 +192,26 @@ final class CityMobility {
         }
     }
     static boolean mayRestore(ServerLevel city,BlockPos at){
-        var viewers=city.players().stream().filter(p->p.isAlive()&&!p.isSpectator()).toList();if(viewers.stream().noneMatch(p->at.distToCenterSqr(p.position())<64*64))return false;
+        var viewers=city.players().stream().filter(p->p.isAlive()&&!p.isSpectator()).toList();if(viewers.stream().noneMatch(p->at.distToCenterSqr(p.position())<64*64)||!ResidentArrival.unobserved(city,at))return false;
         int total=0;var nearby=new HashMap<UUID,Integer>();for(var entity:city.getAllEntities())if(entity instanceof NapoliResident npc&&NapoliCivicLife.profile(city,npc.getUUID())!=null){total++;for(var p:viewers)if(p.distanceToSqr(npc)<96*96)nearby.merge(p.getUUID(),1,Integer::sum);}
         return total<CityLifeConfig.settings.visibleResidentsMaximum&&viewers.stream().noneMatch(p->at.distToCenterSqr(p.position())<96*96&&nearby.getOrDefault(p.getUUID(),0)>=CityLifeConfig.settings.visibleResidentsPerPlayer);
     }
     static void markMaterialized(ServerLevel city,UUID id){var census=NapoliCivicLife.census(city);if(census!=null)city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(census.day(),census.people().stream().map(c->c.id().equals(id)?c.materialized():c).toList()));}
     static void register(){
-        ServerTickEvents.END_SERVER_TICK.register(s->{var city=s.getLevel(NapoliMap.LEVEL);if(city==null)return;var pending=UNLOADING.remove(city);if(pending!=null)for(var entity:pending)virtualize(entity,city);if(s.getTickCount()%20==0)tick(city);});
-        ServerEntityEvents.ENTITY_UNLOAD.register((entity,city)->{if(managed(entity)&&!VehicleTheft.taken(entity)&&!entity.getAttachedOrElse(LEAVING,false)&&(entity.getRemovalReason()==null||!entity.getRemovalReason().shouldDestroy()))UNLOADING.computeIfAbsent(city,k->new HashSet<>()).add(entity);});
-        ServerEntityEvents.ENTITY_LOAD.register((entity,city)->{if(managed(entity)&&!VehicleTheft.taken(entity)&&entity.getAttached(DRIVER)==null)UNLOADING.computeIfAbsent(city,k->new HashSet<>()).add(entity);});
-        ServerLifecycleEvents.SERVER_STOPPING.register(server->{var city=server.getLevel(NapoliMap.LEVEL);if(city==null)return;var vehicles=new ArrayList<Entity>();for(var e:city.getAllEntities())if(managed(e))vehicles.add(e);for(var e:vehicles)virtualize(e,city);});
-        ServerLifecycleEvents.SERVER_STOPPED.register(server->UNLOADING.clear());
+        ServerTickEvents.END_LEVEL_TICK.register(city->{if(city.dimension()==NapoliMap.LEVEL&&city.getGameTime()%20==0)tick(city);});
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity,city)->{
+            var owner=managed(entity)?owner(entity):null;
+            if(owner!=null&&!entity.hasAttached(LEAVING)
+                    && (entity.getRemovalReason()==null||!entity.getRemovalReason().shouldDestroy()))
+                rememberPosition(city,entity,owner);
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server->{
+            var city=server.getLevel(NapoliMap.LEVEL);
+            if(city!=null)for(var entity:city.getAllEntities()){
+                var owner=managed(entity)?owner(entity):null;
+                if(owner!=null)rememberPosition(city,entity,owner);
+            }
+        });
     }
     private CityMobility(){}
 }

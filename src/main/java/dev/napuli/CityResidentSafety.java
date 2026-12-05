@@ -79,7 +79,7 @@ final class CityResidentSafety {
                 pending.remove(e.getKey());changed=true;continue;
             }
             if(restored>=4||!city.hasChunkAt(r.at())||city.players().stream().noneMatch(p->p.isAlive()&&!p.isSpectator()&&r.at().distToCenterSqr(p.position())<96*96))continue;
-            var at=CityJourneys.spawn(city,r.at());if(at==null)continue;
+            var at=CityJourneys.spawn(city,r.at());if(at==null||!ResidentArrival.unobserved(city,at))continue;
             var npc=NapoliResident.create(city,NapoliResident.Role.GENNARO,at,0);npc.load(TagValueInput.create(ProblemReporter.DISCARDING,city.registryAccess(),r.actor()));npc.setUUID(id);npc.setHealth(npc.getMaxHealth());npc.deathTime=0;npc.hurtTime=0;npc.setInvulnerableTime(0);npc.setDeltaMovement(Vec3.ZERO);npc.setTarget(null);npc.clearFire();npc.stopSleeping();npc.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,npc.getYRot(),0);
             if(city.addFreshEntity(npc)){pending.remove(e.getKey());changed=true;restored++;}
         }if(changed)city.setAttached(RETURNS,Map.copyOf(pending));

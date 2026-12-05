@@ -59,12 +59,19 @@ ColorOS usa un orologio orizzontale, schede traslucide e un dock arrotondato. Or
 | Note | Fino a 16 note personali di 256 caratteri, modificabili ed eliminabili, salvate nell'account nel mondo. Restano disponibili in modalità aereo. |
 | Calcolatrice | Somma, sottrazione, moltiplicazione, divisione, decimali, percentuali, cambio di segno e precedenza delle operazioni. Funziona offline. |
 | Notifiche | Messaggi non letti, richieste di contatto e controlli rapidi di modalità aereo, tema e suoneria. |
+| Tor | Barra degli indirizzi, ricerca Startpage, cronologia di navigazione e cataloghi di gioco con le icone degli oggetti. |
 | Impostazioni | Numero personale, modalità aereo, aspetto chiaro/scuro, suoneria silenziosa, batteria e ricarica. |
 | Info | Modello, sistema di riferimento, CPU, GPU, RAM, memoria, schermo, batteria, ricarica e fotocamere. |
 
 Il microfono **parte spento**. Dopo aver risposto, premi **Attiva microfono** per inviare la voce. La mod usa i dispositivi audio predefiniti del sistema: se non sono disponibili, mostra un messaggio nel telefono. L'audio usa la connessione del server Minecraft, con campioni mono a 16 kHz, esclusivamente fra i due partecipanti della chiamata accettata. Non servono servizi telefonici esterni. La chiusura dell'interfaccia lascia proseguire una chiamata; terminarla, uscire dal server, perdere il telefono o attivare la modalità aereo interrompe l'audio.
 
 Numero, rubrica, conversazioni, note e cronologia chiamate appartengono all'account nel mondo. Rubare o cedere il telefono trasferisce il dispositivo e la batteria; non trasferisce i dati personali del proprietario precedente. Le foto restano nella cartella locale del client.
+
+## Tor e consegne
+
+I segnalibri aprono i cataloghi di Napulicraft tramite i loro indirizzi `.onion` locali. La barra cerca anche per nome del sito o dell'oggetto. La ricerca web e gli indirizzi esterni si aprono nel Tor Browser installato sul client. La mod riconosce l'installazione di Windows sul desktop e accetta un percorso assoluto con `-Dnapuli.torBrowserExecutable=...`. Se il browser non è disponibile, copia il link.
+
+Il pulsante **Consegna** mostra lo stato del pacco. Un residente già in città accetta l'incarico e raggiunge un punto accessibile al cliente. Per ricevere il pacco, interagisci con il contatto quando ti raggiunge e hai spazio nell'inventario.
 
 ## Batteria e ricarica
 

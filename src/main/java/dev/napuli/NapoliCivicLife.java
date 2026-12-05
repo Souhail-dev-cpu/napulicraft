@@ -408,7 +408,7 @@ final class NapoliCivicLife {
             BlockPos approach = targetHome!=null&&!HousingCapacity.canEnter(city,desired,c.id())?targetHome.approach(1):desired;
             if(!city.hasChunkAt(approach)||viewers.stream().noneMatch(p->approach.distToCenterSqr(p.position())<68*68&&local.getOrDefault(p.getUUID(),0)<CityLifeConfig.settings.visibleResidentsPerPlayer))continue;
             BlockPos spawn = CityJourneys.spawn(city,approach,arrivals);
-            if (spawn==null||!NapoliResidentHomes.walkable(city, spawn)
+            if (spawn==null||!NapoliResidentHomes.walkable(city, spawn) || !ResidentArrival.unobserved(city,spawn)
                     || !HousingCapacity.canEnter(city,spawn,c.id())
                     || viewers.stream().noneMatch(p -> spawn.distToCenterSqr(p.position()) < 64 * 64)) continue;
             if(viewers.stream().anyMatch(p->spawn.distToCenterSqr(p.position())<96*96&&local.getOrDefault(p.getUUID(),0)>=CityLifeConfig.settings.visibleResidentsPerPlayer))continue;

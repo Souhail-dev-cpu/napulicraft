@@ -3,6 +3,7 @@ package dev.napuli;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,9 +48,10 @@ public final class Carabinieri {
 
 	static final BlockPos POST = NapoliDistrict.COMANDO_DOOR;    // in front of the Comando
 	static final BlockPos PIAZZA = new BlockPos(0, 64, 22);
-	static final java.util.List<BlockPos> CELLS = NapoliDistrict.CELLS;
+	static final List<BlockPos> CELLS = NapoliPrison.CELLS;
 	static final BlockPos RELEASE = NapoliDistrict.PRISON_GATE;
 	static final int JAIL_SECONDS = 90, FINE = 15;
+	private static final int YARD_OPEN_LEFT = 45 * 20, YARD_CLOSE_LEFT = 25 * 20;
     private static final int CUSTODY_PICKUP_TICKS = 400, CUSTODY_STALL_TICKS = 240;
 
 	private static final class Wanted {
@@ -58,12 +60,24 @@ public final class Carabinieri {
 		BlockPos position; net.minecraft.world.phys.Vec3 velocity=net.minecraft.world.phys.Vec3.ZERO;
 		Wanted(Crime c, long now, BlockPos position) { crime = c; gravity = c.gravity; lastSeen = now; this.position=position.immutable(); }
 	}
-	private record Jail(long until, GameType previous, BlockPos cell) {
+	private record Jail(long until, GameType previous, BlockPos cell, boolean exercise) {
 		static final Codec<Jail> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.LONG.fieldOf("until").forGetter(Jail::until),
 				GameType.CODEC.fieldOf("previous").forGetter(Jail::previous),
-				BlockPos.CODEC.fieldOf("cell").forGetter(Jail::cell)).apply(i, Jail::new));
+				BlockPos.CODEC.fieldOf("cell").forGetter(Jail::cell),
+				Codec.BOOL.optionalFieldOf("exercise", false).forGetter(Jail::exercise)).apply(i, Jail::new));
 	}
+
+	private record Reservation(BlockPos cell, long until) {
+		static final Codec<Reservation> CODEC = RecordCodecBuilder.create(i -> i.group(
+				BlockPos.CODEC.fieldOf("cell").forGetter(Reservation::cell),
+				Codec.LONG.fieldOf("until").forGetter(Reservation::until)).apply(i, Reservation::new));
+	}
+
+	private static final AttachmentType<Map<String, Reservation>> RESERVATIONS =
+			AttachmentRegistry.<Map<String, Reservation>>builder().persistent(Codec.unboundedMap(Codec.STRING, Reservation.CODEC))
+					.buildAndRegister(Napuli.id("prison_reservations"));
+	private static final AttachmentType<Boolean> IN_YARD = AttachmentRegistry.create(Napuli.id("prison_yard"));
 
 	private static final Map<UUID, Wanted> WANTED = new HashMap<>();
 	private static final AttachmentType<Integer> CUSTODY = AttachmentRegistry.<Integer>builder()
@@ -82,20 +96,21 @@ public final class Carabinieri {
     }
     private static final AttachmentType<Jail> JAIL = AttachmentRegistry.<Jail>builder()
 			.persistent(Jail.CODEC).copyOnDeath().buildAndRegister(Napuli.id("jail"));
-	/** the scooter boys locked up after a helmet stop: let out (despawned) after a while */
-	private static final Map<UUID, Long> JAILED_NPC = new HashMap<>();
 	private static int nextCell;
 
 	public static void register() {
 		PolicePatrols.register();
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player,world,hand,entity,hit)->
-            player.hasAttached(CUSTODY)?InteractionResult.FAIL:InteractionResult.PASS);
+            player.hasAttached(CUSTODY)||player.hasAttached(JAIL)?InteractionResult.FAIL:InteractionResult.PASS);
         net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player,world,hand,pos,face)->
-            player.hasAttached(CUSTODY)?InteractionResult.FAIL:InteractionResult.PASS);
+            player.hasAttached(CUSTODY)||player.hasAttached(JAIL)?InteractionResult.FAIL:InteractionResult.PASS);
 		PoliceDispatch.register();
-		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(s->{WANTED.clear();JAILED_NPC.clear();});
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(s->WANTED.clear());
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
-			if (entity instanceof NapoliResident npc && npc.role() == NapoliResident.Role.CARABINIERE) PoliceTactics.unload(npc);
+			if (entity instanceof NapoliResident npc && npc.role() == NapoliResident.Role.CARABINIERE) {
+				PoliceInspection.unload(npc);
+				PoliceTactics.unload(npc);
+			}
 		});
 		// no zombies, skeletons, creepers, phantoms... in the city: dark rooms in palaces and churches spawned them.
 		// Only our own creatures (Munaciello, the giant) may haunt Naples.
@@ -170,7 +185,7 @@ public final class Carabinieri {
 
 	/** is this carabiniere busy chasing someone (then he doesn't wander around) */
 	static boolean chasing(ServerLevel level, NapoliResident cc) {
-		if (PoliceTactics.active(cc)) return true;
+		if (PoliceTactics.active(cc) || PoliceInspection.holds(cc)) return true;
 		var order=PoliceDispatch.order(cc);
 		if(order!=null)for(var p:level.players())if(p.getUUID().equals(order.suspect())&&isWanted(p)&&p.isAlive()&&!p.isSpectator()&&!isJailed(p))return true;
 		return false;
@@ -218,7 +233,7 @@ public final class Carabinieri {
 		int nearby=(int)carabinieri(level,p.blockPosition(),PoliceTactics.RANGE).stream().filter(PoliceDispatch::eligible).count();
 		for (int i = nearby; i < 2; i++) {
 			BlockPos at = Spawner.groundNear(level, p, 22, 30);
-			if (at != null) NapoliResident.spawn(level, NapoliResident.Role.CARABINIERE, at, 0);
+			if (at != null && ResidentArrival.unobserved(level, at)) NapoliResident.spawn(level, NapoliResident.Role.CARABINIERE, at, 0);
 		}
 	}
 
@@ -229,39 +244,37 @@ public final class Carabinieri {
 		long now = city.getGameTime();
 		if (now % 40 == 0 && !city.players().isEmpty()) NapoliMap.upgradeIfBuilt(city);
 		// A logout, death, server restart or dimension change must not erase a prison sentence.
-		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
-			Jail j = p.getAttached(JAIL);
-			if (!p.isAlive()) continue;
-			if (j != null) serve(city, p, j, now);
-            else if (restrained(p) && (p.getAttachedOrElse(AT_STATION, false) || now % 20 == 0)) tickCustody(city, p);
-		}
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) tickPrisoner(city, p, now);
+		PrisonSecurity.tick(city);
 		boolean removed=WANTED.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null
 				|| server.getPlayerList().getPlayer(id).level() != city || !server.getPlayerList().getPlayer(id).isAlive());
 		if(removed)PoliceDispatch.invalidate(city);
 		for (ServerPlayer p : List.copyOf(city.players())) {
+			PoliceInspection.tick(p, now);
 			if (restrained(p) || isJailed(p)) continue;
-			if (now % 20 == 0) VicoliMarket.inspect(p);
             Wanted w = WANTED.get(p.getUUID());
 			if (w != null) chase(city, p, w, now);
 		}
 		for (var entity : city.getAllEntities()) if (entity instanceof NapoliResident cc && cc.role() == NapoliResident.Role.CARABINIERE) {
+			if (PoliceInspection.holds(cc)) continue;
 			boolean pursuing = false;
 			for (ServerPlayer player : city.players()) if (WANTED.containsKey(player.getUUID()) && PoliceTactics.assignedTo(cc, player)) { pursuing = true; break; }
 			if (!pursuing) PoliceTactics.stop(cc);
 		}
 		if (now % 100 == 0) {PolicePatrols.maintain(city);PoliceDispatch.invalidate(city);}
 		if (now % 20 == 0) helmetCheck(city);
-		if (now % 100 == 0) JAILED_NPC.entrySet().removeIf(e -> {
-			if (now < e.getValue()) return false;
-			var npc = city.getEntity(e.getKey());
-			if (npc != null) npc.discard();
-			return true;
-		});
+	}
+
+	static void tickPrisoner(ServerLevel city, ServerPlayer p, long now) {
+		if (!p.isAlive()) return;
+		Jail jail = p.getAttached(JAIL);
+		if (jail != null) serve(city, p, jail, now);
+		else if (restrained(p) && (p.getAttachedOrElse(AT_STATION, false) || now % 20 == 0)) tickCustody(city, p);
 	}
 
 	private static void chase(ServerLevel city, ServerPlayer p, Wanted w, long now) {
         // Sample sight together with cover, then share only confirmed sightings by radio.
-        if(now>=w.nextSight){var observers=carabinieri(city,p.blockPosition(),160).stream().filter(cc->!cc.isSleeping()&&!npcJailed(cc.getUUID())&&!CityPublicOrder.jailed(city,cc.getUUID())).toList();w.visible=observers.stream().anyMatch(cc->PoliceSearch.sees(cc,p));w.covered=!w.visible&&PoliceSearch.covered(p,observers,w.position);w.nextSight=now+5;
+        if(now>=w.nextSight){var observers=carabinieri(city,p.blockPosition(),160).stream().filter(cc->!cc.isSleeping()&&!npcJailed(cc)).toList();w.visible=observers.stream().anyMatch(cc->PoliceSearch.sees(cc,p));w.covered=!w.visible&&PoliceSearch.covered(p,observers,w.position);w.nextSight=now+5;
             if(w.visible){w.lastSeen=now;w.position=p.blockPosition();w.velocity=p.getDeltaMovement();PoliceManhunt.observe(p);}
         }
         w.hidden=PoliceSearch.advance(w.hidden,w.visible,w.covered);
@@ -276,7 +289,7 @@ public final class Carabinieri {
 		}
         if(now%40==0){siren(city,p);p.sendOverlayMessage(Component.translatable(w.visible?"napuli.cc.search.visible":w.covered?"napuli.cc.search.hidden":"napuli.cc.search.cover",wantedSecondsLeft(p)));}
 		w.grip = caught ? w.grip + 1 : Math.max(0, w.grip - 2);
-		if (w.grip >= 25) { arrest(city, p, w); return; }
+		if (w.grip >= 25) { arrest(city, p, w.crime, w.gravity); return; }
 		if (w.hidden>=PoliceSearch.HIDE_TICKS) {
 			endPursuit(p);
 			title(p, "napuli.cc.lost.title", "napuli.cc.lost");
@@ -365,24 +378,28 @@ public final class Carabinieri {
 		PoliceDispatch.invalidate(player.level());
 	}
 
-	private static void arrest(ServerLevel city, ServerPlayer p, Wanted w) {
+	static void completeInspection(ServerPlayer player) {
+		arrest(player.level(), player, Crime.CONTRABAND, Crime.CONTRABAND.gravity);
+	}
+
+	private static void arrest(ServerLevel city, ServerPlayer p, Crime crime, int gravity) {
         CityCrimeEvidence.confiscate(p);
 		WANTED.remove(p.getUUID());
         PoliceVehicles.finish(p);
 		PoliceDispatch.invalidate(city);
 		for (NapoliResident cc : carabinieri(city, p.blockPosition(), 36)) cc.getNavigation().stop();
-		NapoliNotice.show(p, Component.translatable("napuli.cc.reason", Component.translatable("napuli.cc.crime." + w.crime.id())));
-		if (w.gravity <= 1 && NapoliStreet.cash(p) >= FINE) {
+		NapoliNotice.show(p, Component.translatable("napuli.cc.reason", Component.translatable("napuli.cc.crime." + crime.id())));
+		if (gravity <= 1 && NapoliStreet.cash(p) >= FINE) {
 			NapoliStreet.credit(p, -FINE,"fine");
 			title(p, "napuli.cc.fine.title", "napuli.cc.fine");
-			NapoliNotice.show(p, Component.translatable("napuli.cc.fine.reason", Component.translatable("napuli.cc.crime." + w.crime.id()), FINE));
+			NapoliNotice.show(p, Component.translatable("napuli.cc.fine.reason", Component.translatable("napuli.cc.crime." + crime.id()), FINE));
 			return;
 		}
 		// Confiscate weapons before the ride; the sentence starts inside the intake cell.
 		for (Item weapon : new Item[] {Napuli.PISTOL, Napuli.KNIFE, Napuli.KNUCKLES, Napuli.CLUB, Napuli.SABRE, Napuli.BATON})
 			for (int i = 0; i < p.getInventory().getContainerSize(); i++)
 				if (p.getInventory().getItem(i).is(weapon)) { p.getInventory().setItem(i, ItemStack.EMPTY); }
-        beginCustody(p, JAIL_SECONDS * Math.max(1, w.gravity - 1));
+        beginCustody(p, JAIL_SECONDS * Math.max(1, gravity - 1));
 	}
 
 	/** Tax refusal is explicit, and never confiscates weapons, armor or tools. */
@@ -402,29 +419,96 @@ public final class Carabinieri {
 	}
 
 	private static boolean imprison(ServerLevel city, ServerPlayer p, int seconds) {
-		return imprison(city, p, seconds, CELLS.get(p.getRandom().nextInt(CELLS.size())));
+		return imprison(city, p, seconds, assignCell(city, p));
+	}
+
+	static BlockPos assignCell(ServerLevel city, ServerPlayer player) {
+		var available = NapoliPrison.cells(city);
+		if (!NapoliPrison.installed(city)) return available.get(player.getRandom().nextInt(available.size()));
+		var usage = new HashMap<BlockPos, Integer>();
+		long now = city.getGameTime();
+		var reservations = city.getAttachedOrElse(RESERVATIONS, Map.of());
+		reservations.values().stream().filter(booking -> booking.until() > now)
+				.forEach(booking -> usage.merge(booking.cell(), 1, Integer::sum));
+		for (var other : city.getServer().getPlayerList().getPlayers()) {
+			if (other == player) continue;
+			var jail = other.getAttached(JAIL);
+			var cell = jail == null ? PrisonEscort.assignedCell(other)
+					: reservations.containsKey(other.getStringUUID()) ? null : jail.cell();
+			if (cell != null) usage.merge(cell, 1, Integer::sum);
+		}
+		for (var incident : city.getAttachedOrElse(CityPublicOrder.INCIDENTS, Map.of()).values()) {
+			if (incident.release() != 0) usage.merge(incident.cell(), 1, Integer::sum);
+		}
+		var choices = new ArrayList<>(available);
+		java.util.Collections.rotate(choices, player.getRandom().nextInt(choices.size()));
+		choices.sort(Comparator.comparingInt(cell -> usage.getOrDefault(cell, 0)));
+		for (var cell : choices) {
+			city.getChunkAt(cell);
+			if (PlayerNavigator.free(city, cell)) return cell;
+		}
+		return choices.getFirst();
 	}
 
 	private static boolean imprison(ServerLevel city, ServerPlayer p, int seconds, BlockPos cell) {
-		city.getChunkAt(cell);
-		GameType previous = p.gameMode();
-		if (!p.teleportTo(city, cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5,
-				Set.of(), cell.getX() < 136 ? -90 : 90, 0, true)) return false;
-		p.setAttached(JAIL, new Jail(city.getGameTime() + 20L * seconds, previous, cell));
+		var existing = p.getAttached(JAIL);
+		GameType previous = existing == null ? p.gameMode() : existing.previous();
+		if (!prisonTeleport(city, p, cell, cell.getX() < NapoliPrison.CENTER ? -90 : 90)) return false;
+		long until = city.getGameTime() + 20L * seconds;
+		var reservations = new HashMap<>(city.getAttachedOrElse(RESERVATIONS, Map.of()));
+		reservations.values().removeIf(booking -> booking.until() <= city.getGameTime());
+		reservations.put(p.getStringUUID(), new Reservation(cell, until));
+		city.setAttached(RESERVATIONS, Map.copyOf(reservations));
+		p.setAttached(JAIL, new Jail(until, previous, cell, seconds >= 60));
+		p.removeAttached(IN_YARD);
 		p.setGameMode(GameType.ADVENTURE);
 		return true;
 	}
 
+	private static boolean prisonTeleport(ServerLevel city, ServerPlayer p, BlockPos pos, float yaw) {
+		city.getChunkAt(pos);
+		p.stopRiding();
+		return p.teleportTo(city, pos.getX() + .5, pos.getY(), pos.getZ() + .5, Set.of(), yaw, 0, true);
+	}
+
 	private static void serve(ServerLevel city, ServerPlayer p, Jail j, long now) {
-		if (p.level() != city || p.blockPosition().distSqr(j.cell()) > 9) // no escaping: back in the cell
-			p.teleportTo(city, j.cell().getX() + 0.5, j.cell().getY(), j.cell().getZ() + 0.5, Set.of(), p.getYRot(), 0, true);
-		long left = (j.until() - now) / 20;
-		if (now % 20 == 0) p.sendOverlayMessage(Component.translatable("napuli.cc.jail.left", left));
-		if (now < j.until()) return;
+		if (now >= j.until()) {
+			release(city, p, j);
+			return;
+		}
+		if (p.gameMode() != GameType.ADVENTURE) p.setGameMode(GameType.ADVENTURE);
+		if (p.isPassenger()) p.stopRiding();
+		long left = j.until() - now;
+		boolean installed = NapoliPrison.installed(city);
+		boolean yard = installed && j.exercise() && left > YARD_CLOSE_LEFT && left <= YARD_OPEN_LEFT;
+		if (yard) {
+			if (p.level() != city || !NapoliPrison.inYard(p.blockPosition())) {
+				city.getChunkAt(NapoliPrison.YARD);
+				yard = PlayerNavigator.free(city, NapoliPrison.YARD) && prisonTeleport(city, p, NapoliPrison.YARD, 180);
+			}
+			if (yard && !p.getAttachedOrElse(IN_YARD, false)) {
+				p.setAttached(IN_YARD, true);
+				p.sendSystemMessage(Component.translatable("napuli.prison.yard", (left - YARD_CLOSE_LEFT + 19) / 20));
+			}
+		}
+		if (!yard) {
+			boolean inCell = installed ? NapoliPrison.inCell(j.cell(), p.blockPosition()) : p.blockPosition().distSqr(j.cell()) <= 9;
+			if (p.level() != city || !inCell) prisonTeleport(city, p, j.cell(), p.getYRot());
+			if (p.removeAttached(IN_YARD) != null) p.sendSystemMessage(Component.translatable("napuli.prison.roll_call"));
+		}
+		if (now % 20 == 0) p.sendOverlayMessage(Component.translatable(yard ? "napuli.prison.yard_time" : "napuli.cc.jail.left", (left + 19) / 20));
+	}
+
+	private static boolean release(ServerLevel city, ServerPlayer p, Jail j) {
+		if (!prisonTeleport(city, p, RELEASE, 180)) return false;
 		p.removeAttached(JAIL);
+		p.removeAttached(IN_YARD);
+		var reservations = new HashMap<>(city.getAttachedOrElse(RESERVATIONS, Map.of()));
+		reservations.remove(p.getStringUUID());
+		city.setAttached(RESERVATIONS, Map.copyOf(reservations));
 		p.setGameMode(j.previous());
-		p.teleportTo(city, RELEASE.getX() + 0.5, RELEASE.getY(), RELEASE.getZ() + 0.5, Set.of(), 180, 0, true);
 		title(p, "napuli.cc.free.title", "napuli.cc.free");
+		return true;
 	}
 
 	/** for /napuli libera: out of the cell now */
@@ -432,8 +516,7 @@ public final class Carabinieri {
 		Jail j = p.getAttached(JAIL);
 		ServerLevel city = p.level().getServer().getLevel(NapoliMap.LEVEL);
 		if (j == null || city == null) return false;
-		serve(city, p, new Jail(0, j.previous(), j.cell()), city.getGameTime());
-		return true;
+		return release(city, p, j);
 	}
 
 	/** for /napuli carabinieri: get yourself reported */
@@ -470,17 +553,14 @@ public final class Carabinieri {
 
 	/** the boys get off the scooter and end up in the cells of the Comando; the scooter is seized */
 	static void jailRiders(ServerLevel level, Motorino bike, NapoliResident cc) {
-		long now = level.getGameTime();
 		int jailed = 0;
 		for (net.minecraft.world.entity.Entity e : List.copyOf(bike.getPassengers())) {
 			e.stopRiding();
 			if (!(e instanceof NapoliResident npc)) continue;
-			BlockPos cell = CELLS.get(nextCell++ % CELLS.size());
-			level.getChunkAt(cell);
+			var cells = NapoliPrison.cells(level);
+			BlockPos cell = cells.get(Math.floorMod(nextCell++, cells.size()));
 			npc.setNoAi(false);
-			npc.relocate(cell, 0);
-			npc.setHomeTo(cell, 1);
-			JAILED_NPC.put(npc.getUUID(), now + 20 * 180);
+			CityPublicOrder.detain(level,npc,"CASCO",cell);
 			jailed++;
 		}
 		cc.getNavigation().stop();
@@ -492,7 +572,9 @@ public final class Carabinieri {
 		Napuli.LOGGER.info("[cc] {} scooter boys jailed", jailed);
 	}
 
-	public static boolean npcJailed(UUID id) { return JAILED_NPC.containsKey(id); }
+	public static boolean npcJailed(NapoliResident npc) {
+		return npc.level() instanceof ServerLevel city && CityPublicOrder.jailed(city,npc.getUUID());
+	}
 
 	private static void siren(ServerLevel level, ServerPlayer p) {
 		CityEffects.sound(level,null, p.getX(), p.getY(), p.getZ(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.HOSTILE, 1.4f, 1.6f);

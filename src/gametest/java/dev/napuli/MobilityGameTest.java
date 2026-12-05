@@ -44,16 +44,23 @@ public final class MobilityGameTest {
             }finally{pedestrian.discard();npc.stopRiding();npc.discard();vehicle.discard();}
         }));h.succeed();
     }
-    @GameTest public void distantDrivesBecomeVirtualWithoutLosingTheirDestination(GameTestHelper h){
+    @GameTest public void distantDriversKeepTheirRealVehicleAndDestination(GameTestHelper h){
         // Other tests in the same batch can have nearby mock players. Keep this explicitly unseen fixture above them.
         isolated(h,city->{var origin=h.absolutePos(new BlockPos(5,3,5));var at=new BlockPos(origin.getX(),300,origin.getZ());floor(city,at,10);var npc=actor(city,UUID.randomUUID(),at);var c=person(city,npc.getUUID(),30);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(0,List.of(c)));var vehicle=CityMobility.create(city,c,"scooter",at);h.assertTrue(vehicle!=null&&npc.startRiding(vehicle),"Fixture mounts a real scooter");h.assertTrue(city.players().stream().noneMatch(p->p.distanceToSqr(vehicle)<112*112),"The virtual travel fixture really has no observers");var goal=at.east(160);city.setAttached(CityMobility.RIDES,Map.of(c.id().toString(),new CityMobility.Ride("scooter",new CityJourneys.Journey(List.of(at,goal),city.getGameTime(),city.getGameTime()+640,goal,0),1,goal.south(4))));
-            try{CityMobility.drive(vehicle,city);h.assertTrue(vehicle.isRemoved()&&npc.isRemoved()&&CityMobility.inTransit(city,c.id()),"Unobserved vehicles and passengers leave the physical simulation together");h.assertTrue(CityMobility.ride(city,c.id()).goal().equals(goal.south(4))&&CityMobility.position(city,c.id()).distSqr(at)<4,"The virtual drive starts at its real departure point and retains the goal");}
+            try{
+                CityMobility.drive(vehicle,city);
+                h.assertTrue(!vehicle.isRemoved()&&!npc.isRemoved()&&npc.getVehicle()==vehicle&&CityMobility.inTransit(city,c.id()),
+                        "A resident stays aboard the same vehicle outside a player's view");
+                h.assertTrue(vehicle.shouldBeSaved()&&npc.getUUID().equals(CityMobility.owner(vehicle))
+                                &&CityMobility.ride(city,c.id()).goal().equals(goal.south(4)),
+                        "The physical vehicle retains its owner and the trip retains its goal");
+            }
             finally{npc.stopRiding();npc.discard();vehicle.discard();}
         });h.succeed();
     }
     @GameTest public void residentScootersNeverEnterThePlayersGarage(GameTestHelper h){
         isolated(h,city->HousingCapacityGameTest.withPlayers(h,1,players->{var at=h.absolutePos(new BlockPos(5,3,5));floor(city,at,10);var npc=actor(city,UUID.randomUUID(),at);var c=person(city,npc.getUUID(),30);var bike=(Motorino)CityMobility.create(city,c,"scooter",at);
-            try{h.assertTrue(bike!=null&&!bike.shouldBeSaved(),"A resident scooter is saved through its authoritative registry");h.assertTrue(!players.getFirst().startRiding(bike)&&ScooterGarage.get(city,bike.getUUID())==null,"A player cannot claim the resident's scooter or register a recovery token for it");}
+            try{h.assertTrue(bike!=null&&bike.shouldBeSaved()&&c.id().equals(CityMobility.owner(bike)),"A resident scooter keeps its entity and its registered owner");h.assertTrue(!players.getFirst().startRiding(bike)&&ScooterGarage.get(city,bike.getUUID())==null,"A player cannot claim the resident's scooter or register a recovery token for it");}
             finally{npc.discard();if(bike!=null)bike.discard();}
         }));h.succeed();
     }

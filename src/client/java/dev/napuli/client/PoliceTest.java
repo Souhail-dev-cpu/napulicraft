@@ -40,6 +40,8 @@ final class PoliceTest {
 	private static final List<NapoliResident> shown = new ArrayList<>();
 	private static int cashBefore;
 	private static double ccStartDist;
+	private static int custodyWait;
+	private static volatile BlockPos admittedCell;
 	private static net.minecraft.world.phys.Vec3 vendorStart;
 
 	static void register() {
@@ -67,6 +69,13 @@ final class PoliceTest {
 		if (tick < 0) {
 			if (++titleTicks == 200) server.execute(() -> NapoliMap.visit(player(server)));
 			if (mc.player.level().dimension() == NapoliMap.LEVEL && titleTicks > 260) tick = 0;
+			return;
+		}
+		if (tick == 959 && admittedCell == null && custodyWait < 1500) {
+			if (custodyWait++ % 10 == 0) server.execute(() -> {
+				var prisoner = player(server);
+				if (Carabinieri.isJailed(prisoner)) admittedCell = prisoner.blockPosition();
+			});
 			return;
 		}
 		tick++;
@@ -107,11 +116,17 @@ final class PoliceTest {
 			case 434 -> shot(mc, "10b_comando_sportello");
 			case 435 -> tp(server, 136, 64, -6, 0, -13);      // the prison walls and gate
 			case 460 -> shot(mc, "11_carcere");
-			case 470 -> tp(server, 136.5, 64, 17, 0, 0);     // cell block corridor
+			case 470 -> server.execute(() -> {
+				player(server).setGameMode(GameType.SPECTATOR);
+				tpNow(server, 136, 70, 18, 0, 0);
+			});
 			case 495 -> shot(mc, "12_cellblock");
-			case 496 -> tp(server, 136.5, 64, 45, 0, 0);
+			case 496 -> tp(server, 136, 70, 51, 0, 22);
 			case 504 -> shot(mc, "12b_carcere_cortile");
-			case 505 -> tp(server, 61, 64, -4, 180, 5);      // old caserma -> market
+			case 505 -> server.execute(() -> {
+				tpNow(server, 61, 64, -4, 180, 5);
+				player(server).setGameMode(GameType.SURVIVAL);
+			});
 			case 530 -> shot(mc, "13_mercato");
 			case 540 -> tp(server, 31, 64, 3, 180, 0);       // old gallery -> piazzetta
 			case 565 -> shot(mc, "14_piazzetta");
@@ -143,18 +158,21 @@ final class PoliceTest {
 				tpNow(server, 105, 64, 4, 0, 0);
 				Carabinieri.report(p, Carabinieri.Crime.SHOOTING);
 			});
-			case 960 -> server.execute(() -> {
-				ServerPlayer p = player(server);
-				log("B result: jailed={} gamemode={} pos={} has pistol={} has knife={}", Carabinieri.isJailed(p), p.gameMode(), p.blockPosition(),
-						p.getInventory().contains(new ItemStack(Napuli.PISTOL)), p.getInventory().contains(new ItemStack(Napuli.KNIFE)));
-			});
+			case 960 -> {
+				if (admittedCell == null) throw new IllegalStateException("The prisoner was not admitted to a cell");
+				server.execute(() -> {
+					ServerPlayer p = player(server);
+					log("B result: jailed={} gamemode={} pos={} has pistol={} has knife={}", Carabinieri.isJailed(p), p.gameMode(), p.blockPosition(),
+							p.getInventory().contains(new ItemStack(Napuli.PISTOL)), p.getInventory().contains(new ItemStack(Napuli.KNIFE)));
+				});
+			}
 			case 970 -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); }
 			case 990 -> shot(mc, "16_in_cella");
 			case 1000 -> server.execute(() -> {
 				ServerPlayer p = player(server);
 				tpNow(server, 62, 64, -10, 0, 0); // try to walk out: must be put back
 			});
-			case 1010 -> server.execute(() -> log("B escape attempt: pos={} (cell is near 57/67,-26)", player(server).blockPosition()));
+			case 1010 -> server.execute(() -> log("B escape attempt: pos={} assigned cell={}", player(server).blockPosition(), admittedCell));
 			case 1020 -> server.execute(() -> {
 				ServerPlayer p = player(server);
 				boolean ok = Carabinieri.release(p);
@@ -283,15 +301,18 @@ final class PoliceTest {
 
 	private static void verifyBuildings(ServerLevel level) {
 		for (int z : new int[]{8, 10, 14, 30}) requireAir(level, 105, z);
-		for (int z : new int[]{7, 9, 15, 44}) requireAir(level, 136, z);
-		for (int z = 17; z <= 37; z += 5) {
-			requireAir(level, 131, z);
-			requireAir(level, 141, z);
+		for (int z : new int[]{7, 9, 12, 14, 17, 44}) requireAir(level, 136, z);
+		for (int z : new int[]{13, 16})
+			if (!level.getBlockState(new BlockPos(136, 64, z)).is(Blocks.IRON_DOOR))
+				throw new IllegalStateException("Missing prison checkpoint at " + z);
+		for (int y : new int[]{64, 70}) for (int z = 17; z <= 37; z += 5) {
+			for (int x : new int[]{131, 141})
+				if (!level.isEmptyBlock(new BlockPos(x, y, z))) throw new IllegalStateException("Blocked cell spawn at " + x + ", " + y + ", " + z);
 			for (int x : new int[]{134, 138})
-				if (!level.getBlockState(new BlockPos(x, 65, z)).is(Blocks.IRON_BARS))
-					throw new IllegalStateException("Missing cell bars at " + x + ", " + z);
+				if (!level.getBlockState(new BlockPos(x, y, z)).is(Blocks.IRON_DOOR))
+					throw new IllegalStateException("Missing cell door at " + x + ", " + y + ", " + z);
 		}
-		log("Passages at the station and prison are open; all ten cells have bars and a clear spawn");
+		log("Prison access checkpoints and all twenty cell spawns verified");
 	}
 
 	private static void requireAir(ServerLevel level, int x, int z) {

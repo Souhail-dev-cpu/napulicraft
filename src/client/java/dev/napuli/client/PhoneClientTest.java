@@ -2,6 +2,7 @@ package dev.napuli.client;
 
 import static dev.napuli.CityText.t;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.napuli.*;
 import java.nio.file.*;
 import java.util.*;
@@ -14,6 +15,7 @@ import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.*;
@@ -21,9 +23,11 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /** Native GUI, real C2S messages, accepted calls, navigation, charging and world photo capture. */
 final class PhoneClientTest {
-    private static int titles,total,phase,age,last=-1,model;
-    private static boolean preparing;
+    private static int titles,total,phase,age,last=-1,model,towPhotoTick;
+    private static boolean preparing,towPhotoHudHidden;
     private static volatile boolean done,failed;
+    private static final boolean SUPPLIES_ONLY = Boolean.getBoolean("napuli.phonetest.suppliesOnly");
+    private static final boolean MECHANIC_ONLY = Boolean.getBoolean("napuli.phonetest.mechanicOnly");
     private static String destination;
     private static String destinationName;
     private static long photos;
@@ -38,11 +42,43 @@ final class PhoneClientTest {
                 if(mc.gui.screen() instanceof PauseScreen)mc.gui.setScreen(null);
                 if(!preparing){if(mc.player.level().dimension()!=NapoliMap.LEVEL)return;preparing=true;PhoneClient.dark=false;server(mc,PhoneClientFixture::prepare);}
                 if(!PhoneClientFixture.ready)return;
+                if(MECHANIC_ONLY&&phase==0){
+                    if(mc.gui.screen()!=null||!mc.getConnection().hasClientLoaded())return;
+                    mc.options.setCameraType(CameraType.FIRST_PERSON);
+                    verifyTowTruckModel();
+                    server(mc,PhoneClientFixture::prepareMechanic);
+                    phase=53;
+                }
+                if(SUPPLIES_ONLY&&phase==0){
+                    if(mc.gui.screen()!=null||!mc.getConnection().hasClientLoaded())return;
+                    mc.options.setCameraType(CameraType.FIRST_PERSON);
+                    mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                    server(mc,PhoneClientFixture::prepareSupplyTest);
+                    phase=36;
+                }
                 if(last!=phase){last=phase;age=0;Napuli.LOGGER.info("[PHONETEST] phase {}",phase);}age++;
                 var screen=mc.gui.screen() instanceof PhoneScreen phone?phone:null;
                 switch(phase){
                     case 0->{if(age>30&&Phones.model(mc.player.getMainHandItem())==PhoneModel.ONEPLUS_16){mc.gameMode.useItem(mc.player,InteractionHand.MAIN_HAND);phase=1;}}
-                    case 1->{if(screen!=null&&age>10){layouts(screen);press(screen,"phone.tor");layouts(screen);pressLabel(screen,"‹");shot(mc,"telefono-"+PhoneModel.values()[model].id+"-home");press(screen,"phone.about");phase=2;}}
+                    case 1->{if(screen!=null&&age>10){layouts(screen);press(screen,"phone.tor");phase=45;}}
+                    case 45->{if(screen!=null&&age>4){
+                        layouts(screen);shot(mc,"telefono-tor-startpage");
+                        var address=OnionBrowser.SITES.getFirst().host();
+                        check(address.matches("[a-z2-7]{56}\\.onion"),"Local addresses use the onion v3 format");
+                        edit(screen).setValue("Cocaina");press(screen,"phone.tor_go");check(hasButtonLabel(screen,"Doraemon"),"Startpage finds a local catalog by product");
+                        edit(screen).setValue(address);press(screen,"phone.tor_go");phase=46;
+                    }}
+                    case 46->{if(screen!=null&&age>4){
+                        layouts(screen);shot(mc,"telefono-tor-catalogo");
+                        check(hasButtonLabel(screen,"Cocaina"),"Typing its full onion address opens the catalog");
+                        pressLabel(screen,"Cocaina");phase=47;
+                    }}
+                    case 47->{if(screen!=null&&age>4){
+                        shot(mc,"telefono-tor-prodotto");
+                        pressLabel(screen,"‹");pressLabel(screen,"‹");press(screen,"phone.tor_forward");
+                        check(edit(screen).getValue().equals(OnionBrowser.SITES.getFirst().host()),"Forward restores the onion address");
+                        press(screen,"phone.home");shot(mc,"telefono-"+PhoneModel.values()[model].id+"-home");press(screen,"phone.about");phase=2;
+                    }}
                     case 2->{if(screen!=null&&screen.app().equals("about")&&age>8){layouts(screen);shot(mc,"telefono-"+PhoneModel.values()[model].id+"-hardware");press(screen,"phone.home");if(++model<5){int next=model;server(mc,p->PhoneClientFixture.model(p,next));phase=3;}else{press(screen,"phone.contacts");layouts(screen);press(screen,"phone.mycard");phase=34;}}}
                     case 34->{if(screen!=null&&screen.app().equals("mycard")&&age>10){
                         layouts(screen);shot(mc,"telefono-numero");
@@ -96,7 +132,7 @@ final class PhoneClientTest {
                     case 30->{var taxi=mc.level.getEntity(PhoneClientFixture.taxiActor);if(taxi!=null&&age>12){mc.gameMode.interact(mc.player,taxi,new net.minecraft.world.phys.EntityHitResult(taxi),InteractionHand.MAIN_HAND);phase=31;}}
                     case 31->{if(age==20)server(mc,PhoneClientFixture::taxiPaid);if(PhoneClientFixture.taxiPaid){mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));phase=19;}}
                     case 19->{if(age>20){Screenshot.grab(mc.gameDirectory,"telefoni-modelli-3d.png",mc.gameRenderer.mainRenderTarget(),1,m->{});server(mc,PhoneClientFixture::prepareVicoli);phase=36;}}
-                    case 36->{if(age>10&&mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inventory
+                    case 36->{if(age>(SUPPLIES_ONLY?50:10)&&mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inventory
                             &&VicoliItems.profile(mc.player.getInventory().getItem(PhoneClientFixture.VICOLI_SLOT))==VicoliItems.Profile.TOBACCO){
                         pressLabel(inventory,t("vicoli.title").getString());phase=37;
                     }}
@@ -105,15 +141,29 @@ final class PhoneClientTest {
                         shot(mc,"vicoli-scorte");pressLabel(supplies,t("vicoli.use").getString());phase=38;
                     }}
                     case 38->{if(mc.player.isUsingItem()&&VicoliInventoryScreen.holdMenuUse(mc.player)){
-                        check(mc.gui.screen()==null&&mc.player.getUseItem().getUseAnimation()==net.minecraft.world.item.ItemUseAnimation.TOOT_HORN,
-                                "An inventory selection plays the native animation without holding right click");
+                        check(mc.gui.screen()==null&&VicoliItems.form(mc.player.getUseItem())==VicoliItems.Form.SMOKE
+                                        &&mc.player.getUseItem().getUseAnimation()==net.minecraft.world.item.ItemUseAnimation.NONE,
+                                "An inventory selection starts the custom smoking gesture without holding right click");
                         phase=39;
                     }}
-                    case 39->{if(!mc.player.isUsingItem()&&mc.player.getMainHandItem().getCount()==1){
+                    case 39->{
+                        if(age==8)mc.options.setCameraType(CameraType.FIRST_PERSON);
+                        if(age==21)shot(mc,"vicoli-sigaretta-prima-persona");
+                        if(age==36)shot(mc,"vicoli-sigaretta-fumo");
+                        if(age==38)mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                        if(age==52)shot(mc,"vicoli-sigaretta-terza-persona");
+                        if(!mc.player.isUsingItem()&&mc.player.getMainHandItem().getCount()==1){
                         mc.options.setCameraType(CameraType.FIRST_PERSON);
                         mc.options.screenEffectScale().set(1.0);
                         server(mc,p->{PhoneClientFixture.verifyVicoli(p);PhoneClientFixture.prepareVision(p);});phase=40;
-                    }}
+                        }
+                        if(age==160&&phase==39){
+                            Napuli.LOGGER.info("[PHONETEST] Client supply state: stack={}, using={}, ticks={}",
+                                    mc.player.getMainHandItem(),mc.player.isUsingItem(),mc.player.getTicksUsingItem());
+                            server(mc,PhoneClientFixture::verifyVicoli);
+                            throw new AssertionError("Cigarette use did not complete on the client");
+                        }
+                    }
                     case 40->{if(age>12&&mc.player.getY()>121&&VicoliItems.profile(mc.player.getInventory().getItem(PhoneClientFixture.VICOLI_SLOT))==VicoliItems.Profile.HALLUCINOGEN){
                         mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
                         pressLabel(mc.gui.screen(),t("vicoli.title").getString());phase=41;
@@ -127,12 +177,125 @@ final class PhoneClientTest {
                     case 43->{if(age==42){shot(mc,"vicoli-visione-draghi");}if(age==62){server(mc,PhoneClientFixture::clearVision);phase=44;}}
                     case 44->{if(age>8&&VicoliEffects.Vision.DRAGONS.active(mc.player)==null){
                         shot(mc,"vicoli-visione-fine");
-                        server(mc,p->{PhoneClientFixture.cleanup(p);Napuli.LOGGER.info("[PHONETEST] ALL PASSED: phone services, timed inventory use and client-only dragon vision");done=true;});phase=20;
+                        server(mc,PhoneClientFixture::prepareSyringe);phase=48;
                     }}
+                    case 48->{if(age>8&&VicoliItems.form(mc.player.getInventory().getItem(PhoneClientFixture.VICOLI_SLOT))==VicoliItems.Form.INJECTION){
+                        mc.player.setXRot(17);
+                        mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                        pressLabel(mc.gui.screen(),t("vicoli.title").getString());phase=49;
+                    }}
+                    case 49->{if(age>8&&mc.gui.screen() instanceof VicoliInventoryScreen supplies){
+                        pressLabel(supplies,t("vicoli.use").getString());phase=50;
+                    }}
+                    case 50->{
+                        if(mc.player.isUsingItem()&&mc.player.getTicksUsingItem()==23)shot(mc,"vicoli-siringa-prima-persona");
+                        if(mc.player.isUsingItem()&&mc.player.getTicksUsingItem()==27)mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                        if(mc.player.isUsingItem()&&mc.player.getTicksUsingItem()==35)shot(mc,"vicoli-siringa-terza-persona");
+                        if(!mc.player.isUsingItem()&&VicoliItems.form(mc.player.getMainHandItem())==VicoliItems.Form.INJECTION&&mc.player.getMainHandItem().getCount()==1){
+                            mc.options.setCameraType(CameraType.FIRST_PERSON);
+                            server(mc,PhoneClientFixture::verifySyringeAndOpenPharmacy);phase=51;
+                        }
+                    }
+                    case 51->{if(age>10&&mc.gui.screen() instanceof net.minecraft.client.gui.screens.dialog.MultiButtonDialogScreen dialog){
+                        String label=t("pharmacy.product",net.minecraft.network.chat.Component.translatable("item.napuli.medicine_tachipirina"),3).getString();
+                        var button=dialogButton(dialog,label).orElseThrow(()->new AssertionError("Missing pharmacy purchase "+label));
+                        shot(mc,"farmacia-medicinali");
+                        button.onPress(new KeyEvent(257,0,0));
+                        phase=52;
+                    }}
+                    case 52->{if(age>12){
+                        server(mc,p->{PhoneClientFixture.verifyPharmacy(p);PhoneClientFixture.cleanup(p);
+                            Napuli.LOGGER.info("[PHONETEST] ALL PASSED: {}",SUPPLIES_ONLY?"supply gestures, pharmacy and client-only dragon vision":"phone services, supply gestures, pharmacy and client-only dragon vision");
+                            done=true;});phase=20;
+                    }}
+                    case 53->{if(age>30&&mc.player.getMainHandItem().is(Napuli.CAR_ITEM)){
+                        var at=PhoneClientFixture.CAR_PLACEMENT;
+                        var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atBottomCenterOf(at.above()),
+                                net.minecraft.core.Direction.UP,at,false);
+                        mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,hit);
+                        phase=54;
+                    }}
+                    case 54->{if(age>5&&mc.player.getMainHandItem().isEmpty()){
+                        server(mc,PhoneClientFixture::damageCar);phase=55;
+                    }}
+                    case 55->{if(age>5&&Phones.model(mc.player.getMainHandItem())==PhoneModel.ONEPLUS_16){
+                        mc.gameMode.useItem(mc.player,InteractionHand.MAIN_HAND);phase=56;
+                    }}
+                    case 56->{if(screen!=null&&age>8){
+                        press(screen,"phone.calls");press(screen,"phone.services");layouts(screen);
+                        phase=58;
+                    }}
+                    case 58->{if(screen!=null&&screen.app().equals("services")&&age>4){
+                        shot(mc,"telefono-soccorso-meccanico");
+                        pressLabel(screen,t("phone.mechanic.button",PhoneServices.MECHANIC_PRICE).getString());
+                        phase=57;
+                    }}
+                    case 57->{
+                        if(age==10)server(mc,PhoneClientFixture::verifyMechanicOrder);
+                        if(age>10&&mc.level.getEntity(PhoneClientFixture.mechanicCar) instanceof CityVehicle car){
+                            captureTowTruck(mc,car);
+                            if(car.mechanics().condition()>=1){
+                                server(mc,p->{PhoneClientFixture.verifyMechanicCompleted(p);
+                                    Napuli.LOGGER.info("[PHONETEST] ALL PASSED: tow truck wheel and ramp geometry, booking and workshop delivery");
+                                    done=true;});phase=20;
+                            }
+                        }
+                    }
                 }
             }catch(Throwable error){failed=true;Napuli.LOGGER.error("[PHONETEST] FAILED in phase "+phase,error);}
         });
     }
+
+    private static void verifyTowTruckModel(){
+        var truck=CityVehicleRenderer.layer().bakeRoot().getChild("tow_truck");
+        var state=new CityVehicleRenderer.State();
+        state.winch=.3f;
+        state.steering=.4f;
+        for(float travel:new float[]{0,.35f,1.10f,2.4f,5.25f}){
+            state.walkAnimationPos=travel;
+            TowTruckModel.pose(truck,state);
+            for(int side:new int[]{-1,1})for(int axle=0;axle<2;axle++){
+                var wheel=truck.getChild("wheel"+side+"_"+axle);
+                float[] heights=verticalExtents(wheel);
+                check(Math.abs(heights[1]-1.5f)<.035f,"All four tires stay on the road throughout a turn");
+                check(Math.abs((heights[0]+heights[1])/2-wheel.y/16)<.02f,"Each tire spins around its own axle");
+                check(wheel.yRot==(axle==0?state.steering:0),"Only the front axle steers");
+            }
+        }
+        var ramp=truck.getChild("ramps");
+        float[] heights=verticalExtents(ramp);
+        check(ramp.visible&&Math.abs(heights[0]-.62f)<.04f&&Math.abs(heights[1]-1.5f)<.09f,
+                "Both loading rails extend from the bed down to the road");
+        state.winch=1;
+        TowTruckModel.pose(truck,state);
+        check(!ramp.visible,"The loading rails are stowed during travel");
+    }
+
+    private static float[] verticalExtents(ModelPart part){
+        float[] heights={Float.POSITIVE_INFINITY,Float.NEGATIVE_INFINITY};
+        part.getExtentsForGui(new PoseStack(),vertex->{
+            heights[0]=Math.min(heights[0],vertex.y());
+            heights[1]=Math.max(heights[1],vertex.y());
+        });
+        return heights;
+    }
+
+    private static void captureTowTruck(Minecraft mc,CityVehicle car){
+        if(towPhotoTick==0&&car.getVehicle() instanceof CityVehicle truck&&truck.towTruck()&&truck.winchProgress()>.1f&&truck.winchProgress()<.7f){
+            mc.gui.setScreen(null);
+            var look=truck.position().lerp(car.position(),.29).add(0,1.05,0).subtract(mc.player.getEyePosition());
+            mc.player.setYRot((float)Math.toDegrees(Math.atan2(-look.x,look.z)));
+            mc.player.setXRot((float)Math.toDegrees(Math.atan2(-look.y,look.horizontalDistance())));
+            towPhotoHudHidden=mc.gui.hud.isHidden();
+            if(!towPhotoHudHidden)mc.gui.hud.toggle();
+            towPhotoTick=age+4;
+        }
+        if(towPhotoTick==age){
+            shot(mc,"carro-attrezzi-ruote-e-rampa");
+            if(!towPhotoHudHidden)mc.gui.hud.toggle();
+        }
+    }
+
     private static long photoCount(Minecraft mc)throws Exception{var dir=mc.gameDirectory.toPath().resolve("screenshots");if(!Files.isDirectory(dir))return 0;try(var files=Files.list(dir)){return files.filter(p->p.getFileName().toString().matches("telefono-[0-9]+\\.png")).count();}}
     private static void verifyPhoto(Minecraft mc)throws Exception{
         Path newest;
@@ -149,6 +312,18 @@ final class PhoneClientTest {
     private static void layouts(PhoneScreen screen){int w=screen.width,h=screen.height;InterfaceClientChecks.layouts(screen);screen.init(w,h);}
     private static EditBox edit(PhoneScreen screen){return screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();}
     private static void press(PhoneScreen screen,String key){pressLabel(screen,t(key).getString());}
+    private static Optional<AbstractButton> dialogButton(net.minecraft.client.gui.components.events.GuiEventListener entry,String label){
+        if(entry instanceof AbstractButton button&&button.active&&button.getMessage().getString().equals(label))return Optional.of(button);
+        if(entry instanceof net.minecraft.client.gui.components.events.ContainerEventHandler container){
+            for(var child:container.children()){
+                var match=dialogButton(child,label);
+                if(match.isPresent())return match;
+            }
+        }
+        return Optional.empty();
+    }
+    private static boolean hasButtonLabel(Screen screen,String label){return screen.children().stream().filter(AbstractButton.class::isInstance)
+            .map(AbstractButton.class::cast).anyMatch(b->b.active&&b.getMessage().getString().equals(label));}
     private static boolean hasButton(PhoneScreen screen,String key){return screen.children().stream().filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast).anyMatch(b->b.getMessage().equals(t(key)));}
     private static void pressLabel(Screen screen,String label){screen.children().stream().filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast).filter(b->b.active&&b.getMessage().getString().equals(label)).findFirst().orElseThrow(()->new AssertionError("Missing button: "+label+" in "+screen.getTitle().getString())).onPress(new KeyEvent(257,0,0));}
     private static void shot(Minecraft mc,String name){mc.gui.toastManager().clear();if(mc.gui.screen()!=null)InterfaceClientChecks.bounds(mc.gui.screen());Screenshot.grab(mc.gameDirectory,name+".png",mc.gameRenderer.mainRenderTarget(),1,m->{});}

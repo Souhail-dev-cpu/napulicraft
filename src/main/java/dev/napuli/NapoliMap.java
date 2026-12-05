@@ -56,6 +56,7 @@ public final class NapoliMap {
     static void upgradeIfBuilt(ServerLevel city) {
         if (CityLifeConfig.settings.preserveExistingMap || !city.getAttachedOrElse(BUILT, false)) return;
         if (CityLifeConfig.settings.allowLegacyLandmarkRebuilds) NapoliInteriors.upgrade(city);
+        NapoliPrison.upgradeDoorFrames(city);
         NapoliRoofRepairs.upgrade(city);
     }
 
@@ -219,6 +220,10 @@ public final class NapoliMap {
 
     static int leave(ServerPlayer player) {
         if (player.level().dimension() != LEVEL) return 0;
+        if (Carabinieri.isJailed(player) || Carabinieri.restrained(player)) {
+            player.sendOverlayMessage(Component.translatable("napuli.prison.custody"));
+            return 0;
+        }
         var server = player.level().getServer();
         if (server.overworld() == player.level()) {
             player.sendSystemMessage(Component.translatable("napuli.city.primary_no_exit"));

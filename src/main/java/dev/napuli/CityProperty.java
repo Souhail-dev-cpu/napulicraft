@@ -72,6 +72,7 @@ public final class CityProperty {
     }
     public static boolean mayBuild(ServerLevel level, ServerPlayer player, BlockPos pos) {
         if (level.dimension() != NapoliMap.LEVEL) return true;
+        if (PrisonSecurity.blocksConstruction(level, player, pos)) return false;
         if(DistrictLife.homes().stream().anyMatch(h->h.contains(pos)&&level.getAttachedOrElse(NapoliProperties.OWNERS,Map.of()).containsKey(h.id())&&!NapoliProperties.owns(player,h)))return false;
         return NapoliMergellina.PROPERTIES.stream().noneMatch(h -> h.contains(pos) && !NapoliProperties.owns(player, h));
     }

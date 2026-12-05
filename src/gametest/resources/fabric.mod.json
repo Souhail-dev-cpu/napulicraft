@@ -42,6 +42,7 @@
       "dev.napuli.PickpocketGameTest",
       "dev.napuli.PhoneGameTest",
       "dev.napuli.PhoneServicesGameTest",
+      "dev.napuli.PrisonGameTest",
       "dev.napuli.PoliceCoordinationGameTest",
       "dev.napuli.CityQualityGameTest",
       "dev.napuli.HomeFurnitureGameTest",

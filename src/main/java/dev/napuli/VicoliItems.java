@@ -8,16 +8,19 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,15 +30,14 @@ import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.UseCooldown;
-import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.level.Level;
 
-/** Collectible game items used through Minecraft's timed hand animations. */
+/** Collectible supplies with timed gestures driven by the normal hand-use packets. */
 public final class VicoliItems {
     private static final String PRODUCT_TAG = "vicoli_product";
     private static final String READY_TAG = "vicoli_ready";
-    private static final UseCooldown COOLDOWN = new UseCooldown(5.0f, Optional.of(Napuli.id("vicoli_use")));
     private static final Map<String, Supply> BY_PRODUCT = new LinkedHashMap<>();
+    private static Item syringe;
 
     public enum Profile {
         STIMULANT(0xffe6aa62), DEPRESSANT(0xff93adf2), HALLUCINOGEN(0xffd5a4ec),
@@ -61,88 +63,159 @@ public final class VicoliItems {
         }
     }
 
-    private enum Form {
-        PACKET(ItemUseAnimation.EAT, 1.65f),
-        VIAL(ItemUseAnimation.DRINK, 2.0f),
-        SMOKE(ItemUseAnimation.TOOT_HORN, 2.4f);
+    public enum Form {
+        SMOKE(72, "lit_roll"), NASAL(34, "opened_packet"), TABLET(30, "loose_tablet"),
+        BUCCAL(32, "loose_strip"), ORAL(40, "open_vial"), INJECTION(54, "syringe"),
+        SPRAY(36, "nasal_spray"), TOPICAL(46, "gel_tube");
 
-        final ItemUseAnimation animation;
-        final float seconds;
-        Form(ItemUseAnimation animation, float seconds) {
-            this.animation = animation;
-            this.seconds = seconds;
+        private final int ticks;
+        private final Identifier model;
+
+        Form(int ticks, String model) {
+            this.ticks = ticks;
+            this.model = Napuli.id("vicoli_" + model);
         }
 
-        static Form forProduct(String name) {
-            return switch (name) {
-                case "GHB", "Morfina", "Metadone", "Ketamina", "Fentanyl", "NPS" -> VIAL;
-                case "Sigarette", "Tabacco", "Cannabis", "Oppio" -> SMOKE;
-                default -> PACKET;
+        public int ticks() { return ticks; }
+        public boolean usesBothArms() { return this == INJECTION || this == TOPICAL; }
+
+        static Form forProduct(VicoliEffects.Reaction product) {
+            return switch (product) {
+                case SIGARETTE, TABACCO, CANNABIS, OPPIO, CRACK, DMT -> SMOKE;
+                case COCAINA, METAMFETAMINE, KETAMINA, PCP -> NASAL;
+                case AMFETAMINE, MDMA, BARBITURICI, BENZODIAZEPINE, MESCALINA -> TABLET;
+                case LSD, KHAT, PSILOCIBINA -> BUCCAL;
+                case GHB, METADONE, NPS -> ORAL;
+                case EROINA, MORFINA, FENTANYL -> INJECTION;
             };
         }
     }
 
-    private static final class Supply extends Item {
-        final Profile profile;
+    static abstract class TimedSupply extends Item {
         final Form form;
-        final VicoliEffects.Reaction reaction;
 
-        Supply(Properties properties, Profile profile, Form form, VicoliEffects.Reaction reaction) {
-            super(properties);
-            this.profile = profile;
+        TimedSupply(Properties properties, Form form, int cooldown, String group) {
+            super(properties.component(DataComponents.CONSUMABLE,
+                            Consumable.builder().consumeSeconds(form.ticks / 20f).animation(ItemUseAnimation.NONE)
+                                    .sound(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.EMPTY))
+                                    .hasConsumeParticles(false).build())
+                    .component(DataComponents.USE_COOLDOWN, new UseCooldown(cooldown / 20f, Optional.of(Napuli.id(group)))));
             this.form = form;
-            this.reaction = reaction;
         }
 
         @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
-            if (player instanceof ServerPlayer server && unavailable(server, player.getItemInHand(hand)) != null)
+            var stack = player.getItemInHand(hand);
+            Component error = player instanceof ServerPlayer server ? unavailable(server, stack)
+                    : form == Form.INJECTION && syringeSlot(player) < 0 ? CityText.t("vicoli.syringe_required") : null;
+            if (error != null) {
+                if (player instanceof ServerPlayer server) server.sendOverlayMessage(error);
                 return InteractionResult.FAIL;
+            }
+            if (player.isUsingItem()) return InteractionResult.FAIL;
             return super.use(level, player, hand);
+        }
+
+        @Override public void onUseTick(Level level, LivingEntity consumer, ItemStack stack, int remaining) {
+            if (!(consumer instanceof ServerPlayer player)) return;
+            if (blocked(player) || form == Form.INJECTION && syringeSlot(player) < 0) {
+                player.stopUsingItem();
+                return;
+            }
+            int elapsed = form.ticks - remaining;
+            if (form == Form.SMOKE && (elapsed == 32 || elapsed == 59)) smoke(player);
         }
 
         @Override public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity consumer) {
             if (!(consumer instanceof ServerPlayer player)) return super.finishUsingItem(stack, level, consumer);
             if (blocked(player)) return stack;
-            Component name = stack.getHoverName();
-            ItemStack remaining = super.finishUsingItem(stack, level, consumer);
-            if (profile != Profile.TOBACCO) {
-                reaction.applyVision(player);
-                VicoliMarket.markImpaired(player, reaction.duration());
+            if (form == Form.INJECTION) {
+                int slot = syringeSlot(player);
+                if (slot < 0) return stack;
+                if (!player.hasInfiniteMaterials()) player.getInventory().removeItem(slot, 1);
             }
-            var particle = form == Form.SMOKE ? ParticleTypes.SMOKE
-                    : form == Form.VIAL ? ParticleTypes.BUBBLE_POP : ParticleTypes.POOF;
-            CityEffects.particles(player.level(), particle, player.getX(), player.getEyeY(), player.getZ(),
-                    5, .15, .12, .15, .02);
+            Component name = stack.getHoverName();
+            var remaining = super.finishUsingItem(stack, level, consumer);
+            apply(player);
             player.sendOverlayMessage(CityText.t("vicoli.used", name));
             return remaining;
+        }
+
+        abstract void apply(ServerPlayer player);
+    }
+
+    private static final class Supply extends TimedSupply {
+        final Profile profile;
+        final VicoliEffects.Reaction reaction;
+
+        Supply(Properties properties, Profile profile, Form form, VicoliEffects.Reaction reaction) {
+            super(properties, form, 100, "vicoli_use");
+            this.profile = profile;
+            this.reaction = reaction;
+        }
+
+        @Override void apply(ServerPlayer player) {
+            for (var effect : reaction.effects()) player.addEffect(new MobEffectInstance(effect));
+            if (profile == Profile.TOBACCO) return;
+            reaction.applyVision(player);
+            VicoliMarket.markImpaired(player, reaction.duration());
         }
     }
 
     static void register() {
+        var syringeKey = ResourceKey.create(Registries.ITEM, Napuli.id("vicoli_syringe"));
+        syringe = Registry.register(BuiltInRegistries.ITEM, syringeKey, new Item(new Item.Properties().setId(syringeKey)));
         for (var product : VicoliMarket.PRODUCTS) {
             if (product.category().equals("Armeria")) continue;
             Profile profile = Profile.forProduct(product);
-            Form form = Form.forProduct(product.name());
             var reaction = VicoliEffects.Reaction.valueOf(product.name().toUpperCase(Locale.ROOT));
+            Form form = Form.forProduct(reaction);
             String path = "vicoli_" + reaction.id();
             var key = ResourceKey.create(Registries.ITEM, Napuli.id(path));
-            var consumable = Consumable.builder().consumeSeconds(form.seconds).animation(form.animation)
-                    .sound(form == Form.VIAL ? SoundEvents.GENERIC_DRINK : SoundEvents.GENERIC_EAT)
-                    .hasConsumeParticles(form == Form.PACKET);
-            var effects = reaction.effects();
-            if (!effects.isEmpty()) consumable.onConsume(new ApplyStatusEffectsConsumeEffect(effects));
-            var properties = new Item.Properties().setId(key)
-                    .component(DataComponents.CONSUMABLE, consumable.build())
-                    .component(DataComponents.USE_COOLDOWN, COOLDOWN)
-                    .component(DataComponents.LORE, new ItemLore(List.of(effectText(reaction))));
+            var lore = new ArrayList<Component>();
+            lore.add(effectText(reaction));
+            if (form == Form.INJECTION) lore.add(CityText.t("vicoli.syringe_required"));
+            var properties = new Item.Properties().setId(key).component(DataComponents.LORE, new ItemLore(lore));
             var supply = new Supply(properties, profile, form, reaction);
-            net.minecraft.core.Registry.register(BuiltInRegistries.ITEM, key, supply);
+            Registry.register(BuiltInRegistries.ITEM, key, supply);
             BY_PRODUCT.put(product.name(), supply);
         }
     }
 
     public static List<Item> all() { return new ArrayList<>(BY_PRODUCT.values()); }
+    static Item syringe() { return syringe; }
     static Item forProduct(String name) { return BY_PRODUCT.get(name); }
+
+    public static Form form(ItemStack stack) {
+        return stack.getItem() instanceof TimedSupply item ? item.form : null;
+    }
+
+    public static ItemStack handModel(ItemStack stack, Form form) {
+        var prop = stack.copyWithCount(1);
+        prop.set(DataComponents.ITEM_MODEL, switch (form) {
+            case SMOKE -> stack.is(forProduct("Crack")) || stack.is(forProduct("DMT")) || stack.is(forProduct("Oppio"))
+                    ? Napuli.id("vicoli_glass_pipe") : form.model;
+            case BUCCAL -> stack.is(forProduct("Khat")) || stack.is(forProduct("Psilocibina"))
+                    ? stack.get(DataComponents.ITEM_MODEL) : form.model;
+            default -> form.model;
+        });
+        return prop;
+    }
+
+    private static int syringeSlot(Player player) {
+        var inventory = player.getInventory();
+        if (inventory.getItem(Inventory.SLOT_OFFHAND).is(syringe)) return Inventory.SLOT_OFFHAND;
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            if (inventory.getItem(slot).is(syringe)) return slot;
+        }
+        return -1;
+    }
+
+    private static void smoke(ServerPlayer player) {
+        var forward = player.getLookAngle();
+        var puff = player.getEyePosition().add(forward.scale(.71)).add(0, -.20, 0);
+        CityEffects.particles(player.level(), ParticleTypes.WHITE_SMOKE, puff.x, puff.y, puff.z,
+                3, .075, .04, .075, .016);
+    }
 
     private static Supply legacySupply(ItemStack stack) {
         if (!stack.is(Items.PAPER)) return null;
@@ -190,6 +263,7 @@ public final class VicoliItems {
     static Component unavailable(ServerPlayer player, ItemStack stack) {
         if (blocked(player)) return CityText.t("vicoli.unavailable");
         if (player.getCooldowns().isOnCooldown(stack)) return CityText.t("vicoli.cooldown");
+        if (form(stack) == Form.INJECTION && syringeSlot(player) < 0) return CityText.t("vicoli.syringe_required");
         return null;
     }
 

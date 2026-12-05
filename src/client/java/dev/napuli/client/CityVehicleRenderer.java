@@ -15,23 +15,26 @@ import net.minecraft.world.phys.Vec3;
 final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRenderer.State,CityVehicleRenderer.Model> {
     static final ModelLayerLocation LAYER=new ModelLayerLocation(Napuli.id("city_vehicle"),"main");
     private static final String[] COLORS={"car_blue","car_red","car_cream","car_green"};
-    static final class State extends LivingEntityRenderState {int kind,color;boolean police,taxi,ambulance,headlights;float doors,steering;}
+    static final class State extends LivingEntityRenderState {int kind,color;boolean police,taxi,ambulance,towTruck,headlights;float doors,steering,winch;}
     CityVehicleRenderer(EntityRendererProvider.Context context){super(context,new Model(context.bakeLayer(LAYER)),1.25f);}
     @Override public State createRenderState(){return new State();}
     @Override public void extractRenderState(CityVehicle vehicle,State state,float delta){
-        super.extractRenderState(vehicle,state,delta);state.kind=vehicle.kind();state.police=vehicle.policeVehicle()||vehicle.serviceKind()==2;state.taxi=vehicle.taxi()&&vehicle.serviceKind()==0;state.ambulance=vehicle.serviceKind()==1;
-        state.headlights=vehicle.mechanics().headlights();
+        super.extractRenderState(vehicle,state,delta);state.kind=vehicle.kind();state.police=vehicle.policeVehicle()||vehicle.serviceKind()==2;state.taxi=vehicle.taxi()&&vehicle.serviceKind()==0;state.ambulance=vehicle.ambulance();
+        state.headlights=vehicle.mechanics().headlights();state.towTruck=vehicle.towTruck();state.winch=vehicle.winchProgress();
         state.color=Math.floorMod(vehicle.getUUID().hashCode(),COLORS.length);state.doors=vehicle.doorOpening(delta);
         state.steering=net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(vehicle.getYRot()-vehicle.yRotO)*.07f,-.4f,.4f);
     }
-    @Override public Identifier getTextureLocation(State s){return Napuli.id("textures/entity/vehicles/"+(s.kind==1?"bus":s.kind==2?"tram":s.kind==3?"metro":s.ambulance?"car_cream":s.police?"police":s.taxi?"taxi":COLORS[s.color])+".png");}
+    @Override protected boolean shouldShowName(CityVehicle vehicle,double distance){return !vehicle.ambulance()&&super.shouldShowName(vehicle,distance);}
+    @Override public Identifier getTextureLocation(State s){return Napuli.id("textures/entity/vehicles/"+(s.towTruck?"tow_truck":s.ambulance?"ambulance":s.kind==1?"bus":s.kind==2?"tram":s.kind==3?"metro":s.police?"police":s.taxi?"taxi":COLORS[s.color])+".png");}
     static LayerDefinition layer(){
         var mesh=new MeshDefinition();part=0;for(int kind=0;kind<4;kind++)body(mesh.getRoot().addOrReplaceChild("kind"+kind,CubeListBuilder.create(),PartPose.ZERO),kind);
+        AmbulanceModel.build(mesh.getRoot().addOrReplaceChild("ambulance",CubeListBuilder.create(),PartPose.ZERO));
+        TowTruckModel.build(mesh.getRoot().addOrReplaceChild("tow_truck",CubeListBuilder.create(),PartPose.ZERO));
         return LayerDefinition.create(mesh,512,512);
     }
-    private static final int PAINT=0,GLASS=1,RUBBER=2,FABRIC=3,METAL=4,FLOOR=5,LAMP=6,BLUE=7,RED=8,AMBER=9;
+    static final int PAINT=0,GLASS=1,RUBBER=2,FABRIC=3,METAL=4,FLOOR=5,LAMP=6,BLUE=7,RED=8,AMBER=9;
     private static int part;
-    private static void box(PartDefinition root,int material,double x,double y,double z,double w,double h,double d){
+    static void box(PartDefinition root,int material,double x,double y,double z,double w,double h,double d){
         root.addOrReplaceChild("p"+part++,CubeListBuilder.create().texOffs(material>=8?(material-8)*128:material%2*256,material>=8?96:material/2*128).addBox((float)(-(x+w)*16),(float)(24-(y+h)*16),(float)(-(z+d)*16),(float)(w*16),(float)(h*16),(float)(d*16)),PartPose.ZERO);
     }
     private static void body(PartDefinition root,int kind){
@@ -71,16 +74,6 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
             box(root,BLUE,-.7,1.213,.86,.12,.012,.11);box(root,LAMP,-.5,1.213,.86,.12,.012,.11);
             box(root,METAL,-.12,.52,-.55,.24,.25,1.25);box(root,RUBBER,-.09,.79,-.35,.18,.06,.18);
             box(root,METAL,-.03,.81,-.32,.04,.2,.04);box(root,RUBBER,-.06,1,-.35,.1,.07,.1);steering(root,-.48,1.13,.78);
-            var medical=root.addOrReplaceChild("medical",CubeListBuilder.create(),PartPose.ZERO);
-            box(medical,PAINT,-half,.68,back+.12,w,.65,.10);
-            box(medical,PAINT,-half,roof-.08,back+.12,w,.42,1.58);
-            for (int side : new int[]{-1,1}) {
-                double x=side<0?-half-.035:half;
-                box(medical,PAINT,x,1.02,back+.12,.035,.92,1.58);
-                box(medical,AMBER,x+side*.014,1.08,back+.13,.035,.13,1.55);
-                box(medical,BLUE,x+side*.023,1.44,back+.62,.035,.12,.48);
-                box(medical,BLUE,x+side*.024,1.28,back+.80,.035,.43,.12);
-            }
             var beacon=root.addOrReplaceChild("beacon",CubeListBuilder.create(),PartPose.ZERO);
             box(beacon,METAL,-.65,roof,-.3,1.3,.06,.32);for(double x:new double[]{-.63,.35})box(beacon,BLUE,x,roof+.06,-.3,.28,.15,.32);
             var taxi=root.addOrReplaceChild("taxi",CubeListBuilder.create(),PartPose.ZERO);box(taxi,LAMP,-.32,roof,-.35,.64,.2,.28);
@@ -132,10 +125,17 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     static final class Model extends EntityModel<State>{
         Model(ModelPart root){super(root,RenderTypes::entityTranslucent);}
         @Override public void setupAnim(State s){
-            super.setupAnim(s);for(int kind=0;kind<4;kind++)root.getChild("kind"+kind).visible=kind==s.kind;
+            super.setupAnim(s);
+            var ambulance=root.getChild("ambulance");
+            ambulance.visible=s.ambulance;
+            var towTruck=root.getChild("tow_truck");
+            towTruck.visible=s.towTruck;
+            for(int kind=0;kind<4;kind++)root.getChild("kind"+kind).visible=!s.ambulance&&!s.towTruck&&kind==s.kind;
+            if(s.towTruck){TowTruckModel.pose(towTruck,s);return;}
+            if(s.ambulance){AmbulanceModel.pose(ambulance,s);return;}
             var body=root.getChild("kind"+s.kind);
             body.getChild("headlights").visible=s.kind>0||s.headlights;
-            if(s.kind==0){body.getChild("medical").visible=s.ambulance;body.getChild("beacon").visible=s.police||s.ambulance;body.getChild("taxi").visible=s.taxi;for(int side:new int[]{-1,1})body.getChild("door"+side).yRot=side*s.doors*1.05f;}
+            if(s.kind==0){body.getChild("beacon").visible=s.police;body.getChild("taxi").visible=s.taxi;for(int side:new int[]{-1,1})body.getChild("door"+side).yRot=side*s.doors*1.05f;}
             else for(int i=0;i<2;i++)body.getChild("door"+i).z=(i==0?1:-1)*s.doors*11;
             for(int i=0;i<4;i++){var wheel=body.getChild("wheel"+i);wheel.xRot=s.walkAnimationPos*2;wheel.yRot=i<2?s.steering:0;}
         }

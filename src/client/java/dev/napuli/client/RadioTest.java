@@ -143,7 +143,7 @@ final class RadioTest {
 			case 280 -> server.execute(() -> {
 				StringBuilder sb = new StringBuilder();
 				for (var r : riders) sb.append(r.role()).append(r.isAlive() ? " at " + r.blockPosition() : " gone")
-						.append(Carabinieri.npcJailed(r.getUUID()) ? " JAILED; " : " free; ");
+						.append(Carabinieri.npcJailed(r) ? " JAILED; " : " free; ");
 				PoliceTest.log("bike seized: {} | riders: {}", parade == null || !parade.isAlive(), sb);
 			});
 			case 285 -> PoliceTest.log("radio after the seizure: {}", RadioClient.debug());

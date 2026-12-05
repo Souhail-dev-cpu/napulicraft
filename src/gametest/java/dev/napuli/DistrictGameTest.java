@@ -128,11 +128,24 @@ public final class DistrictGameTest {
         var legs=CityNetwork.itinerary("pianura","barra");h.assertTrue(legs.size()>=2,"Distant districts support an actual transfer itinerary");
         var ticket=new CityNetwork.Ticket(legs,"riding","B1/2",10,400,12,true);var json=CityNetwork.Ticket.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,ticket).getOrThrow();h.assertTrue(CityNetwork.Ticket.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE,json).getOrThrow().equals(ticket),"Destination, paid fare and delay baseline survive saving");h.succeed();
     }
-    @GameTest public void metroPassengerReturnsToTheStreetAfterArrival(GameTestHelper h){
-        var city=h.getLevel();var line=CityNetwork.line("M6");var stop=CityNetwork.stop("lala");var npc=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,h.absolutePos(new BlockPos(1,2,1)),0);
-        try{var t=new CityNetwork.Ticket(List.of(new CityNetwork.Leg("M6","augusto","lala")),"riding","M6/0",0,city.getGameTime()-1,CityNetwork.delay(city,"M6/0"),true);var exit=CityNetwork.process(city,npc,t,false);h.assertTrue(exit!=null&&exit.state().equals("exit")&&npc.getBlockY()==line.level()+1,"NPC alights on the underground platform");
-            var due=new CityNetwork.Ticket(exit.legs(),exit.state(),"",0,city.getGameTime()-1,0,true);h.assertTrue(CityNetwork.process(city,npc,due,false)==null&&npc.blockPosition().distSqr(stop.entrance())<3,"NPC exits through the station before resuming the walk");
-        }finally{npc.discard();}h.succeed();
+    @GameTest public void metroPassengerMustReachTheStreetExitOnFoot(GameTestHelper h){
+        var city=h.getLevel();var stop=CityNetwork.stop("lala");
+        var npc=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,h.absolutePos(new BlockPos(1,2,1)),0);
+        try {
+            long now=city.getGameTime();
+            var legs=List.of(new CityNetwork.Leg("M6","augusto","lala"));
+            var riding=new CityNetwork.Ticket(legs,"riding","M6/0",now,now-1,0,true);
+            var before=npc.position();
+            h.assertTrue(CityNetwork.process(city,npc,riding,false)==null&&npc.position().equals(before),
+                    "A missed train does not teleport an NPC onto the vehicle or platform");
+            var exit=new CityNetwork.Ticket(legs,"exit","",now,now,0,true);
+            h.assertTrue(CityNetwork.process(city,npc,exit,false)==exit&&npc.position().equals(before),
+                    "An NPC with an exit ticket must still walk to the station exit");
+            var at=stop.entrance();
+            npc.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+            h.assertTrue(CityNetwork.process(city,npc,exit,false)==null,"Reaching the station exit completes the trip");
+        } finally {npc.discard();}
+        h.succeed();
     }
     @GameTest public void metroTrackClearanceIncludesBothDirectionsAndStationExits(GameTestHelper h){
         var city=h.getLevel();var line=CityNetwork.line("M6");var fitted=new HashSet<Long>();

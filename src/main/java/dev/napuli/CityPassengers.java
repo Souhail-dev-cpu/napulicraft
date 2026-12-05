@@ -54,7 +54,7 @@ final class CityPassengers {
     }
     private static boolean safeExit(ServerLevel city,NapoliResident npc,Entity vehicle){
         var at=vehicle.getDismountLocationForPassenger(npc);var feet=net.minecraft.core.BlockPos.containing(at);if(!city.hasChunkAt(feet)||!NapoliResidentHomes.walkable(city,feet))return false;
-        if(!city.noCollision(npc,npc.getDimensions(Pose.STANDING).makeBoundingBox(at)))return false;npc.stopRiding();npc.snapTo(at.x,at.y,at.z,npc.getYRot(),0);CityMovement.release(city,npc.getUUID());return true;
+        if(!city.noCollision(npc,npc.getDimensions(Pose.STANDING).makeBoundingBox(at)))return false;npc.stopRiding();CityMovement.release(city,npc.getUUID());return true;
     }
     static void register(){ServerTickEvents.END_SERVER_TICK.register(s->{if(s.getTickCount()%5==0){var city=s.getLevel(NapoliMap.LEVEL);if(city!=null)tick(city);}});ServerEntityEvents.ENTITY_LOAD.register((e,city)->{if(e instanceof NapoliResident npc&&npc.hasAttached(RIDER))RIDERS.computeIfAbsent(city,k->new HashSet<>()).add(npc);});ServerEntityEvents.ENTITY_UNLOAD.register((e,city)->{if(e instanceof NapoliResident npc){var riders=RIDERS.get(city);if(riders!=null)riders.remove(npc);}});ServerLifecycleEvents.SERVER_STOPPED.register(s->{RIDERS.clear();MOTION.clear();});}
     private CityPassengers(){}

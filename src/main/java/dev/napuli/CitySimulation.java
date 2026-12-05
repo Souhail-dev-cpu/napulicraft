@@ -222,10 +222,7 @@ final class CitySimulation {
         if(CityConversation.hold(npc,city,c,action))return;
         CityHomeUse.prepare(npc,city,action);
         if(!CityHomeUse.handles(action)&&action!=NapoliHouseholds.Activity.SOCIAL)CityMovement.stand(npc);
-        if(distance>=128*128) {
-            CityJourneys.withdraw(city,npc);return;
-        }
-        if(distance>=80*80) {npc.getNavigation().stop();return;}
+        if(distance>=128*128)return;
         if(CityTraces.carry(npc,city,c))return;
         if(CityMobility.commute(npc,city,c,destination(city,c)))return;
         if(action==NapoliHouseholds.Activity.WORK) {

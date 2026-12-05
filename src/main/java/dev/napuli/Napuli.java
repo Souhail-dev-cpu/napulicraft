@@ -85,7 +85,7 @@ public class Napuli implements ModInitializer {
 
 	// ------------------------------------------------------------ items
 	public static Item CLUB, SABRE;
-	public static Item CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, MOTORINO_ITEM, KNUCKLES, KNIFE, PISTOL, BATON, BOMBA_CARTA, CASCO, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MUNACIELLO_EGG, GIGANTE_EGG, NAPULETANO_EGG;
+	public static Item CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, MOTORINO_ITEM, CAR_ITEM, KNUCKLES, KNIFE, PISTOL, BATON, BOMBA_CARTA, CASCO, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MUNACIELLO_EGG, GIGANTE_EGG, NAPULETANO_EGG;
 
 	private static Item item(String name, Function<Item.Properties, Item> factory, Item.Properties props) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
@@ -129,6 +129,9 @@ public class Napuli implements ModInitializer {
 						net.minecraft.network.chat.Component.translatable("napuli.cheese.bonuses"),
 						net.minecraft.network.chat.Component.translatable("napuli.cheese.penalties")))));
 		MOTORINO_ITEM = item("motorino", MotorinoItem::new, new Item.Properties().stacksTo(1));
+		CAR_ITEM = item("automobile", CarItem::new, new Item.Properties().stacksTo(1)
+				.component(net.minecraft.core.component.DataComponents.LORE,
+						new net.minecraft.world.item.component.ItemLore(java.util.List.of(CityText.t("car.controls")))));
 		KNUCKLES = melee("tirapugni", 3, 2.5);
 		KNIFE = melee("coltello", 4, 2.1);
 		BOMBA_CARTA = item("bomba_carta", BombaCartaItem::new, new Item.Properties().stacksTo(8));
@@ -157,6 +160,7 @@ public class Napuli implements ModInitializer {
 		Pickpocket.register();
 		Phones.register();
         VicoliMarket.register();
+        Pharmacy.register();
 		ProximityChat.register();
 		NpcSpeech.register();
         CityVerification.register();
@@ -173,11 +177,12 @@ public class Napuli implements ModInitializer {
 				.title(net.minecraft.network.chat.Component.translatable("itemGroup.napuli.napulicraft"))
 				.icon(() -> new net.minecraft.world.item.ItemStack(CORNICELLO))
 				.displayItems((params, out) -> {
-					for (Item i : new Item[] {CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MOTORINO_ITEM, CASCO, KNUCKLES, KNIFE, BATON, CLUB, SABRE, PISTOL, BOMBA_CARTA,
+					for (Item i : new Item[] {CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MOTORINO_ITEM, CAR_ITEM, CASCO, KNUCKLES, KNIFE, BATON, CLUB, SABRE, PISTOL, BOMBA_CARTA,
 							NAPULETANO_EGG, MUNACIELLO_EGG, GIGANTE_EGG}) out.accept(i);
 					NapoliKitchen.ITEMS.values().forEach(out::accept);
 					Phones.ITEMS.values().forEach(out::accept);
 					VicoliItems.all().forEach(out::accept);
+					Pharmacy.items().forEach(out::accept);
 					out.accept(Phones.CHARGER);
 					out.accept(NapoliFurniture.WORKTOP);
 					CityMaterials.ALL.forEach(out::accept);
@@ -255,6 +260,7 @@ public class Napuli implements ModInitializer {
 		NapoliStreet.register();
 		NapoliLocalJobs.register();
 		// Detect illegal use of beds before the property access handler rejects the interaction.
+		PrisonSecurity.register();
 		CityProperty.register();
 		NapoliProperties.register();
 		HouseGuests.register();

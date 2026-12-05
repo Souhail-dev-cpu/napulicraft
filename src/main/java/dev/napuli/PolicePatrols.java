@@ -49,12 +49,16 @@ final class PolicePatrols {
                 .sorted(Comparator.comparingDouble(z->players.stream().mapToDouble(p->horizontal(p,z.center())).min().orElse(Double.MAX_VALUE))).toList();
     }
     static BlockPos street(ServerLevel city,BlockPos center,int radius){
+        return street(city,center,radius,point->true);
+    }
+
+    private static BlockPos street(ServerLevel city,BlockPos center,int radius,java.util.function.Predicate<BlockPos> suitable){
         for(int r=0;r<=radius;r+=2)for(int x=-r;x<=r;x+=2)for(int z=-r;z<=r;z+=2){
             if(r>0&&Math.abs(x)!=r&&Math.abs(z)!=r)continue;
             for(int dy:new int[]{0,1,-1,2,-2,3,-3}){
                 var at=center.offset(x,dy,z);
                 if(!city.hasChunkAt(at)||!VirtualPopulation.street(city,at)
-                        ||CityProperty.home(city,at)||CityLivingHomes.all().stream().anyMatch(h->h.contains(at)))continue;
+                        ||CityProperty.home(city,at)||CityLivingHomes.all().stream().anyMatch(h->h.contains(at))||!suitable.test(at))continue;
                 if(!city.getEntitiesOfClass(NapoliResident.class,new net.minecraft.world.phys.AABB(at).inflate(.8),n->n.isAlive()).isEmpty())continue;
                 return at;
             }
@@ -69,11 +73,12 @@ final class PolicePatrols {
         for(var entity:city.getAllEntities())if(entity instanceof NapoliResident npc&&managed(npc))officers.add(npc);
         long day=NapoliBroadcast.day(city);
         for(var npc:officers){
-            if(PoliceTactics.active(npc))continue;
+            if(PoliceTactics.active(npc)||PoliceInspection.holds(npc))continue;
             var route=npc.getAttached(ROUTE);
             boolean relieved=route!=null && !npc.getUUID().equals(onDuty(route.zone(),0,day))
                     && !npc.getUUID().equals(onDuty(route.zone(),1,day));
-            if(relieved || players.stream().noneMatch(p->horizontal(p,npc.blockPosition())<192*192))npc.discard();
+            if ((relieved || players.stream().noneMatch(p->horizontal(p,npc.blockPosition())<192*192))
+                    && ResidentArrival.unobserved(city,npc.blockPosition())) npc.discard();
         }
         int count=(int)officers.stream().filter(n->n.isAlive()&&!n.isRemoved()).count(),created=0;
         int limit=CityLifeConfig.settings.policePatrolLimit;
@@ -81,7 +86,7 @@ final class PolicePatrols {
             if(count>=limit||created>=4)return;
             var id=onDuty(zone,slot,day);
             if(city.getEntity(id)!=null||CityResidentSafety.absent(city,id))continue;
-            var at=street(city,zone.center().offset(slot*3,0,0),18);if(at==null)continue;
+            var at=street(city,zone.center().offset(slot*3,0,0),18,point->ResidentArrival.unobserved(city,point));if(at==null)continue;
             if(!city.areEntitiesActuallyLoadedAndTicking(net.minecraft.world.level.ChunkPos.containing(at)))continue;
             var npc=NapoliResident.create(city,NapoliResident.Role.CARABINIERE,at,0);npc.setUUID(id);npc.addTag(TAG);
             int district=zones().indexOf(zone);

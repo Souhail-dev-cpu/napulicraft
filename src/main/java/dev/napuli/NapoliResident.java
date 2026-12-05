@@ -133,8 +133,13 @@ public final class NapoliResident extends PathfinderMob {
 
     public Role role() { return Role.values()[entityData.get(ROLE)]; }
     BlockPos returnPost(){return dayPost==null?blockPosition():dayPost;}
-    @Override public boolean shouldBeSaved() { return !entityTags().contains(CityDanceFloor.DJ)&&!VirtualPopulation.managed(this)&&!NapoliStreetMemes.actor(this)&&!PolicePatrols.managed(this)&&!PhoneServices.temporary(this)&&!CityJourneys.managed(this)&&super.shouldBeSaved(); }
-    @Override public boolean saveAsPassenger(ValueOutput out) { return !entityTags().contains(CityDanceFloor.DJ)&&!VirtualPopulation.managed(this)&&!NapoliStreetMemes.actor(this)&&!PolicePatrols.managed(this)&&!PhoneServices.temporary(this)&&!CityJourneys.managed(this)&&super.saveAsPassenger(out); }
+    @Override public boolean shouldBeSaved() { return persistentResident() && super.shouldBeSaved(); }
+    @Override public boolean saveAsPassenger(ValueOutput out) { return persistentResident() && super.saveAsPassenger(out); }
+
+    private boolean persistentResident() {
+        return !entityTags().contains(CityDanceFloor.DJ) && !NapoliStreetMemes.actor(this)
+                && !PolicePatrols.managed(this) && !PhoneServices.temporary(this);
+    }
 
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
@@ -220,6 +225,8 @@ public final class NapoliResident extends PathfinderMob {
         if(CityPassengers.hold(this))return;
         if(CityResidentSafety.react(this,(ServerLevel)level()))return;
         if (PhoneServices.tickActor(this, (ServerLevel)level())) return;
+        if (RoadsideMechanic.assigned(this)) return;
+        if (VicoliDelivery.tick(this, (ServerLevel)level())) return;
         if (role() == Role.GIORGIA_MELONI) { GiorgiaMeloni.residentTick(this); return; }
         if (role().spirit() && --spiritLife <= 0) discard();
         if ((getVehicle() instanceof CityVehicle||getVehicle() instanceof Motorino&&CityMobility.managed(getVehicle())||CityMovement.isSeat(getVehicle())) && level() instanceof ServerLevel city && role().civic()) {
@@ -250,7 +257,7 @@ public final class NapoliResident extends PathfinderMob {
 
     /** A pursuit can end far outside the old home restriction. Patrol from the new position. */
     void resumePatrol() {
-        if (role() != Role.CARABINIERE || isNoAi() || Carabinieri.npcJailed(getUUID())) return;
+        if (role() != Role.CARABINIERE || isNoAi() || Carabinieri.npcJailed(this)) return;
         setHomeTo(blockPosition(), wanderRadius());
         for (int i = 0; i < 8; i++) {
             var next = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPos(this, 8, 1);

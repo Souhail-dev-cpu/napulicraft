@@ -30,7 +30,9 @@ public final class CityEffects {
     static void cue(ServerPlayer p,String kind){if((flags(p)&TEXT)==0)return;var cues=CUES.computeIfAbsent(p,k->new HashMap<>());long now=p.level().getGameTime();if(now<cues.getOrDefault(kind,Long.MIN_VALUE))return;cues.put(kind,now+100);p.sendOverlayMessage(t("effects.cue."+kind));}
     public static <T extends ParticleOptions> int particles(ServerLevel city,T particle,double x,double y,double z,int count,double dx,double dy,double dz,double speed){
         int sent=0;boolean flash=particle.getType()==ParticleTypes.FLASH||particle.getType()==ParticleTypes.EXPLOSION||particle.getType()==ParticleTypes.EXPLOSION_EMITTER||particle.getType()==ParticleTypes.FIREWORK;
-        for(var p:city.players()){if(p.distanceToSqr(x,y,z)>32*32)continue;int allowed=particleCount(flags(p),count,flash);if((flags(p)&PARTICLES)!=0||flash&&(flags(p)&FLASHES)!=0){cue(p,flash?"flash":particle.getType()==ParticleTypes.SMOKE||particle.getType()==ParticleTypes.CAMPFIRE_COSY_SMOKE?"smoke":"activity");continue;}if(city.sendParticles(p,particle,false,false,x,y,z,allowed,dx,dy,dz,speed))sent++;}return sent;
+        var type=particle.getType();
+        boolean smoke=type==ParticleTypes.SMOKE||type==ParticleTypes.WHITE_SMOKE||type==ParticleTypes.CAMPFIRE_COSY_SMOKE;
+        for(var p:city.players()){if(p.distanceToSqr(x,y,z)>32*32)continue;int allowed=particleCount(flags(p),count,flash);if((flags(p)&PARTICLES)!=0||flash&&(flags(p)&FLASHES)!=0){cue(p,flash?"flash":smoke?"smoke":"activity");continue;}if(city.sendParticles(p,particle,false,false,x,y,z,allowed,dx,dy,dz,speed))sent++;}return sent;
     }
     public static <T extends ParticleOptions> boolean particles(ServerLevel city,ServerPlayer p,T particle,boolean force,boolean important,double x,double y,double z,int count,double dx,double dy,double dz,double speed){
         boolean flash=particle.getType()==ParticleTypes.FLASH||particle.getType()==ParticleTypes.EXPLOSION||particle.getType()==ParticleTypes.EXPLOSION_EMITTER||particle.getType()==ParticleTypes.FIREWORK;

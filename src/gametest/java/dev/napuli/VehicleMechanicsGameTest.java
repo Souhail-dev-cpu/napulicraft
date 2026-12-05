@@ -3,16 +3,170 @@ package dev.napuli;
 import java.util.*;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.storage.*;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class VehicleMechanicsGameTest {
+    @GameTest(structure="napuli:police_arena") public void aPersonalCarCanBePlacedDrivenPackedAndPlacedAgain(GameTestHelper h) {
+        floor(h);
+        var city = h.getLevel();
+        var owner = PhoneServicesGameTest.player(h, "CarOwner");
+        var other = PhoneServicesGameTest.player(h, "CarVisitor");
+        placePlayer(h, owner, 4, 8, -90);
+        placePlayer(h, other, 11, 12, 0);
+        var item = new ItemStack(Napuli.CAR_ITEM);
+        owner.setItemInHand(InteractionHand.MAIN_HAND, item);
+        var ground = h.absolutePos(new BlockPos(8, 20, 8));
+        city.setBlockAndUpdate(ground.above(2), Blocks.STONE.defaultBlockState());
+        h.assertTrue(!useCar(owner, ground).consumesAction() && item.getCount() == 1, "A ceiling that hits the car keeps the item intact");
+        city.setBlockAndUpdate(ground.above(2), Blocks.AIR.defaultBlockState());
+        h.assertTrue(useCar(owner, ground).consumesAction() && item.isEmpty(), "A clear street deploys the car and consumes one item");
+        var car = city.getEntitiesOfClass(CityVehicle.class, new net.minecraft.world.phys.AABB(ground).inflate(4),
+                candidate -> candidate.isOwner(owner)).getFirst();
+        h.runBeforeTestEnd(car::discard);
+        h.assertTrue(!VehicleTheft.eligible(car) && !other.startRiding(car) && owner.startRiding(car)
+                && car.getControllingPassenger() == owner, "The owner drives the personal car without stealing it");
+        owner.stopRiding();
+        car.setHealth(car.getMaxHealth() * .41f);
+        placePlayer(h, owner, 4, 8, -90);
+        placePlayer(h, other, 10, 10, 0);
+        h.assertTrue(!CarItem.pack(other, car) && CarItem.pack(owner, car) && car.isRemoved(), "Only the owner can pack the parked car");
+        var inventory = owner.getInventory();
+        var recovered = inventory.getNonEquipmentItems().stream().filter(stack -> stack.is(Napuli.CAR_ITEM)).findFirst().orElseThrow();
+        if (owner.getMainHandItem() != recovered) {
+            int slot = inventory.findSlotMatchingItem(recovered);
+            inventory.setItem(slot, ItemStack.EMPTY);
+            owner.setItemInHand(InteractionHand.MAIN_HAND, recovered);
+        }
+        h.assertTrue(useCar(owner, ground).consumesAction(), "The packed car can be placed again");
+        var unpacked = city.getEntitiesOfClass(CityVehicle.class, new net.minecraft.world.phys.AABB(ground).inflate(4),
+                candidate -> candidate.isOwner(owner)).getFirst();
+        h.runBeforeTestEnd(unpacked::discard);
+        h.assertTrue(Math.abs(unpacked.mechanics().condition()-.41f)<.001f, "Redeployment retains the actual damage");
+        other.push(unpacked);
+        h.assertTrue(unpacked.getDeltaMovement().horizontalDistanceSqr()==0, "A pedestrian cannot shove a parked car out of its bay");
+        h.succeed();
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=700, padding=28)
+    public void aTowTruckLeavesTheWorkshopAndRepairsAModeratelyDamagedCarOnSite(GameTestHelper h) {
+        towVisit(h, Napuli.CITY_VEHICLE, .40f, false);
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=1100, padding=28)
+    public void aTowTruckDeliversASeverelyDamagedScooterToTheWorkshop(GameTestHelper h) {
+        towVisit(h, Napuli.MOTORINO, .08f, true);
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=1100, padding=28)
+    public void aTowTruckDeliversASeverelyDamagedCarToTheWorkshop(GameTestHelper h) {
+        towVisit(h, Napuli.CITY_VEHICLE, .08f, true);
+    }
+
+    private static void towVisit(GameTestHelper h, EntityType<? extends Mob> type, float initialCondition, boolean tow) {
+        var city = h.getLevel();
+        var bay = h.absolutePos(new BlockPos(9, 131, 4));
+        var parked = h.absolutePos(new BlockPos(9, 131, 30));
+        for (int x=0; x<=18; x++) for (int z=0; z<=38; z++) {
+            var ground = h.absolutePos(new BlockPos(x, 130, z));
+            city.setBlockAndUpdate(ground, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        }
+        for (int z=0; z<=8; z++) for (int x=5; x<=13; x++) {
+            h.setBlock(x,135,z,Blocks.STONE_BRICKS);
+            if (x==5 || x==13 || z==0) for (int y=131; y<135; y++) h.setBlock(x,y,z,Blocks.STONE_BRICKS);
+        }
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(h.absolutePos(new BlockPos(0,130,0))),
+                ChunkPos.containing(h.absolutePos(new BlockPos(18,130,38))))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+        var owner = PhoneServicesGameTest.player(h, !tow ? "RoadsideDriver" : type == Napuli.MOTORINO ? "WorkshopRider" : "WorkshopDriver");
+        var stand = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(13, 131, 34)));
+        owner.setGameMode(GameType.SURVIVAL);
+        owner.teleportTo(city, stand.x, stand.y, stand.z, Set.of(), 0, 0, true);
+        NapoliStreet.credit(owner, 100-NapoliStreet.cash(owner));
+        var cargo = type.create(city, EntitySpawnReason.EVENT);
+        var at = Vec3.atBottomCenterOf(parked);
+        cargo.snapTo(at.x, at.y, at.z, 0, 0);
+        if (cargo instanceof CityVehicle car) car.configurePersonal(owner.getUUID());
+        else cargo.setAttached(ScooterGarage.OWNER, owner.getUUID());
+        cargo.setHealth(cargo.getMaxHealth() * initialCondition);
+        city.addFreshEntity(cargo);
+        var id = cargo.getUUID();
+        var truckId = RoadsideMechanic.identity(bay);
+        h.runBeforeTestEnd(() -> {
+            if (city.getEntity(truckId) instanceof CityVehicle truck) {
+                for (var passenger : List.copyOf(truck.getPassengers())) if (passenger instanceof NapoliResident) passenger.discard();
+                for (var worker : city.getEntitiesOfClass(NapoliResident.class, truck.getBoundingBox().inflate(12), RoadsideMechanic::assigned)) worker.discard();
+                truck.discard();
+            }
+            cargo.discard();
+        });
+        h.assertTrue(RoadsideMechanic.request(owner) && !RoadsideMechanic.request(owner), "The player books exactly one visit");
+        h.runAtTickTime(35, () -> {
+            h.assertTrue(RoadDriving.fits(city, bay, VehicleCabin.TOW_TRUCK.width(), VehicleCabin.TOW_TRUCK.height()), "The workshop bay fits the truck");
+            h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(ChunkPos.containing(bay)), "The workshop bay ticks before dispatch");
+            h.assertTrue(city.getEntity(truckId) != null || ResidentArrival.unobserved(city, bay), "The workshop bay is out of the player's view before dispatch");
+        });
+        var firstTruckPosition = new Vec3[1];
+        var movedWithCargo = new boolean[1];
+        var enteredWorkshop = new boolean[1];
+        h.onEachTick(() -> {
+            if (city.getGameTime() % 10 == 0) RoadsideMechanic.dispatch(owner, bay);
+            if (!(city.getEntity(truckId) instanceof CityVehicle truck)) return;
+            if (firstTruckPosition[0] == null) {
+                firstTruckPosition[0] = truck.position();
+                h.assertTrue(bay.distToCenterSqr(truck.position()) < 2 && owner.distanceToSqr(truck) > 16 * 16,
+                        "The truck and driver first appear at their workshop");
+                h.assertTrue(truck.getFirstPassenger() instanceof NapoliResident, "A mechanic drives the truck");
+            }
+            if (cargo.getVehicle() == truck && truck.winchProgress() >= 1 && cargo.distanceToSqr(at) > 12 * 12) movedWithCargo[0] = true;
+            if (tow && !cargo.isPassenger() && bay.distToCenterSqr(cargo.position()) < 8 * 8 && cargo.distanceToSqr(at) > 12 * 12) enteredWorkshop[0] = true;
+            if (tow && !enteredWorkshop[0]) h.assertTrue(VehicleMechanics.of(cargo).condition() < .20f && NapoliStreet.cash(owner)==100,
+                    "A severe wreck retains its damage and the player pays nothing during transport");
+        });
+        h.succeedWhen(() -> {
+            var truck = city.getEntity(truckId);
+            h.assertTrue(VehicleMechanics.of(cargo).condition() >= 1,
+                    "The original vehicle is repaired, condition=" + VehicleMechanics.of(cargo).condition() + ", cargo=" + cargo.blockPosition()
+                            + ", bay=" + bay + ", wanted=" + RoadsideMechanic.pending(owner) + ", truck=" + (truck == null ? "absent" : truck.blockPosition()));
+            h.assertTrue(firstTruckPosition[0] != null && id.equals(cargo.getUUID()) && city.getEntity(id) == cargo,
+                    "The workshop dispatched its truck and kept the original vehicle");
+            h.assertTrue(tow ? movedWithCargo[0] && enteredWorkshop[0] : cargo.distanceToSqr(at) < 1,
+                    "Only severe damage is carried away on the flatbed");
+            h.assertTrue(!RoadsideMechanic.pending(owner) && NapoliStreet.cash(owner)==100-RoadsideMechanic.PRICE,
+                    "A completed visit charges exactly once");
+        });
+    }
+    private static void placePlayer(GameTestHelper h, ServerPlayer player, int x, int z, float yaw) {
+        var at = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(x, 21, z)));
+        player.setGameMode(GameType.SURVIVAL);
+        player.teleportTo(h.getLevel(), at.x, at.y, at.z, Set.of(), yaw, 0, true);
+    }
+
+    private static InteractionResult useCar(ServerPlayer player, BlockPos ground) {
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(ground.above()), Direction.UP, ground, false);
+        return player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+    }
+
+    private static void floor(GameTestHelper h) {
+        for (int x=0; x<16; x++) for (int z=0; z<16; z++) {
+            h.setBlock(x,20,z,Blocks.POLISHED_DEEPSLATE);
+            for (int y=21; y<=24; y++) h.setBlock(x,y,z,Blocks.AIR);
+        }
+    }
+
     @GameTest(structure="napuli:police_arena") public void realWallImpactsDamageCarsButGentleContactDoesNot(GameTestHelper h){
         var city=h.getLevel();var car=h.spawn(Napuli.CITY_VEHICLE,7,2,6);car.tickCount=30;car.setNoGravity(true);
         for(int x=4;x<=10;x++)for(int y=1;y<=5;y++)h.setBlock(x,y,10,Blocks.STONE);

@@ -70,6 +70,8 @@ final class VirtualPopulation {
             .persistent(Codec.intRange(0,END-1).listOf().xmap(Set::copyOf,List::copyOf))
             .buildAndRegister(Napuli.id("demographic_settled"));
     private static final AttachmentType<Set<UUID>> ACTIVE = AttachmentRegistry.create(Napuli.id("demographic_visitors"));
+    static final AttachmentType<Set<Integer>> ADMITTED = AttachmentRegistry.<Set<Integer>>builder()
+            .persistent(Codec.INT.listOf().xmap(Set::copyOf,List::copyOf)).buildAndRegister(Napuli.id("demographic_arrivals"));
 
     record Profile(int index, UUID id, String name, int age, int occupation, int savings, int appearance) {
         NapoliCivicLife.Job job() { return CityJobCatalogue.at(occupation).base(); }
@@ -107,6 +109,12 @@ final class VirtualPopulation {
 
     static boolean managed(NapoliResident npc) { return npc.getUUID().getMostSignificantBits() == NAMESPACE && npc.entityTags().contains(VISITOR_TAG); }
     static void register() {
+        ServerEntityEvents.ENTITY_LOAD.register((e,city)->{
+            if (e instanceof NapoliResident n && managed(n)) {
+                city.getAttachedOrCreate(ACTIVE, HashSet::new).add(n.getUUID());
+                remember(city, (int)n.getUUID().getLeastSignificantBits(), true);
+            }
+        });
         ServerEntityEvents.ENTITY_UNLOAD.register((e,city)->{
             if (e instanceof NapoliResident n && managed(n) && city.hasAttached(ACTIVE)) city.getAttached(ACTIVE).remove(n.getUUID());
         });
@@ -115,8 +123,18 @@ final class VirtualPopulation {
                 var dead = new HashSet<>(city.getAttachedOrElse(DECEASED,Set.of()));
                 dead.add((int)n.getUUID().getLeastSignificantBits());
                 city.setAttached(DECEASED,Set.copyOf(dead));
+                remember(city, (int)n.getUUID().getLeastSignificantBits(), false);
             }
         });
+    }
+
+    private static void remember(ServerLevel city, int index, boolean added) {
+        var present = city.getAttachedOrElse(ADMITTED, Set.of());
+        if (present.contains(index) == added) return;
+        var updated = new HashSet<>(present);
+        if (added) updated.add(index);
+        else updated.remove(index);
+        city.setAttached(ADMITTED, Set.copyOf(updated));
     }
 
     // Strided cohorts partition the entire registry. Consecutive days expose consecutive windows.
@@ -165,6 +183,7 @@ final class VirtualPopulation {
         city.setAttached(SETTLED,Set.copyOf(recruited));
         var active=city.getAttached(ACTIVE);
         if(active!=null)active.remove(p.id());
+        remember(city, p.index(), false);
         npc.removeTag(VISITOR_TAG);
         npc.setCivicAge(p.age());
         return true;
@@ -267,7 +286,7 @@ final class VirtualPopulation {
     }
 
     private static boolean clearArrival(ServerLevel city,BlockPos at){
-        return city.getEntitiesOfClass(NapoliResident.class,new AABB(at).inflate(3,1,3)).isEmpty()
+        return ResidentArrival.unobserved(city,at) && city.getEntitiesOfClass(NapoliResident.class,new AABB(at).inflate(3,1,3)).isEmpty()
                 && net.minecraft.core.Direction.Plane.HORIZONTAL.stream().anyMatch(dir->street(city,at.relative(dir)));
     }
 
@@ -278,23 +297,13 @@ final class VirtualPopulation {
         if (active==null) { active=new HashSet<>(); city.setAttached(ACTIVE,active); }
         var config=CityLifeConfig.settings;
         int radius=config.virtualActivationRadius;
-        int leaveRadius=radius+32;
-        var chunkCounts=new HashMap<Long,Integer>();
-        for(var id:List.copyOf(active)) {
-            var e=city.getEntity(id);
-            if (!(e instanceof NapoliResident)) { active.remove(id); continue; }
-            long chunk=e.chunkPosition().pack();
-            if (!enabled((int)id.getLeastSignificantBits()) || active.size()>config.virtualResidentsMaximum
-                    || chunkCounts.getOrDefault(chunk,0)>=config.virtualResidentsPerChunk
-                    || viewers.stream().noneMatch(p->p.distanceToSqr(e)<leaveRadius*leaveRadius)) {
-                active.remove(id);
-                e.discard();
-            } else chunkCounts.merge(chunk,1,Integer::sum);
-        }
+        active.removeIf(id -> !(city.getEntity(id) instanceof NapoliResident));
         if(viewers.isEmpty() || size()==0 || active.size()>=config.virtualResidentsMaximum)return;
         long day=NapoliBroadcast.day(city),time=NapoliBroadcast.time(city);
         int zones=NapoliAtlas.PLACES.size();
-        int budget=Math.min(CityLoading.pressure() ? 1 : 4,Math.min(freeSlots,config.virtualResidentsMaximum-active.size()));
+        int remaining = Math.min(config.maximumPopulation, size()) - city.getAttachedOrElse(ADMITTED, Set.of()).size();
+        int budget=Math.min(CityLoading.pressure() ? 1 : 4,Math.min(remaining,Math.min(freeSlots,config.virtualResidentsMaximum-active.size())));
+        if (budget <= 0) return;
         int first=Math.floorMod(city.getServer().getTickCount()/20,viewers.size());
         for(int i=0;i<viewers.size();i++) {
             var player=viewers.get((first+i)%viewers.size());
@@ -317,7 +326,7 @@ final class VirtualPopulation {
                 }
                 else if(seat%4!=3)index=passerIndex(Math.floorMod(zone.id()*1567L+zone.window()+day+251L*seat,ROSTER));
                 else index=visitor(zone.id(),zones,size(),day,zone.window()+seat);
-                if(!available(city,index))continue;
+                if(!available(city,index) || city.getAttachedOrElse(ADMITTED,Set.of()).contains(index))continue;
                 var profile=profile(city.getSeed(),index);
                 if(active.contains(profile.id()) || CityJourneys.known(city,profile.id()))continue;
                 if(time>=13500 && seat>=4)continue;

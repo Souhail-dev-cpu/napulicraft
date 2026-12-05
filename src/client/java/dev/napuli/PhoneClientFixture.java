@@ -3,13 +3,16 @@ package dev.napuli;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.*;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.*;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.item.*;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 
 /** Embedded peer exercises real server conversations while the graphical client drives its own packets. */
 public final class PhoneClientFixture {
@@ -23,6 +26,9 @@ public final class PhoneClientFixture {
     public static volatile boolean servicesReady,pizzaReady,pizzaPaid,policeCalled,taxiBooked,taxiPaid;
     public static final int VICOLI_SLOT = 12;
     private static int serviceWallet;
+    private static int pharmacyWallet;
+    public static final BlockPos CAR_PLACEMENT = new BlockPos(222, 63, 0);
+    public static volatile int mechanicCar;
     public static void prepare(ServerPlayer p){
         if(!Boolean.getBoolean("napuli.phonetest"))throw new IllegalStateException("Phone fixture disabled");
         p.setGameMode(GameType.CREATIVE);p.getInventory().clearContent();int slot=0;
@@ -62,7 +68,7 @@ public final class PhoneClientFixture {
     public static void taxiBooked(ServerPlayer p){
         var ride=p.getAttached(PhoneServices.TAXI);check(ride!=null&&!ride.paid(),"The destination button books an unpaid taxi");
         check(NapoliStreet.cash(p)==serviceWallet-PhoneServices.PIZZA_PRICE,"Taxi booking does not charge before boarding");
-        var vehicle=p.level().getEntity(ride.id());if(vehicle!=null){taxiActor=vehicle.getId();taxiBooked=true;}
+        var vehicle=p.level().getEntity(ride.id());if(vehicle!=null&&vehicle.distanceToSqr(p)<=25){taxiActor=vehicle.getId();taxiBooked=true;}
     }
     public static void taxiPaid(ServerPlayer p){
         var ride=p.getAttached(PhoneServices.TAXI);check(ride!=null&&ride.paid()&&p.getVehicle() instanceof CityVehicle,"A native right-click boards the booked taxi");
@@ -73,6 +79,15 @@ public final class PhoneClientFixture {
         p.getInventory().setItem(p.getInventory().getSelectedSlot(), new ItemStack(Items.APPLE, 2));
         p.getInventory().setItem(VICOLI_SLOT, new ItemStack(VicoliItems.forProduct("Sigarette"), 2));
         p.inventoryMenu.broadcastChanges();
+    }
+
+    public static void prepareSupplyTest(ServerPlayer player) {
+        player.setGameMode(GameType.SURVIVAL);
+        var city = player.level();
+        var platform = new net.minecraft.core.BlockPos(136, 121, 0);
+        city.setBlockAndUpdate(platform, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        player.teleportTo(city, platform.getX() + .5, platform.getY() + 1, platform.getZ() + .5, Set.of(), 0, 0, true);
+        prepareVicoli(player);
     }
 
     public static void verifyVicoli(ServerPlayer p) {
@@ -100,6 +115,69 @@ public final class PhoneClientFixture {
         check(p.level().getEntities(net.minecraft.world.entity.EntityTypes.ENDER_DRAGON, dragon -> true).isEmpty(),
                 "Graphics for the illusion create no dragon in the world");
         VicoliMarket.treat(p);
+    }
+
+    public static void prepareSyringe(ServerPlayer player) {
+        player.getCooldowns().removeCooldown(Napuli.id("vicoli_use"));
+        player.getInventory().setItem(VICOLI_SLOT, new ItemStack(VicoliItems.forProduct("Morfina"), 2));
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(VicoliItems.syringe(), 2));
+        player.inventoryMenu.broadcastChanges();
+    }
+
+    public static void verifySyringeAndOpenPharmacy(ServerPlayer player) {
+        check(player.getMainHandItem().is(VicoliItems.forProduct("Morfina")) && player.getMainHandItem().getCount() == 1
+                && player.getOffhandItem().is(VicoliItems.syringe()) && player.getOffhandItem().getCount() == 1,
+                "The real client completes the gesture and the server consumes one supply and one syringe");
+        var city = player.level();
+        var counter = net.minecraft.world.phys.Vec3.atBottomCenterOf(CityServices.place("doctor"));
+        player.teleportTo(city, counter.x, counter.y, counter.z, Set.of(), 0, 0, true);
+        NapoliStreet.credit(player, 10, "test");
+        pharmacyWallet = NapoliStreet.cash(player);
+        CityOccupations.supply(city, "medicine", 16);
+        city.getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), "farmacia");
+    }
+
+    public static void verifyPharmacy(ServerPlayer player) {
+        check(player.getInventory().contains(Pharmacy.Medicine.TACHIPIRINA.item.getDefaultInstance()),
+                "The pharmacy sold a physical box of Tachipirina through its native dialog");
+        check(CityOccupations.supply(player.level(), "medicine") == 15, "One purchase withdraws one package from stock");
+        check(NapoliStreet.cash(player) == pharmacyWallet - Pharmacy.Medicine.TACHIPIRINA.price, "The listed price is charged once");
+    }
+
+    public static void prepareMechanic(ServerPlayer player) {
+        var city = player.level();
+        for (var at : BlockPos.betweenClosed(CAR_PLACEMENT.offset(-7,0,-4),CAR_PLACEMENT.offset(10,0,4)))
+            city.setBlockAndUpdate(at, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        player.setGameMode(GameType.SURVIVAL);
+        player.teleportTo(city, CAR_PLACEMENT.getX()+.5, CAR_PLACEMENT.getY()+1, CAR_PLACEMENT.getZ()+4, Set.of(), 180, 15, true);
+        NapoliStreet.credit(player, 100-NapoliStreet.cash(player));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Napuli.CAR_ITEM.getDefaultInstance());
+        player.inventoryMenu.broadcastChanges();
+    }
+
+    public static void damageCar(ServerPlayer player) {
+        var city = player.level();
+        var car = city.getEntitiesOfClass(CityVehicle.class, new net.minecraft.world.phys.AABB(CAR_PLACEMENT).inflate(4),
+                candidate -> candidate.isOwner(player)).stream().findFirst().orElseThrow();
+        check(player.getMainHandItem().isEmpty(), "A real use-on-block packet deploys the personal car and consumes the item");
+        car.setHealth(car.getMaxHealth()*.08f);
+        mechanicCar = car.getId();
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Phones.ITEMS.get(PhoneModel.ONEPLUS_16).getDefaultInstance());
+        player.inventoryMenu.broadcastChanges();
+    }
+
+    public static void verifyMechanicOrder(ServerPlayer player) {
+        check(RoadsideMechanic.pending(player) && NapoliStreet.cash(player)==100, "The service button books the mechanic without an advance");
+    }
+
+    public static void verifyMechanicCompleted(ServerPlayer player) {
+        check(!RoadsideMechanic.pending(player) && NapoliStreet.cash(player)==100-PhoneServices.MECHANIC_PRICE,
+                "The repair completes once and debits exactly the advertised price");
+        check(player.level().getEntity(mechanicCar) instanceof CityVehicle car && car.isOwner(player) && !car.isPassenger()
+                && RoadsideMechanic.WORKSHOP.distToCenterSqr(car.position()) < 12*12,
+                "The tow truck unloads the same car at the actual Piazza Municipio workshop");
+        if (player.level().getEntity(mechanicCar) instanceof CityVehicle car) car.discard();
+        cleanup(player);
     }
     private static void privateBedCrime(ServerPlayer p){
         var city=p.level();var home=NapoliMergellina.PROPERTIES.stream().min(Comparator.comparingDouble(h->h.entrance().distToCenterSqr(p.position()))).orElseThrow();var bed=CityLivingHomes.use(home,CityLivingHomes.Furniture.BED).block();city.getChunkAt(bed);

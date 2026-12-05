@@ -26,7 +26,7 @@ final class PrisonEscort {
         final long started;
         UUID officer;
         List<BlockPos> path = List.of();
-        int next;
+        int next, checkpoint;
         long lastMove, nextPlan, atDoor = -1;
 
         Walk(long now) { started = lastMove = now; }
@@ -38,6 +38,13 @@ final class PrisonEscort {
     }
 
     static boolean officer(NapoliResident npc) { return npc.entityTags().contains(OFFICER); }
+
+    static BlockPos assignedCell(ServerPlayer p) { return p.getAttached(CELL); }
+
+    static boolean inWing(ServerPlayer p) {
+        var walk = p.getAttached(WALK);
+        return Carabinieri.restrained(p) && walk != null && walk.checkpoint >= 3;
+    }
 
     static boolean tickOfficer(NapoliResident npc, ServerLevel city) {
         if (!officer(npc)) return false;
@@ -58,18 +65,47 @@ final class PrisonEscort {
     static void walk(ServerLevel city, ServerPlayer p) {
         long now = city.getGameTime();
         var walk = p.getAttachedOrCreate(WALK, () -> new Walk(now));
-        var cell = p.getAttachedOrCreate(CELL, () -> Carabinieri.CELLS.get(p.getRandom().nextInt(Carabinieri.CELLS.size())));
+        var cell = p.getAttachedOrCreate(CELL, () -> Carabinieri.assignCell(city, p));
+        boolean secured = NapoliPrison.installed(city);
         var door = front(cell);
         if (p.isPassenger()) p.stopRiding();
-        if (p.level() != city || p.blockPosition().distSqr(Carabinieri.RELEASE) > 48 * 48) {
+        if (p.level() != city || p.blockPosition().distSqr(Carabinieri.RELEASE) > 48 * 48
+                || secured && walk.checkpoint == 0 && p.blockPosition().getZ() > NapoliPrison.LOBBY.getZ()) {
             city.getChunkAt(Carabinieri.RELEASE);
             if (!place(city, p, Vec3.atBottomCenterOf(Carabinieri.RELEASE), p.getYRot())) return;
+            PrisonSecurity.endTransfer(city, p);
+            walk.checkpoint = 0;
             walk.path = List.of();
             walk.lastMove = now;
         }
 
         if (now == walk.lastMove && walk.path.isEmpty()) city.getChunkAt(door);
-        var npc = guard(city, p, walk);
+        if (secured && walk.checkpoint < 3) {
+            if (now - walk.started >= WALK_LIMIT_TICKS) {
+                Carabinieri.finishCustody(city, p, cell);
+                return;
+            }
+            if (walk.checkpoint > 0) {
+                city.getChunkAt(NapoliPrison.WING);
+                var gate = walk.checkpoint == 1 ? NapoliPrison.OUTER_GATE : NapoliPrison.INNER_GATE;
+                if (!PrisonSecurity.transfer(city, p, gate)) return;
+            }
+            var checkpoint = switch (walk.checkpoint) {
+                case 0 -> NapoliPrison.LOBBY;
+                case 1 -> NapoliPrison.VESTIBULE;
+                default -> NapoliPrison.WING;
+            };
+            if (p.position().distanceToSqr(Vec3.atBottomCenterOf(checkpoint)) < .16) {
+                walk.checkpoint++;
+                walk.path = List.of();
+                walk.lastMove = walk.nextPlan = now;
+                if (walk.checkpoint == 3) PrisonSecurity.endTransfer(city, p);
+            } else {
+                follow(city, p, walk, guard(city, walk), checkpoint, 0, now);
+            }
+            return;
+        }
+        var npc = guard(city, walk);
         var atDoor = Vec3.atBottomCenterOf(door);
         float facing = cell.getX() < door.getX() ? 90 : -90;
         if (p.position().distanceToSqr(atDoor) < .35) {
@@ -82,7 +118,8 @@ final class PrisonEscort {
             if (now - walk.atDoor >= INTAKE_TICKS) Carabinieri.finishCustody(city, p, cell);
             return;
         }
-        if (walk.atDoor >= 0 || now - walk.lastMove >= NO_PROGRESS_TICKS || now - walk.started >= WALK_LIMIT_TICKS) {
+        int limit = secured ? WALK_LIMIT_TICKS + 220 : WALK_LIMIT_TICKS;
+        if (walk.atDoor >= 0 || now - walk.lastMove >= NO_PROGRESS_TICKS || now - walk.started >= limit) {
             // Obstructions or a modified prison must not leave the player in custody indefinitely.
             if (PlayerNavigator.free(city, door) && place(city, p, atDoor, facing)) {
                 if (walk.atDoor < 0 || now - walk.atDoor < INTAKE_TICKS) return;
@@ -90,12 +127,15 @@ final class PrisonEscort {
             Carabinieri.finishCustody(city, p, cell);
             return;
         }
+        follow(city, p, walk, npc, door, facing, now);
+    }
 
+    private static void follow(ServerLevel city, ServerPlayer p, Walk walk, NapoliResident npc, BlockPos goal, float facing, long now) {
         if (walk.path.isEmpty() || walk.next >= walk.path.size()
                 || p.blockPosition().distSqr(walk.path.get(walk.next)) > 4) {
             if (now < walk.nextPlan) return;
             walk.nextPlan = now + 12;
-            var route = PlayerNavigator.search(city, p.blockPosition(), door, 4096);
+            var route = PlayerNavigator.search(city, p.blockPosition(), goal, 4096);
             walk.path = route.path();
             walk.next = 1;
             if (walk.next >= walk.path.size()) return;
@@ -116,18 +156,9 @@ final class PrisonEscort {
         else if (step.lengthSqr() == 0) walk.path = List.of();
     }
 
-    private static NapoliResident guard(ServerLevel city, ServerPlayer p, Walk walk) {
-        if (walk.officer != null && city.getEntity(walk.officer) instanceof NapoliResident npc && npc.isAlive()) {
-            if (npc.distanceToSqr(p) > 25) npc.setPos(p.position());
-            return npc;
-        }
-        if (!PlayerNavigator.free(city, p.blockPosition())) return null;
-        var npc = NapoliResident.create(city, NapoliResident.Role.CARABINIERE, p.blockPosition(), 0);
-        npc.setCustomName(Component.literal("Agente di scorta"));
-        assign(p, walk, npc);
-        if (city.addFreshEntity(npc)) return npc;
-        walk.officer = null;
-        return null;
+    private static NapoliResident guard(ServerLevel city, Walk walk) {
+        return walk.officer != null && city.getEntity(walk.officer) instanceof NapoliResident npc && npc.isAlive()
+                ? npc : null;
     }
 
     private static void assign(ServerPlayer p, Walk walk, NapoliResident npc) {
@@ -165,6 +196,7 @@ final class PrisonEscort {
     }
 
     static void finish(ServerLevel city, ServerPlayer p) {
+        PrisonSecurity.endTransfer(city, p);
         var walk = p.removeAttached(WALK);
         if (walk != null && walk.officer != null && city.getEntity(walk.officer) instanceof NapoliResident npc) npc.discard();
         p.removeAttached(CELL);

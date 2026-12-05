@@ -44,8 +44,8 @@ public class Motorino extends Mob {
     void configurePolice(){entityData.set(POLICE,true);setNoAi(true);getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.2);}
     boolean residentOwned(){return entityData.get(CITIZEN);}
     void configureResident(){entityData.set(CITIZEN,true);setNoAi(true);}
-    @Override public boolean shouldBeSaved(){return (VehicleTheft.taken(this)||!PoliceVehicles.managed(this)||PoliceVehicles.saved(this))&&(VehicleTheft.taken(this)||!CityMobility.managed(this))&&super.shouldBeSaved();}
-    @Override public boolean saveAsPassenger(net.minecraft.world.level.storage.ValueOutput out){return (VehicleTheft.taken(this)||!PoliceVehicles.managed(this)||PoliceVehicles.saved(this))&&(VehicleTheft.taken(this)||!CityMobility.managed(this))&&super.saveAsPassenger(out);}
+    @Override public boolean shouldBeSaved(){return (VehicleTheft.taken(this)||!PoliceVehicles.managed(this)||PoliceVehicles.saved(this))&&super.shouldBeSaved();}
+    @Override public boolean saveAsPassenger(net.minecraft.world.level.storage.ValueOutput out){return (VehicleTheft.taken(this)||!PoliceVehicles.managed(this)||PoliceVehicles.saved(this))&&super.saveAsPassenger(out);}
 	public static final int MAX_PASSENGERS = 3;
 	private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> STATION =
 			net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
@@ -198,6 +198,7 @@ public class Motorino extends Mob {
 
 	@Override
 	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if(RoadsideMechanic.onFlatbed(this))return InteractionResult.FAIL;
         var repaired=VehicleMechanics.repair(player,this,hand);if(repaired!=InteractionResult.PASS)return repaired;
         if(VehicleTheft.eligible(this))return VehicleTheft.interact(player,this,hand);
 		if(CityMobility.managed(this)||PoliceVehicles.managed(this))return InteractionResult.PASS;
@@ -229,6 +230,7 @@ public class Motorino extends Mob {
 
 	@Override
 	protected boolean canAddPassenger(Entity passenger) {
+        if(RoadsideMechanic.onFlatbed(this))return false;
         if(!level().isClientSide()&&CityPassengers.mayBoard(this,passenger))return true;
         if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().isEmpty();
         if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);

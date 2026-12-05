@@ -14,6 +14,10 @@ public class GenNewTextures {
 	static Path out = Paths.get("src/main/resources/assets/napuli/textures");
 
 	public static void main(String[] a) throws Exception {
+		if (a.length == 1 && a[0].equals("--car")) {
+			carIcon();
+			return;
+		}
 		jar = new ZipFile(a[0]);
 		BufferedImage t = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
 		BufferedImage blue = tex("block/light_blue_concrete"), iron = tex("block/iron_block"), black = tex("block/black_concrete_powder"),
@@ -155,6 +159,28 @@ public class GenNewTextures {
 			}
 		}
 		save(img, "item/" + name + ".png");
+	}
+
+	static void carIcon() throws IOException {
+		icon("automobile", new String[] {
+				"................",
+				"................",
+				"................",
+				".....ooooo......",
+				"....oHBBBHo.....",
+				"...oHBddBBHo....",
+				"..oHBddBBBBHo...",
+				".oHHHHHHHHHHHoo.",
+				".oBBBBBBBBBBBHoo",
+				"obBBooBBBBbooLYo",
+				"obBoWobBBboWobbo",
+				".oooWoBbbboWooo.",
+				"...ooo....ooo...",
+				"................",
+				"................",
+				"................"
+		}, Map.of('o', 0x243241, 'B', 0x467c9c, 'H', 0x6da7bf, 'b', 0x2d5874,
+				'd', 0xb9d8df, 'W', 0x8b9b9e, 'L', 0xffefb8, 'Y', 0xfeb45c));
 	}
 
 	static int scale(int c, double f) {

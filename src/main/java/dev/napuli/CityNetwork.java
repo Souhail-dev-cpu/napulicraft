@@ -129,29 +129,52 @@ final class CityNetwork {
     private static void buyPass(ServerLevel city,UUID id){var all=new HashMap<>(city.getAttachedOrElse(NPC_PASSES,Map.of()));long now=city.getGameTime();all.values().removeIf(expiry->expiry<=now);all.put(id.toString(),now+6000);city.setAttached(NPC_PASSES,Map.copyOf(all));CityOccupations.money(city,id,-2);WorkEconomy.revenue(city,2);}
     private static boolean human(CityVehicle v){return v.getPassengers().stream().anyMatch(p->p instanceof ServerPlayer);}
     private static boolean hasSeat(ServerLevel city,Line line,String key,UUID passenger){
-        var riders=new HashSet<UUID>();var actual=vehicle(city,key);if(actual!=null)for(var actor:actual.getPassengers())riders.add(actor.getUUID());
+        var riders=new HashSet<UUID>();var actual=vehicle(city,key);if(actual!=null)for(var actor:actual.getPassengers())
+            if(!CityVehicle.serviceDriver(actor))riders.add(actor.getUUID());
         for(var e:city.getAttachedOrElse(NPC,Map.of()).entrySet())if(e.getValue().state().equals("riding")&&e.getValue().vehicle().equals(key))riders.add(UUID.fromString(e.getKey()));
         for(var player:city.players()){var ticket=player.getAttached(TICKET);if(ticket!=null&&ticket.state().equals("riding")&&ticket.vehicle().equals(key))riders.add(player.getUUID());}
         return riders.contains(passenger)||riders.size()<line.capacity();
     }
-    private static void remote(ServerLevel city,CityVehicle v){for(var p:List.copyOf(v.getPassengers()))if(p instanceof NapoliResident npc)virtualize(npc,city);v.discard();}
+    private static void remote(ServerLevel city,CityVehicle v){v.discardServiceDrivers();for(var p:List.copyOf(v.getPassengers()))if(p instanceof NapoliResident npc)virtualize(npc,city);v.discard();}
     static CityVehicle vehicle(ServerLevel city,String key){return city.getEntity(vehicleId(key)) instanceof CityVehicle v?v:null;}
     static void ensureStation(ServerLevel city,Stop s){for(int x=(s.street().getX()-8)>>4;x<=(s.street().getX()+8)>>4;x++)for(int z=(s.street().getZ()-8)>>4;z<=(s.street().getZ()+8)>>4;z++){var chunk=city.getChunk(x,z);NapoliExpansion.generate(city,chunk);DistrictLife.fit(city,chunk);CityRailway.fit(city,chunk);}}
-    private static CityVehicle spawn(ServerLevel city,Line l,int slot,boolean passenger){String key=vehicleKey(l,slot);var existing=vehicle(city,key);if(existing!=null)return existing;if(CityJourneys.known(city,vehicleId(key)))return null;var pos=position(city,l,slot).point();if(passenger)city.getChunkAt(BlockPos.containing(pos));if(!city.hasChunkAt(BlockPos.containing(pos)))return null;var v=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);if(v==null)return null;v.configureNetwork(key,l.mode()==Mode.METRO?3:l.mode()==Mode.TRAM?2:1);v.setUUID(vehicleId(key));v.setPos(pos);v.setCustomName(Component.literal(l.name()));v.setCustomNameVisible(true);return city.addFreshEntity(v)?v:null;}
-    static void drive(CityVehicle v,ServerLevel city){var pieces=v.networkKey().split("/");var l=line(pieces[0]);if(l==null){v.discard();return;}int slot=Integer.parseInt(pieces[1]);long elapsed=city.getGameTime()-v.networkTick;if(elapsed>1)delay(city,v.networkKey(),elapsed-1);v.networkTick=city.getGameTime();if(CityWorkIncidents.stopped(city,l.id())){delay(city,v.networkKey(),1);return;}var sample=position(city,l,slot);var target=sample.point();boolean playerAboard=human(v);if(!playerAboard&&city.players().stream().noneMatch(p->p.distanceToSqr(v)<112*112)){remote(city,v);return;}
+    private static CityVehicle spawn(ServerLevel city,Line l,int slot,boolean passenger){
+        String key=vehicleKey(l,slot);
+        var existing=vehicle(city,key);
+        if(existing!=null)return existing.ensureRouteDriver(city)?existing:null;
+        if(CityJourneys.known(city,vehicleId(key)))return null;
+        var pos=position(city,l,slot).point();
+        if(passenger)city.getChunkAt(BlockPos.containing(pos));
+        if(!city.hasChunkAt(BlockPos.containing(pos)))return null;
+        var v=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+        if(v==null)return null;
+        v.configureNetwork(key,l.mode()==Mode.METRO?3:l.mode()==Mode.TRAM?2:1);
+        v.setUUID(vehicleId(key));v.setPos(pos);v.setCustomName(Component.literal(l.name()));v.setCustomNameVisible(true);
+        if(!city.addFreshEntity(v))return null;
+        if(v.ensureRouteDriver(city))return v;
+        v.discard();
+        return null;
+    }
+    static void drive(CityVehicle v,ServerLevel city){var pieces=v.networkKey().split("/");var l=line(pieces[0]);if(l==null){remote(city,v);return;}int slot=Integer.parseInt(pieces[1]);long elapsed=city.getGameTime()-v.networkTick;if(elapsed>1)delay(city,v.networkKey(),elapsed-1);v.networkTick=city.getGameTime();if(CityWorkIncidents.stopped(city,l.id())){delay(city,v.networkKey(),1);return;}var sample=position(city,l,slot);var target=sample.point();boolean playerAboard=human(v);if(!playerAboard&&city.players().stream().noneMatch(p->p.distanceToSqr(v)<112*112)){remote(city,v);return;}
         var at=BlockPos.containing(target);if(playerAboard){var c=city.getChunkAt(at);NapoliExpansion.generate(city,c);DistrictLife.fit(city,c);CityRailway.fit(city,c);}
         if(!city.hasChunkAt(at)){if(!playerAboard)remote(city,v);else delay(city,v.networkKey(),1);return;}
         // Fit the track under the entire coach before its nose reaches an adjacent chunk.
         int reach=(int)Math.ceil(VehicleCabin.layout(v.kind()).length()/2+1);
-        for(int x=(at.getX()-reach)>>4;x<=(at.getX()+reach)>>4;x++)for(int z=(at.getZ()-reach)>>4;z<=(at.getZ()+reach)>>4;z++){var chunk=city.getChunkSource().getChunkNow(x,z);if(chunk==null&&playerAboard)chunk=city.getChunk(x,z);if(chunk!=null)CityRailway.fit(city,chunk);}if(!open(city,l)&&v.getPassengers().isEmpty()){v.discard();return;}var motion=target.subtract(v.position());if(motion.length()>3){alignClock(city,v,l,sample.phase());return;}
+        for(int x=(at.getX()-reach)>>4;x<=(at.getX()+reach)>>4;x++)for(int z=(at.getZ()-reach)>>4;z<=(at.getZ()+reach)>>4;z++){var chunk=city.getChunkSource().getChunkNow(x,z);if(chunk==null&&playerAboard)chunk=city.getChunk(x,z);if(chunk!=null)CityRailway.fit(city,chunk);}
+        if(!open(city,l)&&v.passengerCount()==0){remote(city,v);return;}
+        if(!v.ensureRouteDriver(city)){RoadDriving.stop(v);delay(city,v.networkKey(),1);return;}
+        var motion=target.subtract(v.position());if(motion.length()>3){alignClock(city,v,l,sample.phase());return;}
         if (motion.horizontalDistanceSqr() > .0001) {
             var direction = motion.multiply(1, 0, 1).normalize();
             RoadTraffic.signal(v, direction, city.getGameTime());
+            var pedestrians = RoadTraffic.watchPedestrians(city, v, direction, 4 + motion.horizontalDistance() * 4,
+                    motion.horizontalDistance());
             var frame = frameAt(plan(l), sample.phase());
             float yaw = l.mode() != Mode.METRO || frame.from().distanceTo(frame.to()) > 8
                     ? (float)Math.toDegrees(Math.atan2(-motion.x,motion.z)) : v.getYRot();
             var rotated = CityVehicle.roadBox(v.position(), yaw, v.kind());
-            if (RoadTraffic.yieldAtCrossing(city, v, direction)
+            if (pedestrians.gap() < .75 + motion.horizontalDistance() * 2
+                    || RoadTraffic.crossing(city, v, direction) != RoadTraffic.Crossing.CLEAR
                     || !RoadTraffic.clearStep(city, v, v.getBoundingBox(), rotated.move(motion), .07)) {
                 delay(city, v.networkKey(), 1);
                 return;
@@ -263,7 +286,7 @@ final class CityNetwork {
                 city.setAttached(DELAYS,Map.copyOf(delays(city)));
                 for(var p:city.players())if(p.getAttached(TICKET)!=null)p.stopRiding();
                 for(var entity:city.getAllEntities())if(entity instanceof CityVehicle vehicle && !vehicle.networkKey().isEmpty())
-                    for(var passenger:List.copyOf(vehicle.getPassengers()))if(passenger instanceof NapoliResident npc)virtualize(npc,city);
+                    for(var passenger:List.copyOf(vehicle.getPassengers()))if(passenger instanceof NapoliResident npc && !CityVehicle.serviceDriver(npc))virtualize(npc,city);
             }
             ABOARD.clear();
         });ServerLifecycleEvents.SERVER_STOPPED.register(s->{LIVE_DELAYS.clear();WALK_UNTIL.clear();});

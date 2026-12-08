@@ -179,7 +179,7 @@ final class PrisonEscort {
         return step.lengthSqr() > 0 || npc.position().distanceToSqr(target) < .04;
     }
 
-    private static Vec3 motion(ServerLevel city, Entity entity, Vec3 target, double speed) {
+    static Vec3 motion(ServerLevel city, Entity entity, Vec3 target, double speed) {
         Vec3 offset = target.subtract(entity.position());
         double length = offset.length();
         if (length < .01) return Vec3.ZERO;
@@ -187,7 +187,7 @@ final class PrisonEscort {
         return city.getBlockCollisions(entity, entity.getBoundingBox().move(step)).iterator().hasNext() ? Vec3.ZERO : step;
     }
 
-    private static float heading(Vec3 movement, float defaultYaw) {
+    static float heading(Vec3 movement, float defaultYaw) {
         return movement.horizontalDistanceSqr() < .0001 ? defaultYaw : (float) Math.toDegrees(Math.atan2(-movement.x, movement.z));
     }
 

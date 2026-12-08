@@ -101,8 +101,20 @@ public final class VehicleMechanics {
         if(action!=1||now-m.lastLights<5)return false;m.lastLights=now;m.lightMode=m.headlights()?2:1;m.flags((m.flags()&2)|(m.lightMode==1&&m.condition()>.15f?1:0));return true;
     }
     public boolean horn(){
-        if(!(vehicle.level() instanceof ServerLevel city)||disabled()||city.getGameTime()-lastHorn<12)return false;lastHorn=city.getGameTime();
-        city.playSound(null,vehicle.getX(),vehicle.getY()+.7,vehicle.getZ(),vehicle instanceof Motorino?BIKE_HORN:CAR_HORN,SoundSource.NEUTRAL,1.8f,1f);return true;
+        return soundHorn(12, 1.8f, 1);
+    }
+    boolean courtesyHorn() {
+        return soundHorn(12, .9f, 1.35f);
+    }
+    boolean trafficHorn(boolean secondBeep) {
+        return soundHorn(secondBeep ? 4 : 12, 1.8f, secondBeep ? .89f : 1.12f);
+    }
+    private boolean soundHorn(int cooldown, float volume, float pitch) {
+        if (!(vehicle.level() instanceof ServerLevel city) || disabled() || city.getGameTime() - lastHorn < cooldown) return false;
+        lastHorn = city.getGameTime();
+        city.playSound(null, vehicle.getX(), vehicle.getY() + .7, vehicle.getZ(),
+                vehicle instanceof Motorino ? BIKE_HORN : CAR_HORN, SoundSource.NEUTRAL, volume, pitch);
+        return true;
     }
     long lastHornTick(){return lastHorn;}
     boolean repairCondition(float amount){

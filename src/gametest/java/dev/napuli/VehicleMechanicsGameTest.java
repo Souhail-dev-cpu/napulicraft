@@ -120,6 +120,8 @@ public final class VehicleMechanicsGameTest {
             h.assertTrue(city.getEntity(truckId) != null || ResidentArrival.unobserved(city, bay), "The workshop bay is out of the player's view before dispatch");
         });
         var firstTruckPosition = new Vec3[1];
+        var previousTruckPosition = new Vec3[1];
+        var fastestTruckStep = new double[1];
         var movedWithCargo = new boolean[1];
         var enteredWorkshop = new boolean[1];
         h.onEachTick(() -> {
@@ -131,6 +133,11 @@ public final class VehicleMechanicsGameTest {
                         "The truck and driver first appear at their workshop");
                 h.assertTrue(truck.getFirstPassenger() instanceof NapoliResident, "A mechanic drives the truck");
             }
+            if (previousTruckPosition[0] != null && !movedWithCargo[0]) {
+                double step = truck.position().subtract(previousTruckPosition[0]).horizontalDistance();
+                fastestTruckStep[0] = Math.max(fastestTruckStep[0], step / (city.isRaining() ? .76 : 1));
+            }
+            previousTruckPosition[0] = truck.position();
             if (cargo.getVehicle() == truck && truck.winchProgress() >= 1 && cargo.distanceToSqr(at) > 12 * 12) movedWithCargo[0] = true;
             if (tow && !cargo.isPassenger() && bay.distToCenterSqr(cargo.position()) < 8 * 8 && cargo.distanceToSqr(at) > 12 * 12) enteredWorkshop[0] = true;
             if (tow && !enteredWorkshop[0]) h.assertTrue(VehicleMechanics.of(cargo).condition() < .20f && NapoliStreet.cash(owner)==100,
@@ -143,6 +150,7 @@ public final class VehicleMechanicsGameTest {
                             + ", bay=" + bay + ", wanted=" + RoadsideMechanic.pending(owner) + ", truck=" + (truck == null ? "absent" : truck.blockPosition()));
             h.assertTrue(firstTruckPosition[0] != null && id.equals(cargo.getUUID()) && city.getEntity(id) == cargo,
                     "The workshop dispatched its truck and kept the original vehicle");
+            h.assertTrue(fastestTruckStep[0] > .50, "The empty truck exceeds its previous speed on a clear approach");
             h.assertTrue(tow ? movedWithCargo[0] && enteredWorkshop[0] : cargo.distanceToSqr(at) < 1,
                     "Only severe damage is carried away on the flatbed");
             h.assertTrue(!RoadsideMechanic.pending(owner) && NapoliStreet.cash(owner)==100-RoadsideMechanic.PRICE,
@@ -205,7 +213,16 @@ public final class VehicleMechanicsGameTest {
     }
     @GameTest(structure="napuli:police_arena") public void headlightsIlluminateOnlyAirAndRestoreItWithoutErasingPlayerBlocks(GameTestHelper h){
         HousingCapacityGameTest.withPlayers(h,1,ps->{var city=h.getLevel();var car=h.spawn(Napuli.CITY_VEHICLE,7,2,6);car.setStolenVehicle(true);car.setYRot(0);ps.getFirst().startRiding(car);
-            try{VehicleMechanics.control(ps.getFirst(),1);VehicleHeadlights.update(city);var nodes=Set.copyOf(VehicleHeadlights.active(city));h.assertTrue(!nodes.isEmpty()&&nodes.stream().allMatch(p->city.getBlockState(p).is(Blocks.LIGHT)&&city.getBlockState(p).getValue(LightBlock.LEVEL)==14),"Headlights create actual Minecraft light sources along the beam");
+            try{
+                VehicleMechanics.control(ps.getFirst(),1);VehicleHeadlights.update(city);
+                var active = VehicleHeadlights.active(city);
+                var front = VehicleCabin.world(car.position(), car.getYRot(), new Vec3(0, .8, car.cabin().length() / 2));
+                var nodes = new HashSet<BlockPos>();
+                for (double distance : new double[]{.7, 3, 7}) {
+                    var at = BlockPos.containing(front.add(Vec3.directionFromRotation(0, car.getYRot()).scale(distance)));
+                    if (active.contains(at)) nodes.add(at);
+                }
+                h.assertTrue(!nodes.isEmpty()&&nodes.stream().allMatch(p->city.getBlockState(p).is(Blocks.LIGHT)&&city.getBlockState(p).getValue(LightBlock.LEVEL)==14),"Headlights create actual Minecraft light sources along the beam");
                 var custom=nodes.iterator().next();var chunk=city.getChunkAt(custom);VehicleHeadlights.cleanChunk(city,chunk);h.assertTrue(!city.getBlockState(custom).is(Blocks.LIGHT),"Reload recovery clears a saved light source before its old vehicle is restored");VehicleHeadlights.update(city);h.assertTrue(city.getBlockState(custom).is(Blocks.LIGHT),"Active vehicles can relight a recovered chunk");city.setBlock(custom,Blocks.OAK_PLANKS.defaultBlockState(),2);CityProperty.placed(city,custom);car.discard();VehicleHeadlights.update(city);
                 h.assertTrue(city.getBlockState(custom).is(Blocks.OAK_PLANKS),"Cleanup cannot erase a block placed by the player");h.assertTrue(nodes.stream().filter(p->!p.equals(custom)).noneMatch(p->city.getBlockState(p).is(Blocks.LIGHT)),"Switching off or removing the vehicle restores all temporary air cells");CityProperty.forget(city,custom);
             }finally{ps.getFirst().stopRiding();car.discard();VehicleHeadlights.update(city);}

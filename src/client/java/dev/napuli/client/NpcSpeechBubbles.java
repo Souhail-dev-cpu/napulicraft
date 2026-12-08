@@ -1,7 +1,6 @@
 package dev.napuli.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.napuli.NapoliResident;
 import dev.napuli.NpcSpeech;
 import java.util.*;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -14,6 +13,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.Entity;
 
 /** Small bounded client queues; immutable render snapshots follow the interpolated speaker. */
 public final class NpcSpeechBubbles {
@@ -71,7 +71,7 @@ public final class NpcSpeechBubbles {
     }
     public static boolean hasBubble(UUID speaker,Component message){var queue=LINES.get(speaker);return hasBubble(speaker)&&queue.peekFirst().message().getString().equals(message.getString());}
 
-    static Bubble extract(NapoliResident npc, float partialTick) {
+    static Bubble extract(Entity npc, float partialTick) {
         var client = Minecraft.getInstance();var queue = LINES.get(npc.getUUID());
         if (queue == null || queue.isEmpty() || !npc.isAlive() || client.player == null
                 || npc.isInvisibleTo(client.player) || client.player.distanceToSqr(npc) > (CompanionOptions.current.lightPreset?12*12:NpcSpeech.RANGE*NpcSpeech.RANGE)) return null;

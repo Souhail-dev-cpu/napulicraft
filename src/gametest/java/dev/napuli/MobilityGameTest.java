@@ -67,8 +67,23 @@ public final class MobilityGameTest {
     @GameTest public void npcPassengersBoardBusTramAndMetroAndPayOnlyOnce(GameTestHelper h){
         for(String id:List.of("B5","T1","M6"))isolated(h,city->{var line=CityNetwork.line(id);String from=line.stops().getFirst(),to=line.stops().get(1);int phase=CityNetwork.plan(line).frames().stream().filter(f->f.stop().equals(from)&&CityNetwork.towards(line,f.start()+1,from,to)).findFirst().orElseThrow().start()+1;city.setAttached(CityNetwork.EPOCH,city.getGameTime()-phase);long clock=city.getOverworldClockTime();setClock(city,6000);
             var at=CityNetwork.stop(from).boarding(line);floor(city,at,12);var npc=actor(city,UUID.randomUUID(),at);var c=person(city,npc.getUUID(),30);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(0,List.of(c)));var ticket=new CityNetwork.Ticket(List.of(new CityNetwork.Leg(id,from,to)),"waiting","",city.getGameTime(),0,0,false);
-            try{var boarded=CityNetwork.process(city,npc,ticket,false);h.assertTrue(boarded!=null&&boarded.state().equals("riding")&&npc.getVehicle() instanceof CityVehicle,"The resident physically boards "+id);h.assertTrue(NapoliCivicLife.profile(city,c.id()).balance()==98,"The actual urban fare is paid on boarding: "+id);CityNetwork.process(city,npc,boarded,false);h.assertTrue(NapoliCivicLife.profile(city,c.id()).balance()==98,"Remaining onboard does not charge another fare: "+id);}
-            finally{var v=npc.getVehicle();npc.stopRiding();npc.discard();if(v!=null)v.discard();setClock(city,clock);}
+            try{
+                var boarded=CityNetwork.process(city,npc,ticket,false);
+                h.assertTrue(boarded!=null&&boarded.state().equals("riding")&&npc.getVehicle() instanceof CityVehicle,"The resident physically boards "+id);
+                var vehicle=(CityVehicle)npc.getVehicle();
+                var driver=vehicle.serviceDriver();
+                h.assertTrue(driver!=null&&driver.getVehicle()==vehicle&&!driver.shouldBeSaved(),"The public vehicle has a dedicated NPC driver: "+id);
+                h.assertTrue(vehicle.passengerCount()==1&&!vehicle.passengerLocation(driver).equals(vehicle.passengerLocation(npc)),
+                        "The driver has a separate cockpit and does not use a passenger seat: "+id);
+                h.assertTrue(vehicle.ensureRouteDriver(city)&&vehicle.serviceDriver()==driver,"Repeated requests keep the same driver: "+id);
+                h.assertTrue(NapoliCivicLife.profile(city,c.id()).balance()==98,"The actual urban fare is paid on boarding: "+id);
+                CityNetwork.process(city,npc,boarded,false);
+                h.assertTrue(NapoliCivicLife.profile(city,c.id()).balance()==98,"Remaining onboard does not charge another fare: "+id);
+            }finally{
+                var v=npc.getVehicle();npc.stopRiding();npc.discard();
+                if(v instanceof CityVehicle vehicle){vehicle.discardServiceDrivers();vehicle.discard();}
+                setClock(city,clock);
+            }
         });h.succeed();
     }
     @GameTest public void virtualPassengersReserveCapacityWithoutChargingWaitingResidents(GameTestHelper h){
@@ -136,6 +151,37 @@ public final class MobilityGameTest {
         });
     }
 
+    @GameTest(structure="napuli:police_arena", maxTicks=160)
+    public void aHonkingDriverWaitsForAPedestrianToWalkOntoTheSidewalk(GameTestHelper h) {
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            h.setBlock(x, 0, z, x >= 5 && x <= 9 ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_STONE);
+            for (int y = 1; y <= 4; y++) h.setBlock(x, y, z, x < 5 ? Blocks.BRICKS : Blocks.AIR);
+        }
+        var city = h.getLevel();
+        var start = h.absolutePos(new BlockPos(7, 1, 3));
+        var goal = h.absolutePos(new BlockPos(7, 1, 13));
+        var pedestrian = NapoliResident.spawn(city, NapoliResident.Role.PASSERBY, h.absolutePos(new BlockPos(7, 1, 8)), 0);
+        var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        car.configurePersonal(UUID.randomUUID());
+        car.setPos(Vec3.atBottomCenterOf(start));
+        car.setOnGround(true);
+        h.assertTrue(city.addFreshEntity(car), "The car is present as the pedestrian walks away from it");
+        long began = city.getGameTime();
+        var steppedAside = new boolean[1];
+        h.runBeforeTestEnd(() -> { car.discard(); pedestrian.discard(); });
+        h.onEachTick(() -> {
+            var result = RoadDriving.advance(car, city, goal, .3, .45);
+            steppedAside[0] |= city.getBlockState(pedestrian.blockPosition().below()).is(Blocks.SMOOTH_STONE);
+            h.assertTrue(!car.getBoundingBox().intersects(pedestrian.getBoundingBox()), "The driver keeps clear of the pedestrian");
+            if (h.getTick() >= 18)
+                h.assertTrue(car.mechanics().lastHornTick() >= began, "A pedestrian who stays ahead triggers the courtesy horn");
+            if (result == RoadDriving.Result.ARRIVED) {
+                h.assertTrue(steppedAside[0], "The pedestrian reached the open sidewalk across from the wall");
+                h.succeed();
+            }
+        });
+    }
+
     @GameTest(structure="napuli:police_arena")
     public void vehiclesAtACrossingRespectPriorityAndLetAnOccupiedCrossingClear(GameTestHelper h) {
         var city = h.getLevel();
@@ -152,16 +198,111 @@ public final class MobilityGameTest {
         try {
             RoadTraffic.signal(car, east, city.getGameTime());
             RoadTraffic.signal(ambulance, south, city.getGameTime());
-            h.assertTrue(RoadTraffic.yieldAtCrossing(city, car, east) && !RoadTraffic.yieldAtCrossing(city, ambulance, south),
+            h.assertTrue(RoadTraffic.crossing(city, car, east) == RoadTraffic.Crossing.YIELD
+                            && RoadTraffic.crossing(city, ambulance, south) == RoadTraffic.Crossing.CLEAR,
                     "The ambulance passes first when both are still approaching");
             car.setPos(crossing);
-            h.assertTrue(!RoadTraffic.yieldAtCrossing(city, car, east) && RoadTraffic.yieldAtCrossing(city, ambulance, south),
+            h.assertTrue(RoadTraffic.crossing(city, car, east) == RoadTraffic.Crossing.CLEAR
+                            && RoadTraffic.crossing(city, ambulance, south) == RoadTraffic.Crossing.YIELD,
                     "The ambulance allows a driver who has already entered to finish clearing the crossing");
         } finally {
             car.discard();
             ambulance.discard();
         }
         h.succeed();
+    }
+
+    @GameTest(structure="napuli:police_arena", padding=8)
+    public void aQueueBeyondAnEmptyCrossingKeepsTheJunctionClear(GameTestHelper h) {
+        for (int x = 0; x < 19; x++) for (int z = 0; z < 16; z++) {
+            boolean road = x >= 6 && x <= 8 || z >= 6 && z <= 8;
+            h.setBlock(x, 0, z, road ? Blocks.POLISHED_DEEPSLATE : Blocks.GRASS_BLOCK);
+            for (int y = 1; y <= 4; y++) h.setBlock(x, y, z, Blocks.AIR);
+        }
+        var city = h.getLevel();
+        var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var waiting = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var east = new Vec3(1, 0, 0);
+        car.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 1, 7))));
+        waiting.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(12, 1, 7))));
+        car.setYRot(-90);
+        waiting.setYRot(-90);
+        h.assertTrue(city.addFreshEntity(waiting), "The queue is loaded in the street after the crossing");
+        try {
+            h.assertTrue(RoadTraffic.crossing(city, car, east) == RoadTraffic.Crossing.EXIT_OCCUPIED,
+                    "The driver reserves room for the entire car even without cross traffic");
+            waiting.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(17, 1, 7))));
+            h.assertTrue(RoadTraffic.crossing(city, car, east) == RoadTraffic.Crossing.CLEAR,
+                    "The driver can enter when the queue leaves enough space beyond the crossing");
+        } finally {
+            car.discard();
+            waiting.discard();
+        }
+        h.succeed();
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=75)
+    public void aDriverAnticipatesACrossingAndOnlyEscalatesForAStoppedPedestrian(GameTestHelper h) {
+        var city = h.getLevel();
+        var start = h.absolutePos(new BlockPos(7, 1, 3));
+        var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        car.setPos(Vec3.atBottomCenterOf(start));
+        var crossing = Vec3.atBottomCenterOf(start.south(4));
+        var pedestrian = NapoliResident.spawn(city, NapoliResident.Role.PASSERBY, start.south(4), 0);
+        pedestrian.setNoAi(true);
+        var south = new Vec3(0, 0, 1);
+        long quiet = car.mechanics().lastHornTick();
+        var beeps = new ArrayList<Long>();
+        h.runBeforeTestEnd(() -> {car.discard();pedestrian.discard();});
+        h.onEachTick(() -> {
+            int tick = (int)h.getTick();
+            boolean approaching = tick < 8, leaving = tick >= 8 && tick < 20;
+            pedestrian.setPos(approaching ? crossing.add(2.2, 0, 0) : leaving ? crossing.add(.8, 0, 0) : crossing);
+            pedestrian.xo = pedestrian.getX();
+            pedestrian.zo = pedestrian.getZ();
+            pedestrian.setDeltaMovement(approaching ? new Vec3(-.16, 0, 0) : leaving ? new Vec3(.06, 0, 0) : Vec3.ZERO);
+            var risk = RoadTraffic.watchPedestrians(city, car, south, 6, .3);
+            if (approaching || leaving) {
+                h.assertTrue(risk.gap() < 2 && risk.clearing(), "Drivers anticipate pedestrians entering or leaving the lane");
+                h.assertTrue(car.mechanics().lastHornTick() == quiet, "A pedestrian in motion gets time to cross");
+            }
+            long beep = car.mechanics().lastHornTick();
+            if (beep != quiet && (beeps.isEmpty() || beeps.getLast() != beep)) beeps.add(beep);
+            if (beeps.size() == 3) {
+                h.assertTrue(beeps.get(1) - beeps.getFirst() >= 18 && beeps.getLast() - beeps.get(1) == 4,
+                        "A persistent blockage gets a courtesy beep followed by the two short warning blasts");
+                h.succeed();
+            }
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=290, padding=16)
+    public void aLoadedTruckChoosesTheWideStreetAtAFork(GameTestHelper h) {
+        for (int x = 2; x <= 18; x++) for (int z = 0; z <= 28; z++) {
+            boolean road = z <= 8 || z >= 19 || x >= 4 && x <= 6 || x >= 12 && x <= 16;
+            h.setBlock(x, 0, z, road ? Blocks.POLISHED_DEEPSLATE : Blocks.GRASS_BLOCK);
+            for (int y = 1; y <= 4; y++) h.setBlock(x, y, z, Blocks.AIR);
+        }
+        var city = h.getLevel();
+        var start = h.absolutePos(new BlockPos(9, 1, 4));
+        var goal = h.absolutePos(new BlockPos(9, 1, 23));
+        var wide = h.absolutePos(new BlockPos(12, 1, 10));
+        var truck = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        truck.serviceKind(3);
+        truck.winchProgress(1);
+        truck.setPos(Vec3.atBottomCenterOf(start));
+        truck.setOnGround(true);
+        var wideStreet = new boolean[1];
+        h.runBeforeTestEnd(truck::discard);
+        h.onEachTick(() -> {
+            var result = RoadDriving.advance(truck, city, goal, .48, .4);
+            wideStreet[0] |= truck.getZ() >= wide.getZ() && truck.getZ() < wide.getZ() + 8 && truck.getX() >= wide.getX();
+            h.assertTrue(RoadDriving.paved(city, truck.blockPosition()), "The loaded truck remains on the road");
+            if (result == RoadDriving.Result.ARRIVED) {
+                h.assertTrue(wideStreet[0], "Extra room for the loaded truck takes precedence over a tight lane");
+                h.succeed();
+            }
+        });
     }
     private static final List<AttachmentType<?>> TYPES=List.of(NapoliCivicLife.CENSUS,CityJourneys.JOURNEYS,CityMobility.OWNED,CityMobility.RIDES,CityNetwork.NPC,CityNetwork.NPC_PASSES,CityNetwork.EPOCH,WorkEconomy.FUND);
     private record FixtureBlock(net.minecraft.world.level.block.state.BlockState state,net.minecraft.nbt.CompoundTag data){}

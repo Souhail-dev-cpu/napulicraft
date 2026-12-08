@@ -96,10 +96,9 @@ public final class Carabinieri {
     }
     private static final AttachmentType<Jail> JAIL = AttachmentRegistry.<Jail>builder()
 			.persistent(Jail.CODEC).copyOnDeath().buildAndRegister(Napuli.id("jail"));
-	private static int nextCell;
-
 	public static void register() {
 		PolicePatrols.register();
+        ParadeCustody.register();
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player,world,hand,entity,hit)->
             player.hasAttached(CUSTODY)||player.hasAttached(JAIL)?InteractionResult.FAIL:InteractionResult.PASS);
         net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player,world,hand,pos,face)->
@@ -423,8 +422,16 @@ public final class Carabinieri {
 	}
 
 	static BlockPos assignCell(ServerLevel city, ServerPlayer player) {
+		return assignCell(city, player, player.getRandom(), false);
+	}
+
+	static BlockPos assignCell(ServerLevel city, NapoliResident resident) {
+		return assignCell(city, null, resident.getRandom(), true);
+	}
+
+	private static BlockPos assignCell(ServerLevel city, ServerPlayer player, net.minecraft.util.RandomSource random, boolean groundFirst) {
 		var available = NapoliPrison.cells(city);
-		if (!NapoliPrison.installed(city)) return available.get(player.getRandom().nextInt(available.size()));
+		if (!NapoliPrison.installed(city) && !groundFirst) return available.get(random.nextInt(available.size()));
 		var usage = new HashMap<BlockPos, Integer>();
 		long now = city.getGameTime();
 		var reservations = city.getAttachedOrElse(RESERVATIONS, Map.of());
@@ -441,8 +448,9 @@ public final class Carabinieri {
 			if (incident.release() != 0) usage.merge(incident.cell(), 1, Integer::sum);
 		}
 		var choices = new ArrayList<>(available);
-		java.util.Collections.rotate(choices, player.getRandom().nextInt(choices.size()));
-		choices.sort(Comparator.comparingInt(cell -> usage.getOrDefault(cell, 0)));
+		java.util.Collections.rotate(choices, random.nextInt(choices.size()));
+		var byUsage = Comparator.<BlockPos>comparingInt(cell -> usage.getOrDefault(cell, 0));
+		choices.sort(groundFirst ? byUsage.thenComparingInt(BlockPos::getY) : byUsage);
 		for (var cell : choices) {
 			city.getChunkAt(cell);
 			if (PlayerNavigator.free(city, cell)) return cell;
@@ -549,27 +557,6 @@ public final class Carabinieri {
 			p.sendOverlayMessage(Component.translatable("napuli.casco.alt.bar"));
 		}
 		Napuli.LOGGER.info("[cc] parade stopped: riders without a helmet, carabiniere at {}", cc.blockPosition());
-	}
-
-	/** the boys get off the scooter and end up in the cells of the Comando; the scooter is seized */
-	static void jailRiders(ServerLevel level, Motorino bike, NapoliResident cc) {
-		int jailed = 0;
-		for (net.minecraft.world.entity.Entity e : List.copyOf(bike.getPassengers())) {
-			e.stopRiding();
-			if (!(e instanceof NapoliResident npc)) continue;
-			var cells = NapoliPrison.cells(level);
-			BlockPos cell = cells.get(Math.floorMod(nextCell++, cells.size()));
-			npc.setNoAi(false);
-			CityPublicOrder.detain(level,npc,"CASCO",cell);
-			jailed++;
-		}
-		cc.getNavigation().stop();
-		for (ServerPlayer p : level.getPlayers(pl -> pl.distanceToSqr(bike) < 48 * 48)) {
-			NapoliNotice.show(p, Component.translatable("napuli.casco.carcere", jailed));
-			title(p, "napuli.casco.carcere.title", "napuli.casco.carcere.sub");
-		}
-		CityEffects.sound(level,null, bike.getX(), bike.getY(), bike.getZ(), SoundEvents.IRON_DOOR_CLOSE, SoundSource.HOSTILE, 1.5f, 0.8f);
-		Napuli.LOGGER.info("[cc] {} scooter boys jailed", jailed);
 	}
 
 	public static boolean npcJailed(NapoliResident npc) {

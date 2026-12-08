@@ -1,6 +1,7 @@
 package dev.napuli;
 
 import java.util.*;
+import java.util.function.ToIntBiFunction;
 import net.minecraft.core.BlockPos;
 
 /** Pure street graph: no world or chunk reads. Surface routes avoid monuments, houses and the old core. */
@@ -14,10 +15,48 @@ final class CityRoutes {
     private static Map<Node,List<Node>> edges(){var all=new HashMap<Node,List<Node>>();for(var n:Graph.NODES.values()){var neighbors=new ArrayList<Node>();for(int[] d:new int[][]{{40,0},{-40,0},{0,40},{0,-40}}){var p=Graph.NODES.get((n.x()+d[0])+"/"+(n.z()+d[1]));if(p!=null&&edge(n,p))neighbors.add(p);}all.put(n,List.copyOf(neighbors));}return Map.copyOf(all);}
     static Node nearest(BlockPos p){return Graph.MAIN.stream().min(Comparator.comparingDouble((Node n)->(double)(n.x()-p.getX())*(n.x()-p.getX())+(double)(n.z()-p.getZ())*(n.z()-p.getZ())).thenComparingInt(Node::x).thenComparingInt(Node::z)).orElseThrow();}
     private static final Map<String,List<BlockPos>> CACHE=new LinkedHashMap<>();
-    static List<BlockPos> between(BlockPos from,BlockPos to){var start=nearest(from);var end=nearest(to);String key=start.x()+"/"+start.z()+":"+end.x()+"/"+end.z();var cached=CACHE.get(key);if(cached!=null)return cached;
-        record Cost(Node node,double score){}var open=new PriorityQueue<Cost>(Comparator.comparingDouble(Cost::score));var distance=new HashMap<Node,Double>();var previous=new HashMap<Node,Node>();distance.put(start,0.0);open.add(new Cost(start,0));
-        while(!open.isEmpty()){var current=open.remove().node();if(current.equals(end))break;double score=distance.get(current);for(var next:Graph.EDGES.getOrDefault(current,List.of())){double g=score+40;if(g<distance.getOrDefault(next,Double.MAX_VALUE)){distance.put(next,g);previous.put(next,current);open.add(new Cost(next,g+Math.abs(next.x()-end.x())+Math.abs(next.z()-end.z())));}}}
-        if(!distance.containsKey(end))return List.of();var reversed=new ArrayList<BlockPos>();for(Node at=end;at!=null;at=previous.get(at)){reversed.add(at.position());if(at.equals(start))break;}Collections.reverse(reversed);var result=List.copyOf(reversed);if(CACHE.size()>512)CACHE.clear();CACHE.put(key,result);return result;
+    static List<BlockPos> between(BlockPos from,BlockPos to){
+        var start=nearest(from);var end=nearest(to);
+        String key=start.x()+"/"+start.z()+":"+end.x()+"/"+end.z();
+        var cached=CACHE.get(key);
+        if(cached!=null)return cached;
+        if(CACHE.size()>512)CACHE.clear();
+        var result=search(start,end,(a,b)->0);
+        CACHE.put(key,result);
+        return result;
+    }
+
+    static List<BlockPos> between(BlockPos from, BlockPos to, ToIntBiFunction<BlockPos, BlockPos> delay) {
+        Map<Node, BlockPos> positions = new HashMap<>();
+        return search(nearest(from), nearest(to), (a, b) ->
+                delay.applyAsInt(positions.computeIfAbsent(a, Node::position), positions.computeIfAbsent(b, Node::position)));
+    }
+
+    private static List<BlockPos> search(Node start, Node end, ToIntBiFunction<Node, Node> delay) {
+        record Cost(Node node, int time, int estimate) {}
+        var open=new PriorityQueue<Cost>(Comparator.comparingInt(Cost::estimate));
+        var distance=new HashMap<Node,Integer>();
+        var previous=new HashMap<Node,Node>();
+        distance.put(start,0);
+        open.add(new Cost(start,0,0));
+        while(!open.isEmpty()){
+            var cost=open.remove();
+            var at=cost.node();
+            if(cost.time()!=distance.get(at))continue;
+            if(at.equals(end))break;
+            for(var next:Graph.EDGES.getOrDefault(at,List.of())){
+                int time=cost.time()+40+delay.applyAsInt(at,next);
+                if(time>=distance.getOrDefault(next,Integer.MAX_VALUE))continue;
+                distance.put(next,time);
+                previous.put(next,at);
+                open.add(new Cost(next,time,time+Math.abs(next.x()-end.x())+Math.abs(next.z()-end.z())));
+            }
+        }
+        if(!distance.containsKey(end))return List.of();
+        var reversed=new ArrayList<BlockPos>();
+        for(Node at=end;at!=null;at=previous.get(at))reversed.add(at.position());
+        Collections.reverse(reversed);
+        return List.copyOf(reversed);
     }
     static List<BlockPos> walk(BlockPos from,BlockPos to){if(from.distSqr(to)<24*24)return List.of(from,to);var path=between(from,to);var points=new ArrayList<BlockPos>();points.add(from);for(var h:DistrictLife.homes())if(h.contains(from)&&!h.contains(to)){points.add(h.approach(1));break;}points.addAll(path);for(var h:DistrictLife.homes())if(h.contains(to)&&!h.contains(from)){points.add(h.approach(1));break;}points.add(to);return List.copyOf(points);}
     private CityRoutes(){}

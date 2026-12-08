@@ -107,7 +107,7 @@ public final class NapoliScenes {
         ServerLevel level = observer.level();
         if (level.dimension() != NapoliMap.LEVEL || observer.isSpectator()) return 0;
         long now = level.getGameTime();
-        if (now < NEXT_MOTORINO.getOrDefault(level, 0L)) return 0;
+        if (now < NEXT_MOTORINO.getOrDefault(level, 0L) || ParadeCustody.busy(level)) return 0;
         BlockPos start = new BlockPos(3, 64, Math.clamp(observer.getBlockZ() + 13, -34, 40));
         float yaw = 180;
         if (observer.getBlockZ() > 22) {

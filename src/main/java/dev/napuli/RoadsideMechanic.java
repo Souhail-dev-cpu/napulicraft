@@ -38,6 +38,7 @@ final class RoadsideMechanic {
     static final int PRICE = 12;
     private static final long REQUEST_TICKS = 6000;
     private static final int ROADSIDE_TICKS = 70, WORKSHOP_TICKS = 140;
+    private static final double EMPTY_SPEED = .64, LOADED_SPEED = .48;
     private static final float WORKSHOP_CONDITION = .20f;
     private static final int RAMP_REACH = 6;
     static final BlockPos WORKSHOP = NapoliMunicipio.GARAGE.west(2).south(2);
@@ -53,6 +54,11 @@ final class RoadsideMechanic {
         APPROACH, INSPECT, LOAD, RETURN_LOADED, UNLOAD, WORKSHOP, REBOARD, RETURN;
         static final Codec<Stage> CODEC = Codec.STRING.xmap(Stage::valueOf, Stage::name);
         boolean committed() { return this == LOAD || this == RETURN_LOADED || this == UNLOAD || this == WORKSHOP; }
+    }
+
+    static boolean onCall(CityVehicle truck) {
+        var run = truck.getAttached(RUN);
+        return run != null && (run.stage() == Stage.APPROACH || run.stage() == Stage.RETURN_LOADED);
     }
 
     private record Run(UUID customer, UUID vehicle, BlockPos stop, Direction facing, Stage stage, long since) {
@@ -88,8 +94,11 @@ final class RoadsideMechanic {
     private static final AttachmentType<UUID> TRUCK = AttachmentRegistry.<UUID>builder()
             .persistent(UUIDUtil.CODEC).buildAndRegister(Napuli.id("roadside_crew_truck"));
     private static final AttachmentType<Long> RETRY = AttachmentRegistry.create(Napuli.id("roadside_repair_retry"));
-    private static final AttachmentType<BlockPos> WAYPOINT = AttachmentRegistry.create(Napuli.id("roadside_route_waypoint"));
-    private static final AttachmentType<BlockPos> DESTINATION = AttachmentRegistry.create(Napuli.id("roadside_route_destination"));
+    private static final AttachmentType<TripPath> TRIP_PATH = AttachmentRegistry.create(Napuli.id("roadside_trip_path"));
+    private static final class TripPath {
+        BlockPos goal, waypoint, avoided;
+        long nextPlan;
+    }
     private static final AttachmentType<Pickup> DROP_OFF = AttachmentRegistry.create(Napuli.id("roadside_workshop_dropoff"));
     private static final AttachmentType<Map<String, Collection>> COLLECTIONS = AttachmentRegistry.<Map<String, Collection>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING, Collection.CODEC)).buildAndRegister(Napuli.id("roadside_workshop_collections"));
@@ -260,7 +269,7 @@ final class RoadsideMechanic {
         if (player != null && player.level() != city) player = null;
         var vehicle = city.getEntity(run.vehicle()) instanceof Mob mob ? mob : null;
         if (run.stage() == Stage.RETURN) {
-            if (mechanic != null && mechanic.getVehicle() == truck && drive(truck, city, bay, .43)) finishAtBay(truck, city, bay);
+            if (drive(truck, mechanic, city, bay, EMPTY_SPEED)) finishAtBay(truck, city, bay);
             return;
         }
         if (run.stage() == Stage.REBOARD) {
@@ -289,7 +298,7 @@ final class RoadsideMechanic {
                     if (updated != null) stage(truck, new Run(run.customer(), run.vehicle(), updated.stop(), updated.facing(), Stage.APPROACH, now));
                     return;
                 }
-                if (drive(truck, city, run.stop(), .43) && (!tow || face(truck, city, run.facing()))) {
+                if (drive(truck, mechanic, city, run.stop(), EMPTY_SPEED) && (!tow || face(truck, city, run.facing()))) {
                     mechanic.stopRiding();
                     moveWorker(mechanic, city, vehicle);
                     stage(truck, run.at(Stage.INSPECT, now));
@@ -309,7 +318,7 @@ final class RoadsideMechanic {
             }
             case RETURN_LOADED -> {
                 var drop = workshopStop(truck, city, bay, vehicle, now);
-                if (drop != null && drive(truck, city, drop.stop(), .34) && face(truck, city, drop.facing())
+                if (drop != null && drive(truck, mechanic, city, drop.stop(), LOADED_SPEED) && face(truck, city, drop.facing())
                         && rampClear(city, truck.position(), truck.getYRot(), vehicle, truck)) stage(truck, run.at(Stage.UNLOAD, now));
             }
             case UNLOAD -> {
@@ -389,26 +398,37 @@ final class RoadsideMechanic {
         return true;
     }
 
-    private static boolean drive(CityVehicle truck, ServerLevel city, BlockPos goal, double speed) {
-        if (!goal.equals(truck.getAttached(DESTINATION))) {
-            truck.setAttached(DESTINATION, goal);
-            truck.removeAttached(WAYPOINT);
+    private static boolean drive(CityVehicle truck, NapoliResident mechanic, ServerLevel city, BlockPos goal, double speed) {
+        if (!board(truck, mechanic)) {
+            RoadDriving.stop(truck);
+            return false;
         }
-        var waypoint = truck.getAttached(WAYPOINT);
-        if (waypoint == null) {
-            var route = CityMobility.streets(truck.blockPosition(), goal);
-            if (truck.blockPosition().distSqr(goal) > 56 * 56 && route.size() > 1) {
+        var path = truck.getAttachedOrCreate(TRIP_PATH, TripPath::new);
+        long now = city.getGameTime();
+        if (!goal.equals(path.goal)) {
+            path.goal = goal;
+            path.waypoint = path.avoided = null;
+            path.nextPlan = now;
+        }
+        if (path.waypoint == null && now >= path.nextPlan && truck.blockPosition().distSqr(goal) > 56 * 56) {
+            path.nextPlan = now + 60;
+            var route = RoadDriving.serviceStreets(city, truck, goal, speed, path.avoided);
+            if (route.size() > 1) {
                 var first = route.getFirst();
-                waypoint = truck.blockPosition().distSqr(first) > 14 * 14 ? first : route.get(1);
-                truck.setAttached(WAYPOINT, waypoint);
+                var waypoint = truck.blockPosition().distSqr(first) > 14 * 14 ? first : route.get(1);
+                if (!waypoint.equals(path.avoided)) path.waypoint = waypoint;
             }
         }
+        var waypoint = path.waypoint;
         var result = RoadDriving.advance(truck, city, waypoint == null ? goal : waypoint, speed, waypoint == null ? .18 : 4);
         if (waypoint == null) return result == RoadDriving.Result.ARRIVED;
-        if (result == RoadDriving.Result.ARRIVED) truck.removeAttached(WAYPOINT);
-        else if (RoadDriving.stoppedFor(truck, city.getGameTime(), 160)) {
-            truck.removeAttached(WAYPOINT);
-            return RoadDriving.advance(truck, city, goal, speed, .18) == RoadDriving.Result.ARRIVED;
+        if (result == RoadDriving.Result.ARRIVED) {
+            path.waypoint = null;
+            path.nextPlan = now;
+        } else if (RoadDriving.stoppedFor(truck, now, 120)) {
+            path.avoided = waypoint;
+            path.waypoint = null;
+            path.nextPlan = now;
         }
         return false;
     }
@@ -499,7 +519,7 @@ final class RoadsideMechanic {
     }
 
     private static boolean board(CityVehicle truck, NapoliResident worker) {
-        if (worker == null) return false;
+        if (worker == null || !worker.isAlive()) return false;
         if (worker.getVehicle() == truck) return true;
         var city = (ServerLevel)truck.level();
         var door = nearestSide(city, worker, truck, 1.65);

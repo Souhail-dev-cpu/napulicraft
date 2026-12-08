@@ -1,21 +1,28 @@
 package dev.napuli.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.napuli.CityVehicle;
 import dev.napuli.Napuli;
 import dev.napuli.VehicleCabin;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.*;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRenderer.State,CityVehicleRenderer.Model> {
     static final ModelLayerLocation LAYER=new ModelLayerLocation(Napuli.id("city_vehicle"),"main");
     private static final String[] COLORS={"car_blue","car_red","car_cream","car_green"};
-    static final class State extends LivingEntityRenderState {int kind,color;boolean police,taxi,ambulance,towTruck,headlights;float doors,steering,winch;}
+    static final class State extends LivingEntityRenderState {
+        int kind,color;boolean police,taxi,ambulance,towTruck,headlights;float doors,steering,winch;
+        NpcSpeechBubbles.Bubble speech;
+    }
     CityVehicleRenderer(EntityRendererProvider.Context context){super(context,new Model(context.bakeLayer(LAYER)),1.25f);}
     @Override public State createRenderState(){return new State();}
     @Override public void extractRenderState(CityVehicle vehicle,State state,float delta){
@@ -23,6 +30,15 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
         state.headlights=vehicle.mechanics().headlights();state.towTruck=vehicle.towTruck();state.winch=vehicle.winchProgress();
         state.color=Math.floorMod(vehicle.getUUID().hashCode(),COLORS.length);state.doors=vehicle.doorOpening(delta);
         state.steering=net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(vehicle.getYRot()-vehicle.yRotO)*.07f,-.4f,.4f);
+        state.speech=NpcSpeechBubbles.extract(vehicle,delta);
+    }
+    @Override public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        super.submit(state, pose, collector, camera);
+        NpcSpeechBubbles.submit(state.speech, getFont(), state, pose, collector, camera);
+    }
+    @Override protected AABB getBoundingBoxForCulling(CityVehicle vehicle, float partialTick) {
+        var bounds = super.getBoundingBoxForCulling(vehicle, partialTick);
+        return NpcSpeechBubbles.hasBubble(vehicle.getUUID()) ? bounds.inflate(2) : bounds;
     }
     @Override protected boolean shouldShowName(CityVehicle vehicle,double distance){return !vehicle.ambulance()&&super.shouldShowName(vehicle,distance);}
     @Override public Identifier getTextureLocation(State s){return Napuli.id("textures/entity/vehicles/"+(s.towTruck?"tow_truck":s.ambulance?"ambulance":s.kind==1?"bus":s.kind==2?"tram":s.kind==3?"metro":s.police?"police":s.taxi?"taxi":COLORS[s.color])+".png");}
@@ -89,7 +105,7 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
                 for(double end:new double[]{z,z+.9})box(door,METAL,half-.14,.54,end,.12,2.05,.035);box(root,LAMP,half-.17,.48,z,.1,.035,.9);
             }
             box(root,METAL,-half+.2,.7,front-.65,w-.4,.48,.42);steering(root,-.7,1.18,front-.8);
-            seat(root,new Vec3(-.72,.08,front-1.3),true);box(root,GLASS,-half+.12,1.1,front-1.63,half-.35,1.45,.04);
+            seat(root,VehicleCabin.driverSeat(l,kind),true);box(root,GLASS,-half+.12,1.1,front-1.63,half-.35,1.45,.04);
             for(double z=back+.8;z<front-1.5;z+=1.1)for(int side:new int[]{-1,1}){box(root,METAL,side*.36-.025,floor,z,.05,2.17,.05);box(root,BLUE,side*.36-.03,2.2,z-.08,.06,.16,.16);}
             for(int side:new int[]{-1,1})for(double z=back+.5;z<front-1;z+=1.5){double d=Math.min(1.5,front-1-z);box(root,METAL,side*.36-.025,2.65,z,.05,.05,d);}
             if(kind==2){box(root,METAL,-.6,roof,-.5,1.2,.14,1);box(root,METAL,-.48,roof+.14,-.4,.06,.38,.08);box(root,METAL,.42,roof+.14,-.4,.06,.38,.08);box(root,METAL,-.65,roof+.52,-.44,1.3,.06,.15);}

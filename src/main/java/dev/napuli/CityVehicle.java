@@ -17,6 +17,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Low-frequency route decisions, server movement and bounded passenger capacity. */
 public final class CityVehicle extends PathfinderMob {
+    static final String SERVICE_DRIVER = "napuli_service_driver";
+    private static final int DRIVER_SEAT = -1;
     private static final EntityDataAccessor<Integer> KIND=SynchedEntityData.defineId(CityVehicle.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> CITIZEN=SynchedEntityData.defineId(CityVehicle.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> POLICE=SynchedEntityData.defineId(CityVehicle.class,EntityDataSerializers.BOOLEAN);
@@ -55,9 +57,49 @@ public final class CityVehicle extends PathfinderMob {
     public Vec3 passengerLocation(Entity passenger){
         var layout=cabin();var place=places.get(passenger.getUUID());
         int index=Math.max(0,getPassengers().indexOf(passenger));
+        if (place != null && place.seat() == DRIVER_SEAT) return VehicleCabin.driverSeat(layout, kind());
         if(place!=null&&place.standing())return new Vec3(0,layout.floor(),place.z());
         // The taxi passenger sits behind the cab driver's cockpit.
-        return layout.seat(serviceKind()!=0 && passenger instanceof NapoliResident ? 0 : taxi()?2:place==null?index:place.seat());
+        return layout.seat(towTruck() && passenger instanceof NapoliResident ? 0 : taxi()?2:place==null?index:place.seat());
+    }
+
+    static boolean serviceDriver(Entity passenger) {
+        return passenger instanceof NapoliResident && passenger.entityTags().contains(SERVICE_DRIVER);
+    }
+
+    NapoliResident serviceDriver() {
+        for (var passenger : getPassengers())
+            if (serviceDriver(passenger) && passenger.isAlive()) return (NapoliResident) passenger;
+        return null;
+    }
+
+    int passengerCount() {
+        int count = 0;
+        for (var passenger : getPassengers()) if (!serviceDriver(passenger)) count++;
+        return count;
+    }
+
+    boolean ensureDriver(ServerLevel city, NapoliResident.Role role, Component name) {
+        if (serviceDriver() != null) return true;
+        var driver = NapoliResident.create(city, role, blockPosition(), getYRot());
+        driver.addTag(SERVICE_DRIVER);
+        driver.setNoAi(true);
+        driver.setCustomName(name);
+        if (!city.addFreshEntity(driver) || !driver.startRiding(this, false, false)) {
+            driver.discard();
+            return false;
+        }
+        positionRider(driver);
+        return true;
+    }
+
+    boolean ensureRouteDriver(ServerLevel city) {
+        var name = kind() == 3 ? "Macchinista" : "Conducente";
+        return ensureDriver(city, NapoliResident.Role.SHIFT_WORKER, Component.literal(name));
+    }
+
+    void discardServiceDrivers() {
+        for (var passenger : List.copyOf(getPassengers())) if (serviceDriver(passenger)) passenger.discard();
     }
     @Override protected EntityDimensions getDefaultDimensions(Pose pose){var layout=entityData==null?VehicleCabin.layout(0):cabin();return EntityDimensions.scalable(layout.width(),layout.height());}
     @Override protected net.minecraft.world.phys.AABB makeBoundingBox(Vec3 at){
@@ -81,8 +123,40 @@ public final class CityVehicle extends PathfinderMob {
         }
     }
     private void syncCabin(){var value=new StringBuilder();for(var p:getPassengers()){var at=places.get(p.getUUID());if(at!=null)value.append(p.getUUID()).append(',').append(at.seat()).append(',').append(at.standing()).append(',').append(Math.round(at.z()*100)).append(';');}entityData.set(CABIN,value.toString());}
-    @Override protected void addPassenger(Entity p){super.addPassenger(p);if(level().isClientSide())return;int seat=0;while(seat<VehicleCabin.layout(kind()).seats().size()){int candidate=seat;if(places.values().stream().noneMatch(v->v.seat()==candidate))break;seat++;}places.put(p.getUUID(),new Place(seat,false,VehicleCabin.layout(kind()).seat(seat).z,false));doorTicks=35;syncCabin();if(kind()>0&&p instanceof net.minecraft.server.level.ServerPlayer player)player.sendOverlayMessage(Component.literal("Spazio: alzati/siediti · W/S: corridoio · Shift: scendi"));}
-    @Override protected void removePassenger(Entity p){super.removePassenger(p);if(!level().isClientSide()){places.remove(p.getUUID());doorTicks=35;if(isOwner(p))ejectPassengers();if(kind()==0&&!getPassengers().isEmpty()){var driver=getFirstPassenger();var old=places.get(driver.getUUID());if(old!=null&&old.seat()!=0){var occupied=places.entrySet().stream().filter(e->e.getValue().seat()==0).findFirst().orElse(null);if(occupied!=null)places.put(occupied.getKey(),new Place(old.seat(),false,0,false));places.put(driver.getUUID(),new Place(0,false,0,false));}}syncCabin();}}
+    @Override protected void addPassenger(Entity p) {
+        super.addPassenger(p);
+        if (level().isClientSide()) return;
+        var layout = cabin();
+        if (serviceDriver(p)) {
+            places.put(p.getUUID(), new Place(DRIVER_SEAT, false, VehicleCabin.driverSeat(layout, kind()).z, false));
+        } else {
+            int seat = reservesDriverSeat() ? 1 : 0;
+            while (seat < layout.seats().size()) {
+                int candidate = seat;
+                if (places.values().stream().noneMatch(place -> place.seat() == candidate)) break;
+                seat++;
+            }
+            places.put(p.getUUID(), new Place(seat, false, layout.seat(seat).z, false));
+            doorTicks = 35;
+        }
+        syncCabin();
+        if (kind() > 0 && p instanceof net.minecraft.server.level.ServerPlayer player)
+            player.sendOverlayMessage(Component.literal("Spazio: alzati/siediti · W/S: corridoio · Shift: scendi"));
+    }
+    @Override protected void removePassenger(Entity p) {
+        boolean driverLeft = p == getControllingPassenger();
+        super.removePassenger(p);
+        if (driverLeft) setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
+        if (level().isClientSide()) return;
+        places.remove(p.getUUID());
+        if (!serviceDriver(p)) doorTicks = 35;
+        if (isOwner(p)) ejectPassengers();
+        if (driverLeft && getFirstPassenger() instanceof Player driver) {
+            var old = places.get(driver.getUUID());
+            if (old != null && old.seat() != 0) places.put(driver.getUUID(), new Place(0, false, 0, false));
+        }
+        syncCabin();
+    }
     private void tickCabin(){
         previousDoorProgress=doorProgress;doorProgress=net.minecraft.util.Mth.clamp(doorProgress+(entityData.get(DOORS)?.12f:-.12f),0,1);
         if(level().isClientSide())return;
@@ -141,14 +215,18 @@ public final class CityVehicle extends PathfinderMob {
     @Override public boolean isPushable(){return !personalCar()&&!residentOwned()&&!policeVehicle()&&!towTruck()&&super.isPushable();}
     public static AttributeSupplier.Builder attributes(){return createMobAttributes().add(Attributes.MAX_HEALTH,100).add(Attributes.MOVEMENT_SPEED,.16).add(Attributes.FOLLOW_RANGE,48);}
     @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(KIND,0);b.define(CITIZEN,false);b.define(POLICE,false);b.define(STOLEN,false);b.define(CABIN,"");b.define(DOORS,false);b.define(TAXI,false);b.define(MECHANICAL,0);b.define(SERVICE,0);b.define(PERSONAL_OWNER,Optional.empty());b.define(WINCH,-1f);}
-    @Override protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput out){super.addAdditionalSaveData(out);mechanics.save(out);out.putBoolean("npc_vehicle_stolen",stolenVehicle());out.putBoolean("npc_vehicle_police",policeVehicle());out.putInt("city_kind",kind());out.putInt("city_waypoint",waypoint);out.putInt("city_stop",stop);out.putString("city_last_stop",lastStop);out.putLong("city_last_stop_at",lastStopAt);entityData.get(PERSONAL_OWNER).ifPresent(owner->out.store("personal_car_owner",UUIDUtil.CODEC,owner.getUUID()));if(towTruck()){out.putBoolean("city_tow_truck",true);out.putFloat("city_winch",winchProgress());}}
-    @Override protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput in){super.readAdditionalSaveData(in);mechanics.load(in);entityData.set(STOLEN,in.getBooleanOr("npc_vehicle_stolen",false));entityData.set(POLICE,in.getBooleanOr("npc_vehicle_police",false));entityData.set(KIND,Math.clamp(in.getIntOr("city_kind",0),0,3));waypoint=in.getIntOr("city_waypoint",0);stop=in.getIntOr("city_stop",0);lastStop=in.getStringOr("city_last_stop","");lastStopAt=in.getLongOr("city_last_stop_at",0);in.read("personal_car_owner",UUIDUtil.CODEC).ifPresent(this::configurePersonal);if(in.getBooleanOr("city_tow_truck",false)){serviceKind(3);winchProgress(in.getFloatOr("city_winch",-1));}}
+    @Override protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput out){super.addAdditionalSaveData(out);mechanics.save(out);out.putBoolean("npc_vehicle_stolen",stolenVehicle());out.putBoolean("npc_vehicle_police",policeVehicle());out.putInt("city_kind",kind());out.putInt("city_waypoint",waypoint);out.putInt("city_stop",stop);out.putString("city_last_stop",lastStop);out.putLong("city_last_stop_at",lastStopAt);entityData.get(PERSONAL_OWNER).ifPresent(owner->out.store("personal_car_owner",UUIDUtil.CODEC,owner.getUUID()));if(serviceKind()!=0)out.putInt("city_service",serviceKind());if(towTruck()){out.putBoolean("city_tow_truck",true);out.putFloat("city_winch",winchProgress());}}
+    @Override protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput in){super.readAdditionalSaveData(in);mechanics.load(in);entityData.set(STOLEN,in.getBooleanOr("npc_vehicle_stolen",false));entityData.set(POLICE,in.getBooleanOr("npc_vehicle_police",false));entityData.set(KIND,Math.clamp(in.getIntOr("city_kind",0),0,3));waypoint=in.getIntOr("city_waypoint",0);stop=in.getIntOr("city_stop",0);lastStop=in.getStringOr("city_last_stop","");lastStopAt=in.getLongOr("city_last_stop_at",0);in.read("personal_car_owner",UUIDUtil.CODEC).ifPresent(this::configurePersonal);serviceKind(in.getIntOr("city_service",in.getBooleanOr("city_tow_truck",false)?3:0));if(towTruck())winchProgress(in.getFloatOr("city_winch",-1));}
     private List<Vec3> route(){
         if(kind()==2)return List.of(new Vec3(-345,64,-185),new Vec3(-345,64,190));
         return List.of(new Vec3(-341,64,-184),new Vec3(-341,64,199),new Vec3(-337,64,199),new Vec3(-337,64,-184));
     }
+    private boolean reservesDriverSeat() {
+        return kind() == 0 && !personalCar() && !stolenVehicle() && !residentOwned() && !policeVehicle() && !towTruck();
+    }
     @Override public void tick(){
         super.tick();tickCabin();mechanics.tick();if(level().isClientSide()||!(level() instanceof ServerLevel city))return;
+        if(ParadeCustody.patrol(this)){ParadeCustody.removeUnassignedPatrol(city,this);return;}
         if(towTruck()){RoadsideMechanic.tickTruck(this,city);return;}
         if(RoadsideMechanic.onFlatbed(this))return;
         if(personalCar())return;
@@ -157,7 +235,8 @@ public final class CityVehicle extends PathfinderMob {
         if(CityMobility.drive(this,city))return;
         if(PhoneServices.tickTaxi(this,city))return;
         if(!networkKey.isEmpty()){CityNetwork.drive(this,city);return;}
-        if(city.players().stream().noneMatch(p->p.distanceToSqr(this)<112*112)){setDeltaMovement(Vec3.ZERO);return;}
+        if(city.dimension()!=NapoliMap.LEVEL||city.players().stream().noneMatch(p->p.distanceToSqr(this)<112*112)
+                ||!ensureRouteDriver(city)){RoadDriving.stop(this);return;}
         if(stop>0){stop--;RoadDriving.stop(this);return;}
         if(kind()>0)for(int z:CityTransit.STOPS)if(Math.abs(getZ()-z)<.14){String key=getBlockX()+"/"+z;if(!key.equals(lastStop)||city.getGameTime()-lastStopAt>1200){lastStop=key;lastStopAt=city.getGameTime();stop=80;setDeltaMovement(Vec3.ZERO);return;}}
         if(kind()>0&&CityEvents.active(city)&&CityEvents.event(NapoliBroadcast.day(city))==CityEvents.Event.STRIKE)return;
@@ -174,9 +253,11 @@ public final class CityVehicle extends PathfinderMob {
         var motion=difference.normalize().scale(.11*(city.isRaining()?.8:1));
         var direction = difference.normalize();
         RoadTraffic.signal(this, direction, city.getGameTime());
+        var pedestrians = RoadTraffic.watchPedestrians(city, this, direction, 4, motion.horizontalDistance());
         float yaw = (float)Math.toDegrees(Math.atan2(-motion.x,motion.z));
         if(!city.hasChunkAt(BlockPos.containing(position().add(motion.scale(20))))
-                || RoadTraffic.yieldAtCrossing(city, this, direction)
+                || pedestrians.gap() < .75 + motion.horizontalDistance() * 2
+                || RoadTraffic.crossing(city, this, direction) != RoadTraffic.Crossing.CLEAR
                 || !RoadTraffic.clearStep(city, this, getBoundingBox(), roadBox(position().add(motion), yaw, kind()), .07)){
             setDeltaMovement(Vec3.ZERO);return;
         }
@@ -184,15 +265,21 @@ public final class CityVehicle extends PathfinderMob {
         setDeltaMovement(motion);move(MoverType.SELF,motion);setDeltaMovement(Vec3.ZERO);
     }
     @Override protected boolean canAddPassenger(Entity passenger){
+        if(ParadeCustody.patrol(this))return ParadeCustody.mayBoard(this,passenger);
         if(towTruck())return RoadsideMechanic.mayBoard(this,passenger);
         if(RoadsideMechanic.onFlatbed(this))return false;
         if(personalCar())return passenger instanceof Player&&(isOwner(passenger)&&getPassengers().isEmpty()
                 || getControllingPassenger()!=null&&getPassengers().size()<cabin().seats().size());
-        if(!level().isClientSide()&&CityPassengers.mayBoard(this,passenger))return true;if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().size()<VehicleCabin.layout(kind()).seats().size();if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);if(CityMobility.managed(this))return getPassengers().isEmpty()&&CityMobility.mayBoard(this,passenger);if(serviceKind()!=0 && taxiId!=null){
-        if(passenger instanceof NapoliResident) return passenger.entityTags().contains(PhoneServices.SERVICE_DRIVER) && getPassengers().stream().noneMatch(NapoliResident.class::isInstance);
-        return passenger.getUUID().equals(taxiOwner) && getPassengers().stream().noneMatch(Player.class::isInstance);
-    }if(taxiId!=null)return passenger.getUUID().equals(taxiOwner)&&getPassengers().isEmpty();return getPassengers().size()<VehicleCabin.layout(kind()).seats().size();}
+        if(!level().isClientSide()&&CityPassengers.mayBoard(this,passenger))return true;
+        if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().size()<cabin().seats().size();
+        if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);
+        if(CityMobility.managed(this))return getPassengers().isEmpty()&&CityMobility.mayBoard(this,passenger);
+        if(serviceDriver(passenger))return serviceDriver()==null;
+        if(taxiId!=null)return passenger.getUUID().equals(taxiOwner)&&passengerCount()==0;
+        return passengerCount()<cabin().seats().size()-(reservesDriverSeat()?1:0);
+    }
     @Override protected InteractionResult mobInteract(Player p,InteractionHand hand){
+        if(ParadeCustody.patrol(this))return InteractionResult.FAIL;
         if(towTruck()||RoadsideMechanic.onFlatbed(this))return InteractionResult.FAIL;
         var repaired=VehicleMechanics.repair(p,this,hand);if(repaired!=InteractionResult.PASS)return repaired;
         if(personalCar())return interactPersonal(p,hand);
@@ -244,7 +331,8 @@ public final class CityVehicle extends PathfinderMob {
                 int kind=slot<3?slot:0;
                 var id=java.util.UUID.nameUUIDFromBytes(("napuli:city_vehicle:"+slot).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 if(slot>=3&&!CityAtmosphere.rush(NapoliBroadcast.time(city))){
-                    var parked=city.getEntity(id);if(parked!=null&&parked.getPassengers().isEmpty()){
+                    if(city.getEntity(id) instanceof CityVehicle parked&&parked.passengerCount()==0){
+                        parked.discardServiceDrivers();
                         parked.discard();var updated=new java.util.HashSet<>(city.getAttachedOrElse(SPAWNED,java.util.Set.of()));updated.remove(slot);city.setAttached(SPAWNED,java.util.Set.copyOf(updated));
                     }continue;
                 }
@@ -254,7 +342,9 @@ public final class CityVehicle extends PathfinderMob {
                 var marker=city.getAttachedOrElse(SPAWNED,java.util.Set.of());if(marker.contains(slot))continue;
                 var v=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);if(v==null)continue;
                 v.setUUID(id);v.entityData.set(KIND,kind);v.waypoint=kind==1?3:1;v.snapTo(start.getX(),64,start.getZ(),0,0);
-                v.setCustomName(Component.literal(kind==0?"Auto di quartiere":kind==1?"Bus · Linea Partenope":"Tram · Rione Partenope"));city.addFreshEntity(v);
+                v.setCustomName(Component.literal(kind==0?"Auto di quartiere":kind==1?"Bus · Linea Partenope":"Tram · Rione Partenope"));
+                if(!city.addFreshEntity(v))continue;
+                if(!v.ensureRouteDriver(city)){v.discard();continue;}
                 var updated=new java.util.HashSet<>(marker);updated.add(slot);city.setAttached(SPAWNED,java.util.Set.copyOf(updated));
             }
         });

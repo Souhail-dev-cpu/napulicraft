@@ -272,8 +272,14 @@ public final class PhoneServicesGameTest {
         var vehicle=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);var id=UUID.randomUUID();vehicle.setUUID(id);vehicle.configureTaxi(id,p.getUUID());vehicle.snapTo(p.getX(),p.getY(),p.getZ(),0,0);city.addFreshEntity(vehicle);
         p.setAttached(PhoneServices.TAXI,new PhoneServices.Taxi(id,start,goal,"Arrivo",7,city.getGameTime()+2400,false));
         h.assertTrue(PhoneServices.boardTaxi(p,vehicle)&&NapoliStreet.cash(p)==93,"Boarding charges the quoted fare once");
+        var firstDriver = vehicle.serviceDriver();
+        h.assertTrue(firstDriver!=null&&firstDriver.getVehicle()==vehicle&&vehicle.passengerCount()==1,
+                "The taxi arrives with an NPC at the wheel and a place for its customer");
+        firstDriver.discard();
         p.stopRiding();h.assertTrue(PhoneServices.boardTaxi(p,vehicle)&&NapoliStreet.cash(p)==93,"Getting back in continues the prepaid journey");
-        h.runBeforeTestEnd(()->vehicle.discard());
+        var replacement = vehicle.serviceDriver();
+        h.assertTrue(replacement!=null&&replacement!=firstDriver&&vehicle.getPassengers().size()==2,"The taxi replaces its missing driver");
+        h.runBeforeTestEnd(()->{vehicle.discardServiceDrivers();vehicle.discard();});
         h.runAtTickTime(140,()->{
             h.assertTrue(!p.hasAttached(PhoneServices.TAXI)&&!p.isPassenger(),"The taxi drives to its destination and lets the passenger out");
             h.assertTrue(start.distToCenterSqr(p.position())>9&&goal.distToCenterSqr(p.position())<12*12,"Arrival follows physical vehicle movement");
@@ -384,7 +390,7 @@ public final class PhoneServicesGameTest {
         vehicle.snapTo(p.getX(), p.getY(), p.getZ(), 0, 0);
         h.assertTrue(city.addFreshEntity(vehicle), "The patrol vehicle spawns");
         var officer = NapoliResident.create(city, NapoliResident.Role.CARABINIERE, start, 0);
-        officer.addTag(PhoneServices.SERVICE_DRIVER);
+        officer.addTag(CityVehicle.SERVICE_DRIVER);
         officer.setNoAi(true);
         h.assertTrue(city.addFreshEntity(officer) && officer.startRiding(vehicle), "The officer occupies the driver's seat");
         p.setAttached(PhoneServices.TAXI, new PhoneServices.Taxi(id, start, goal, PhoneServices.ESCORT, 0, Long.MAX_VALUE, true));

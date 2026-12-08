@@ -10,6 +10,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
 /** Dialogue is attached to its real speaker; ordinary game notices use NapoliNotice. */
@@ -28,7 +29,8 @@ public record NpcSpeech(UUID speaker, Component message, boolean immediate) impl
         return send(viewer,speaker,message,false);
     }
     static boolean reply(ServerPlayer viewer,NapoliResident speaker,Component message){return send(viewer,speaker,message,true);}
-    private static boolean send(Player viewer,NapoliResident speaker,Component message,boolean immediate){
+    static void ambient(ServerPlayer viewer, Entity speaker, Component message) { send(viewer, speaker, message, false); }
+    private static boolean send(Player viewer,Entity speaker,Component message,boolean immediate){
         if (!(viewer instanceof ServerPlayer player) || !speaker.isAlive() || player.level() != speaker.level()
                 || player.distanceToSqr(speaker) > RANGE * RANGE) return false;
         if (ServerPlayNetworking.canSend(player, TYPE))

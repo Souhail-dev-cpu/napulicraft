@@ -22,6 +22,9 @@ public final class VehicleCabin {
     }
     private static final Layout[] LAYOUTS={CAR,coach(2.6f,8.4f,3.15f,4,1.65),coach(2.6f,10.4f,3.2f,6,2.75),coach(2.75f,12f,3.35f,8,3.85)};
     public static Layout layout(int kind){return LAYOUTS[Math.clamp(kind,0,3)];}
+    public static Vec3 driverSeat(Layout layout, int kind) {
+        return kind == 0 ? layout.seat(0) : new Vec3(-.72, .08, layout.length() / 2.0 - 1.3);
+    }
     public static Vec3 world(Vec3 origin,float yaw,Vec3 local){
         double a=Math.toRadians(yaw),c=Math.cos(a),s=Math.sin(a);
         // Minecraft's right-hand side when looking along +Z is -X.

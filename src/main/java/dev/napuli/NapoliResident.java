@@ -220,12 +220,18 @@ public final class NapoliResident extends PathfinderMob {
     public void aiStep() {
         super.aiStep();
         if (level().isClientSide() || Pickpocket.holding(this)) return;
+        if (ParadeCustody.hold((ServerLevel)level(), this)) return;
+        if (CityVehicle.serviceDriver(this)) {
+            if (!(getVehicle() instanceof CityVehicle vehicle) || !vehicle.isAlive()) discard();
+            return;
+        }
         CityGestures.tick(this,(ServerLevel)level());
         if (NapoliStreetMemes.actor(this)) return;
         if(CityPassengers.hold(this))return;
         if(CityResidentSafety.react(this,(ServerLevel)level()))return;
         if (PhoneServices.tickActor(this, (ServerLevel)level())) return;
         if (RoadsideMechanic.assigned(this)) return;
+        if (RoadTraffic.yieldOnFoot(this, (ServerLevel)level())) return;
         if (VicoliDelivery.tick(this, (ServerLevel)level())) return;
         if (role() == Role.GIORGIA_MELONI) { GiorgiaMeloni.residentTick(this); return; }
         if (role().spirit() && --spiritLife <= 0) discard();

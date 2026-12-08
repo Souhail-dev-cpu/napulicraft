@@ -13,6 +13,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -23,6 +25,113 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 public final class PrisonGameTest {
+    @GameTest(maxTicks = 2300)
+    public void theThreeScooterRidersAreDrivenTogetherAndBookedIntoSeparateCells(GameTestHelper h) {
+        var city = h.getLevel().getServer().getLevel(Level.NETHER);
+        city.removeAttached(ParadeCustody.TRANSFER);
+        city.removeAttached(CityPublicOrder.INCIDENTS);
+        var scene = new BlockPos(3, 64, -15);
+        for (int x = -6; x <= 145; x++) for (int z = -32; z <= 7; z++) {
+            boolean street = Math.abs(z) <= 4 || x >= -5 && x <= 8 && z <= 4;
+            boolean entrance = x >= 131 && x <= 141 && z >= 5;
+            if (!street && !entrance) continue;
+            city.setBlock(new BlockPos(x, 63, z), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 18);
+            for (int y = 64; y < 69; y++) city.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 18);
+        }
+        NapoliPrison.upgrade(city);
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(scene.offset(-27, 0, -18)),
+                ChunkPos.containing(scene.offset(27, 0, 25)))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+
+        var bike = Napuli.MOTORINO.create(city, EntitySpawnReason.EVENT);
+        var start = Vec3.atBottomCenterOf(scene);
+        bike.snapTo(start.x, start.y, start.z, 0, 0);
+        bike.startParade();
+        var roles = List.of(NapoliResident.Role.GENNARO, NapoliResident.Role.CIRO, NapoliResident.Role.ENZO);
+        var riders = roles.stream().map(role -> NapoliResident.create(city, role, scene, 0)).toList();
+        for (var rider : riders) {
+            rider.setNoAi(true);
+            h.assertTrue(rider.startRiding(bike, true, false), "The original trio rides the scooter");
+        }
+        h.assertTrue(city.tryAddFreshEntityWithPassengers(bike), "The scooter and all three riders spawn together");
+        h.assertTrue(ParadeCustody.request(city, bike) && !ParadeCustody.request(city, bike),
+                "The traffic stop calls one patrol for the original trio");
+        h.runBeforeTestEnd(() -> {
+            bike.discard();
+            riders.forEach(Entity::discard);
+            city.removeAttached(ParadeCustody.TRANSFER);
+            city.removeAttached(CityPublicOrder.INCIDENTS);
+        });
+
+        var seenPatrol = new AtomicReference<CityVehicle>();
+        var startedDriving = new AtomicReference<Vec3>();
+        var movedTogether = new AtomicBoolean();
+        var reachedStation = new AtomicBoolean();
+        var released = new AtomicBoolean();
+        var walkedThroughIntake = new HashSet<java.util.UUID>();
+        var walkingPositions = new HashMap<NapoliResident, Vec3>();
+        h.onEachTick(() -> {
+            PrisonSecurity.tick(city);
+            for (var rider : riders) {
+                if (rider.blockPosition().equals(NapoliPrison.VESTIBULE)) walkedThroughIntake.add(rider.getUUID());
+                if (reachedStation.get() && !rider.isRemoved()) {
+                    var previous = walkingPositions.put(rider, rider.position());
+                    h.assertTrue(previous == null || previous.distanceToSqr(rider.position()) < 1,
+                            "Each detainee walks the intermediate positions from the patrol to the cell and back out: "
+                                    + rider.getName().getString() + " moved from " + previous + " to " + rider.position());
+                }
+            }
+            var patrol = seenPatrol.get();
+            if (patrol == null) {
+                for (var entity : city.getAllEntities()) if (entity instanceof CityVehicle car && ParadeCustody.patrol(car)) {
+                    seenPatrol.set(car);
+                    break;
+                }
+                return;
+            }
+            if (riders.stream().allMatch(rider -> rider.getVehicle() == patrol)) {
+                h.assertTrue(bike.isRemoved() && patrol.serviceDriver() != null && patrol.getPassengers().size() == 4,
+                        "The seized scooter is gone and the patrol is carrying the driver plus all three detainees");
+                h.assertTrue(patrol.getPassengers().stream().map(patrol::passengerLocation).distinct().count() == 4,
+                        "No detainee shares the driver's seat or sits on another detainee");
+                var previous = startedDriving.get();
+                if (previous == null) startedDriving.set(patrol.position());
+                else if (patrol.distanceToSqr(previous) > 70 * 70) movedTogether.set(true);
+            }
+            if (movedTogether.get() && patrol.isRemoved() && patrol.blockPosition().distSqr(Carabinieri.RELEASE) <= 10 * 10)
+                reachedStation.set(true);
+            h.assertTrue(!isOpen(city, NapoliPrison.OUTER_GATE) || !isOpen(city, NapoliPrison.INNER_GATE),
+                    "The group uses the same interlocked gates as players");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(movedTogether.get() && reachedStation.get(), "The same patrol drives the trio to the prison entrance. Patrol "
+                    + (seenPatrol.get() == null ? "missing" : seenPatrol.get().blockPosition()) + ", departure "
+                    + startedDriving.get() + ", passengers " + riders.stream().map(Entity::blockPosition).toList());
+            var incidents = new HashMap<>(city.getAttachedOrElse(CityPublicOrder.INCIDENTS, Map.of()));
+            if (!released.get()) {
+                var cells = new HashSet<BlockPos>();
+                for (var rider : riders) {
+                    var state = incidents.get(rider.getStringUUID());
+                    h.assertTrue(state != null && state.release() > city.getGameTime() && NapoliPrison.inCell(state.cell(), rider.blockPosition()),
+                            "Each detainee enters a cell before the sentence starts: " + rider.getName().getString() + " at " + rider.blockPosition());
+                    cells.add(state.cell());
+                }
+                h.assertTrue(walkedThroughIntake.size() == 3, "All three detainees walk through the entrance chamber");
+                h.assertTrue(cells.size() == 3 && ParadeCustody.busy(city), "The three occupants use distinct cells and block duplicate trios");
+                for (var rider : riders) {
+                    var state = incidents.get(rider.getStringUUID());
+                    incidents.put(rider.getStringUUID(), new CityPublicOrder.Incident(
+                            state.offence(), state.wantedUntil(), city.getGameTime(), state.cell()));
+                }
+                city.setAttached(CityPublicOrder.INCIDENTS, Map.copyOf(incidents));
+                released.set(true);
+            }
+            h.assertTrue(!ParadeCustody.busy(city) && riders.stream().allMatch(NapoliResident::isRemoved),
+                    "The scripted detainees walk out and clear after serving their sentences");
+        });
+    }
+
     @GameTest(maxTicks = 2400)
     public void prisonChecksAccessAndServesTwoConcurrentSentences(GameTestHelper h) {
         // Keep the prison coordinates separate from the legacy overworld escort fixtures.

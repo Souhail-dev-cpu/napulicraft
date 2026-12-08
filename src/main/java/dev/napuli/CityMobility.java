@@ -52,12 +52,15 @@ final class CityMobility {
     private static void park(ServerLevel city,UUID id,Owned value){var all=new HashMap<>(city.getAttachedOrElse(OWNED,Map.of()));all.put(id.toString(),value);city.setAttached(OWNED,Map.copyOf(all));}
     static boolean western(BlockPos p){return p.getX()>=-550&&p.getX()<=-325&&p.getZ()>=-200&&p.getZ()<=208&&Math.abs(p.getY()-64)<=12;}
     static List<BlockPos> streets(BlockPos from,BlockPos to){
+        return streets(from, to, CityRoutes::between);
+    }
+    static List<BlockPos> streets(BlockPos from, BlockPos to, java.util.function.BiFunction<BlockPos, BlockPos, List<BlockPos>> routing){
         if(western(from)&&western(to)){
             int start=Math.clamp(from.getZ(),-180,190),end=Math.clamp(to.getZ(),-180,190);
             return Math.abs(start-end)<48?List.of():List.of(new BlockPos(-339,64,start),new BlockPos(-339,64,end));
         }
         if(NapoliAtlas.ORIGINAL.contains(from.getX(),from.getZ())||NapoliAtlas.ORIGINAL.contains(to.getX(),to.getZ()))return List.of();
-        var route=CityRoutes.between(from,to);
+        var route=routing.apply(from,to);
         return route.size()<2||route.getFirst().distSqr(from)>96*96||route.getLast().distSqr(to)>96*96?List.of():route;
     }
     private static BlockPos curb(BlockPos road,BlockPos other){
@@ -138,7 +141,7 @@ final class CityMobility {
         if(VehicleTheft.taken(vehicle))return false;
         if(!managed(vehicle))return false;UUID id=vehicle.getAttached(DRIVER);if(id==null){vehicle.discard();return true;}var r=ride(city,id);
         if(r==null){RoadDriving.stop(vehicle);return true;}
-        var owner=city.getEntity(id);if(!(owner instanceof NapoliResident npc)||npc.getVehicle()!=vehicle){park(city,id,new Owned(r.kind(),vehicle.blockPosition()));putRide(city,id,null);return true;}
+        var owner=city.getEntity(id);if(!(owner instanceof NapoliResident npc)||!npc.isAlive()||npc.getVehicle()!=vehicle){RoadDriving.stop(vehicle);park(city,id,new Owned(r.kind(),vehicle.blockPosition()));putRide(city,id,null);return true;}
         if(r.next()>=r.road().route().size()||VehicleMechanics.of(vehicle).disabled()){finish(city,vehicle,r);return true;}
         var point = r.road().route().get(r.next());
         var ahead = vehicle.position().add(Vec3.atBottomCenterOf(point).subtract(vehicle.position()).normalize().scale(1.5));

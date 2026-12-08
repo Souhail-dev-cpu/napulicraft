@@ -57,9 +57,6 @@ public class Motorino extends Mob {
 	private int previousTalkCall = -1;
 	private int paradeTicks;
 	private int lastStation = 0;
-	// the carabiniere who stopped the parade (boys without a helmet) and how long the stop has lasted
-	private NapoliResident stoppedBy;
-	private int stopTicks;
 
 	public void startParade() {
 		paradeTicks = 200;
@@ -152,27 +149,18 @@ public class Motorino extends Mob {
 		if (!level().isClientSide() && !inParade() && tickCount % 20 == 0 && !ScooterGarage.observe(this, getFirstPassenger() instanceof ServerPlayer p ? p : null)) return;
 		if (level().isClientSide() || paradeTicks <= 0) return;
 		ServerLevel sl = (ServerLevel) level();
-		// three on a scooter and no helmet, right in front of a carabiniere: they get stopped
-		if (stoppedBy == null && tickCount % 10 == 0 && !ridersHelmeted()) {
-			for (NapoliResident cc : Carabinieri.carabinieri(sl, blockPosition(), 22)) {
-				if (!cc.hasLineOfSight(this)) continue;
-				stoppedBy = cc;
-				setStation(Radio.OFF);  // the music stops dead
-				Carabinieri.stopParade(sl, this, cc);
-				break;
-			}
-		}
-		if (stoppedBy != null) {
-			stopTicks++;
-			if (stopTicks % 10 == 1) stoppedBy.getNavigation().moveTo(this, 1.25);
-			stoppedBy.getLookControl().setLookAt(this, 30, 30);
-			for (Entity e : getPassengers()) if (e instanceof Mob m) m.getLookControl().setLookAt(stoppedBy, 30, 30);
-			if (stopTicks > 200 || !stoppedBy.isAlive() || (stopTicks > 30 && stoppedBy.distanceToSqr(this) < 3.2 * 3.2)) {
-				Carabinieri.jailRiders(sl, this, stoppedBy);
-				paradeTicks = 0;
-				discard();  // the scooter is seized
-			}
+		if (ParadeCustody.stopped(sl, this)) {
+			setDeltaMovement(Vec3.ZERO);
 			return;
+		}
+		// three on a scooter and no helmet, right in front of a carabiniere: they get stopped
+		if (tickCount % 10 == 0 && !ridersHelmeted()) {
+			for (NapoliResident cc : Carabinieri.carabinieri(sl, blockPosition(), 22)) {
+				if (cc.isPassenger() || cc.isSleeping() || Carabinieri.npcJailed(cc) || !cc.hasLineOfSight(this)
+						|| !ParadeCustody.request(sl, this)) continue;
+				Carabinieri.stopParade(sl, this, cc);
+				return;
+			}
 		}
 		if (--paradeTicks == 0) {
 			// the boys are gone: the scooter takes its song with it (the sound is bound to the scooter on the clients)
@@ -180,8 +168,10 @@ public class Motorino extends Mob {
 			discard();
 			return;
 		}
-		Vec3 direction = Vec3.directionFromRotation(0, getYRot());
-		move(net.minecraft.world.entity.MoverType.SELF, direction.scale(0.19));
+		if (getFirstPassenger() instanceof NapoliResident driver && driver.isAlive()) {
+			Vec3 direction = Vec3.directionFromRotation(0, getYRot());
+			move(net.minecraft.world.entity.MoverType.SELF, direction.scale(0.19));
+		} else setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
 	}
 
 	public Motorino(EntityType<? extends Motorino> type, Level level) {
@@ -294,7 +284,9 @@ public class Motorino extends Mob {
 
 	@Override
 	protected void removePassenger(Entity passenger) {
+		boolean driverLeft = passenger == getControllingPassenger();
 		super.removePassenger(passenger);
+		if (driverLeft) setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
 		if(CityMobility.managed(this)||PoliceVehicles.managed(this))return;
 		if (!level().isClientSide() && !inParade()) ScooterGarage.observe(this,null);
 		if (level().isClientSide() || inParade()) return;

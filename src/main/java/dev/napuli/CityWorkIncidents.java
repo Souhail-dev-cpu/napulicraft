@@ -52,7 +52,7 @@ final class CityWorkIncidents {
                 .then(Commands.literal("ripara").then(Commands.argument("id",StringArgumentType.word()).executes(c->repair(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"id")))))
                 .then(Commands.literal("chiudi").executes(c->1))));
         ServerTickEvents.END_SERVER_TICK.register(s->{if(s.getTickCount()%200!=0)return;var city=s.getLevel(NapoliMap.LEVEL);if(city==null)return;long day=NapoliBroadcast.day(city);if(day<2)return;
-            for(var entity:city.getAllEntities())if(entity instanceof CityVehicle v&&!v.networkKey().isEmpty()&&v.atStop()&&v.getPassengers().isEmpty()){
+            for(var entity:city.getAllEntities())if(entity instanceof CityVehicle v&&!v.networkKey().isEmpty()&&v.atStop()&&v.passengerCount()==0){
                 String line=v.networkKey().split("/")[0];if(Math.floorMod(day+line.hashCode(),7)==0)report(city,line,v.blockPosition().east(4));
             }
         });

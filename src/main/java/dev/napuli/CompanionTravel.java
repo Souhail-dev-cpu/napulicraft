@@ -44,7 +44,7 @@ final class CompanionTravel {
         for(var line:CityNetwork.lines())if(line.stops().contains(id)){
             if(line.mode()==CityNetwork.Mode.METRO)entries.add(new CompanionBoard.Entry(t("atlas.platform",line.id(),stop.name()),t("atlas.platform_help"),"compagno segui banchina/"+line.id()+"/"+id));
             var departures=departures(p.level(),line,id);if(departures.isEmpty())entries.add(new CompanionBoard.Entry(CityNetwork.lineLabel(line),unavailableText(p.level(),line),"problemi"));
-            for(var departure:departures){var vehicle=CityNetwork.vehicle(p.level(),departure.vehicle());var seats=vehicle==null?t("travel.capacity",line.capacity()):t("travel.seats",Math.max(0,line.capacity()-vehicle.getPassengers().size()),line.capacity());
+            for(var departure:departures){var vehicle=CityNetwork.vehicle(p.level(),departure.vehicle());var seats=vehicle==null?t("travel.capacity",line.capacity()):t("travel.seats",Math.max(0,line.capacity()-vehicle.passengerCount()),line.capacity());
                 entries.add(new CompanionBoard.Entry(t("travel.direction",line.id(),CityNetwork.stop(departure.direction()).name()),t("travel.departure",departure.ticks()==0?t("travel.here"):t("travel.eta",(departure.ticks()+19)/20),seats),"trasporti linea "+line.id()));
             }
         }return CityCompanion.show(p,"corse/"+id,t("travel.title",stop.name()),entries);

@@ -23,6 +23,7 @@ public final class NapoliExpansion {
     private static final int BLOCK_SIZE=40;
     private static final int GEOMETRY_CELL_SHIFT=6;
     private static final int INDEXED_PADDING=22;
+    private static final int FRONTAGE_HEADROOM_REVISION = 2;
     static final AttachmentType<Integer> GENERATED=AttachmentRegistry.<Integer>builder().persistent(Codec.INT).buildAndRegister(Napuli.id("atlas_chunk_revision"));
     private static final AttachmentType<Boolean> BUILDING_REFIT=AttachmentRegistry.<Boolean>builder().persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_building_refit"));
     private static final AttachmentType<Boolean> SHELLS_FIXED=AttachmentRegistry.<Boolean>builder().persistent(Codec.BOOL).buildAndRegister(Napuli.id("city_shells_fixed"));
@@ -33,8 +34,9 @@ public final class NapoliExpansion {
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_interiors_v1"));
     static final AttachmentType<Boolean> FRONTAGES = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_frontages_v4"));
-    static final AttachmentType<Boolean> FRONTAGE_HEADROOM = AttachmentRegistry.<Boolean>builder()
-            .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_frontage_headroom"));
+    static final AttachmentType<Integer> FRONTAGE_HEADROOM = AttachmentRegistry.<Integer>builder()
+            .persistent(Codec.withAlternative(Codec.INT, Codec.BOOL, repaired -> repaired ? 1 : 0))
+            .buildAndRegister(Napuli.id("atlas_frontage_headroom"));
     private static final AttachmentType<Boolean> RESIDENTIAL_FINISH = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_residential_finish"));
     private static final AttachmentType<Boolean> ARCADES = AttachmentRegistry.<Boolean>builder()
@@ -228,13 +230,13 @@ public final class NapoliExpansion {
             if (!place.original() && place.kind() != NapoliAtlas.Kind.PIER) writer.walkableArrival(place.arrival());
         }
         chunk.setAttached(FRONTAGES, true);
-        chunk.setAttached(FRONTAGE_HEADROOM, true);
         return true;
     }
 
     static void repairFrontageHeadroom(ServerLevel city,LevelChunk chunk) {
         if(CityLifeConfig.settings.preserveExistingMap||!chunk.getAttachedOrElse(FRONTAGES,false)
-                ||chunk.getAttachedOrElse(FRONTAGE_HEADROOM,false)||CityProperty.playerBuiltInChunk(city,chunk.getPos()))return;
+                ||chunk.getAttachedOrElse(FRONTAGE_HEADROOM,0)>=FRONTAGE_HEADROOM_REVISION
+                ||CityProperty.playerBuiltInChunk(city,chunk.getPos()))return;
         var writer=new Writer(city,chunk);
         int gridX=Math.ceilDiv(writer.minX-20,BLOCK_SIZE);
         int gridZ=Math.ceilDiv(writer.minZ-33,BLOCK_SIZE);
@@ -242,15 +244,24 @@ public final class NapoliExpansion {
         if(writer.includes(door,porch)&&houseAllowed(door-11,porch-24)) {
             int y=legacyHeight(door,porch)+1;
             var oldCanopy=new BlockPos(door,y+2,porch);
-            if(chunk.getBlockState(oldCanopy).is(Blocks.SMOOTH_SANDSTONE)
-                    &&chunk.getBlockState(oldCanopy.above()).is(Blocks.LANTERN)
-                    &&!CityProperty.playerPlaced(city,oldCanopy)&&!CityProperty.playerPlaced(city,oldCanopy.above())) {
-                writer.put(door,y+2,porch,Blocks.AIR);
-                writer.put(door,y+3,porch,Blocks.SMOOTH_SANDSTONE);
-                writer.detail(door,y+4,porch,Blocks.LANTERN);
+            if (!CityProperty.playerPlaced(city,oldCanopy) && !CityProperty.playerPlaced(city,oldCanopy.above())) {
+                var lower = chunk.getBlockState(oldCanopy);
+                var upper = chunk.getBlockState(oldCanopy.above());
+                if (lower.is(Blocks.SMOOTH_SANDSTONE) && upper.is(Blocks.LANTERN)) {
+                    writer.put(door,y+2,porch,Blocks.AIR);
+                    writer.put(door,y+3,porch,Blocks.SMOOTH_SANDSTONE);
+                    writer.detail(door,y+4,porch,Blocks.LANTERN);
+                } else if (lower.is(Blocks.CUT_SANDSTONE) && upper.is(Blocks.SMOOTH_SANDSTONE)
+                        && approachRises(door, y, porch)) {
+                    writer.put(door,y+2,porch,Blocks.AIR);
+                }
             }
         }
-        chunk.setAttached(FRONTAGE_HEADROOM,true);
+        chunk.setAttached(FRONTAGE_HEADROOM, FRONTAGE_HEADROOM_REVISION);
+    }
+
+    private static boolean approachRises(int door, int y, int porch) {
+        return CityStreets.walkingHeight(door, porch + 1) >= y;
     }
 
     private static boolean landmarkTouches(Writer w, NapoliAtlas.Place place) {
@@ -779,7 +790,9 @@ public final class NapoliExpansion {
 
         void refitPalazzo(int x,int y,int z,int floors,Block wall){
             int front=z+23,roof=y+floors*5;
-            refitPortal(city,new BlockPos(x+9,y,front+1),p->includes(p.getX(),p.getZ())&&writable(p.getX(),p.getZ()));
+            var headroom = approachRises(x+11, y, front+1) ? new BlockPos(x+11, y+2, front+1) : null;
+            refitPortal(city, new BlockPos(x+9, y, front+1),
+                    pos -> includes(pos.getX(), pos.getZ()) && writable(pos.getX(), pos.getZ()) && !pos.equals(headroom));
             for(int px=x;px<=x+21;px++){
                 replaceExterior(px,y,z,wall,Blocks.POLISHED_ANDESITE);
                 replaceExterior(px,y,front,wall,Blocks.POLISHED_ANDESITE);

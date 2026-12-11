@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -50,10 +51,13 @@ public final class StreetGameTest {
     }
 
     @GameTest public void coastalStaircaseHasHeadroomAtThePorch(GameTestHelper h) {
-        var city=h.getLevel();
-        var home=CityLivingHomes.find("atlas_home_nisida_1");
-        var target=new CityAccessibility.Target(home.id(),home.approach(1),home.inside());
-        h.assertTrue(CityAccessibility.inspect(city,target).state().equals("OK"),"The generated coastal entrance works from its rising street");
+        // The GameTest server has no Naples dimension. Keep the coastal fixture outside the shared overworld.
+        var city = h.getLevel().getServer().getLevel(Level.END);
+        h.assertTrue(city != null, "The isolated fixture dimension is loaded");
+        var home = CityLivingHomes.find("atlas_home_nisida_1");
+        var target = new CityAccessibility.Target(home.id(), home.approach(1), home.inside());
+        var result = CityAccessibility.inspect(city, target);
+        h.assertTrue(result.state().equals("OK"), "The generated coastal entrance works from its rising street: " + result);
         var canopy=home.entrance().above(2);
         var chunk=city.getChunkAt(canopy);
         city.setBlock(canopy.above(2),Blocks.AIR.defaultBlockState(),18);
@@ -64,6 +68,13 @@ public final class StreetGameTest {
         h.assertTrue(city.getBlockState(canopy).isAir()&&city.getBlockState(canopy.above()).is(Blocks.SMOOTH_SANDSTONE),
                 "Saved porches receive enough clearance at the same address");
         h.assertTrue(CityAccessibility.connected(city,target.outside(),target.inside()),"The migrated staircase reaches the house");
+        city.setBlock(canopy, Blocks.CUT_SANDSTONE.defaultBlockState(), 18);
+        chunk.setAttached(NapoliExpansion.FRONTAGE_HEADROOM, 1);
+        h.assertTrue(!CityAccessibility.connected(city, target.outside(), target.inside()),
+                "A portal trim block under the raised canopy obstructs the downward step");
+        NapoliExpansion.repairFrontageHeadroom(city, chunk);
+        h.assertTrue(city.getBlockState(canopy).isAir() && CityAccessibility.connected(city, target.outside(), target.inside()),
+                "The revision clears the portal trim in saves with an already raised canopy");
         h.succeed();
     }
 

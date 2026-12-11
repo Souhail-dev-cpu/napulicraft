@@ -6,7 +6,7 @@
 - I residenti scelgono un altro lato quando un mobile ha l’accesso occupato. Possono raggiungere il bagno, lavarsi, usare un letto completo, sedersi alla scrivania e scegliere due sedute distinte in salotto. Sostituire il mobile su cui è seduto qualcuno libera la seduta.
 - Nove materiali originali aggiornano i modelli di arredi ed elettrodomestici. Sono inclusi noce, rovere, lino, tessuto petrolio, acciaio, ceramica, vetro fumé, travertino e smalto. La rotazione del mobile orienta sia il modello sia la collisione. [Atlante e procedura di importazione](../tools/furniture-art.md)
 - Le ristrutturazioni dei salvataggi esistenti avanzano per chunk. I controlli preservano i blocchi dei giocatori e i contenuti dei frigoriferi. Il registro del presepe resta nella sezione dei blocchi, mentre la costruzione della Certosa sta nella sezione del mondo.
-- Le coperture sopra le porte dei palazzi lasciano spazio per scendere dalle rampe. Il punto d’arrivo di Marechiaro è sulla passeggiata e la verifica dei percorsi costieri usa le quote delle scale e dei passaggi rialzati di Bagnoli.
+- Le coperture sopra le porte dei palazzi lasciano spazio per scendere dalle rampe. La cornice decorativa rispetta questo spazio anche a Nisida. I salvataggi esistenti ricevono la correzione al caricamento del chunk. Il punto d’arrivo di Marechiaro è sulla passeggiata e la verifica dei percorsi costieri usa le quote delle scale e dei passaggi rialzati di Bagnoli.
 - Gli indici spaziali conservano le distanze e le precedenze della mappa. La generazione scrive direttamente pareti, solai e coperture e dà priorità ai chunk caricati vicini al giocatore.
 
 ## Trasporti, servizi e IA

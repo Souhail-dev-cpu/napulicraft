@@ -1,6 +1,1 @@
-{
-	"parent": "minecraft:item/generated",
-	"textures": {
-		"layer0": "napuli:item/ciabatta"
-	}
-}
+{ "parent": "minecraft:item/generated", "textures": { "layer0": "napuli:item/ciabatta" } }

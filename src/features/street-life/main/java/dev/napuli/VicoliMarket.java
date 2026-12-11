@@ -34,6 +34,10 @@ public final class VicoliMarket {
         add(list, "Armeria", 1250, "Sciabola");
         add(list, "Armeria", 900, "Balestra");
         add(list, "Armeria", 1100, "Mazza");
+        add(list, "Armeria", 2500, "Revolver");
+        add(list, "Armeria", 3400, "Carabina");
+        add(list, "Armeria", 950, "Spranga");
+        add(list, "Armeria", 400, "Munizioni");
         add(list, "Tabacchi", 6, "Sigarette");
         add(list, "Tabacchi", 8, "Tabacco");
         return List.copyOf(list);
@@ -86,10 +90,12 @@ public final class VicoliMarket {
             case "Coltellino" -> Napuli.KNIFE; case "Manganello" -> Napuli.BATON;
             case "Sciabola" -> Napuli.SABRE; case "Mazza da strada" -> Napuli.CLUB;
             case "Balestra" -> Items.CROSSBOW; case "Mazza" -> Items.MACE;
+            case "Revolver" -> Napuli.REVOLVER; case "Carabina" -> Napuli.CARBINE;
+            case "Spranga" -> Napuli.CROWBAR; case "Munizioni" -> Napuli.AMMO;
             default -> Items.PAPER;
         };
-        var stack = new ItemStack(item);
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(product.name()));
+        var stack = new ItemStack(item, item == Napuli.AMMO ? 12 : 1);
+        if (item != Napuli.AMMO) stack.set(DataComponents.CUSTOM_NAME, Component.literal(product.name()));
         var tag = new CompoundTag(); tag.putString("vicoli_product", product.name());
         stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
         return stack;

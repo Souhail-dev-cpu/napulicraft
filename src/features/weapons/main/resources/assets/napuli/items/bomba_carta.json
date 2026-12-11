@@ -1,1 +1,8 @@
-{ "model": { "type": "minecraft:model", "model": "napuli:item/bomba_carta" } }
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [ { "when": ["gui", "ground", "fixed"], "model": { "type": "minecraft:model", "model": "napuli:item/bomba_carta" } } ],
+    "fallback": { "type": "minecraft:model", "model": "napuli:item/bomba_carta_3d" }
+  }
+}

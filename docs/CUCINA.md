@@ -121,4 +121,6 @@ borsa e Munaciello. `./gradlew runKitchentest` usa un client reale per gli slot 
 effetti ritardati, enigma e addomesticamento; salva immagini in `run-autotest/screenshots`.
 
 `python tools/generate_kitchen.py` rigenera catalogo, ricette, ricettario, modelli e traduzioni.
-`java tools/GenKitchenTextures.java` rigenera le texture pixel art nello stile delle icone già presenti nella mod.
+`java tools/GenKitchenTextures.java` estrae dall’atlante le 78 icone da 32×32 pixel di cibi, preparazioni,
+ingredienti e bevande, compreso il pane tostato. Lo stesso comando rigenera le texture delle stazioni e della moneta.
+[Atlante e prompt delle icone](../tools/kitchen-sprites.md)

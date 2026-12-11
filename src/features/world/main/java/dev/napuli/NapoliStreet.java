@@ -48,7 +48,7 @@ public final class NapoliStreet {
     private record Spot(NapoliResident.Role role, BlockPos pos, float yaw) {}
     private record Session(NapoliResident npc, String token, long expires, List<Action> allowed) {}
     private record Offer(ItemStack stack, int cost) {}
-    private enum Action { PIZZA, BREAD, COFFEE, SWORD, COAT, CHARM, DELIVERY, TURN_IN, LEFT, MIDDLE, RIGHT, HELP_SUPPLY, HELP_CLASH, CONTACT, REPORT, ABANDON, LEVY, CACHE, COLLECT, TAKE_LEDGER, KNUCKLES, KNIFE, PISTOL, BATON, SOCKS, CHEESE, HELMET, SCOOTER, MINE_JOB, SURVEY_JOB, BOMBA_CARTA }
+    private enum Action { PIZZA, BREAD, COFFEE, SWORD, COAT, CHARM, DELIVERY, TURN_IN, LEFT, MIDDLE, RIGHT, HELP_SUPPLY, HELP_CLASH, CONTACT, REPORT, ABANDON, LEVY, CACHE, COLLECT, TAKE_LEDGER, KNUCKLES, KNIFE, PISTOL, BATON, SOCKS, CHEESE, HELMET, SCOOTER, MINE_JOB, SURVEY_JOB, BOMBA_CARTA, REVOLVER, CARBINE, CROWBAR, AMMO }
 
     private static final List<Spot> SPOTS = List.of(
         new Spot(NapoliResident.Role.PEPPE_FETISH, PeppeFetish.STALL, 0),
@@ -282,7 +282,8 @@ public final class NapoliStreet {
                     ? List.of(Action.PIZZA, Action.BREAD, Action.COFFEE, Action.DELIVERY, Action.COLLECT)
                     : List.of(Action.PIZZA, Action.BREAD, Action.COFFEE, Action.DELIVERY);
             case MOTOR_DEALER -> List.of(Action.HELMET, Action.SCOOTER);
-            case ARMORER -> List.of(Action.KNUCKLES, Action.KNIFE, Action.PISTOL, Action.BATON, Action.BOMBA_CARTA);
+            case ARMORER -> List.of(Action.KNUCKLES, Action.KNIFE, Action.BATON, Action.CROWBAR,
+                    Action.PISTOL, Action.REVOLVER, Action.CARBINE, Action.AMMO, Action.BOMBA_CARTA);
             case TAILOR -> {
                 var gear = new java.util.ArrayList<>(List.of(Action.COAT, Action.CHARM));
                 if (NapoliFactions.onErrand(player, true)) gear.add(Action.TAKE_LEDGER);
@@ -362,6 +363,10 @@ public final class NapoliStreet {
             case KNUCKLES -> new Offer(new ItemStack(Napuli.KNUCKLES), 11);
             case KNIFE -> new Offer(new ItemStack(Napuli.KNIFE), 15);
             case PISTOL -> new Offer(new ItemStack(Napuli.PISTOL), 24);
+            case REVOLVER -> new Offer(new ItemStack(Napuli.REVOLVER), 34);
+            case CARBINE -> new Offer(new ItemStack(Napuli.CARBINE), 55);
+            case CROWBAR -> new Offer(new ItemStack(Napuli.CROWBAR), 17);
+            case AMMO -> new Offer(new ItemStack(Napuli.AMMO, 12), 6);
             case BATON -> new Offer(new ItemStack(Napuli.BATON), 16);
             case HELMET -> new Offer(new ItemStack(Napuli.CASCO), 18);
             case SCOOTER -> new Offer(new ItemStack(Napuli.MOTORINO_ITEM), 140);

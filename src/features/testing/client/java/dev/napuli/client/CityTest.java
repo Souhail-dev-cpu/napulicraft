@@ -315,8 +315,13 @@ final class CityTest {
             case 914 -> server(mc, player -> {
                 var pistol = new net.minecraft.world.item.ItemStack(Napuli.PISTOL);
                 player.setItemInHand(InteractionHand.MAIN_HAND, pistol);
+                player.getInventory().add(new net.minecraft.world.item.ItemStack(Napuli.AMMO, 1));
+                player.setShiftKeyDown(true);
                 Napuli.PISTOL.use(player.level(), player, InteractionHand.MAIN_HAND);
-                assertTrue(pistol.getDamageValue() == 1, "arcade weapon fires and consumes a charge");
+                player.setShiftKeyDown(false);
+                player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(pistol));
+                Napuli.PISTOL.use(player.level(), player, InteractionHand.MAIN_HAND);
+                assertTrue(pistol.getDamageValue() == 1, "the pistol reloads and fires one round");
             });
             case 934 -> mc.player.connection.sendCommand("napoli esci");
             case 959 -> {

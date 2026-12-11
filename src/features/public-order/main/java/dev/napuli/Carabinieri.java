@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -23,6 +24,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -38,6 +40,7 @@ import net.minecraft.world.phys.AABB;
  */
 public final class Carabinieri {
 	private Carabinieri() {}
+    private static final TagKey<Item> CONFISCABLE = TagKey.create(Registries.ITEM, Napuli.id("confiscable_weapons"));
 
 	public enum Crime {
 		THEFT(1, 28), ROBBERY(3, 52), PIZZO(2, 40), SHOOTING(2, 56), ASSAULT(3, 64), CASCO(1, 20), VANDALISM(1, 32), TRESPASS(1, 32), HOMICIDE(4, 72), CONTRABAND(2, 8);
@@ -395,9 +398,10 @@ public final class Carabinieri {
 			return;
 		}
 		// Confiscate weapons before the ride; the sentence starts inside the intake cell.
-		for (Item weapon : new Item[] {Napuli.PISTOL, Napuli.KNIFE, Napuli.KNUCKLES, Napuli.CLUB, Napuli.SABRE, Napuli.BATON})
-			for (int i = 0; i < p.getInventory().getContainerSize(); i++)
-				if (p.getInventory().getItem(i).is(weapon)) { p.getInventory().setItem(i, ItemStack.EMPTY); }
+        var inventory = p.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(CONFISCABLE)) inventory.setItem(i, ItemStack.EMPTY);
+        }
         beginCustody(p, JAIL_SECONDS * Math.max(1, gravity - 1));
 	}
 

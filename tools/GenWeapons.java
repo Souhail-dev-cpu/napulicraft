@@ -1,24 +1,34 @@
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import javax.imageio.ImageIO;
 
-/**
- * Weapons: a 3D held model (box elements, like vanilla's 3D items) + a shaded 2D icon for the inventory.
- * The item definition shows the icon in GUI / on the ground / in frames, and the 3D model in hand.
- * Run from D:\NapuliMod: java tools/GenWeapons.java
- */
+/** Generate original voxel item models, material maps and rendered inventory sprites. */
 public class GenWeapons {
-	static Path res = Paths.get("src/features/weapons/main/resources/assets/napuli");
+	static final Path res = Path.of("src/features/weapons/main/resources/assets/napuli");
+	static final int TILE = 16;
+	static BufferedImage materials;
+	static final Map<String, int[]> PALETTES = Map.ofEntries(
+			Map.entry("pistola", new int[]{0, 1, 4, 2}),
+			Map.entry("revolver", new int[]{8, 3, 6, 9}),
+			Map.entry("carabina", new int[]{3, 0, 11, 5}),
+			Map.entry("manganello", new int[]{3, 0, 5, 2}),
+			Map.entry("coltello", new int[]{8, 8, 6, 9}),
+			Map.entry("tirapugni", new int[]{9, 9, 4, 8}),
+			Map.entry("mazza_da_strada", new int[]{7, 6, 5, 3}),
+			Map.entry("sciabola", new int[]{8, 0, 6, 9}),
+			Map.entry("spranga", new int[]{10, 8, 3, 0}),
+			Map.entry("munizioni", new int[]{2, 1, 9, 10}),
+			Map.entry("bomba_carta", new int[]{10, 9, 6, 4}),
+			Map.entry("ciabatta", new int[]{2, 4, 5, 9}));
 
 	public static void main(String[] a) throws Exception {
-		// ---------- 3D texture atlases: 4x4 swatches of material colours (uv in 4-px squares)
-		atlas("pistola_3d", 0x3a4048, 0x23272d, 0x1a1a1a, 0x8f9aa3);   // slide, dark metal, grip, light metal
-		atlas("manganello_3d", 0x1c1d21, 0x2c2e34, 0x111214, 0x6a6e78); // rod, rod light, rubber grip, metal cap
-		atlas("coltello_3d", 0xc9d1d8, 0x8f9aa3, 0x6b4428, 0x3a2414);   // blade, blade edge, handle, handle dark
-		atlas("tirapugni_3d", 0xb8a26a, 0x8a7440, 0x4a4030, 0xe8d79a);  // brass, brass shade, grip, shine
-
+		materials = ImageIO.read(Path.of("tools/art/napulicraft-weapon-materials.png").toFile());
+		if (materials == null || materials.getWidth() != 4 * TILE || materials.getHeight() != 3 * TILE)
+			throw new IllegalArgumentException("Expected 4 columns by 3 rows of weapon materials");
 		// ---------- 3D models (16x16x16 item space, laid out in the X/Y plane like the icon, depth in Z)
 		model("pistola_3d", "pistola", List.of(
 			box(3, 10, 7, 14, 12.5, 9, 0),          // slide
@@ -56,67 +66,58 @@ public class GenWeapons {
 			box(3, 10.2, 7.6, 13, 10.6, 8.4, 3)),   // shine along the top
 			"fist");
 
-		// ---------- 2D icons, shaded by hand (o outline, d dark, m mid, h highlight, g grip, w wood, s steel, b brass)
-		icon("pistola", new String[] {
-			"................",
-			"................",
-			"................",
-			"...oooooooooooo.",
-			"..ohhhhhhhhhhhmo",
-			"..ommmmmmmmmmmmo",
-			"..odddmmmmmmdddo",
-			"..oooodddddoooo.",
-			"...oggo.od.o....",
-			"...oggo..oo.....",
-			"..oggo..........",
-			"..oggo..........",
-			".oggo...........",
-			".oggo...........",
-			".oooo...........",
-			"................"},
-			Map.of('o', 0x16191d, 'h', 0x9aa6b0, 'm', 0x4a525c, 'd', 0x2a2f36, 'g', 0x232323));
-		icon("manganello", diagonal(new char[] {'g', 'g', 'g', 'g', 'c', 'm', 'm', 'm', 'm', 'm', 'm', 'm', 'm', 'e'}),
-			Map.of('o', 0x0b0b0d, 'g', 0x1a1a1a, 'G', 0x3a3a3a, 'c', 0x7a7e88, 'C', 0xa9adb5, 'm', 0x26282d, 'M', 0x4a4d55, 'e', 0x7a7e88, 'E', 0xa9adb5));
-		icon("coltello", diagonal(new char[] {'w', 'w', 'w', 'w', 'c', 's', 's', 's', 's', 's', 's', 's', 's', 'e'}),
-			Map.of('o', 0x2a1a10, 'w', 0x6b4428, 'W', 0x8f5f38, 'c', 0x8f9aa3, 'C', 0xc9d1d8, 's', 0xaeb7bf, 'S', 0xeef2f5, 'e', 0xaeb7bf, 'E', 0xeef2f5));
-		icon("tirapugni", new String[] {
-			"................",
-			"................",
-			"................",
-			"................",
-			"..oooooooooooo..",
-			".ohhhhhhhhhhhho.",
-			".obb.bb.bb.bbbo.",
-			".ob.ob.ob.ob.bo.",
-			".obb.bb.bb.bbbo.",
-			".ommmmmmmmmmmmo.",
-			"..oooggggggooo..",
-			"....oggggggo....",
-			".....oooooo.....",
-			"................",
-			"................",
-			"................"},
-			Map.of('o', 0x3a2e14, 'h', 0xf0dfa0, 'b', 0xc2ab6c, 'm', 0x8a7440, 'g', 0x4a4030));
-		System.out.println("weapons done");
+		model("revolver_3d", "revolver", List.of(
+				box(4, 10, 7.1, 8.5, 12.6, 8.9, 0),
+				box(8.2, 10.4, 7.5, 14.8, 11.9, 8.5, 1),
+				box(5.1, 9.7, 6.7, 8.8, 12.1, 9.3, 0),
+				rot(box(3, 4.2, 7, 6.1, 9.9, 9, 2), 5, 9, 8, -22.5),
+				box(5.5, 7.2, 7.4, 8.5, 7.9, 8.6, 0),
+				box(8, 7.7, 7.4, 8.6, 10, 8.6, 0),
+				box(12.8, 11.8, 7.8, 13.8, 12.4, 8.2, 1)), "pistol");
+		model("carabina_3d", "carabina", List.of(
+				box(1.2, 8.3, 7.25, 4.45, 10.6, 8.75, 2),
+				box(4.35, 9, 7.2, 10.4, 11.3, 8.8, 1),
+				box(9.4, 9.2, 7.1, 13.4, 10.9, 8.9, 2),
+				box(13.3, 10, 7.7, 15.5, 10.8, 8.3, 0),
+				rot(box(5.3, 5.2, 7.3, 6.8, 9.1, 8.7, 3), 6, 9, 8, -22.5),
+				rot(box(7.5, 6, 7.4, 9.25, 9.2, 8.6, 0), 8, 9, 8, 22.5),
+				box(5.7, 11.3, 7.5, 6.8, 12.05, 8.5, 0),
+				box(11.25, 10.9, 7.7, 12, 11.6, 8.3, 0)), "pistol");
+		model("mazza_da_strada_3d", "mazza_da_strada", List.of(
+				rot(box(6.7, 5.8, 6.8, 9.3, 15.3, 9.2, 0), 8, 8, 8, -45),
+				rot(box(7.2, 1.1, 7.3, 8.8, 6, 8.7, 1), 8, 8, 8, -45),
+				rot(box(7.05, 1.6, 7.15, 8.95, 4.4, 8.85, 2), 8, 8, 8, -45)), "sword");
+		model("sciabola_3d", "sciabola", List.of(
+				rot(box(7.5, 4.5, 7.7, 8.9, 12.4, 8.3, 0), 8, 8, 8, -45),
+				rot(box(7.85, 12.3, 7.7, 9.15, 14.4, 8.3, 0), 8, 8, 8, -45),
+				rot(box(8.5, 14.3, 7.78, 9.35, 15.55, 8.22, 0), 8, 8, 8, -45),
+				rot(box(6.3, 4.05, 7.2, 9.8, 4.8, 8.8, 3), 8, 8, 8, -45),
+				rot(box(7.45, 1.05, 7.45, 8.85, 4.1, 8.55, 2), 8, 8, 8, -45),
+				rot(box(7.15, .55, 7.25, 9.15, 1.2, 8.75, 3), 8, 8, 8, -45)), "sword");
+		model("spranga_3d", "spranga", List.of(
+				rot(box(7.35, 1.1, 7.4, 8.65, 14.4, 8.6, 0), 8, 8, 8, -45),
+				rot(box(5.9, 13.4, 7.4, 8.65, 14.7, 8.6, 0), 8, 8, 8, -45),
+				rot(box(5.55, 12.65, 7.55, 6.65, 14.45, 8.45, 1), 8, 8, 8, -45),
+				rot(box(7.55, .6, 7.45, 8.45, 2.3, 8.55, 1), 8, 8, 8, -45)), "sword");
+		model("munizioni_3d", "munizioni", List.of(
+				box(3.2, 4, 6, 11.1, 9.35, 10.4, 0),
+				box(3.25, 6.8, 10.4, 11.05, 8, 10.6, 1),
+				box(4, 9.35, 6.4, 5.2, 11.9, 7.6, 2),
+				box(4.2, 11.9, 6.6, 5, 12.65, 7.4, 3),
+				box(6, 9.35, 7.1, 7.2, 12.35, 8.3, 2),
+				box(6.2, 12.35, 7.3, 7, 13.1, 8.1, 3),
+				box(8, 9.35, 8.2, 9.2, 11.7, 9.4, 2),
+				box(8.2, 11.7, 8.4, 9, 12.5, 9.2, 3)), "fist");
+		model("bomba_carta_3d", "bomba_carta", List.of(
+				rot(box(5.6, 3.2, 6.4, 10.4, 11.4, 9.6, 0), 8, 8, 8, -22.5),
+				rot(box(5.75, 4.6, 6.2, 10.25, 6.2, 9.8, 1), 8, 8, 8, -22.5),
+				rot(box(6.95, 11.15, 7.5, 7.8, 13.4, 8.5, 2), 8, 8, 8, -22.5)), "fist");
+		model("ciabatta_3d", "ciabatta", List.of(
+				box(3.1, 4.8, 6.1, 13.4, 5.65, 9.75, 2),
+				box(5.8, 5.65, 6.35, 13, 6.4, 9.5, 1),
+				box(4.5, 5.65, 6.33, 8, 7.6, 9.5, 0),
+				box(4.7, 5.85, 9.51, 7.8, 6.35, 9.6, 3)), "fist");
 	}
-
-	/** a diagonal weapon (bottom-left handle to top-right tip), 2 px thick with a highlight row and an outline */
-	static String[] diagonal(char[] along) {
-		char[][] g = new char[16][16];
-		for (char[] r : g) Arrays.fill(r, '.');
-		for (int i = 0; i < along.length; i++) {
-			int x = 1 + i, y = 14 - i;
-			char c = along[i];
-			put(g, x, y, c); put(g, x + 1, y, Character.toUpperCase(c)); // body + highlight
-			put(g, x, y + 1, 'o'); put(g, x + 2, y, 'o'); put(g, x - 1, y, 'o'); put(g, x + 1, y - 1, 'o');
-		}
-		// re-draw the body over the outline pass
-		for (int i = 0; i < along.length; i++) { int x = 1 + i, y = 14 - i; put(g, x, y, along[i]); put(g, x + 1, y, Character.toUpperCase(along[i])); }
-		String[] out = new String[16];
-		for (int y = 0; y < 16; y++) out[y] = new String(g[y]);
-		return out;
-	}
-	static void put(char[][] g, int x, int y, char c) { if (x >= 0 && x < 16 && y >= 0 && y < 16) g[y][x] = c; }
 
 	record Box(double[] from, double[] to, int swatch, double[] origin, double angle) {}
 	static Box box(double x1, double y1, double z1, double x2, double y2, double z2, int swatch) {
@@ -125,6 +126,8 @@ public class GenWeapons {
 	static Box rot(Box b, double ox, double oy, double oz, double angle) { return new Box(b.from, b.to, b.swatch, new double[] {ox, oy, oz}, angle); }
 
 	static void model(String name, String icon, List<Box> boxes, String hold) throws Exception {
+		var surfaces = atlas(name, PALETTES.get(icon));
+		renderIcon(icon, boxes, surfaces);
 		StringBuilder sb = new StringBuilder();
 		sb.append("{\n  \"textures\": { \"t\": \"napuli:item/").append(name).append("\", \"particle\": \"napuli:item/").append(icon).append("\" },\n");
 		sb.append("  \"elements\": [\n");
@@ -153,10 +156,10 @@ public class GenWeapons {
 	static String display(String hold) {
 		return switch (hold) {
 			// barrel along +x: rotate like a sword blade but 45 degrees more, so it points forward
-			case "pistol" -> "{\n    \"thirdperson_righthand\": { \"rotation\": [0, -90, 100], \"translation\": [0, 2.5, 1], \"scale\": [0.85, 0.85, 0.85] },\n"
-					+ "    \"thirdperson_lefthand\": { \"rotation\": [0, 90, -100], \"translation\": [0, 2.5, 1], \"scale\": [0.85, 0.85, 0.85] },\n"
-					+ "    \"firstperson_righthand\": { \"rotation\": [0, 90, -5], \"translation\": [1.5, 2.5, -1], \"scale\": [0.55, 0.55, 0.55] },\n"
-					+ "    \"firstperson_lefthand\": { \"rotation\": [0, -90, 5], \"translation\": [1.5, 2.5, -1], \"scale\": [0.55, 0.55, 0.55] }\n  }";
+			case "pistol" -> "{\n    \"thirdperson_righthand\": { \"rotation\": [180, 90, -100], \"translation\": [0, 2.5, 1], \"scale\": [0.85, 0.85, 0.85] },\n"
+					+ "    \"thirdperson_lefthand\": { \"rotation\": [180, -90, 100], \"translation\": [0, 2.5, 1], \"scale\": [0.85, 0.85, 0.85] },\n"
+					+ "    \"firstperson_righthand\": { \"rotation\": [2, 82, -8], \"translation\": [1.5, 2, -1.5], \"scale\": [0.62, 0.62, 0.62] },\n"
+					+ "    \"firstperson_lefthand\": { \"rotation\": [2, -82, 8], \"translation\": [1.5, 2, -1.5], \"scale\": [0.62, 0.62, 0.62] }\n  }";
 			case "fist" -> "{\n    \"thirdperson_righthand\": { \"rotation\": [0, 90, -10], \"translation\": [0, 1.5, 1.5], \"scale\": [0.7, 0.7, 0.7] },\n"
 					+ "    \"thirdperson_lefthand\": { \"rotation\": [0, -90, 10], \"translation\": [0, 1.5, 1.5], \"scale\": [0.7, 0.7, 0.7] },\n"
 					+ "    \"firstperson_righthand\": { \"rotation\": [0, 90, -10], \"translation\": [1, 3, 1], \"scale\": [0.7, 0.7, 0.7] },\n"
@@ -171,30 +174,79 @@ public class GenWeapons {
 	static String arr(double[] v) { return "[" + fmt(v[0]) + ", " + fmt(v[1]) + ", " + fmt(v[2]) + "]"; }
 	static String fmt(double d) { return d == Math.rint(d) ? String.valueOf((int) d) : String.valueOf(d); }
 
-	static void atlas(String name, int... colors) throws Exception {
-		BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-		for (int s = 0; s < 4; s++)
-			for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
-				int c = colors[s];
-				double f = y == 0 ? 1.15 : y == 3 ? 0.85 : ((x + y) % 3 == 0 ? 0.95 : 1.0); // a little light from above
-				img.setRGB(s * 4 + x, y, 0xff000000 | scale(c, f));
+	private static BufferedImage[] atlas(String name, int[] palette) throws Exception {
+		var image = new BufferedImage(4 * TILE, 4 * TILE, BufferedImage.TYPE_INT_RGB);
+		var columns = new BufferedImage[4];
+		var draw = image.createGraphics();
+		try {
+			for (int i = 0; i < columns.length; i++) {
+				var tile = materials.getSubimage(palette[i] % 4 * TILE, palette[i] / 4 * TILE, TILE, TILE);
+				columns[i] = tile;
+				for (int row = 0; row < 4; row++) draw.drawImage(tile, i * TILE, row * TILE, null);
 			}
-		ImageIO.write(img, "png", res.resolve("textures/item/" + name + ".png").toFile());
+		} finally {
+			draw.dispose();
+		}
+		ImageIO.write(image, "png", res.resolve("textures/item/" + name + ".png").toFile());
+		return columns;
 	}
 
-	static void icon(String name, String[] rows, Map<Character, Integer> pal) throws Exception {
-		BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-		for (int y = 0; y < 16; y++) {
-			String r = (rows[y] + "................").substring(0, 16);
-			for (int x = 0; x < 16; x++) {
-				char c = r.charAt(x);
-				if (c == '.') continue;
-				Integer col = pal.get(c);
-				if (col == null) throw new IllegalStateException(name + ": unknown '" + c + "'");
-				img.setRGB(x, y, 0xff000000 | col);
+	private record Vertex(double x, double y, double z) {}
+	private record Face(Vertex from, Vertex right, Vertex down, double depth, int material, double light) {}
+	private static final int[][] SIDES = {{4, 5, 6}, {0, 4, 2}, {2, 3, 6}};
+	private static final double[] LIGHT = {1.02, .78, 1.35};
+
+	private static void renderIcon(String name, List<Box> boxes, BufferedImage[] materials) throws Exception {
+		var faces = new ArrayList<Face>();
+		double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY;
+		double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+		for (var box : boxes) {
+			var corners = new Vertex[8];
+			for (int i = 0; i < corners.length; i++) {
+				double x = (i & 1) == 0 ? box.from[0] : box.to[0];
+				double y = (i & 2) == 0 ? box.from[1] : box.to[1];
+				double z = (i & 4) == 0 ? box.from[2] : box.to[2];
+				if (box.origin != null) {
+					double angle = Math.toRadians(box.angle);
+					double dx = x - box.origin[0], dy = y - box.origin[1];
+					x = box.origin[0] + dx * Math.cos(angle) - dy * Math.sin(angle);
+					y = box.origin[1] + dx * Math.sin(angle) + dy * Math.cos(angle);
+				}
+				var corner = new Vertex(x + .30 * z, -y + .24 * z, z - .3 * x + .24 * y);
+				corners[i] = corner;
+				minX = Math.min(minX, corner.x); minY = Math.min(minY, corner.y);
+				maxX = Math.max(maxX, corner.x); maxY = Math.max(maxY, corner.y);
+			}
+			for (int side = 0; side < SIDES.length; side++) {
+				var from = corners[SIDES[side][0]];
+				var right = corners[SIDES[side][1]];
+				var down = corners[SIDES[side][2]];
+				faces.add(new Face(from, right, down, (right.z + down.z) / 2, box.swatch, LIGHT[side]));
 			}
 		}
-		ImageIO.write(img, "png", res.resolve("textures/item/" + name + ".png").toFile());
+
+		faces.sort(Comparator.comparingDouble(Face::depth));
+		int size = 64;
+		double scale = (size - 7) / Math.max(maxX - minX, maxY - minY);
+		double x0 = (size - scale * (minX + maxX)) / 2, y0 = (size - scale * (minY + maxY)) / 2;
+		var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+		var draw = image.createGraphics();
+		try {
+			draw.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			for (var face : faces) {
+				var paint = new BufferedImage(TILE, TILE, BufferedImage.TYPE_INT_RGB);
+				var material = materials[face.material];
+				for (int y = 0; y < TILE; y++) for (int x = 0; x < TILE; x++)
+					paint.setRGB(x, y, scale(material.getRGB(x, y), face.light));
+				draw.drawImage(paint, new AffineTransform(
+						(face.right.x - face.from.x) * scale / TILE, (face.right.y - face.from.y) * scale / TILE,
+						(face.down.x - face.from.x) * scale / TILE, (face.down.y - face.from.y) * scale / TILE,
+						x0 + face.from.x * scale, y0 + face.from.y * scale), null);
+			}
+		} finally {
+			draw.dispose();
+		}
+		ImageIO.write(image, "png", res.resolve("textures/item/" + name + ".png").toFile());
 	}
 
 	static int scale(int c, double f) {

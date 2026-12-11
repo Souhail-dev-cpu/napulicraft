@@ -84,7 +84,7 @@ public class Napuli implements ModInitializer {
 	}
 
 	// ------------------------------------------------------------ items
-	public static Item CLUB, SABRE;
+	public static Item CLUB, SABRE, CROWBAR, REVOLVER, CARBINE, AMMO;
 	public static Item CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, MOTORINO_ITEM, CAR_ITEM, KNUCKLES, KNIFE, PISTOL, BATON, BOMBA_CARTA, CASCO, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MUNACIELLO_EGG, GIGANTE_EGG, NAPULETANO_EGG;
 
 	private static Item item(String name, Function<Item.Properties, Item> factory, Item.Properties props) {
@@ -138,7 +138,15 @@ public class Napuli implements ModInitializer {
 		BATON = melee("manganello", 5, 1.5);
         CLUB = melee("mazza_da_strada", 6, 1.15);
         SABRE = melee("sciabola", 5, 1.8);
-		PISTOL = item("pistola", PistolaItem::new, new Item.Properties().durability(24));
+        CROWBAR = melee("spranga", 5.5, 1.4);
+        AMMO = item("munizioni", Item::new, new Item.Properties());
+        PISTOL = item("pistola", properties -> new PistolaItem(properties, PistolaItem.Profile.PISTOL),
+                new Item.Properties().durability(180));
+        REVOLVER = item("revolver", properties -> new PistolaItem(properties, PistolaItem.Profile.REVOLVER),
+                new Item.Properties().durability(210));
+        CARBINE = item("carabina", properties -> new PistolaItem(properties, PistolaItem.Profile.CARBINE),
+                new Item.Properties().durability(260));
+        PistolaItem.registerInteractions();
 		// 'O casco: the scooter helmet. Without it, the carabinieri stop you (and the boys on the scooter too)
 		CASCO = item("casco", Item::new, new Item.Properties().stacksTo(1).durability(120)
 				.attributes(ItemAttributeModifiers.builder().add(Attributes.ARMOR,
@@ -177,7 +185,7 @@ public class Napuli implements ModInitializer {
 				.title(net.minecraft.network.chat.Component.translatable("itemGroup.napuli.napulicraft"))
 				.icon(() -> new net.minecraft.world.item.ItemStack(CORNICELLO))
 				.displayItems((params, out) -> {
-					for (Item i : new Item[] {CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MOTORINO_ITEM, CAR_ITEM, CASCO, KNUCKLES, KNIFE, BATON, CLUB, SABRE, PISTOL, BOMBA_CARTA,
+					for (Item i : new Item[] {CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MOTORINO_ITEM, CAR_ITEM, CASCO, KNUCKLES, KNIFE, BATON, CLUB, SABRE, CROWBAR, PISTOL, REVOLVER, CARBINE, AMMO, BOMBA_CARTA,
 							NAPULETANO_EGG, MUNACIELLO_EGG, GIGANTE_EGG}) out.accept(i);
 					NapoliKitchen.ITEMS.values().forEach(out::accept);
 					Phones.ITEMS.values().forEach(out::accept);

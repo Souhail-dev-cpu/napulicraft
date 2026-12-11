@@ -1,0 +1,7 @@
+{
+  "values": [
+    "napuli:pistola", "napuli:revolver", "napuli:carabina", "napuli:munizioni",
+    "napuli:coltello", "napuli:tirapugni", "napuli:mazza_da_strada",
+    "napuli:sciabola", "napuli:manganello", "napuli:spranga"
+  ]
+}

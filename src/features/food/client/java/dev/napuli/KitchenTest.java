@@ -280,9 +280,14 @@ public final class KitchenTest {
                     player.stopRiding();
                     ItemStack pistol = new ItemStack(Napuli.PISTOL);
                     player.setItemInHand(InteractionHand.MAIN_HAND, pistol);
+                    player.getInventory().add(new ItemStack(Napuli.AMMO, 1));
+                    player.setShiftKeyDown(true);
+                    Napuli.PISTOL.use(city, player, InteractionHand.MAIN_HAND);
+                    player.setShiftKeyDown(false);
+                    player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(pistol));
                     Napuli.PISTOL.use(city, player, InteractionHand.MAIN_HAND);
                     Napuli.PISTOL.use(city, player, InteractionHand.MAIN_HAND);
-                    check(pistol.getDamageValue() == 1, "Arcade weapon fires once during its cooldown");
+                    check(pistol.getDamageValue() == 1, "The pistol reloads and fires once during its cooldown");
                     player.teleportTo(server.overworld(), 4.5, 129, -1.5, Set.of(), 0, 0, true);
                     player.getInventory().setItem(9, new ItemStack(NapoliKitchen.item("chiacchiere_crudo")));
                     player.getInventory().setItem(10, new ItemStack(NapoliKitchen.item("olio")));

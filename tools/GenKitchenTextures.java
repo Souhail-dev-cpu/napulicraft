@@ -1,12 +1,27 @@
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.imageio.ImageIO;
 
-/** Reproducible 16px pixel art extending the repository's inventory texture generators. */
+/** Extract kitchen sprites and generate the procedural station and economy textures. */
 public final class GenKitchenTextures {
+    private static final int SPRITE_SIDE = 32;
+    private static final int SPRITE_COLUMNS = 13;
+    private static final String[] SPRITE_IDS = """
+        acqua_cocomero aglianico amaro_napoletano baba_rum baba_rum_crudo baccala baccala_napoletana baccala_napoletana_crudo borsa_fritto cafe capitone capitone_fritto capitone_fritto_crudo
+        casatiello casatiello_crudo champagne chiacchiere chiacchiere_crudo chicchi_caffe crema_limone falanghina farina formaggio_piede friarielli fritto_misto fritto_misto_crudo
+        gatto_patate gatto_patate_crudo grappa impasto insalata_rinforzo lasagne_carnevale lasagne_carnevale_crudo lievito limoncello limone liquore_finocchietto liquore_liquirizia liquore_mandorla
+        minestra_maritata minestra_maritata_crudo mozzarella mustaccioli mustaccioli_crudo olio pasta pastiera pastiera_crudo pizza pizza_cruda pizza_portafoglio pizza_portafoglio_crudo
+        pomodoro prosecco ricotta riso roccoco roccoco_crudo rum sale salsiccia salsiccia_friarielli salsiccia_friarielli_crudo sartu_riso sartu_riso_crudo
+        sfogliatella_frolla sfogliatella_frolla_crudo sfogliatella_riccia sfogliatella_riccia_crudo spaghetti_vongole spaghetti_vongole_crudo spumante struffoli struffoli_crudo vongole zeppole zeppole_crudo pane_tostato
+        """.strip().split("\\s+");
+    private static final Set<String> ATLAS_ITEMS = Set.of(SPRITE_IDS);
+
     static BufferedImage img;
     static final int INK=0x503326, GOLD=0xe6a54b, LIGHT=0xffd786, BROWN=0xa55b2a, WHITE=0xf4e9ce;
     public static void main(String[] args) throws Exception {
@@ -17,9 +32,11 @@ public final class GenKitchenTextures {
         Path coinTexture = Path.of("src/features/economy/main/resources/assets/napuli/textures/item/moneta.png");
         Files.createDirectories(output.resolve("block")); Files.createDirectories(output.resolve("item"));
         Files.createDirectories(coinTexture.getParent());
+        var selection = List.of(args);
+        writeSprites(output.resolve("item"), selection);
         for(String row:rows){
             var p=row.split("\t");String id=p[0],shape=p[1];
-            if (args.length > 0 && !java.util.Arrays.asList(args).contains(id)) continue;
+            if (ATLAS_ITEMS.contains(id) || (!selection.isEmpty() && !selection.contains(id))) continue;
             if(shape.equals("block")){
                 for(String side:new String[]{"top","side"}){
                     img=new BufferedImage(16,16,BufferedImage.TYPE_INT_ARGB);station(id,side.equals("top"));
@@ -39,7 +56,26 @@ public final class GenKitchenTextures {
             Path itemTexture = id.equals("moneta") ? coinTexture : output.resolve("item/" + id + ".png");
             ImageIO.write(img,"PNG",itemTexture.toFile());
         }
-        System.out.println("Generated "+rows.size()+" kitchen pixel-art assets.");
+        System.out.println("Kitchen textures generated.");
+    }
+
+    private static void writeSprites(Path output, List<String> selection) throws IOException {
+        var atlas = ImageIO.read(Path.of("tools/art/napulicraft-kitchen-items.png").toFile());
+        int rows = Math.ceilDiv(SPRITE_IDS.length, SPRITE_COLUMNS);
+        if (atlas == null || atlas.getWidth() != SPRITE_COLUMNS * SPRITE_SIDE
+                || atlas.getHeight() != rows * SPRITE_SIDE || !atlas.getColorModel().hasAlpha()) {
+            throw new IOException("Invalid kitchen sprite atlas dimensions or transparency");
+        }
+        var homeItems = Path.of("src/features/homes/main/resources/assets/napuli/textures/item");
+        Files.createDirectories(homeItems);
+        for (int i = 0; i < SPRITE_IDS.length; i++) {
+            var id = SPRITE_IDS[i];
+            if (!selection.isEmpty() && !selection.contains(id)) continue;
+            var sprite = atlas.getSubimage(i % SPRITE_COLUMNS * SPRITE_SIDE,
+                    i / SPRITE_COLUMNS * SPRITE_SIDE, SPRITE_SIDE, SPRITE_SIDE);
+            var destination = id.equals("pane_tostato") ? homeItems : output;
+            ImageIO.write(sprite, "PNG", destination.resolve(id + ".png").toFile());
+        }
     }
     static void food(String id,String shape,int seed){
         switch (id.replace("_crudo", "")) {

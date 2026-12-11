@@ -54,6 +54,7 @@
       "dev.napuli.VehicleTheftGameTest",
       "dev.napuli.VehicleCabinGameTest",
       "dev.napuli.VehicleMechanicsGameTest",
+      "dev.napuli.WeaponGameTest",
       "dev.napuli.CityExpansionGameTest",
       "dev.napuli.RegisteredCityGameTest",
       "dev.napuli.CityTradesGameTest"

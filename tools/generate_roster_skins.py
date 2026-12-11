@@ -2,7 +2,7 @@
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[1] / "src/main/resources/assets/napuli/textures/entity"
+ROOT = Path(__file__).resolve().parents[1] / "src/features/residents/main/resources/assets/napuli/textures/entity"
 OUT = ROOT / "roster"
 SKIN = [(248,206,167),(232,180,145),(218,161,123),(197,140,109),
         (182,128,95),(160,107,82),(137,91,67),(111,73,55)]

@@ -2,7 +2,7 @@
 
 Creati con lo strumento integrato image_gen. Le texture dei telefoni non sono state utilizzate o modificate.
 
-L'originale è conservato in `tools/art/napoli-materials-source.png`. `tools/ImportCityMaterials.java` importa i quattro quadranti come texture PNG di 64 × 64 pixel, con ricampionamento nearest-neighbor per il formato dei blocchi Minecraft. Gli asset sono `src/main/resources/assets/napuli/textures/block/intonaco_ocra.png`, `intonaco_corallo.png`, `coppi_napoletani.png` e `maiolica_napoletana.png`.
+L'originale è conservato in `tools/art/napoli-materials-source.png`. `tools/ImportCityMaterials.java` importa i quattro quadranti come texture PNG di 64 × 64 pixel, con ricampionamento nearest-neighbor per il formato dei blocchi Minecraft. Gli asset sono `src/features/blocks/main/resources/assets/napuli/textures/block/intonaco_ocra.png`, `intonaco_corallo.png`, `coppi_napoletani.png` e `maiolica_napoletana.png`.
 
 Modelli, ricette, loot e nomi dei sei blocchi sono mantenuti da `tools/generate_city_materials.mjs`; le scale riutilizzano le rotazioni delle scale di mattoni della versione Minecraft configurata. La maiolica mostra il motivo sulla superficie calpestabile e legno sul lato inferiore, mantenendo uniforme il soffitto del piano sottostante.
 

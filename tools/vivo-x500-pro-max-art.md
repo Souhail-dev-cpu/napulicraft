@@ -8,7 +8,7 @@ La geometria del modulo è circolare, composta da fasce 3D con UV continui; il f
 
 Modalità usata: **imagegen integrato**, con la fotografia dell'utente come riferimento visivo. L'immagine generata è stata copiata nel progetto; non è un file scaricato dal produttore.
 
-Asset sorgente: [vivo_x500_pro_max_wallpaper.png](../src/main/resources/assets/napuli/textures/phone/vivo_x500_pro_max_wallpaper.png).
+Asset sorgente: [vivo_x500_pro_max_wallpaper.png](../src/features/phone/main/resources/assets/napuli/textures/phone/vivo_x500_pro_max_wallpaper.png).
 
 Asset derivati: `textures/phone/vivo_x500_pro_max_front.png`, `textures/phone/vivo_x500_pro_max_viewfinder.png`, `textures/phone/vivo_x500_pro_max_rear.png` e `textures/item/phones/vivo_x500_pro_max_face.png`. Il generatore produce un confronto fronte/retro in `.gradle/phone-client/screenshots/vivo-x500-pro-max-riferimento.png`.
 

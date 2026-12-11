@@ -10,7 +10,7 @@ import javax.imageio.ImageIO;
 
 /** Draw the inventory sprites and their Minecraft item definitions. */
 public final class GenVicoliItems {
-    private static final Path ASSETS = Path.of("src/main/resources/assets/napuli");
+    private static final Path ASSETS = Path.of("src/features/street-life/main/resources/assets/napuli");
 
     public static void main(String[] args) throws Exception {
         sprite("cocaina", g -> sachet(g, 0xddd8ce, 0xe7d7a8, 41, false));

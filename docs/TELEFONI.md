@@ -1,14 +1,16 @@
 # Telefoni
 
-## Pizza, carabinieri e taxi
+## Servizi cittadini
 
-Apri **Chiamate → Servizi cittadini**. Puoi anche comporre **081 555 0101** per la pizzeria, **112** per i carabinieri e **081 555 0202** per il taxi. I servizi operano a Napoli e richiedono un telefono carico con modalità aereo disattivata.
+Apri **Servizi** dalla Home oppure **Chiamate → Servizi cittadini**. Puoi anche comporre **081 555 0101** per la pizzeria, **112** per i carabinieri, **118** per l'ambulanza, **081 555 0202** per il taxi e **081 555 0303** per il carroattrezzi. I servizi operano a Napoli e richiedono un telefono carico con modalità aereo disattivata.
 
-- **Pizza a domicilio:** un ordine alla volta, consegna prevista dopo **20 minuti dell'orologio di gioco** (334 tick, circa 17 secondi reali a 20 TPS). Il fattorino raggiunge il giocatore e chiede **8 €**. Usa il tasto destro su di lui per pagare e ricevere una pizza. Senza denaro o spazio nell'inventario, conserva l'ordine senza addebiti. L'ordine e la scadenza restano dopo un riavvio.
-- **Carabinieri:** il 112 invia una pattuglia alla posizione del chiamante senza attribuirgli un reato. La pattuglia usa i normali percorsi e può intervenire sui reati rilevati. Occorre attendere un minuto reale di simulazione prima di richiamare.
-- **Taxi:** scegli una destinazione dall'elenco del telefono. La prenotazione indica punto di incontro e tariffa, da **6 a 100 €** secondo la distanza. Raggiungi il taxi e usa il tasto destro per salire e pagare. Il veicolo si muove fisicamente e lascia il passeggero vicino alla destinazione. **Shift** interrompe il viaggio; risalire nello stesso taxi non costa una seconda tariffa. La prenotazione conserva un pagamento già effettuato dopo un riavvio. I taxi non ancora utilizzati scadono dopo due minuti reali di simulazione.
+- **Pizza a domicilio.** Un ordine alla volta, con almeno **20 minuti dell'orologio di gioco** prima del pagamento. Il fattorino parte dalla pizzeria più vicina, arriva in motorino, parcheggia e prende la pizza dal bauletto. Usa il tasto destro sul fattorino per pagare **10 €** e riceverla. Con denaro o spazio insufficienti puoi riprovare senza addebiti. L'ordine resta dopo un riavvio.
+- **Carabinieri.** Il 112 invia un agente alla posizione del chiamante. L'agente può intervenire sui reati rilevati. Occorre attendere 1.200 tick, pari a un minuto a 20 TPS, per richiamare.
+- **Taxi.** Scegli una destinazione dall'elenco. Il telefono indica il punto d'incontro e la tariffa, da **6 a 100 €** secondo la distanza. Sali con il tasto destro e paghi al primo imbarco. Se scendi con **Shift**, l'auto ti aspetta per altri 1.800 tick, pari a 90 secondi a 20 TPS. Puoi risalire con la stessa tariffa già saldata. Una prenotazione senza primo imbarco scade dopo 3.600 tick.
+- **Ambulanza.** Il 118 invia un mezzo con soccorritore. Sali con il tasto destro al punto d'incontro per essere accompagnato in clinica.
+- **Carroattrezzi.** Richiedi assistenza per un veicolo idoneo. Il recupero costa **12 €** e il telefono indica il punto d'incontro quando il mezzo è in servizio.
 
-I servizi richiedono un punto raggiungibile; per il taxi esci vicino alla strada. Dal menu puoi annullare la pizza o il taxi. Annullare una corsa già iniziata non rimborsa la tariffa. Gli attori dei servizi sono temporanei; gli ordini e le prenotazioni sono salvati separatamente per evitare duplicazioni.
+Apri **In corso** per vedere lo stato delle richieste. Se il servizio indica un punto d'incontro, **Vai all’incontro** attiva il GPS e aggiorna la meta quando il punto cambia. **Annulla** appare sulle richieste annullabili. Se interrompi una corsa dopo il pagamento, la tariffa resta saldata.
 
 Porta un telefono nella barra rapida, nello zaino o nella mano secondaria. **Tasto destro con il telefono in mano**, **P** o **`/telefono`** apre lo schermo. P si può riassegnare nei comandi di Minecraft.
 
@@ -54,6 +56,7 @@ ColorOS usa un orologio orizzontale, schede traslucide e un dock arrotondato. Or
 | Contatti | Rubrica personale fino a 128 contatti, aggiunta tramite numero, schede dei contatti, copia del proprio numero e scambio con accettazione. La ricerca accetta nomi e numeri, anche con spazi. |
 | Messaggi | Conversazioni private, bozze per interlocutore, testo a capo, orari, invio della propria posizione e ricevute di lettura: un segno indica invio, due segni indicano lettura. I messaggi per destinatari offline sono conservati. Ogni account mantiene gli ultimi 64 messaggi complessivi; si può eliminare la propria copia di una conversazione. |
 | Telefono | Tastierino per comporre un numero, rubrica e registro delle ultime 32 chiamate (concluse, annullate, rifiutate o senza risposta). Le chiamate richiedono due giocatori online con telefono carico e modalità aereo spenta. Il destinatario deve accettare; le chiamate senza risposta scadono dopo 30 secondi. Controlli separati per microfono e ascolto dell'audio. |
+| Servizi | Richieste cittadine, stato, percorso verso l'incontro e annullamento quando disponibile. |
 | Fotocamera | Mirino verticale 3:4 dal telefono. Trascina nel mirino per orientarlo. Lo scatto salva l'inquadratura nella cartella `screenshots` dell'istanza, con nome `telefono-<tempo>.png`. |
 | Foto | Galleria delle ultime 24 fotografie del telefono, miniature, visualizzazione della foto selezionata e accesso alla cartella. Le immagini vengono caricate in secondo piano. |
 | Note | Fino a 16 note personali di 256 caratteri, modificabili ed eliminabili, salvate nell'account nel mondo. Restano disponibili in modalità aereo. |

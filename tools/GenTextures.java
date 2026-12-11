@@ -7,7 +7,7 @@ import javax.imageio.ImageIO;
 /** Builds the Munaciello skins and the cornicello from vanilla textures (recolour + a few hand-placed pixels). */
 public class GenTextures {
 	static ZipFile jar;
-	static Path out = Paths.get("src/main/resources/assets/napuli/textures");
+	static Path out = Paths.get("src/features/residents/main/resources/assets/napuli/textures");
 
 	public static void main(String[] a) throws Exception {
 		jar = new ZipFile(a[0]);

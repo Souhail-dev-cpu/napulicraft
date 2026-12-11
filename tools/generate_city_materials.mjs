@@ -1,5 +1,7 @@
 import fs from 'node:fs';
-const assets='src/main/resources/assets/napuli/',data='src/main/resources/data/';
+const resources='src/features/blocks/main/resources/';
+const assets=resources+'assets/napuli/',data=resources+'data/';
+const languageAssets='src/features/core/main/resources/assets/napuli/lang/';
 const write=(path,value)=>{fs.mkdirSync(path.slice(0,path.lastIndexOf('/')),{recursive:true});fs.writeFileSync(path,JSON.stringify(value,null,2)+'\n');};
 const materials=['intonaco_ocra','intonaco_corallo','maiolica_napoletana','coppi_napoletani','lastre_coppi','scale_coppi'];
 const texture=id=>'napuli:block/'+(id==='lastre_coppi'||id==='scale_coppi'?'coppi_napoletani':id);
@@ -41,7 +43,7 @@ write(data+'napuli/recipe/scale_coppi.json',{type:'minecraft:crafting_shaped',ca
 write(data+'minecraft/tags/block/mineable/pickaxe.json',{replace:false,values:materials.map(id=>'napuli:'+id)});
 const labels=[['Intonaco ocra','Ochre plaster',"Intonaco ocra"],['Intonaco corallo','Coral plaster',"Intonaco curallo"],['Maiolica napoletana','Neapolitan majolica',"Maiolica napulitana"],['Coppi napoletani','Neapolitan roof tiles',"Cuoppe napulitane"],['Lastra di coppi','Roof tile slab',"Lastra 'e cuoppe"],['Scale di coppi','Roof tile stairs',"Scale 'e cuoppe"]];
 for(const [language,index] of [['it_it',0],['en_us',1],['nap_it',2]]){
- const path=assets+'lang/'+language+'.json';let source=fs.readFileSync(path,'utf8');const dictionary=JSON.parse(source);const extra={};
+ const path=languageAssets+language+'.json';let source=fs.readFileSync(path,'utf8');const dictionary=JSON.parse(source);const extra={};
  for(const [i,id] of materials.entries()){const key='block.napuli.'+id;if(!Object.hasOwn(dictionary,key))extra[key]=labels[i][index];}
  const rows=Object.entries(extra).map(([key,value])=>'  '+JSON.stringify(key)+': '+JSON.stringify(value)).join(',\n');
  if(rows){source=source.replace(/\s*}\s*$/,',\n'+rows+'\n}\n');JSON.parse(source);fs.writeFileSync(path,source);}

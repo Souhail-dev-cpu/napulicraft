@@ -9,7 +9,7 @@ public final class ImportCityMaterials {
         var image=ImageIO.read(Path.of(args[0]).toFile());
         if(image==null||image.getWidth()!=image.getHeight()||image.getWidth()%2!=0)throw new IllegalArgumentException("Expected an even, square four-tile atlas");
         String[] names={"intonaco_ocra","intonaco_corallo","coppi_napoletani","maiolica_napoletana"};
-        var folder=Path.of("src/main/resources/assets/napuli/textures/block");Files.createDirectories(folder);int side=image.getWidth()/2;
+        var folder=Path.of("src/features/blocks/main/resources/assets/napuli/textures/block");Files.createDirectories(folder);int side=image.getWidth()/2;
         for(int i=0;i<4;i++){
             var tile=new BufferedImage(64,64,BufferedImage.TYPE_INT_ARGB);var graphics=tile.createGraphics();
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);

@@ -12,7 +12,7 @@ public class GenSocks {
         pixel(image, 10, 10, 0x8f8550); pixel(image, 12, 12, 0x9b8c51);
         pixel(image, 6, 0, 0x9bb765); pixel(image, 7, 1, 0xb0c87c);
         pixel(image, 13, 2, 0x9bb765); pixel(image, 12, 3, 0xb0c87c);
-        ImageIO.write(image, "PNG", Path.of("src/main/resources/assets/napuli/textures/item/calzini_sporchi.png").toFile());
+        ImageIO.write(image, "PNG", Path.of("src/features/street-life/main/resources/assets/napuli/textures/item/calzini_sporchi.png").toFile());
     }
 
     static void sock(BufferedImage image, int x, int y, int fabric, int shade) {

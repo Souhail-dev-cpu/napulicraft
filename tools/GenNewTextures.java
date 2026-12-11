@@ -11,7 +11,7 @@ import javax.imageio.ImageIO;
  */
 public class GenNewTextures {
 	static ZipFile jar;
-	static Path out = Paths.get("src/main/resources/assets/napuli/textures");
+	static Path features = Paths.get("src/features");
 
 	public static void main(String[] a) throws Exception {
 		if (a.length == 1 && a[0].equals("--car")) {
@@ -191,6 +191,13 @@ public class GenNewTextures {
 		try (InputStream in = jar.getInputStream(jar.getEntry("assets/minecraft/textures/" + p + ".png"))) { return ImageIO.read(in); }
 	}
 	static void save(BufferedImage img, String rel) throws IOException {
-		Path p = out.resolve(rel); Files.createDirectories(p.getParent()); ImageIO.write(img, "png", p.toFile());
+		String section = switch (rel) {
+			case "item/pizza.png", "item/cafe.png" -> "food";
+			case "item/ciabatta.png" -> "weapons";
+			default -> "mobility";
+		};
+		Path p = features.resolve(section).resolve("main/resources/assets/napuli/textures").resolve(rel);
+		Files.createDirectories(p.getParent());
+		ImageIO.write(img, "png", p.toFile());
 	}
 }

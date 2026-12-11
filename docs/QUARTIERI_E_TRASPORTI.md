@@ -1,9 +1,9 @@
 # Quartieri abitati e trasporti
 
-L'espansione comprende **19 quartieri abitati**, con **38 case assegnabili**, **19 botteghe** e fino a
-**76 nuovi residenti**. Ogni famiglia iniziale ha due adulti e due bambini. La seconda casa del quartiere
-resta disponibile alla crescita della popolazione. Identità, parentela, proprietà, necessità, denaro,
-impiego e posizione appartengono al censimento persistente della città.
+L'espansione comprende **19 quartieri abitati**, con **114 case assegnate alle famiglie**, **19 botteghe**
+e fino a **570 residenti**. Ogni quartiere ha sei famiglie. Ciascuna comprende due adulti e tre figli quando
+ha posto per il nuovo membro. Identità, parentela, proprietà, necessità, denaro, impiego e posizione
+appartengono al censimento persistente della città.
 
 Ogni quartiere ha un fornaio e un secondo lavoratore: insegnante, medico, netturbino o corriere.
 Il fornaio raggiunge la propria bottega, preleva ingredienti e produce pane; il corriere serve le
@@ -20,12 +20,11 @@ hanno identità e routine reali.
 
 ## Popolazione e partite esistenti
 
-In `config/napulicraft-city.json`, `districtPopulation` limita le aggiunte dei quartieri; `maximumPopulation`
-rimane il tetto complessivo. I valori predefiniti sono rispettivamente 76 e 384, ma i 19 nuclei iniziali
-richiedono solo 76 aggiunte. Un file di configurazione esistente conserva il proprio tetto: con 120
-residenti e un massimo di 160 vengono aggiunte al più 40 persone, distribuendo prima i negozianti e
-poi gli altri adulti. Per aggiungere tutte le famiglie occorre spazio per almeno 196 residenti iniziali.
-Il sistema non ricrea abitanti deceduti e non duplica quelli già registrati.
+In `config/napulicraft-city.json`, `districtPopulation` limita la popolazione iniziale dei quartieri a 570 e
+`maximumPopulation` imposta un tetto complessivo predefinito di 1.280. I file esistenti continuano a usare
+i valori configurati. Con 120 residenti e un tetto di 160 entrano al massimo altre 40 persone. Il quinto
+membro viene aggiunto dopo i quattro storici, quando entrambi i genitori vivono nella stessa casa e
+rimane un posto libero. Il registro degli arrivi conserva le identità già assegnate e i decessi.
 
 Case, arredi e infrastrutture vengono completati nei chunk esplorati, con lavoro limitato per tick.
 Non viene caricata l'intera città per mantenere attivi gli abitanti lontani. La simulazione conserva

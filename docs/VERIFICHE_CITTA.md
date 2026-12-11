@@ -32,7 +32,7 @@ Le ulteriori prove della suite verificano anche il rientro dei materiali quando 
 .\gradlew.bat --no-daemon runCityAudit
 ```
 
-L'audit comprende 4.322 accessi e collegamenti: case registrate, palazzi generati, botteghe, incroci asciutti della griglia, mete dell'atlante e accessi alla metro. La ricerca usa i blocchi effettivi, il sostegno sotto i piedi, lo spazio per la testa, porte e scale. Lungo la costa considera la strada superiore delle case sul dislivello e il piano effettivo del lungomare.
+L'audit comprende 4.401 accessi e collegamenti tra case registrate, palazzi generati, botteghe, incroci asciutti della griglia, mete dell'atlante e accessi alla metro. La ricerca usa i blocchi effettivi, il sostegno sotto i piedi, lo spazio per la testa, porte e scale. Lungo la costa considera la strada superiore delle case sul dislivello e il piano effettivo del lungomare.
 
 Il rapporto viene scritto in `.gradle/city-audit/napulicraft/reports/accessibilita.csv`. Le ricerche sono limitate a un intorno locale e a 8.192 nodi; non costituiscono una prova di ogni possibile percorso globale o di ogni successiva modifica del giocatore. L'audit carica e aggiorna molte migliaia di chunk ed è una condizione di carico straordinaria.
 

@@ -10,7 +10,7 @@ Il dettaglio successivo della fotocamera fornito dall'utente guida il modulo agg
 
 Modalità usata: **imagegen integrato**, con l'immagine fornita dall'utente come riferimento. L'output originale è stato copiato nel progetto; non è una texture scaricata da un sito del produttore.
 
-Asset sorgente: [oneplus_16_wallpaper.png](../src/main/resources/assets/napuli/textures/phone/oneplus_16_wallpaper.png).
+Asset sorgente: [oneplus_16_wallpaper.png](../src/features/phone/main/resources/assets/napuli/textures/phone/oneplus_16_wallpaper.png).
 
 Gli asset derivati sono `textures/phone/oneplus_16_front.png`, `textures/phone/oneplus_16_viewfinder.png` e `textures/item/phones/oneplus_16_face.png`. Il generatore li ricompone a partire dallo sfondo sorgente.
 

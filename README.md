@@ -19,7 +19,7 @@ La vita cittadina comprende ora anche questi sistemi:
 
 Le ricerche dei percorsi falliti hanno attese crescenti, i passeggeri vengono seguiti tramite un indice dedicato e richieste, testimonianze e incarichi hanno limiti e scadenze. Promesse, abilità, compensi riservati, arredi e ricordi vengono salvati. Le **57 texture dei telefoni restano invariate**.
 
-[Scarica le beta](https://github.com/Souhail-dev-cpu/napulicraft/releases) · [Segnala un problema](https://github.com/Souhail-dev-cpu/napulicraft/issues) · [Codice sorgente](https://github.com/Souhail-dev-cpu/napulicraft)
+[Scarica le beta](https://github.com/Souhail-dev-cpu/napulicraft/releases) · [Segnala un problema](https://github.com/Souhail-dev-cpu/napulicraft/issues) · [Codice sorgente](https://github.com/Souhail-dev-cpu/napulicraft) · [Novità nella 1.2.0](docs/CHANGELOG-1.2.0.md)
 
 ## Indice
 
@@ -49,18 +49,22 @@ Le ricerche dei percorsi falliti hanno attese crescenti, i passeggeri vengono se
 
 | Componente | Versione richiesta |
 | --- | --- |
-| Minecraft | **26.3** |
+| Minecraft | **26.4** |
 | Java | **25 o successiva** |
 | Fabric Loader | **0.20.1 o successiva** |
-| Fabric API | Compatibile con Minecraft 26.3; dipendenza di sviluppo: **0.166.2+26.3** |
+| Fabric API | **0.169.3+26.4** o successiva per Minecraft 26.4 |
 | Napulicraft | Lo stesso JAR sul server e su tutti i client |
 
-1. Installa Minecraft 26.3 con Fabric Loader.
+1. Installa Minecraft 26.4 con Fabric Loader.
 2. Scarica il JAR di Napulicraft dalle [release](https://github.com/Souhail-dev-cpu/napulicraft/releases) e [Fabric API](https://modrinth.com/mod/fabric-api) per la stessa versione di Minecraft.
 3. Copia entrambi i JAR nella cartella `mods` dell'istanza di gioco.
 4. Avvia Minecraft con il profilo Fabric.
 
 Per un server dedicato, installa le stesse mod nella sua cartella `mods`. È supportato anche il multiplayer tramite **Apri alla LAN**. Le beta sono versioni preliminari: il numero completo della versione deve coincidere fra server e giocatori.
+
+Su Minecraft 26.4 con Iris e Vulkan, Bloop 1.7.0 richiede `CLOUD_QUALITY=3` per usare alla stessa risoluzione il buffer del cielo e quello della profondità. Metti [Bloop-1.7.0.zip.txt](tools/shaders/Bloop-1.7.0.zip.txt) nella cartella `shaderpacks` accanto a `Bloop-1.7.0.zip`. Se il file delle opzioni esiste già, aggiorna la sola riga `CLOUD_QUALITY`. Ricarica lo shader dopo aver modificato il file e verifica il valore se cambi profilo Bloop dalle impostazioni di Iris.
+
+Il codice, gli asset e i test sono organizzati per funzionalità. L'indice delle sezioni e delle rispettive risorse è in [Gestione della città](docs/GESTIONE_CITTA.md#struttura-del-progetto).
 
 ## Primi passi
 
@@ -118,7 +122,7 @@ Il **tasto destro su un cittadino** apre direttamente il dialogo, con le domande
 | Sistema | Contenuti |
 | --- | --- |
 | Città | Area di 4.096 × 1.360 blocchi, dieci volte l'area precedente; atlante con 50 mete, di cui 45 nuove |
-| Popolazione | 120 cittadini iniziali nel nucleo e fino a 456 aggiuntivi nell'espansione, secondo la configurazione |
+| Popolazione | 120 cittadini iniziali nel nucleo e fino a 570 nei quartieri, secondo la configurazione |
 | Quartieri abitati | 19 quartieri dell'espansione con 38 case per le famiglie e 19 botteghe |
 | NPC | Identità persistenti, età, famiglie, bisogni, personalità, memoria, relazioni, gesti e routine |
 | Abitare | 35 immobili acquistabili o affittabili, mutui, bollette, chiavi, campanelli, ospiti e cene |
@@ -168,13 +172,13 @@ I cittadini appartengono a un'anagrafe gestita dal server. Ogni abitante conserv
 
 Vicino ai giocatori, l'abitante è un'entità che cammina, usa gli ambienti e svolge le proprie attività. Lontano dai giocatori continua attraverso i dati: posizione, viaggio, tempi, bisogni e progressi vengono conservati senza tenere caricata l'intera città. Quando torna visibile riprende dalla situazione registrata. L'identità viene mantenuta evitando di creare un secondo corpo dello stesso cittadino.
 
-La configurazione predefinita permette **576 residenti iniziali**: 120 nel nucleo cittadino e fino a 456 nei quartieri aggiuntivi, oltre ai personaggi specifici delle attività e della trama. Ogni quartiere aggiuntivo ha sei case e sei famiglie di quattro persone. Gli indirizzi preesistenti restano stabili. Il totale effettivo dipende dal limite configurato e può cambiare con nascite e decessi.
+Il preset prevede **50.000 residenti iniziali simulati**. Fino a 690 fanno parte del censimento familiare, di cui 120 nel nucleo e 570 nei quartieri. Gli altri abitanti hanno identità, occupazioni e turni calcolati quando servono. Si alternano presso i luoghi del proprio quartiere. La città crea le entità vicine ai giocatori entro i limiti di densità configurati.
 
 Di notte una parte degli adulti continua a passeggiare e incontrarsi vicino alle botteghe, con orari di rientro diversi, piccoli ritrovi e musica di strada. Stanchezza, salute e bisogni urgenti hanno la precedenza; i bambini mantengono i propri orari. Nei quartieri il commerciante del turno serale può servire dalle **18:00 alle 04:30**, quando è effettivamente al lavoro e restano scorte. Chi lavora di notte riposa di giorno; la gestione della scuola preferisce il genitore del turno diurno. Alcune finestre restano illuminate fino a tardi. Anche chi si trova ai piani superiori raggiunge la scala prima di uscire.
 
 Ci sono **otto borseggiatori** per impostazione predefinita, legati a identità persistenti del censimento. Agiscono in strada la sera e la notte: cercano una vittima, si avvicinano, tentano il furto per quattro secondi e fuggono. Guardarli, allontanarsi o una pattuglia visibile interrompono il tentativo. I testimoni e le vittime NPC possono segnalarli ai Carabinieri. Il furto riguarda soltanto il denaro, al massimo **8 €** per episodio; Creativa e Spettatore sono esenti. Il denaro viene conservato come refurtiva: raggiungere il ladro e usare il **tasto destro**, oppure il suo arresto, lo restituisce al proprietario. I rimborsi offline o con portafoglio pieno restano in sospeso senza duplicare o distruggere la somma. Ladri e vittime hanno tempi di attesa fra i tentativi.
 
-Gli abitanti lontani continuano a vivere nella simulazione senza caricare altre zone. Vicino ai giocatori arrivano al massimo otto residenti al secondo, con limiti predefiniti di 96 residenti fisici nei dintorni di ciascun giocatore e 256 complessivi. Questi limiti riguardano i residenti del censimento; pattuglie aggiuntive e personaggi delle attività sono separati. Gli incontri nelle piazze usano punti personali diversi. Le chiacchiere richiedono vicinanza e visibilità, coinvolgono anche i nuovi quartieri e cedono il passo a scuola, lavoro e bisogni urgenti.
+Gli abitanti lontani continuano a vivere nella simulazione senza caricare altre zone. Il server può far entrare fino a otto cittadini e quattro passanti di fondo ogni secondo. Il preset ammette nuovi arrivi fino a 112 residenti e passanti vicino a un giocatore e fino a 288 complessivi. Gli incontri nelle piazze usano punti personali diversi. Le chiacchiere richiedono vicinanza e visibilità e cedono il passo a scuola, lavoro e bisogni urgenti.
 
 ### Bisogni, orari e spostamenti
 
@@ -309,7 +313,7 @@ Usa `/trasporti`, il cartello della fermata o `/trasporti viaggia DESTINAZIONE` 
 
 Gli adulti hanno preferenze stabili fra **motorino, auto e trasporto pubblico**. Per andare al lavoro o raggiungere altre mete recuperano il proprio mezzo, guidano sulle strade, danno precedenza ai pedoni e parcheggiano prima di proseguire a piedi. Il carburante costa al residente 1 € per il motorino o 2 € per l'auto, addebitati solo dopo la salita. I minorenni usano i mezzi pubblici; con la pioggia anche chi preferisce il motorino cerca un collegamento pubblico. Nei vicoli del centro senza un itinerario stradale adatto gli NPC proseguono a piedi o usano la rete.
 
-Anche per gli NPC il biglietto pubblico costa 2 €, comprende i cambi e non viene pagato finché non c'è posto. I passeggeri fuori vista conservano il posto e il viaggio. Percorsi, destinazioni e parcheggi sono salvati; lontano dai giocatori i viaggi continuano senza caricare nuovi chunk. Il limite predefinito è di **24 veicoli privati NPC visibili**, configurabile separatamente dalla popolazione.
+Anche per gli NPC il biglietto pubblico costa 2 €, comprende i cambi e viene addebitato alla salita. I passeggeri fuori vista conservano il posto e il viaggio. Percorsi, destinazioni e parcheggi sono salvati e lontano dai giocatori i viaggi continuano senza caricare nuovi chunk. Al termine di un tragitto privato, il veicolo libera la carreggiata e conserva nel registro la posizione di sosta. Prima di ogni partenza il conducente verifica che ci sia spazio nella corsia. Il limite complessivo predefinito è di **24 veicoli privati NPC visibili**, configurabile separatamente dalla popolazione.
 
 Puoi rubare e guidare **auto e motorini dei residenti, comprese le pattuglie**, con il **tasto destro** da vicino. Se un NPC è al volante, aspetta che il mezzo sia fermo o lento: il conducente scende in un punto sicuro vicino e tu prendi i comandi. **W/S** accelerano e inseriscono la retromarcia, il **mouse** sterza e **Shift** fa scendere. In un'auto già guidata da un giocatore puoi salire come passeggero, fino a quattro persone; il conducente conserva i comandi. Quando scende, il primo passeggero rimasto prende il posto di guida.
 
@@ -358,7 +362,7 @@ La [guida alla cucina](docs/CUCINA.md) e il [ricettario completo](docs/CUCINA_RI
 
 ## Telefoni
 
-Da **Chiamate → Servizi cittadini** puoi ordinare una pizza, chiamare i carabinieri o prenotare un taxi. La pizza arriva dopo **20 minuti di gioco**: il fattorino chiede **8 €**, pagati con il tasto destro alla consegna. Il **112** invia una pattuglia. Per il taxi scegli una destinazione, controlla la tariffa e sali sul veicolo con il tasto destro; il pagamento avviene una sola volta e il taxi percorre fisicamente il tragitto. Numeri: pizzeria **081 555 0101**, taxi **081 555 0202**.
+Da **Chiamate → Servizi cittadini** puoi ordinare una pizza, chiamare i carabinieri o prenotare un taxi. Il fattorino parte dalla pizzeria o dal forno abilitato più vicino, scende dal motorino, apre il bauletto e ti consegna la pizza con il tasto destro per **8 €**. Poi torna allo stesso punto di partenza. Il **112** trasmette le segnalazioni e il **118** invia l'ambulanza. Il taxi applica la tariffa una volta sola alla salita. Taxi e ambulanza hanno un tempo di preparazione, viaggiano sulle strade e cercano percorsi alternativi quando trovano una chiusura. [Servizi, strade e pattuglie](docs/GESTIONE_CITTA.md#servizi-e-viabilità)
 
 **OnePlus 16, vivo X500 Pro Max, iQOO 15, iQOO 16 e OnePlus 15** sono oggetti 3D costruibili, con hardware delle versioni cinesi e interfacce ricreate di ColorOS e OriginOS. Porta un telefono nello zaino e premi **P**, usa **`/telefono`** oppure fai tasto destro con il telefono in mano.
 
@@ -550,40 +554,7 @@ La mappa inclusa offre la serata alla Galleria Umberto I e i banchi tematici dei
 
 Su un server dedicato nuovo, con il nome predefinito `world`, Napulicraft apre il salvataggio nella cartella `napoli`. Napoli è il mondo principale e l'Overworld, il Nether e l'End di Minecraft non vengono generati. Un nome personalizzato in `level-name` viene usato come nome della cartella. I server con un salvataggio preesistente continuano a usare quel salvataggio.
 
-Al primo avvio viene creato `config/napulicraft-city.json`. Modifica il file a server spento e riavvia per applicare le impostazioni. Nelle nuove installazioni i valori predefiniti sono:
-
-```json
-{
-  "populationVersion": 1,
-  "nightVersion": 1,
-  "mobilityVersion": 2,
-  "population": 120,
-  "maximumPopulation": 1024,
-  "districtPopulation": 456,
-  "visibleResidentsPerPlayer": 96,
-  "visibleResidentsMaximum": 256,
-  "policePatrolLimit": 32,
-  "nightActivityPercent": 40,
-  "nightThieves": 8,
-  "citizenVehicleLimit": 24,
-  "policeVehicleLimit": 12,
-  "needsIntervalTicks": 600,
-  "daysPerYear": 7,
-  "retirementAge": 70,
-  "maximumAge": 95,
-  "fixtures": [
-    {
-      "opponent": "Juventus",
-      "everyDays": 7,
-      "dayOffset": 0,
-      "kickoff": 13000,
-      "fullTime": 15000,
-      "napoliGoals": -1,
-      "opponentGoals": -1
-    }
-  ]
-}
-```
+Al primo avvio viene creato `config/napulicraft-city.json`. Modifica il file a server spento e riavvia per applicare le impostazioni. Il preset di popolazione e le relative verifiche sono documentati nei file del progetto. [Configurazione di esempio](docs/napulicraft-city.example.json) · [Popolazione e prestazioni](docs/PRESTAZIONI_POPOLAZIONE.md)
 
 | Campo | Significato |
 | --- | --- |
@@ -591,9 +562,12 @@ Al primo avvio viene creato `config/napulicraft-city.json`. Modifica il file a s
 | `startingCash` | Saldo dei nuovi portafogli: 16 € per impostazione predefinita, regolabile fra 8 e 1000; i saldi già salvati sono conservati |
 | `populationVersion` | Versione della migrazione della popolazione, gestita dalla mod |
 | `maximumPopulation` | Tetto complessivo dei cittadini, regolabile fino a 2048 |
-| `districtPopulation` | Limite delle aggiunte dei quartieri, da 0 a 456; sei famiglie per quartiere richiedono 456 posti |
-| `visibleResidentsPerPlayer` | Limite per nuovi arrivi fisici nei dintorni di un giocatore: 96 predefiniti, regolabile da 16 a 160 |
-| `visibleResidentsMaximum` | Limite complessivo per nuovi arrivi fisici: 256 predefiniti, regolabile fino a 512 |
+| `districtPopulation` | Limite delle aggiunte dei quartieri, da 0 a 570. Il preset usa sei famiglie di cinque persone per quartiere |
+| `virtualPopulation` | 250.000 identità di riserva generate su richiesta. Il valore 0 disattiva gli arrivi virtuali |
+| `simulatedPopulation` | Obiettivo iniziale di 50.000 residenti tra censimento familiare e simulazione dei quartieri |
+| `virtualResidentsMaximum` / `virtualResidentsPerChunk` | Limiti dei passanti virtuali. Il preset usa 96 in totale e 8 per chunk |
+| `visibleResidentsPerPlayer` | Limite per nuovi arrivi fisici vicino a un giocatore. 112 predefiniti, regolabile da 16 a 160 |
+| `visibleResidentsMaximum` | Limite complessivo per nuovi arrivi fisici. 288 predefiniti, regolabile fino a 512 |
 | `policePatrolLimit` | Agenti aggiuntivi di pattuglia attivi nelle aree caricate: 32 predefiniti, regolabili da 0 a 64; i carabinieri preesistenti e del censimento sono separati |
 | `nightVersion` | Versione della migrazione delle opzioni notturne, gestita dalla mod |
 | `nightActivityPercent` | Percentuale di adulti candidati alle uscite serali: 40 predefinita, regolabile da 0 a 80; salute e bisogni decidono l'uscita effettiva |
@@ -608,7 +582,7 @@ Al primo avvio viene creato `config/napulicraft-city.json`. Modifica il file a s
 
 Nel calendario, `napoliGoals` e `opponentGoals` a `-1` lasciano scegliere il risultato alla simulazione. Gli orari sono unità del giorno Minecraft. A 20 tick al secondo, 600 tick corrispondono a 30 secondi; su un server rallentato i tempi reali aumentano.
 
-Il vecchio preset esatto `120 / 76 / 384` viene aggiornato automaticamente a `120 / 456 / 1024`, una sola volta. Le configurazioni personalizzate mantengono i propri valori. Un massimo di 160 con 120 cittadini esistenti consente al più 40 aggiunte nei quartieri; per tutte le nuove famiglie serve spazio per almeno 576 residenti. La migrazione conserva decessi, separazioni, indirizzi, proprietari e saldi già registrati. Cambiare la scala dell'età conserva età e legami. Il server limita automaticamente i valori fuori intervallo.
+La migrazione precedente aggiorna una sola volta il preset esatto `120 / 76 / 384` a `120 / 456 / 1024`. Per adottare il nuovo preset in un'installazione esistente, applica al tuo file i valori di popolazione dell'esempio. Con 120 cittadini esistenti e un tetto di 160, la città ha spazio per altre 40 persone. L'espansione rispetta decessi, separazioni, indirizzi, proprietari e saldi già registrati.
 
 ## Multiplayer e salvataggi
 

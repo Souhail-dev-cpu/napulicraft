@@ -305,6 +305,23 @@ fabricApi {
 	}
 }
 
+// Keep Java package names and Minecraft resource paths relative to their source root.
+def featureRoots = file('src/features').listFiles().findAll { it.directory }.sort { it.name }
+['main', 'client', 'gametest'].each { environment ->
+	sourceSets.named(environment) {
+		java.setSrcDirs(featureRoots.collect { new File(it, "${environment}/java") })
+		resources.setSrcDirs(featureRoots.collect { new File(it, "${environment}/resources") })
+		tasks.named(processResourcesTaskName) {
+			duplicatesStrategy = DuplicatesStrategy.FAIL
+		}
+	}
+}
+
+// Loom 1.19.7 must read compiled client entries after the compilation tasks finish.
+tasks.named('jar') {
+	notCompatibleWithConfigurationCache('Loom reads client output files when writing the JAR manifest')
+}
+
 // Separate disposable multiplayer world; run write and read with the same -PsoakRun.
 def soakRun = providers.gradleProperty('soakRun').getOrElse('local')
 def soakPhase = providers.gradleProperty('soakPhase').getOrElse('write')
@@ -370,10 +387,11 @@ tasks.named('runCitySoak') {
 }
 
 processResources {
-	def version = project.version
-	inputs.property "version", version
+	def modMetadata = [version: project.version, minecraft_version: project.minecraft_version,
+		loader_version: project.loader_version, fabric_api_version: project.fabric_api_version]
+	inputs.properties modMetadata
 	filesMatching("fabric.mod.json") {
-		expand "version": version
+		expand modMetadata
 	}
 }
 

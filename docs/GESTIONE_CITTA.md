@@ -2,7 +2,7 @@
 
 ## Installazione
 
-Il progetto usa Java 25, Minecraft 26.3, Fabric Loader dalla 0.20.1 e Fabric API. Dalla radice del progetto eseguire `gradlew.bat build` su Windows oppure `./gradlew build` su Linux. Fabric Loom produce il JAR in `build/libs`. Installare il JAR e la versione di Fabric API compatibile nella cartella `mods` del server e dei client. Avviare il server dal suo launcher Fabric. Il loader, le versioni e gli entrypoint sono dichiarati in `src/main/resources/fabric.mod.json`.
+Il progetto usa Java 25, Minecraft 26.4, Fabric Loader dalla 0.20.1 e Fabric API dalla 0.169.3+26.4. Dalla radice del progetto eseguire `gradlew.bat build` su Windows oppure `./gradlew build` su Linux. Fabric Loom produce il JAR in `build/libs`. Installare il JAR e la versione di Fabric API compatibile nella cartella `mods` del server e dei client. Avviare il server dal suo launcher Fabric. Le versioni sono configurate in `gradle.properties` e Gradle le inserisce in `fabric.mod.json` durante la build.
 
 Prima di aggiornare un mondo di produzione, fermare il server. Dalla radice del progetto eseguire `python tools/backup_world.py percorso/mondo percorso/backup.zip` e copiare separatamente la directory `config`. La cartella di destinazione deve già esistere. Lo script controlla il blocco del mondo e verifica il CRC dello ZIP. Per ripristinare, estrarre in una nuova directory del mondo a server spento. Nei mondi già costruiti la ricostruzione centrale dei monumenti delle vecchie versioni è disabilitata per impostazione iniziale. Dopo il backup, l’operatore può autorizzarla con `allowLegacyLandmarkRebuilds`. La generazione di nuovi chunk e i sistemi storici di manutenzione locale hanno cicli separati. Usare una copia per provare un salvataggio personalizzato. Il comando operatore `/citta verifica` controlla i percorsi nei chunk caricati e indica `NON_CARICATO` per le altre aree. Il task di sviluppo `runCityAudit` prepara invece i chunk del proprio mondo di collaudo. Registrare un ingresso con i comandi di questa versione salva soltanto dati della dimensione.
 
@@ -10,9 +10,22 @@ Prima di aggiornare un mondo di produzione, fermare il server. Dalla radice del 
 
 Il censimento di fondo ricava un'identità dal seme e dall'indice. Le presenze cambiano per luogo e giorno. Il server materializza fino a quattro nuovi passanti al secondo nei dintorni dei giocatori. Gli utenti che si incontrano condividono la stessa entità. Maiusc e interazione su un passante trasferiscono l'identità nel censimento familiare se esiste un posto disponibile. Da quel momento il cittadino può avere rapporti individuali e un contratto persistente.
 
-Il file `config/napulicraft-city.json` viene creato al primo avvio. Il preset di partenza prevede 5.000.000 identità virtuali, un massimo di 72 passanti virtuali contemporanei, 6 per chunk e un raggio di 64 blocchi. Il limite complessivo dei residenti visibili è configurato separatamente. Questi limiti riguardano il sistema dei cittadini. Le entità di missione, i veicoli e gli altri mob hanno cicli propri. Il valore zero di `virtualPopulation` disattiva la popolazione di fondo. `marketPricePercent` regola le quotazioni del mercato delle risorse dal 50% al 200%. `nightclubsEnabled` controlla la pista notturna. Gli operatori possono rileggere il file con `/napuli reload`. Un JSON illeggibile viene segnalato e mantiene in memoria le impostazioni correnti.
+Il file `config/napulicraft-city.json` viene creato al primo avvio. Il preset usa 250.000 identità virtuali, fino a 96 passanti contemporanei, 8 per chunk e un raggio di attivazione di 64 blocchi. Gli arrivi di cittadini e passanti condividono un tetto complessivo di 288 e un limite locale di 112. Le entità di missione, i veicoli e gli altri mob hanno cicli propri. Il valore zero di `virtualPopulation` disattiva la popolazione di fondo. `marketPricePercent` regola le quotazioni del mercato delle risorse dal 50% al 200%. `nightclubsEnabled` controlla la pista notturna. Gli operatori possono rileggere il file con `/napuli reload`. Un JSON illeggibile viene segnalato e mantiene in memoria le impostazioni correnti.
 
 [Esempio di configurazione](napulicraft-city.example.json)
+
+`simulatedPopulation` imposta l'obiettivo iniziale a 50.000. Con il preset completo, 690 residenti hanno il ciclo di vita familiare dettagliato e 49.310 formano le coorti dei quartieri nel registro virtuale. L'indice conserva l'identità tra le visite e il calendario determina turni e saldo. Un abitante promosso nel censimento familiare viene contato una sola volta.
+
+## Servizi e viabilità
+
+- Il carroattrezzi preferisce la rampa quando può caricare il mezzo in sicurezza. Se la rampa è impraticabile, cerca un punto di sosta vicino e il meccanico raggiunge il veicolo a piedi. La tariffa resta legata alla riparazione completata.
+- Taxi, ambulanza, scooter delle consegne e pattuglie usano la navigazione stradale condivisa. La ricerca controlla ingombri, carreggiata e traffico, cambia percorso quando può e si ferma davanti a un ostacolo finché non trova spazio. Il taxi parte dopo 5 secondi di preparazione e l'ambulanza dopo 7, a 20 tick al secondo. A questi tempi si aggiunge il tragitto.
+- I veicoli dei residenti entrano in strada solo con spazio di manovra e fino a quattro mezzi nelle immediate vicinanze. Al termine del tragitto il parcheggio viene registrato e la carreggiata si libera. In un ingorgo persistente il residente scende quando trova un punto sicuro e prosegue a piedi.
+- I veicoli proteggono la propria hitbox dagli attacchi e dai proiettili. Conservano le interazioni per salire, riparare e caricare e possono subire danni da collisione.
+- L'ordine della pizza conserva il punto di partenza. La mappa inclusa usa Carmela, Totonno, Megaride e i forni di quartiere. La pizzeria del Rione Partenope serve la rete stradale occidentale e viene costruita se il lotto è libero. Gli operatori possono aggiungere una pizzeria con `/napuli map register pizzeria` presso un ingresso raggiungibile.
+- Alcuni civili adulti reagiscono alle aggressioni, estraggono un coltello e possono inseguire chi li ha colpiti. Una pattuglia può intervenire se lo vede o riceve una segnalazione al 112. Per i sospetti arrestati, la vettura di custodia effettua il prelievo e il trasporto.
+
+Numeri dei servizi nel telefono di gioco. Pizzeria `081 555 0101`, taxi `081 555 0202`, meccanico `081 555 0303`, carabinieri `112` e ambulanza `118`.
 
 ## Comandi
 
@@ -20,7 +33,7 @@ Il file `config/napulicraft-city.json` viene creato al primo avvio. Il preset di
 |---|---|---|
 | Tutti | `/napuli city stats`, `/napuli npc info` | Consulta i censimenti o identifica il residente più vicino. |
 | Tutti | `/napuli map analyze` | Mostra il luogo più vicino nell’Atlante e conta gli ingressi registrati. |
-| Operatori | `/napuli map register <tipo>`, `/napuli map unregister` | Registra o rimuove l'ingresso sotto i piedi. Tipi disponibili: casa, negozio, ufficio, scuola, ospedale, stazione, fabbrica, discoteca, mercato e ristorante. |
+| Operatori | `/napuli map register <tipo>`, `/napuli map unregister` | Registra o rimuove l'ingresso sotto i piedi. Tra i tipi ci sono case, negozi, ospedali, stazioni, ristoranti e pizzerie. |
 | Operatori | `/napuli npc spawn <tipo> <quantità>`, `/napuli npc remove <raggio>` | Aggiunge fino a 16 comparse su posizioni libere. La rimozione interessa soltanto le comparse amministrative. Il completamento del comando elenca i ruoli disponibili. |
 | Tutti | `/napuli job list`, `/napuli job info <mansione>`, `/napuli job nearby` | Cerca una specializzazione, consulta i dettagli e individua i residenti. |
 | Tutti | `/napuli job hire <uuid> <mansione> <turni>`, `/napuli job fire <uuid>`, `/napuli job contracts` | Anticipa da uno a sette turni, chiude o consulta il contratto. |
@@ -35,7 +48,33 @@ Il file `config/napulicraft-city.json` viene creato al primo avvio. Il preset di
 
 Il catalogo esportato in `napulicraft/reports/catalogo.tsv` usa una riga per voce e tabulazioni fra i campi. Include i blocchi e gli oggetti registrati dalla mod, i ruoli, le specializzazioni, le merci, le botteghe distrettuali e i luoghi censiti dall’Atlante. Le risorse tecniche e amministrative sono escluse dal commercio ordinario. La struttura di ogni costruzione del mondo rimane nel salvataggio.
 
-Il codice comune risiede in `src/main/java/dev/napuli`, le interfacce e il rendering in `src/client/java/dev/napuli`, le risorse in `src/main/resources` e i test di integrazione in `src/gametest`. I moduli del telefono possono consultare sul server `CityVenues.nearest`, `CityJobCatalogue`, `CityResourceMarket.catalog` e i registri anagrafici esistenti. Le mutazioni economiche devono sempre passare dalle operazioni server che controllano stock, posizione, autorizzazioni e disponibilità. Il file `data/napuli/city/jobs.txt` associa le specializzazioni alle professioni di base, dalle quali ereditano orari, strumenti e attività. Una nuova routine richiede logica nella professione di base.
+I moduli del telefono possono consultare sul server `CityVenues.nearest`, `CityJobCatalogue`, `CityResourceMarket.catalog` e i registri anagrafici esistenti. Le mutazioni economiche devono sempre passare dalle operazioni server che controllano stock, posizione, autorizzazioni e disponibilità. Il file `data/napuli/city/jobs.txt` associa le specializzazioni alle professioni di base, dalle quali ereditano orari, strumenti e attività. Una nuova routine richiede logica nella professione di base.
+
+## Struttura del progetto
+
+Ogni funzionalità ha una cartella in [`src/features`](../src/features). All'interno di una sezione, `main` contiene il codice comune, `client` le interfacce e il rendering, `gametest` le prove del server. I file Java sono nelle rispettive sottocartelle `java`, con il percorso del package, e le risorse sono in `resources`, con il percorso che avranno nel JAR. Gradle riunisce le sezioni nello stesso mod Fabric. Gli ID di blocchi, oggetti ed entità e i percorsi di texture, modelli e ricette mantengono il proprio valore nei salvataggi.
+
+| Sezione | Contenuto |
+| --- | --- |
+| `blocks` | Materiali architettonici, blocchi comuni e relativi modelli |
+| `weapons` | Oggetti da combattimento, modelli e texture |
+| `food` | Ingredienti, bevande, ricette, stazioni e schermate di cucina |
+| `homes` | Abitazioni, arredamento, proprietà, ospiti e accessi |
+| `world` | Mappa, strutture, monumenti e generazione dei quartieri |
+| `residents` | NPC, famiglie, dialoghi, routine e skin |
+| `mobility` | Veicoli, traffico, trasporti pubblici e rimorchio |
+| `public-order` | Polizia, furti, inseguimenti e carcere |
+| `economy` | Mestieri, commerci, negozi, contratti e paghe |
+| `phone` | Telefoni, servizi, fotocamera, interfacce e asset dei dispositivi |
+| `football` | Calcio, campionati, carte, divise e strutture sportive |
+| `media` | Radio, musica, televisione e chat di prossimità |
+| `interface` | Menu del compagno, pannelli, HUD e presentazione |
+| `street-life` | Movida, farmacia, eventi di strada e inventario dei vicoli |
+| `performance` | Misure, caricamento della città, popolazione virtuale e radar |
+| `core` | Entrypoint Fabric, configurazione, localizzazioni e risorse condivise |
+| `testing` | Scenari di integrazione che attraversano più sezioni |
+
+Gli script che rigenerano gli asset risiedono in [`tools`](../tools) e scrivono nelle risorse della sezione corrispondente. Mantieni i riferimenti tra modelli, texture e dati nella forma `napuli:percorso`.
 
 Con `-Dnapuli.performance=true` il server campiona i tempi dei tick e l'heap in `napulicraft/reports/server-performance.csv`. Il file `server-host.csv` aggiunge tempo di avvio in millisecondi, quota CPU del processo da 0 a 1 (valore negativo se indisponibile), CPU logiche e presenze virtuali. Il client registra i propri FPS con lo stesso flag.
 

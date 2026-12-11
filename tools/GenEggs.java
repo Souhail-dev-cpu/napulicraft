@@ -5,7 +5,7 @@ import javax.imageio.ImageIO;
 /** Spawn egg icons for the creative tab: egg shape, base colour, spots, dark outline, a highlight. */
 public class GenEggs {
 	public static void main(String[] a) throws Exception {
-		String out = a.length > 0 ? a[0] : "../src/main/resources/assets/napuli/textures/item";
+		String out = a.length > 0 ? a[0] : "../src/features/residents/main/resources/assets/napuli/textures/item";
 		egg(out, "munaciello_spawn_egg", 0x6B4A2E, 0xC62828);   // brown habit, red cap
 		egg(out, "munaciello_gigante_spawn_egg", 0x1A1A1A, 0xD50000);
 		egg(out, "napuletano_spawn_egg", 0x29A9E1, 0xFFFFFF);    // Napoli azure and white

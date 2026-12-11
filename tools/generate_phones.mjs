@@ -1,5 +1,7 @@
 import fs from 'node:fs';
-const assets='src/main/resources/assets/napuli/',data='src/main/resources/data/napuli/';
+const resources='src/features/phone/main/resources/';
+const assets=resources+'assets/napuli/',data=resources+'data/napuli/';
+const languageAssets='src/features/core/main/resources/assets/napuli/lang/';
 const models=[['oneplus_16','OnePlus 16','amethyst_shard'],['vivo_x500_pro_max','vivo X500 Pro Max','orange_dye'],['iqoo_15','iQOO 15','white_dye'],['iqoo_16','iQOO 16','blue_dye'],['oneplus_15','OnePlus 15','yellow_dye']];
 const write=(file,value)=>{fs.mkdirSync(file.slice(0,file.lastIndexOf('/')),{recursive:true});fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n');};
 function box(from,to,texture){return {from,to,faces:Object.fromEntries(['north','south','east','west','up','down'].map(side=>[side,{uv:[0,0,16,16],texture}]))};}
@@ -57,7 +59,7 @@ write(assets+'models/item/caricatore_usb_c.json',{parent:'minecraft:item/generat
 write(data+'recipe/caricatore_usb_c.json',{type:'minecraft:crafting_shapeless',category:'equipment',ingredients:['minecraft:copper_ingot','minecraft:iron_ingot','minecraft:string','minecraft:redstone'],result:{id:'napuli:caricatore_usb_c',count:1}});
 write(data+'advancement/recipes/phones/caricatore_usb_c.json',{parent:'minecraft:recipes/root',criteria:{has_part:{trigger:'minecraft:inventory_changed',conditions:{items:[{items:'minecraft:redstone'}]}}},requirements:[['has_part']],rewards:{recipes:['napuli:caricatore_usb_c']}});
 for(const lang of ['it_it','en_us','nap_it']){
- const file=assets+'lang/'+lang+'.json';let text=fs.readFileSync(file,'utf8');const original=JSON.parse(text);const entries=Object.fromEntries(models.map(([id,name])=>['item.napuli.'+id,name]));
+ const file=languageAssets+lang+'.json';let text=fs.readFileSync(file,'utf8');const original=JSON.parse(text);const entries=Object.fromEntries(models.map(([id,name])=>['item.napuli.'+id,name]));
  entries['item.napuli.caricatore_usb_c']=lang==='en_us'?'USB-C Charger':'Caricatore USB-C';entries['key.napuli.phone']=lang==='en_us'?'Open phone':'Apri il telefono';entries['key.category.napuli.phone']='Telefono';
  const fresh=Object.entries(entries).filter(([key])=>!Object.hasOwn(original,key));
  if(fresh.length)text=text.replace(/\s*\}\s*$/,',\n'+fresh.map(([k,v])=>'\t'+JSON.stringify(k)+': '+JSON.stringify(v)).join(',\n')+'\n}\n');

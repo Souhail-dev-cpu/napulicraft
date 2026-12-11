@@ -7,7 +7,7 @@ public final class GenVehicleInteriors {
     public static void main(String[] args)throws Exception{
         String[] names={"car_blue","car_red","car_cream","car_green","police","taxi","bus","tram","metro","ambulance","tow_truck"};
         int[] paint={0x245b86,0x963c37,0xc6bda0,0x376657,0x203b5c,0xe1b84b,0xb74531,0xceab50,0xbdc7cf,0xe6e9e9,0xc76c27};
-        var dir=Path.of("src/main/resources/assets/napuli/textures/entity/vehicles");Files.createDirectories(dir);
+        var dir=Path.of("src/features/mobility/main/resources/assets/napuli/textures/entity/vehicles");Files.createDirectories(dir);
         for(int n=0;n<names.length;n++){
             if(args.length!=0&&!java.util.List.of(args).contains(names[n]))continue;
             var image=new BufferedImage(512,512,BufferedImage.TYPE_INT_ARGB);

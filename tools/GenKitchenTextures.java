@@ -13,8 +13,10 @@ public final class GenKitchenTextures {
         var rows=Files.readAllLines(Path.of("tools/kitchen-art.tsv"));
         Map<String,String> shapes=new HashMap<>();
         for(String row:rows){var p=row.split("\t");shapes.put(p[0],p[1]);}
-        Path output=Path.of("src/main/resources/assets/napuli/textures");
+        Path output=Path.of("src/features/food/main/resources/assets/napuli/textures");
+        Path coinTexture = Path.of("src/features/economy/main/resources/assets/napuli/textures/item/moneta.png");
         Files.createDirectories(output.resolve("block")); Files.createDirectories(output.resolve("item"));
+        Files.createDirectories(coinTexture.getParent());
         for(String row:rows){
             var p=row.split("\t");String id=p[0],shape=p[1];
             if (args.length > 0 && !java.util.Arrays.asList(args).contains(id)) continue;
@@ -34,7 +36,8 @@ public final class GenKitchenTextures {
                 int r=(c>>16)&255,g=(c>>8)&255,b=c&255;
                 img.setRGB(x,y,0xff000000|((r+240)/2)<<16|((g+218)/2)<<8|(b+166)/2);
             }
-            ImageIO.write(img,"PNG",output.resolve("item/"+id+".png").toFile());
+            Path itemTexture = id.equals("moneta") ? coinTexture : output.resolve("item/" + id + ".png");
+            ImageIO.write(img,"PNG",itemTexture.toFile());
         }
         System.out.println("Generated "+rows.size()+" kitchen pixel-art assets.");
     }

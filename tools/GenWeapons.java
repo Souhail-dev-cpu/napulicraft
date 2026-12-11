@@ -10,7 +10,7 @@ import javax.imageio.ImageIO;
  * Run from D:\NapuliMod: java tools/GenWeapons.java
  */
 public class GenWeapons {
-	static Path res = Paths.get("src/main/resources/assets/napuli");
+	static Path res = Paths.get("src/features/weapons/main/resources/assets/napuli");
 
 	public static void main(String[] a) throws Exception {
 		// ---------- 3D texture atlases: 4x4 swatches of material colours (uv in 4-px squares)

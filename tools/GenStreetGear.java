@@ -17,6 +17,6 @@ public class GenStreetGear {
             char mark = rows[y].charAt(x);
             if (mark != '.') image.setRGB(x, y + offset, 0xff000000 | (mark == 'p' ? main : mark == 'h' ? highlight : 0x20252c));
         }
-        ImageIO.write(image, "PNG", Path.of("src/main/resources/assets/napuli/textures/item/" + name + ".png").toFile());
+        ImageIO.write(image, "PNG", Path.of("src/features/weapons/main/resources/assets/napuli/textures/item/" + name + ".png").toFile());
     }
 }

@@ -23,6 +23,6 @@ public class GenCheese {
         image.setRGB(3, 9, 0xff8eaa57); image.setRGB(4, 10, 0xffa8b363);
         image.setRGB(12, 1, 0xff95b56b); image.setRGB(13, 2, 0xffb2c47b);
         image.setRGB(5, 0, 0xffb2c47b); image.setRGB(4, 1, 0xff95b56b);
-        ImageIO.write(image, "PNG", Path.of("src/main/resources/assets/napuli/textures/item/formaggio_piede.png").toFile());
+        ImageIO.write(image, "PNG", Path.of("src/features/food/main/resources/assets/napuli/textures/item/formaggio_piede.png").toFile());
     }
 }

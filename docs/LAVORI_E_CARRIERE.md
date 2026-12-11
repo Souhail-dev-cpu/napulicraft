@@ -17,7 +17,7 @@ Gli otto contratti a ore seguono il percorso qui sotto.
 
 ## Mestieri dei residenti e attività private
 
-Per assumere un residente in un'attività privata puoi scegliere fra 1.020 mansioni legate agli 85 mestieri di base. Il file `src/main/resources/data/napuli/city/jobs.txt` elenca gli identificativi, come `baker.pane_cafone`. Durante il contratto privato la specializzazione del magazzino resta sospesa e riprende quando il contratto termina, se il residente torna alla professione associata.
+Per assumere un residente in un'attività privata puoi scegliere fra 1.020 mansioni legate agli 85 mestieri di base. Il file `src/features/economy/main/resources/data/napuli/city/jobs.txt` elenca gli identificativi, come `baker.pane_cafone`. Durante il contratto privato la specializzazione del magazzino resta sospesa e riprende quando il contratto termina, se il residente torna alla professione associata.
 
 | Comando | Uso |
 | --- | --- |

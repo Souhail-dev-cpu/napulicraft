@@ -6,7 +6,7 @@ import javax.imageio.ImageIO;
 
 /** Reproducible antialiased phone materials, optical lenses, wallpapers, UI icons and thin clock glyphs. */
 public final class GenPhoneTextures {
-    static final Path OUT=Path.of("src/main/resources/assets/napuli/textures/phone");
+    static final Path OUT=Path.of("src/features/phone/main/resources/assets/napuli/textures/phone");
     static String[] ids={"oneplus_16","vivo_x500_pro_max","iqoo_15","iqoo_16","oneplus_15"};
     static int[] colors={0xcdd0d5,0x41464c,0xe4e5e4,0x575666,0x181a1e};
     static Graphics2D g;

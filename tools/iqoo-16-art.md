@@ -8,7 +8,7 @@ Scocca, lenti, cornice e marchio sono disegnati da `GenPhoneTextures.java`; la g
 
 Modalità: **imagegen integrato**, usando la fotografia fornita in chat come riferimento. L'output originale è stato copiato nel progetto, senza scaricare immagini dal sito del produttore.
 
-Asset sorgente: [iqoo_16_wallpaper.png](../src/main/resources/assets/napuli/textures/phone/iqoo_16_wallpaper.png).
+Asset sorgente: [iqoo_16_wallpaper.png](../src/features/phone/main/resources/assets/napuli/textures/phone/iqoo_16_wallpaper.png).
 
 Asset derivati: `textures/phone/iqoo_16_front.png`, `textures/phone/iqoo_16_viewfinder.png`, `textures/phone/iqoo_16_rear.png` e `textures/item/phones/iqoo_16_face.png`. Il generatore salva anche un confronto fronte/retro in `.gradle/phone-client/screenshots/iqoo-16-riferimento.png`.
 

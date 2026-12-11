@@ -3,9 +3,12 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RES = ROOT / 'src/main/resources'
+FEATURES = ROOT / 'src/features'
+RES = FEATURES / 'food/main/resources'
 ASSETS = RES / 'assets/napuli'
 DATA = RES / 'data/napuli'
+LANG = FEATURES / 'core/main/resources/assets/napuli/lang'
+ECONOMY_ASSETS = FEATURES / 'economy/main/resources/assets/napuli'
 
 def vanilla(name):
     return 'minecraft:' + name
@@ -146,8 +149,9 @@ all_items = catalogue['ingredients'] + catalogue['foods'] + [
     dict(id='moneta',it='Moneta del Munaciello',en='Munaciello coin',shape='coin')]
 for item in all_items:
     item_id = item['id']
-    write(ASSETS / 'items' / (item_id+'.json'), {'model':{'type':'minecraft:model','model':local('item/'+item_id)}})
-    write(ASSETS / 'models/item' / (item_id+'.json'), {'parent':'minecraft:item/generated','textures':{'layer0':local('item/'+item_id)}})
+    item_assets = ECONOMY_ASSETS if item_id == 'moneta' else ASSETS
+    write(item_assets / 'items' / (item_id+'.json'), {'model':{'type':'minecraft:model','model':local('item/'+item_id)}})
+    write(item_assets / 'models/item' / (item_id+'.json'), {'parent':'minecraft:item/generated','textures':{'layer0':local('item/'+item_id)}})
     art.append(item_id+'\t'+item.get('shape','ingredient')+'\t'+str(sum(ord(c) for c in item_id)))
 for block in catalogue['blocks']:
     item_id = block['id']
@@ -162,7 +166,7 @@ for block in catalogue['blocks']:
     art.append(item_id+'\tblock\t'+str(sum(ord(c) for c in item_id)))
 
 for lang in ('it_it','nap_it','en_us'):
-    path = ASSETS / 'lang' / (lang+'.json')
+    path = LANG / (lang+'.json')
     translations = json.loads(path.read_text(encoding='utf-8-sig'))
     for item in all_items:
         translations['item.napuli.'+item['id']] = item['en' if lang=='en_us' else 'it']

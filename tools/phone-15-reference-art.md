@@ -10,7 +10,7 @@ La scritta `Never Settle` compare nella texture fisica e nell'anteprima del OneP
 
 ## OnePlus 15 — sfondo blu
 
-Asset salvato: [oneplus_15_wallpaper.png](../src/main/resources/assets/napuli/textures/phone/oneplus_15_wallpaper.png).
+Asset salvato: [oneplus_15_wallpaper.png](../src/features/phone/main/resources/assets/napuli/textures/phone/oneplus_15_wallpaper.png).
 
 Prompt finale:
 
@@ -18,7 +18,7 @@ Prompt finale:
 
 ## iQOO 15 — sfondo rosso-arancio
 
-Asset salvato: [iqoo_15_wallpaper.png](../src/main/resources/assets/napuli/textures/phone/iqoo_15_wallpaper.png).
+Asset salvato: [iqoo_15_wallpaper.png](../src/features/phone/main/resources/assets/napuli/textures/phone/iqoo_15_wallpaper.png).
 
 Prompt finale:
 
@@ -26,7 +26,7 @@ Prompt finale:
 
 ## iQOO 15 — materiale perlato
 
-Asset salvato: [iqoo_15_marble.png](../src/main/resources/assets/napuli/textures/phone/iqoo_15_marble.png).
+Asset salvato: [iqoo_15_marble.png](../src/features/phone/main/resources/assets/napuli/textures/phone/iqoo_15_marble.png).
 
 Prompt finale:
 

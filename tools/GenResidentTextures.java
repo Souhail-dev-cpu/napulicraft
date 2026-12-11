@@ -95,7 +95,7 @@ public class GenResidentTextures {
 			base(img, l);
 			l.extra().accept(img);
 			if (l.name.startsWith("carabiniere")) bandolier(img);
-			ImageIO.write(img, "PNG", Path.of("src/main/resources/assets/napuli/textures/entity/" + l.name + ".png").toFile());
+			ImageIO.write(img, "PNG", Path.of("src/features/residents/main/resources/assets/napuli/textures/entity/" + l.name + ".png").toFile());
 		}
 		System.out.println("residents painted: " + looks.length);
 		if (args.length == 0 || java.util.Arrays.asList(args).contains("civic_alt")) alternateCivics();
@@ -104,10 +104,10 @@ public class GenResidentTextures {
 			for(int category=0;category<uniforms.length;category++) for(boolean female:new boolean[]{false,true}) {
 				var look=look("civic_"+(female?"woman_":"man_")+category,female,0xc68e68,category%2==0?0x38251c:0x765039,0x4d5c65,uniforms[category],WHITE,0x354358,0x30282a,GOLD,i->{});
 				var img=new BufferedImage(128,128,BufferedImage.TYPE_INT_ARGB);base(img,look);
-				ImageIO.write(img,"PNG",Path.of("src/main/resources/assets/napuli/textures/entity/"+look.name()+".png").toFile());
+				ImageIO.write(img,"PNG",Path.of("src/features/residents/main/resources/assets/napuli/textures/entity/"+look.name()+".png").toFile());
 			}
 			var influencer=look("influencer",true,0xe0b090,0xed62ad,0x49728c,0xd96daa,WHITE,0x354566,0xeee7e8,0xed62ad,i->{});
-			var img=new BufferedImage(128,128,BufferedImage.TYPE_INT_ARGB);base(img,influencer);ImageIO.write(img,"PNG",Path.of("src/main/resources/assets/napuli/textures/entity/influencer.png").toFile());
+			var img=new BufferedImage(128,128,BufferedImage.TYPE_INT_ARGB);base(img,influencer);ImageIO.write(img,"PNG",Path.of("src/features/residents/main/resources/assets/napuli/textures/entity/influencer.png").toFile());
 		}
 	}
 
@@ -123,7 +123,7 @@ public class GenResidentTextures {
 			var image = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
 			base(image, style);
 			style.extra().accept(image);
-			ImageIO.write(image, "PNG", Path.of("src/main/resources/assets/napuli/textures/entity/" + style.name() + ".png").toFile());
+			ImageIO.write(image, "PNG", Path.of("src/features/residents/main/resources/assets/napuli/textures/entity/" + style.name() + ".png").toFile());
 		}
 	}
 	static Look look(String n, boolean f, int skin, int hair, int eye, int top, int trim, int legs, int shoes, int accent, Consumer<BufferedImage> extra) {

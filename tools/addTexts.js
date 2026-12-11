@@ -1,8 +1,14 @@
 // Adds item models, recipes, sound events and the new texts. Run from D:\NapuliMod: node tools/addTexts.js
 const fs = require("fs");
-const R = "src/main/resources/";
-const w = (p, o) => { fs.mkdirSync(require("path").dirname(R + p), { recursive: true }); fs.writeFileSync(R + p, JSON.stringify(o, null, "\t") + "\n"); };
-const r = p => JSON.parse(fs.readFileSync(R + p, "utf8"));
+const path = require("path");
+const sections = { pizza: "food", cafe: "food", ciabatta: "weapons", motorino: "mobility" };
+const resource = p => path.join("src/features", sections[path.basename(p, ".json")] ?? "core", "main/resources", p);
+const w = (p, o) => {
+	const target = resource(p);
+	fs.mkdirSync(path.dirname(target), { recursive: true });
+	fs.writeFileSync(target, JSON.stringify(o, null, "\t") + "\n");
+};
+const r = p => JSON.parse(fs.readFileSync(resource(p), "utf8"));
 
 for (const n of ["pizza", "cafe", "ciabatta", "motorino"]) {
 	w(`assets/napuli/items/${n}.json`, { model: { type: "minecraft:model", model: `napuli:item/${n}` } });

@@ -1,6 +1,6 @@
 // Carabinieri, the new girls and their dialogues. Run from D:\NapuliMod: node tools/addTexts2.js
 const fs = require("fs");
-const R = "src/main/resources/assets/napuli/lang/";
+const R = "src/features/core/main/resources/assets/napuli/lang/";
 const nap = {
 	"napuli.resident.carabiniere": "Carabiniere",
 	"napuli.resident.carmela": "Carmela 'a pizzaiola",

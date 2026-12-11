@@ -1,10 +1,10 @@
 # Residenti e conversazioni
 
-La popolazione predefinita comprende 576 cittadini: 120 nel nucleo e 456 nei 19 quartieri aggiuntivi. Ogni quartiere ha sei famiglie di quattro persone, con abitazioni registrate e legami familiari. I quattro nuovi lotti per quartiere vengono assegnati dopo tutti i lotti della versione precedente: nessun indirizzo esistente viene spostato per fare spazio ai nuovi abitanti.
+La popolazione predefinita comprende fino a 690 cittadini, con 120 nel nucleo e 570 nei 19 quartieri aggiuntivi. Ogni quartiere ha sei famiglie di cinque persone, con abitazioni registrate e legami familiari. Le famiglie esistenti conservano indirizzo e identità.
 
 Il vecchio preset completo `120 / 76 / 384` viene aggiornato una sola volta. Le configurazioni personalizzate restano valide. La crescita del censimento non azzera saldi, separazioni, indirizzi modificati o decessi. Le case già assegnate a un altro proprietario e le costruzioni registrate dei giocatori vengono rispettate. I nuovi alloggi possono essere arredati anche nei chunk visitati in precedenza, senza rifare l'arredamento delle vecchie abitazioni.
 
-La simulazione distingue il censimento dagli NPC fisicamente presenti. Gli arrivi sono limitati a otto al secondo, con 96 residenti visibili nei dintorni di ciascun giocatore e 256 complessivi come valori predefiniti. I cittadini lontani continuano i propri viaggi virtuali. Le code di arrivo e gli osservatori ruotano, evitando che le prime identità monopolizzino l'aggiornamento. Gli indici delle famiglie e degli indirizzi vengono rinnovati quando cambia il censimento.
+La simulazione distingue il censimento dagli NPC fisicamente presenti. Il server ammette fino a otto arrivi dal censimento al secondo, con un tetto predefinito di 112 NPC vicini a un giocatore e 288 complessivi, passanti inclusi. I cittadini lontani continuano i propri viaggi virtuali. Le code di arrivo e gli osservatori ruotano. Gli indici delle famiglie e degli indirizzi vengono rinnovati quando cambia il censimento.
 
 Gli incontri in strada richiedono visibilità e vicinanza. Gli interlocutori si guardano, salutano e si fermano per una breve scena; una chiacchierata completata migliora socialità e divertimento. Gli appuntamenti non trattengono chi deve lavorare, studiare, dormire o soddisfare un bisogno urgente. Se il compagno si allontana o cambia programma, l'incontro si interrompe. Gli adulti e i bambini hanno scambi diversi. Una conversazione con il giocatore libera il compagno precedente.
 

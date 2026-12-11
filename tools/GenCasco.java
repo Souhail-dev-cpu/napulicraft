@@ -8,7 +8,7 @@ public class GenCasco {
 			VISOR = 0xFF3A4450, PAD = 0xFF2A2A2A, STRAP = 0xFF1C1C1C;
 
 	public static void main(String[] a) throws Exception {
-		String root = a.length > 0 ? a[0] : "../src/main/resources/assets/napuli/textures";
+		String root = a.length > 0 ? a[0] : "../src/features/mobility/main/resources/assets/napuli/textures";
 		BufferedImage arm = new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);
 		// head cube 8x8x8 at (0,0): top (8,0) bottom (16,0); right (0,8) front (8,8) left (16,8) back (24,8)
 		for (int x = 0; x < 8; x++) for (int y = 0; y < 8; y++) {

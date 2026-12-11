@@ -1,0 +1,141 @@
+package dev.napuli;
+
+import java.util.*;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.core.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.*;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import static dev.napuli.CityText.t;
+
+/** Bounded loaded-world pedestrian search over street waypoints. Never loads, edits or teleports. */
+final class PlayerNavigator {
+    record Search(List<BlockPos> path,boolean reached) {}
+    record Instruction(Component text,BlockPos target) {}
+    private static final int[] STEP_HEIGHTS={0,1,-1};
+    private record Node(BlockPos at,int cost,int score){}
+    private static final class Route {
+        ServerLevel level;
+        BlockPos goal,plannedFrom;
+        List<BlockPos> macro=List.of(),path=List.of();
+        int next,failures;
+        long replanAt;
+    }
+    private static final Map<UUID,Route> ROUTES=new HashMap<>();
+    static boolean clear(ServerLevel city,BlockPos p){if(!city.hasChunkAt(p))return false;BlockState s=city.getBlockState(p);return s.is(Blocks.LADDER)||s.is(Blocks.VINE)||s.is(BlockTags.WOODEN_DOORS)||s.getBlock() instanceof DoorBlock&&s.getValue(DoorBlock.OPEN)||s.getCollisionShape(city,p).isEmpty();}
+    static boolean free(ServerLevel city,BlockPos p){if(!city.hasChunkAt(p))return false;var s=city.getBlockState(p);return !s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)&&!s.is(BlockTags.FIRE)&&(s.is(Blocks.LADDER)||s.is(Blocks.VINE)||!city.getBlockState(p.below()).getCollisionShape(city,p.below()).isEmpty())&&clear(city,p)&&clear(city,p.above());}
+    static Search search(ServerLevel city,BlockPos start,BlockPos goal,int budget){
+        return explore(city,start,goal,null,budget);
+    }
+
+    static BlockPos reachable(ServerLevel city,BlockPos start,Collection<BlockPos> options,int budget){
+        if(options.isEmpty())return null;
+        var goals=new LongOpenHashSet(options.size());
+        for(var option:options)goals.add(option.asLong());
+        var found=explore(city,start,null,goals,budget);
+        return found.reached()?found.path().getLast():null;
+    }
+
+    private static Search explore(ServerLevel city,BlockPos start,BlockPos goal,LongOpenHashSet goals,int budget){
+        if(!free(city,start))return new Search(List.of(),false);
+        var queue=new PriorityQueue<Node>(Comparator.comparingInt(Node::score).thenComparing(Comparator.comparingInt(Node::cost).reversed()));
+        var costs=new Long2IntOpenHashMap();
+        costs.defaultReturnValue(Integer.MAX_VALUE);
+        var previous=new Long2LongOpenHashMap();
+        long first=start.asLong();
+        costs.put(first,0);queue.add(new Node(start,0,heuristic(start,goal)));
+        BlockPos best=start;
+        int closest=heuristic(start,goal),examined=0;
+        boolean reached=false;
+        while(!queue.isEmpty()&&examined<budget){
+            var current=queue.remove();
+            if(current.cost()!=costs.get(current.at().asLong()))continue;
+            examined++;
+            int distance=heuristic(current.at(),goal);
+            if(distance<closest){closest=distance;best=current.at();}
+            if(current.at().equals(goal)||goals!=null&&goals.contains(current.at().asLong())){
+                best=current.at();
+                reached=true;
+                break;
+            }
+            for(var d:Direction.Plane.HORIZONTAL)for(int dy:STEP_HEIGHTS){
+                var next=current.at().relative(d).offset(0,dy,0);
+                if(Math.abs(next.getX()-start.getX())>48||Math.abs(next.getZ()-start.getZ())>48||Math.abs(next.getY()-start.getY())>64)continue;
+                if(dy>0&&!clear(city,current.at().above(2))||dy<0&&!clear(city,next.above(2)))continue;
+                if(free(city,next))relax(current,next,goal,queue,costs,previous);
+            }
+            var state=city.getBlockState(current.at());
+            if(state.is(Blocks.LADDER)||state.is(Blocks.VINE)){
+                for(int dy=-1;dy<=1;dy+=2){
+                    var next=current.at().offset(0,dy,0);
+                    if(Math.abs(next.getY()-start.getY())<=64&&free(city,next))relax(current,next,goal,queue,costs,previous);
+                }
+            }
+        }
+        if(best.equals(start)&&!reached)return new Search(List.of(),false);
+        var ordered=new ArrayList<BlockPos>();
+        for(long at=best.asLong();at!=first;at=previous.get(at))ordered.add(BlockPos.of(at));
+        ordered.add(start.immutable());
+        Collections.reverse(ordered);
+        return new Search(List.copyOf(ordered),reached);
+    }
+    private static void relax(Node current,BlockPos next,BlockPos goal,PriorityQueue<Node> queue,
+            Long2IntOpenHashMap costs,Long2LongOpenHashMap previous){
+        long key=next.asLong();
+        int cost=current.cost()+10+Math.abs(next.getY()-current.at().getY())*3;
+        if(cost>=costs.get(key))return;
+        costs.put(key,cost);
+        previous.put(key,current.at().asLong());
+        queue.add(new Node(next,cost,cost+heuristic(next,goal)));
+    }
+    private static int heuristic(BlockPos a,BlockPos b){
+        if(b==null)return 0;
+        int horizontal=Math.abs(a.getX()-b.getX())+Math.abs(a.getZ()-b.getZ());
+        int vertical=Math.abs(a.getY()-b.getY());
+        return Math.max(horizontal,vertical)*10+vertical*3;
+    }
+    static List<BlockPos> macro(BlockPos from,BlockPos goal){
+        if(from.distSqr(goal)<96*96||NapoliAtlas.ORIGINAL.contains(from.getX(),from.getZ())&&NapoliAtlas.ORIGINAL.contains(goal.getX(),goal.getZ()))return List.of(goal);
+        return CityRoutes.walk(from,goal);
+    }
+    static Instruction guide(ServerPlayer p,BlockPos goal){
+        var city=p.level();var route=ROUTES.computeIfAbsent(p.getUUID(),id->new Route());var start=p.blockPosition();
+        if(start.equals(goal)&&free(city,start)||goal.distToCenterSqr(p.position())<2.3*2.3
+                &&search(city,start,goal,128).reached())return new Instruction(t("nav.finished"),goal);
+        if(route.level!=city||!goal.equals(route.goal)){
+            route.level=city;route.goal=goal;route.macro=macro(start,goal);route.path=List.of();
+            route.next=0;route.replanAt=0;route.plannedFrom=null;route.failures=0;
+        }
+        while(route.next<route.path.size()&&route.path.get(route.next).distToCenterSqr(p.position())<2.3*2.3)route.next++;
+        boolean blocked=route.next<route.path.size()&&!free(city,route.path.get(route.next));
+        boolean deviated=route.next<route.path.size()&&route.path.get(route.next).distSqr(start)>10*10;
+        boolean movedSinceFailure=route.failures>0&&route.plannedFrom!=null&&route.plannedFrom.distSqr(start)>4*4;
+        if((route.next>=route.path.size()||blocked||deviated)&&(city.getGameTime()>=route.replanAt||movedSinceFailure)){
+            if(deviated||movedSinceFailure)route.macro=macro(start,goal);
+            route.plannedFrom=start.immutable();
+            BlockPos focus=goal;
+            if(!route.macro.isEmpty()){
+                int nearest=0;for(int i=1;i<route.macro.size();i++)if(route.macro.get(i).distSqr(start)<route.macro.get(nearest).distSqr(start))nearest=i;
+                focus=route.macro.get(Math.min(route.macro.size()-1,nearest+(route.macro.get(nearest).distSqr(start)<8*8?1:0)));
+            }
+            BlockPos floor=start;for(int dy:STEP_HEIGHTS)if(free(city,start.offset(0,dy,0))){floor=start.offset(0,dy,0);break;}
+            var path=search(city,floor,focus,4096);route.path=path.path();route.next=route.path.size()>1?1:route.path.size();
+            route.failures=route.path.size()<2?Math.min(5,route.failures+1):0;
+            route.replanAt=city.getGameTime()+20+20L*route.failures;
+        }
+        if(route.next>=route.path.size())return new Instruction(t("nav.blocked"),null);
+        int next=route.next;var target=route.path.get(next);int dx=Integer.signum(target.getX()-start.getX()),dz=Integer.signum(target.getZ()-start.getZ());
+        while(next+1<route.path.size()&&next-route.next<12){var a=route.path.get(next);var b=route.path.get(next+1);if(Integer.signum(b.getX()-a.getX())!=dx||Integer.signum(b.getZ()-a.getZ())!=dz)break;target=b;next++;}
+        Component text=t("nav.straight",Math.max(1,(int)Math.sqrt(target.distSqr(start))));
+        if(target.getY()>start.getY()+1)text=t("nav.up");else if(target.getY()<start.getY()-1)text=t("nav.down");
+        else if(next+1<route.path.size()){var after=route.path.get(next+1);int cross=dx*(after.getZ()-target.getZ())-dz*(after.getX()-target.getX());if(cross!=0)text=t(cross>0?"nav.right":"nav.left",Math.max(1,(int)Math.sqrt(target.distSqr(start))));}
+        return new Instruction(text,target);
+    }
+    static void register(){ServerLifecycleEvents.SERVER_STOPPED.register(s->ROUTES.clear());net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((h,s)->ROUTES.remove(h.player.getUUID()));}
+    private PlayerNavigator(){}
+}

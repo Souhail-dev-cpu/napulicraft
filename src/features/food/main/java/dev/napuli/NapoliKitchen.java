@@ -116,8 +116,10 @@ public final class NapoliKitchen {
                 JsonObject spec = value.getAsJsonObject();
                 String id = spec.get("id").getAsString();
                 ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, Napuli.id(id));
-                KitchenStationBlock block = new KitchenStationBlock(Kind.valueOf(spec.get("kind").getAsString()),
-                        BlockBehaviour.Properties.of().setId(key).strength(2.5f).sound(BlockSoundSets.WOOD));
+                var settings = BlockBehaviour.Properties.of().setId(key).strength(2.5f).sound(BlockSoundSets.WOOD).noOcclusion();
+                var kind = Kind.valueOf(spec.get("kind").getAsString());
+                KitchenStationBlock block = id.equals("forno_legna_portatile")
+                        ? new KitchenStationBlock.WoodOven(settings) : new KitchenStationBlock(kind,settings);
                 Registry.register(BuiltInRegistries.BLOCK, key, block);
                 BLOCKS.put(id, block);
                 add(id, new BlockItem(block, properties(id).useBlockDescriptionPrefix()));

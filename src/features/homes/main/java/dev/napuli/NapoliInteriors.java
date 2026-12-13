@@ -30,7 +30,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  * the Carabinieri caserma with two cells, and the new girls. Runs once per world, also on cities built before.
  */
 final class NapoliInteriors {
-	static final int VERSION_NOW = 77;
+	static final int VERSION_NOW = 79;
 	private static final AttachmentType<Integer> VERSION = AttachmentRegistry.<Integer>builder()
 			.persistent(Codec.INT).buildAndRegister(Napuli.id("napoli_version"));
 	static final BlockPos PIZZERIA = new BlockPos(-64, 64, -20);
@@ -44,6 +44,18 @@ final class NapoliInteriors {
 
 	static boolean upgradedWorkplaces(ServerLevel world) {
 		return world.getAttachedOrElse(VERSION, 1) >= 23;
+	}
+
+	// Only the immediately previous version can skip the unrelated landmark migrations.
+	static void upgradeRooms(ServerLevel world) {
+		if (world.getAttachedOrElse(VERSION,1) != 78 || CityLifeConfig.settings.preserveExistingMap) return;
+		convertApartments(world);
+		world.setAttached(VERSION, 79);
+	}
+
+	private static void convertApartments(ServerLevel world) {
+		for (var home : NapoliMergellina.PROPERTIES) new ApartmentRooms(world,home).upgrade();
+		for (var home : CityLivingHomes.PUBLIC_HOMES) new ApartmentRooms(world,home).upgrade();
 	}
 
 	static void upgrade(ServerLevel world) {
@@ -154,6 +166,13 @@ final class NapoliInteriors {
 		if (v < 74) NapoliRoofRepairs.upgrade(world);
 		if (v < 75) new NapoliInteriors(world).hospitalWard();
 		if (v < 77) NapoliPrison.upgrade(world);
+		if (v < 78 && !CityLifeConfig.settings.preserveExistingMap) {
+			for (var home : NapoliMergellina.PROPERTIES) CityLivingHomes.interiorStairs(world, home);
+			for (var home : CityLivingHomes.PUBLIC_HOMES) CityLivingHomes.interiorStairs(world, home);
+		}
+		if (v < 79 && v >= 2 && !CityLifeConfig.settings.preserveExistingMap) {
+			convertApartments(world);
+		}
 		world.setAttached(VERSION, VERSION_NOW);
 	}
 

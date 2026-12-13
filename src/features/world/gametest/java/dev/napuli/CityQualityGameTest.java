@@ -85,12 +85,91 @@ public final class CityQualityGameTest {
         h.assertTrue(!CityMovement.approaching(from,new Vec3(-.2,0,0),crossing),"A departing vehicle does not block a crossing behind it");
         h.assertTrue(CityMovement.approaching(from,new Vec3(.2,0,0),crossing),"A car approaching the crossing still has priority");h.succeed();
     }
+    @GameTest public void renovationLeavesStoredItemsAndTheOriginalFloorPlanIntact(GameTestHelper h) {
+        var city=h.getLevel();
+        var home=new NapoliMergellina.House("public_fixture","Test",3200,3200,0,Blocks.BRICKS,17,18,2,100);
+        var base=new BlockPos(home.x(),home.ground(),home.z());
+        var table=base.offset(4,0,7);
+        var barrel=base.offset(1,0,5);
+        city.setBlock(table,Blocks.OAK_FENCE.defaultBlockState(),2);
+        city.setBlock(base.offset(4,0,5),NapoliFurniture.WORKTOP.defaultBlockState(),2);
+        city.setBlock(base.offset(3,0,2),Blocks.SMOKER.defaultBlockState(),2);
+        city.setBlock(base.offset(2,0,2),NapoliFurniture.FRIGORIFERO.defaultBlockState(),2);
+        city.setBlock(barrel,Blocks.BARREL.defaultBlockState(),2);
+        var inventory=(net.minecraft.world.Container)city.getBlockEntity(barrel);
+        inventory.setItem(0,net.minecraft.world.item.Items.APPLE.getDefaultInstance());
+        h.assertTrue(!new ApartmentRooms(city,home).upgrade() && city.getBlockState(table).is(Blocks.OAK_FENCE)
+                && inventory.getItem(0).is(net.minecraft.world.item.Items.APPLE),"An occupied cabinet prevents any writes");
+        h.succeed();
+    }
+
+    @GameTest public void modularHomesHaveStairsAndAccessibleAttics(GameTestHelper h) {
+        var city = h.getLevel();
+        var homes = new ArrayList<>(NapoliMergellina.PROPERTIES);
+        homes.addAll(CityLivingHomes.PUBLIC_HOMES);
+        for (var home : homes) {
+            if (home.style() < 0) continue;
+            CityLivingHomes.buildHouse(city,home);
+            var base = new BlockPos(home.x(),home.ground(),home.z());
+            var hall = base.offset(4,0,12);
+            for (var point : CityLivingHomes.points(home)) {
+                var start = point.stand().getY()==home.ground() ? hall : base.offset(2,5,1);
+                h.assertTrue(CityAccessibility.connected(city,start,point.stand()),
+                        "Reach "+point.furniture()+" in "+home.id());
+            }
+            for (var door : List.of(base.offset(3,0,6),base.offset(4,0,11),base.offset(8,0,11),
+                    base.offset(3,5,6),base.offset(7,5,6))) {
+                var state = city.getBlockState(door);
+                h.assertTrue(state.getBlock() instanceof DoorBlock && !state.getValue(DoorBlock.OPEN),
+                        "Private room has closed door "+door);
+                var block = (DoorBlock)state.getBlock();
+                block.setOpen(null,city,state,door,true);
+                h.assertTrue(city.getBlockState(door.above()).getValue(DoorBlock.OPEN),"Door opens both halves");
+                block.setOpen(null,city,city.getBlockState(door),door,false);
+            }
+            for (int level = 0; level < home.floors()-1; level++) {
+                for (int step = 0; step < 5; step++) {
+                    var tread = new BlockPos(home.x()+home.width()-4+level, home.ground()+5*level+step,
+                            home.z()+home.depth()-(level == 0 ? 8-step : 4+step));
+                    h.assertTrue(city.getBlockState(tread).is(Blocks.SPRUCE_STAIRS)
+                            && city.isEmptyBlock(tread.above()) && city.isEmptyBlock(tread.above(2)),
+                            "Clear stairs "+home.id()+" at "+tread);
+                }
+            }
+            if (home.floors() != 3) continue;
+            var origin = new BlockPos(home.x(),home.ground()+10,home.z());
+            var washer = origin.offset(home.width()-5,0,1);
+            var sofa = origin.offset(5,0,3);
+            var landing = origin.offset(home.width()-3,0,home.depth()-9);
+            h.assertTrue(city.getBlockState(washer).is(NapoliFurniture.LAVATRICE)
+                    && city.getBlockState(washer.east()).is(NapoliFurniture.ASCIUGATRICE), "Laundry pair "+home.id());
+            h.assertTrue(city.getBlockState(sofa).is(NapoliFurniture.DIVANO), "Reading room "+home.id());
+            for (var target : List.of(washer.south(), sofa.south(), origin.offset(2,0,1)))
+                h.assertTrue(CityAccessibility.connected(city,landing,target), "Attic passage "+home.id()+" to "+target);
+        }
+        h.succeed();
+    }
     @GameTest public void improvedHomesKeepFurnitureClearAndBalconiesAccessible(GameTestHelper h){
         var city=h.getLevel();for(var home:CityLivingHomes.PUBLIC_HOMES.subList(0,4)){
             CityLivingHomes.buildHouse(city,home);
             for(var point:CityLivingHomes.points(home))h.assertTrue(NapoliResidentHomes.walkable(city,point.stand()),"Usable furniture after renovation: "+home.id()+" "+point.furniture()+" "+point.stand());
+            for (int dz : new int[]{4,7}) {
+                var door = new BlockPos(home.x()+6,home.ground(),home.z()+dz);
+                h.assertTrue(city.getBlockState(door).is(Blocks.SPRUCE_DOOR)
+                        && city.getBlockState(door.above()).is(Blocks.SPRUCE_DOOR)
+                        && city.getBlockState(door.above(2)).is(Blocks.STRIPPED_SPRUCE_WOOD),
+                        "Bathroom door and lintel survive wainscoting "+home.id());
+            }
             var balcony=new BlockPos(home.x()+home.width()/2,home.ground()+5,home.z()+home.depth()-1);
             h.assertTrue(city.getBlockState(balcony).getBlock() instanceof DoorBlock,"An upper-floor door leads to the balcony");
+            var planter = new BlockPos(home.x()+3, balcony.getY(), balcony.getZ()+1);
+            h.assertTrue(city.getBlockState(planter).is(Blocks.POTTED_FERN)
+                    && city.getBlockState(planter).canSurvive(city,planter),"Balcony plants rest on the deck");
+            if (home.style()%3 != 0 && home.width() >= 12) {
+                var shade = balcony.above(3).south();
+                h.assertTrue(city.getBlockState(shade).is(Blocks.SMOOTH_SANDSTONE_SLAB)
+                        && city.getBlockState(shade.south()).is(Blocks.SMOOTH_SANDSTONE_SLAB),"Shade reaches the facade");
+            }
             h.assertTrue(CityAccessibility.connected(city,balcony.north(),balcony.south()),"Balcony floor and doorway connect physically");
             h.assertTrue(city.getBlockState(new BlockPos(home.x()+1,CityArchitecture.roof(home),home.z()+1)).getBlock() instanceof TrapDoorBlock,"The roof ladder has a usable hatch");
             h.assertTrue(city.getBlockState(new BlockPos(home.x()+3,home.ground()-1,home.z()+3)).is(CityMaterials.MAJOLICA),"Kitchen ceramic flooring exists");

@@ -1,0 +1,142 @@
+{
+  "ambientocclusion": false,
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        30,
+        0
+      ],
+      "translation": [
+        0,
+        2.46,
+        0
+      ],
+      "scale": [
+        1.06,
+        1.06,
+        1.06
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3.6500000000000004,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        30,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2.4000000000000004,
+        0
+      ],
+      "scale": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        18,
+        30,
+        0
+      ],
+      "translation": [
+        0,
+        1.7999999999999998,
+        0
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        18,
+        30,
+        0
+      ],
+      "translation": [
+        0,
+        1.7999999999999998,
+        0
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        1.6500000000000001,
+        2
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        1.6500000000000001,
+        2
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    }
+  },
+  "textures": {
+    "cup": "napuli:block/arredo/ceramica",
+    "water": "minecraft:block/light_blue_terracotta",
+    "band": "napuli:block/arredo/tessuto_petrolio",
+    "particle": "napuli:block/arredo/ceramica"
+  },
+  "elements": [
+    {"from":[3,0,3],"to":[12,2,12],"faces":{"north":{"texture":"#cup"},"east":{"texture":"#cup"},"south":{"texture":"#cup"},"west":{"texture":"#cup"},"up":{"texture":"#cup"},"down":{"texture":"#cup"}}},
+    {"from":[3,2,3],"to":[4,10,12],"faces":{"north":{"texture":"#cup"},"east":{"texture":"#cup"},"south":{"texture":"#cup"},"west":{"texture":"#cup"},"up":{"texture":"#cup"},"down":{"texture":"#cup"}}},
+    {"from":[11,2,3],"to":[12,10,12],"faces":{"north":{"texture":"#cup"},"east":{"texture":"#cup"},"south":{"texture":"#cup"},"west":{"texture":"#cup"},"up":{"texture":"#cup"},"down":{"texture":"#cup"}}},
+    {"from":[4,2,3],"to":[11,10,4],"faces":{"north":{"texture":"#cup"},"east":{"texture":"#cup"},"south":{"texture":"#cup"},"west":{"texture":"#cup"},"up":{"texture":"#cup"},"down":{"texture":"#cup"}}},
+    {"from":[4,2,11],"to":[11,10,12],"faces":{"north":{"texture":"#cup"},"east":{"texture":"#cup"},"south":{"texture":"#cup"},"west":{"texture":"#cup"},"up":{"texture":"#cup"},"down":{"texture":"#cup"}}},
+    {"from":[4,2,4],"to":[11,8.8,11],"faces":{"north":{"texture":"#water"},"east":{"texture":"#water"},"south":{"texture":"#water"},"west":{"texture":"#water"},"up":{"texture":"#water"},"down":{"texture":"#water"}}},
+    {"from":[12,2,6],"to":[15,3.4,9],"faces":{"north":{"texture":"#band"},"east":{"texture":"#band"},"south":{"texture":"#band"},"west":{"texture":"#band"},"up":{"texture":"#band"},"down":{"texture":"#band"}}},
+    {"from":[12,7,6],"to":[15,8.4,9],"faces":{"north":{"texture":"#band"},"east":{"texture":"#band"},"south":{"texture":"#band"},"west":{"texture":"#band"},"up":{"texture":"#band"},"down":{"texture":"#band"}}},
+    {"from":[14,3.4,6],"to":[15,7,9],"faces":{"north":{"texture":"#band"},"east":{"texture":"#band"},"south":{"texture":"#band"},"west":{"texture":"#band"},"up":{"texture":"#band"},"down":{"texture":"#band"}}},
+    {"from":[2.92,2.3,2.92],"to":[12.08,3.4,12.08],"faces":{"north":{"texture":"#band"},"east":{"texture":"#band"},"south":{"texture":"#band"},"west":{"texture":"#band"},"up":{"texture":"#band"},"down":{"texture":"#band"}}}
+  ]
+}

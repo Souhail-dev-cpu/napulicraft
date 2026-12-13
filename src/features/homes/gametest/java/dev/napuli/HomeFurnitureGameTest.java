@@ -10,6 +10,30 @@ import net.minecraft.world.level.block.state.properties.*;
 import static dev.napuli.NapoliHouseholds.Activity;
 
 public final class HomeFurnitureGameTest {
+    @GameTest(structure="napuli:police_arena")
+    public void stairsRespectExistingFurnitureAndLeaveHeadroom(GameTestHelper h) {
+        var f = fixture(h);
+        var city = f.city();
+        var foot = new BlockPos(f.home().x()+13, 64, f.home().z()+10);
+        for (var p : BlockPos.betweenClosed(foot.north(), foot.south(5).above(6)))
+            if (p.getY() != 68) city.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        var obstacle = foot.south(3).above(2);
+        city.setBlock(obstacle, Blocks.BOOKSHELF.defaultBlockState(), 2);
+        CityLivingHomes.interiorStairs(city, f.home());
+        h.assertTrue(city.getBlockState(foot).isAir() && city.getBlockState(obstacle).is(Blocks.BOOKSHELF),
+                "A furnished flight is skipped before opening the ceiling");
+        city.setBlock(obstacle, Blocks.AIR.defaultBlockState(), 2);
+        CityLivingHomes.interiorStairs(city, f.home());
+        CityLivingHomes.interiorStairs(city, f.home());
+        for (int step=0; step<5; step++) {
+            var tread = foot.south(step).above(step);
+            h.assertTrue(city.getBlockState(tread).is(Blocks.SPRUCE_STAIRS)
+                    && city.getBlockState(tread.above()).isAir() && city.getBlockState(tread.above(2)).isAir(),
+                    "A complete flight has two clear blocks above every tread");
+        }
+        h.succeed();
+    }
+
     private record Fixture(ServerLevel city,NapoliMergellina.House home,NapoliResident npc,NapoliCivicLife.Citizen citizen) {}
     private static Fixture fixture(GameTestHelper h){
         var city=h.getLevel();var origin=h.absolutePos(new BlockPos(0,1,0));

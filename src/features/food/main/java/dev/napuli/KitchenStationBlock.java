@@ -34,10 +34,30 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** Server-authoritative recipes consume ingredients atomically and return crafting containers. */
-public final class KitchenStationBlock extends net.minecraft.world.level.block.BaseEntityBlock {
+public class KitchenStationBlock extends net.minecraft.world.level.block.BaseEntityBlock {
     private record Session(GlobalPos pos, String token, long expires, List<String> choices, int puzzleStep) {}
     private static final AttachmentType<Session> SESSION = AttachmentRegistry.create(Napuli.id("kitchen_dialog"));
     public final NapoliKitchen.Kind kind;
+
+    static final class WoodOven extends KitchenStationBlock {
+        private static final net.minecraft.world.level.block.state.properties.EnumProperty<net.minecraft.core.Direction> FRONT =
+                net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+
+        WoodOven(Properties properties) {
+            super(NapoliKitchen.Kind.OVEN, properties);
+            // Old saves had only lit. Their residential counters face south.
+            registerDefaultState(defaultBlockState().setValue(FRONT, net.minecraft.core.Direction.SOUTH));
+        }
+
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+            super.createBlockStateDefinition(builder);
+            builder.add(FRONT);
+        }
+
+        @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+            return defaultBlockState().setValue(FRONT, context.getHorizontalDirection().getOpposite());
+        }
+    }
     public KitchenStationBlock(NapoliKitchen.Kind kind, Properties properties) {
         super(properties);
         this.kind = kind;

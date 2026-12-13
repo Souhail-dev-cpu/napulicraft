@@ -1,0 +1,148 @@
+{
+  "ambientocclusion": false,
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        30,
+        0
+      ],
+      "translation": [
+        0,
+        5.739999999999999,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        5.8500000000000005,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        30,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        5.6000000000000005,
+        0
+      ],
+      "scale": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        18,
+        30,
+        0
+      ],
+      "translation": [
+        0,
+        4.2,
+        0
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        18,
+        30,
+        0
+      ],
+      "translation": [
+        0,
+        4.2,
+        0
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3.8500000000000005,
+        2
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3.8500000000000005,
+        2
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    }
+  },
+  "textures": {
+    "china": "napuli:block/arredo/ceramica",
+    "rim": "minecraft:block/cyan_terracotta",
+    "sauce": "minecraft:block/red_terracotta",
+    "crumb": "napuli:block/arredo/rovere",
+    "particle": "napuli:block/arredo/ceramica"
+  },
+  "elements": [
+    {"from":[4,0,4],"to":[12,0.5,12],"faces":{"north":{"texture":"#china"},"east":{"texture":"#china"},"south":{"texture":"#china"},"west":{"texture":"#china"},"up":{"texture":"#china"},"down":{"texture":"#china"}}},
+    {"from":[3,0.5,3],"to":[13,1.3,13],"faces":{"north":{"texture":"#china"},"east":{"texture":"#china"},"south":{"texture":"#china"},"west":{"texture":"#china"},"up":{"texture":"#china"},"down":{"texture":"#china"}}},
+    {"from":[3.8,1.6,1],"to":[12.2,2.2,2],"faces":{"north":{"texture":"#rim"},"east":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"up":{"texture":"#rim"},"down":{"texture":"#rim"}}},
+    {"from":[1,1.6,3.8],"to":[2,2.2,12.2],"faces":{"north":{"texture":"#rim"},"east":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"up":{"texture":"#rim"},"down":{"texture":"#rim"}}},
+    {"from":[3.8,1.6,14],"to":[12.2,2.2,15],"faces":{"north":{"texture":"#rim"},"east":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"up":{"texture":"#rim"},"down":{"texture":"#rim"}}},
+    {"from":[14,1.6,3.8],"to":[15,2.2,12.2],"faces":{"north":{"texture":"#rim"},"east":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"up":{"texture":"#rim"},"down":{"texture":"#rim"}}},
+    {"from":[2.5,1,2],"to":[13.5,1.8,3],"faces":{"north":{"texture":"#rim"},"east":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"up":{"texture":"#rim"},"down":{"texture":"#rim"}}},
+    {"from":[2,1,3],"to":[3,1.8,13],"faces":{"north":{"texture":"#rim"},"east":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"up":{"texture":"#rim"},"down":{"texture":"#rim"}}},
+    {"from":[2.5,1,13],"to":[13.5,1.8,14],"faces":{"north":{"texture":"#rim"},"east":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"up":{"texture":"#rim"},"down":{"texture":"#rim"}}},
+    {"from":[13,1,3],"to":[14,1.8,13],"faces":{"north":{"texture":"#rim"},"east":{"texture":"#rim"},"south":{"texture":"#rim"},"west":{"texture":"#rim"},"up":{"texture":"#rim"},"down":{"texture":"#rim"}}},
+    {"from":[5,1.3,6],"to":[10,1.45,8],"faces":{"north":{"texture":"#sauce"},"east":{"texture":"#sauce"},"south":{"texture":"#sauce"},"west":{"texture":"#sauce"},"up":{"texture":"#sauce"},"down":{"texture":"#sauce"}}},
+    {"from":[8,1.3,8],"to":[11,1.45,10],"faces":{"north":{"texture":"#sauce"},"east":{"texture":"#sauce"},"south":{"texture":"#sauce"},"west":{"texture":"#sauce"},"up":{"texture":"#sauce"},"down":{"texture":"#sauce"}}},
+    {"from":[4,1.3,10],"to":[5,1.45,11],"faces":{"north":{"texture":"#sauce"},"east":{"texture":"#sauce"},"south":{"texture":"#sauce"},"west":{"texture":"#sauce"},"up":{"texture":"#sauce"},"down":{"texture":"#sauce"}}},
+    {"from":[6,1.3,9],"to":[7.5,2,11],"faces":{"north":{"texture":"#crumb"},"east":{"texture":"#crumb"},"south":{"texture":"#crumb"},"west":{"texture":"#crumb"},"up":{"texture":"#crumb"},"down":{"texture":"#crumb"}}},
+    {"from":[9,1.45,6],"to":[10,2,7],"faces":{"north":{"texture":"#crumb"},"east":{"texture":"#crumb"},"south":{"texture":"#crumb"},"west":{"texture":"#crumb"},"up":{"texture":"#crumb"},"down":{"texture":"#crumb"}}}
+  ]
+}

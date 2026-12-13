@@ -71,6 +71,8 @@ final class NapoliHomeDecor {
     }
 
     private void furnish(NapoliMergellina.House house) {
+        // Modular lots have their own full floor plan, including all accessories.
+        if (ApartmentRooms.applies(house)) return;
         approaches = new java.util.HashSet<>();
         for (var point : CityLivingHomes.points(house)) {
             approaches.add(point.stand());
@@ -84,7 +86,7 @@ final class NapoliHomeDecor {
         boolean roomy = house.id().startsWith("atlas_");
 
         // Keep the work aisle at z+3 and the house's scripted stove, fridge and table.
-        floor(new BlockPos(x + 4, y, z + 2), Blocks.FURNACE);
+        floor(new BlockPos(x + 4, y, z + 2), NapoliFurniture.facing(Blocks.FURNACE.defaultBlockState(), Direction.SOUTH));
         wall(new BlockPos(x + 3, y + 2, z + 1), NapoliFurniture.CAPPA, Direction.NORTH);
         floor(new BlockPos(x + 5, y, z + 2), NapoliFurniture.WORKTOP);
         floor(new BlockPos(x + 5, y + 1, z + 2), NapoliFurniture.KITCHEN_SET);

@@ -80,6 +80,7 @@ final class NapoliHomeDetails {
             }
             var reserved = new HashSet<BlockPos>();
             var home = CityLivingHomes.at(new BlockPos(x + 2, y, z + 2));
+            if (home != null && ApartmentRooms.applies(home)) return;
             if (home != null) {
                 for (var use : CityLivingHomes.points(home)) {
                     reserved.add(use.block());

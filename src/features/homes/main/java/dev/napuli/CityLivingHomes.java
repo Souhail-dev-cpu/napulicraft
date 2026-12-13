@@ -107,22 +107,126 @@ final class CityLivingHomes {
         fill(city,x+6,g,z+6,x+6,(g+3),z+11,Blocks.CALCITE);
         put(city,new BlockPos(x+6,g,z+7),Blocks.AIR);put(city,new BlockPos(x+6,(g+1),z+7),Blocks.AIR);
         fill(city,x+5,(g+5),z+2,x+5,(g+8),z+6,Blocks.SPRUCE_PLANKS);
-        for(int bx=2;bx<w-1;bx+=4) put(city,new BlockPos(x+bx,(g+3),z+d-3),Blocks.LANTERN);
+        for (int bx = 2; bx < w - 1; bx += 4) {
+            var hook = new BlockPos(x + bx, g + 3, z + d - 3);
+            if (city.isEmptyBlock(hook))
+                city.setBlock(hook, Blocks.LANTERN.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true), Block.UPDATE_CLIENTS);
+        }
         // Each of the 28 lots varies its footprint, height, partition, garden, roof and balcony.
         int partition=10+h.style()%Math.max(1,w-11);
-        fill(city,x+partition,g,z+2,x+partition,(g+2),z+5+h.style()%3,Blocks.BOOKSHELF);
-        if(h.style()%7==2) fill(city,x+w-4,g,z+d-4,x+w-2,g,z+d-2,Blocks.MOSS_BLOCK);
+        int end = 5 + h.style()%3;
+        if (partition == w-4) end = Math.min(end, d-10);
+        fill(city,x+partition,g,z+2,x+partition,g+2,z+end,Blocks.BOOKSHELF);
+        // Keep the passage to the stair clear of raised flooring.
+        if(h.style()%7==2) fill(city,x+w-4,g-1,z+d-4,x+w-2,g-1,z+d-2,Blocks.MOSS_BLOCK);
         if(h.style()%7==3) fill(city,x+10,g,z+10,x+w-2,g,z+d-2,Blocks.AIR);
-        if(h.style()%7==4) fill(city,x+10,g,z+8,x+w-2,g,z+10,Blocks.SMOOTH_STONE);
+        if(h.style()%7==4) fill(city,x+10,g-1,z+8,x+w-2,g-1,z+10,Blocks.SMOOTH_STONE);
         for(int bit=0;bit<5;bit++)if((h.style()&(1<<bit))!=0)put(city,new BlockPos(x+w-2,(g+5),z+2+bit*2),Blocks.BOOKSHELF);
         fill(city,x+2,(g+4),z+d,x+w-3,(g+4),z+d+1,Blocks.SMOOTH_SANDSTONE_SLAB);
         for(int bx=x+2;bx<x+w-2;bx++) put(city,new BlockPos(bx,(g+5),z+d+1),Blocks.SPRUCE_FENCE);
-        put(city,new BlockPos(x+2,(g+6),z+d),block("light_blue_banner"));
+
         furnish(city,h);
+        if (ApartmentRooms.applies(h)) new ApartmentRooms(city,h).build();
+        interiorStairs(city, h);
+        if (h.floors() == 3 && h.width() >= 15 && h.depth() >= 16) attic(city, h);
         CityProperty.recordHome(city,new BlockPos(x,(g-1),z),new BlockPos(x+w-1,roof,z+d+1));
         NapoliEmploymentMap.sign(city,h.sign(),h.name(),"€ "+h.price(),"Acquisto / affitto");
         CityArchitecture.finishNew(city,h);
     }
+    /** New construction only. Keep the north-west ladder and the entire stair landing clear. */
+    private static void attic(ServerLevel city, NapoliMergellina.House home) {
+        var origin = new BlockPos(home.x(), home.ground() + 10, home.z());
+        var wood = home.style() % 2 == 0 ? Blocks.STRIPPED_OAK_WOOD : Blocks.STRIPPED_SPRUCE_WOOD;
+        int split = home.width() - 6;
+        // A utility room opens onto the landing, separated from the reading room.
+        for (int z = 1; z <= 6; z++) {
+            for (int y = 0; y < 4; y++)
+                put(city, origin.offset(split,y,z), y == 0 ? wood : Blocks.CALCITE);
+        }
+        for (int x = split + 1; x < home.width() - 1; x++) {
+            for (int y = 0; y < 4; y++)
+                if (y >= 2 || x != split + 2 && x != split + 3)
+                    put(city, origin.offset(x,y,6), y == 0 ? wood : Blocks.CALCITE);
+        }
+        var laundry = origin.offset(split+1,0,1);
+        fixture(city,laundry,NapoliFurniture.LAVATRICE,Direction.SOUTH);
+        fixture(city,laundry.east(),NapoliFurniture.ASCIUGATRICE,Direction.SOUTH);
+        fixture(city,laundry.east(2),NapoliFurniture.SINK,Direction.SOUTH);
+        put(city,laundry.east(3),NapoliFurniture.LAUNDRY_BASKET);
+        fixture(city,laundry.south(3),NapoliFurniture.ASSE_STIRO,Direction.EAST);
+        // Fix storage to the partition, away from the back windows.
+        for (int i = 1; i <= 2; i++)
+            fixture(city,laundry.south(i).above(2),Blocks.BARREL,Direction.EAST);
+
+        var reading = origin.offset(4,0,3);
+        for (int x = 0; x < 3; x++)
+            fixture(city,reading.east(x),NapoliFurniture.DIVANO,Direction.SOUTH);
+        for (int x : new int[]{-1,3}) {
+            put(city,reading.east(x),wood);
+            put(city,reading.east(x).above(),x < 0 ? NapoliFurniture.LAMP : Blocks.POTTED_RED_TULIP);
+        }
+        var border = block(home.style()%2 == 0 ? "red_carpet" : "cyan_carpet");
+        for (int x = -1; x <= 3; x++) {
+            for (int z = 1; z <= 3; z++) {
+                boolean edge = x == -1 || x == 3 || z != 2;
+                put(city,reading.offset(x,0,z),edge ? border : x == 1 ? NapoliFurniture.COFFEE_TABLE : block("white_carpet"));
+            }
+        }
+        fixture(city,reading.offset(-2,0,2),NapoliFurniture.POLTRONA,Direction.EAST);
+        for (int z = 2; z <= 5; z++) {
+            var shelf = origin.offset(split-1,0,z);
+            for (int y = 0; y < 3; y++) put(city,shelf.above(y),y == 0 ? wood : Blocks.BOOKSHELF);
+        }
+        for (int x : new int[]{5,split+2}) {
+            var light = origin.offset(x,3,4);
+            city.setBlock(light,Blocks.LANTERN.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LanternBlock.HANGING,true),Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static void fixture(ServerLevel city, BlockPos pos, Block block, Direction front) {
+        city.setBlock(pos,NapoliFurniture.facing(block.defaultBlockState(),front),Block.UPDATE_CLIENTS);
+    }
+
+    // Two parallel flights in taller houses share a landing at the south end.
+    static void interiorStairs(ServerLevel city, NapoliMergellina.House home) {
+        if (home.style() < 0 || home.id().startsWith("atlas_") || home.width() < 15 || home.depth() < 16) return;
+        for (int level = 0; level < home.floors() - 1; level++) {
+            boolean reverse = level % 2 == 1;
+            var direction = reverse ? Direction.NORTH : Direction.SOUTH;
+            var start = new BlockPos(home.x() + home.width() - 4 + level % 2,
+                    home.ground() + 5 * level, home.z() + home.depth() - (reverse ? 4 : 8));
+            if (!clearFlight(city, start, direction)) continue;
+            var stairs = Blocks.SPRUCE_STAIRS.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.StairBlock.FACING, direction);
+            for (int step = 0; step < 5; step++) {
+                var column = start.relative(direction, step);
+                if (step >= 2) put(city, column.above(4), Blocks.AIR);
+                for (int y = 0; y < step; y++) {
+                    boolean shelf = step >= 3 && y > 0 && y < step - 1;
+                    put(city, column.above(y), shelf ? Blocks.BOOKSHELF : Blocks.SPRUCE_PLANKS);
+                }
+                put(city, column.above(step), stairs);
+            }
+        }
+    }
+
+    private static boolean clearFlight(ServerLevel city, BlockPos start, Direction direction) {
+        for (int step = -1; step <= 5; step++) {
+            var column = start.relative(direction, step);
+            for (int y = 0; y <= 6; y++) {
+                var pos = column.above(y);
+                if (CityProperty.playerPlaced(city, pos) || city.getBlockEntity(pos) != null) return false;
+                var state = city.getBlockState(pos);
+                if (y == 4) {
+                    if (!state.is(Blocks.SPRUCE_PLANKS)) return false;
+                } else if (!state.isAir()) return false;
+            }
+        }
+        return true;
+    }
+
     private static void furnish(ServerLevel city,NapoliMergellina.House h) {
         if(h.style()<0) {
             for(int dx:new int[]{3,4,6,7})for(int dz:new int[]{4,5}) {
@@ -151,12 +255,14 @@ final class CityLivingHomes {
             else put(city,p.block(),facing(p, block.defaultBlockState()));
         }
         BlockPos stove=use(h,Furniture.STOVE).block();
-        put(city,stove.east(),Blocks.FURNACE);
+        put(city,stove.east(),facing(use(h,Furniture.STOVE),Blocks.FURNACE.defaultBlockState()));
         put(city,stove.above(2),NapoliFurniture.CAPPA);
-        put(city,stove.east(2),NapoliKitchen.BLOCKS.get("forno_legna_portatile"));
+        put(city,stove.east(2),facing(use(h,Furniture.STOVE),NapoliKitchen.BLOCKS.get("forno_legna_portatile").defaultBlockState()));
+        if (!ApartmentRooms.applies(h)) {
         put(city,new BlockPos(h.x()+4,h.ground(),h.z()+5),NapoliFurniture.WORKTOP);
         put(city,new BlockPos(h.x()+4,h.ground(),h.z()+7),Blocks.OAK_FENCE);
         put(city,new BlockPos(h.x()+4,h.ground()+1,h.z()+7),block("blue_carpet"));
+        }
         bed(city,use(h,Furniture.BED).block().east());
         bed(city,points(h).stream().filter(p->p.room()==Room.CHILD_BEDROOM&&p.furniture()==Furniture.BED).findFirst().orElseThrow().block().east());
         for(int dx=-1;dx<=1;dx++) put(city,use(h,Furniture.TV).block().east(dx),block("black_concrete"));

@@ -77,11 +77,11 @@ final class NapoliInteriorLayout {
             // Hall along the frontage; an open doorway for each room off the hall.
             for (int xx = 2; xx <= 14; xx++) {
                 if (xx == 4 || xx == 5 || xx == 11 || xx == 12) continue;
-                column(x + xx, floor, z + 14, 3, Blocks.CALCITE);
+                column(x + xx, floor, z + 14, 4, Blocks.CALCITE);
             }
             for (int zz = 2; zz <= 13; zz++) {
                 if (zz == 8 || zz == 9) continue;
-                column(x + 10, floor, z + zz, 3, Blocks.SMOOTH_SANDSTONE);
+                column(x + 10, floor, z + zz, 4, Blocks.SMOOTH_SANDSTONE);
             }
             living(x + 4, floor, z + 10);
             put(x + 8, floor, z + 11, Blocks.BOOKSHELF);
@@ -91,7 +91,7 @@ final class NapoliInteriorLayout {
             put(x + 5, floor, z + 2, NapoliFurniture.WORKTOP);
             if (f > 0) {
                 for (int zz = 2; zz <= 12; zz++) {
-                    if (zz != 9 && zz != 10) column(x + 17, floor, z + zz, 3, Blocks.SMOOTH_SANDSTONE);
+                    if (zz != 9 && zz != 10) column(x + 17, floor, z + zz, 4, Blocks.SMOOTH_SANDSTONE);
                 }
                 bed(x + 13, floor, z + 5);
                 bed(x + 15, floor, z + 5);
@@ -103,9 +103,23 @@ final class NapoliInteriorLayout {
                         NapoliFurniture.facing(NapoliFurniture.SEDIA_SCRIVANIA.defaultBlockState(),Direction.NORTH));
                 put(x + 19, floor + 1, z + 4, NapoliFurniture.COMPUTER);
                 put(x + 14, floor, z + 4, Blocks.BOOKSHELF);
-                put(x + 14, floor + 1, z + 4, Blocks.FLOWER_POT);
+                fixture.place(x + 14, floor + 1, z + 4, NapoliFurniture.LAMP.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, true));
+                for (int dx = 13; dx <= 15; dx++)
+                    put(x + dx, floor, z + 3, Blocks.STRIPPED_SPRUCE_WOOD);
+                put(x + 16, floor, z + 3, Blocks.SPRUCE_PLANKS);
+                put(x + 16, floor + 1, z + 3, Blocks.POTTED_FERN);
+                int palette = Math.floorMod(x / 8 + z / 8 + f, 3);
+                var rug = block(switch (palette) {
+                    case 0 -> "blue_carpet";
+                    case 1 -> "cyan_carpet";
+                    default -> "red_carpet";
+                });
                 for (int dx = 12; dx <= 16; dx++) {
-                    for (int dz = 6; dz <= 8; dz++) put(x + dx, floor, z + dz, block("blue_carpet"));
+                    for (int dz = 6; dz <= 8; dz++) {
+                        boolean border = dx == 12 || dx == 16 || dz != 7;
+                        put(x + dx, floor, z + dz, border ? rug : block("white_carpet"));
+                    }
                 }
             }
             for (int xx : new int[]{5, 12, 18}) {
@@ -221,9 +235,9 @@ final class NapoliInteriorLayout {
     private void localHome(NapoliMergellina.House house) {
         int x = house.x(), z = house.z();
         var stove = CityLivingHomes.use(house, CityLivingHomes.Furniture.STOVE).block();
+        if (ApartmentRooms.applies(house)) return;
         put(x + 4, stove.getY(), z + 10, Blocks.SPRUCE_STAIRS);
-        put(x + 3, stove.getY(), z + 10, Blocks.OAK_FENCE);
-        put(x + 3, stove.getY() + 1, z + 10, Blocks.OAK_PRESSURE_PLATE);
+        put(x + 3, stove.getY(), z + 10, NapoliFurniture.COFFEE_TABLE);
         put(x + 9, stove.getY() + 2, z + 7, Blocks.SEA_LANTERN);
         int bedFloor = CityLivingHomes.use(house, CityLivingHomes.Furniture.BED).block().getY();
         put(x + 2, bedFloor, z + 8, Blocks.BOOKSHELF);
@@ -283,11 +297,9 @@ final class NapoliInteriorLayout {
     }
 
     private void living(int x, int y, int z) {
-        put(x - 1, y, z + 1, Blocks.SPRUCE_STAIRS);
-        put(x, y, z + 1, Blocks.SPRUCE_STAIRS);
-        put(x + 1, y, z + 1, Blocks.SPRUCE_STAIRS);
-        put(x, y, z - 1, Blocks.OAK_FENCE);
-        put(x, y + 1, z - 1, Blocks.OAK_PRESSURE_PLATE);
+        for (int dx = -1; dx <= 1; dx++)
+            fixture.place(x + dx, y, z + 1, NapoliFurniture.facing(NapoliFurniture.DIVANO.defaultBlockState(), Direction.NORTH));
+        put(x, y, z - 1, NapoliFurniture.COFFEE_TABLE);
     }
 
     private void bed(int x, int y, int z) {

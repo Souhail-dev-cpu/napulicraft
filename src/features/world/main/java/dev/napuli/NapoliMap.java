@@ -59,6 +59,7 @@ public final class NapoliMap {
     static void upgradeIfBuilt(ServerLevel city) {
         if (CityLifeConfig.settings.preserveExistingMap || !city.getAttachedOrElse(BUILT, false)) return;
         if (CityLifeConfig.settings.allowLegacyLandmarkRebuilds) NapoliInteriors.upgrade(city);
+        else NapoliInteriors.upgradeRooms(city);
         preparePartenopePizzeria(city);
         NapoliPrison.upgradeDoorFrames(city);
         NapoliRoofRepairs.upgrade(city);

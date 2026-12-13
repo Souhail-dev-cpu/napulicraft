@@ -42,8 +42,20 @@ public final class CityExpansionClientTest {
             if(mc.player==null){if(++loading%200==0)Napuli.LOGGER.info("[CITYEXPANSION] loading screen={}",mc.gui.screen());if(loading>7200)throw new IllegalStateException("World load deadline: "+mc.gui.screen());if(read()&&!backupAccepted&&mc.gui.screen() instanceof BackupConfirmScreen confirmation){var skip=Component.translatable("selectWorld.backupJoinSkipButton");confirmation.children().stream().filter(Button.class::isInstance).map(Button.class::cast).filter(b->b.getMessage().equals(skip)).findFirst().ifPresent(b->{backupAccepted=true;b.onPress(null);});return;}if(mc.gui.screen() instanceof TitleScreen&&++titles==60){if(read()){try(var input=Files.newInputStream(mc.gameDirectory.toPath().resolve("city-expansion.properties"))){checkpoint.load(input);}mc.createWorldOpenFlows().openWorld(checkpoint.getProperty("world"),()->{Napuli.LOGGER.error("[CITYEXPANSION] FAILED to reopen saved world");done=true;});}else{String world="city-expansion-"+System.currentTimeMillis();checkpoint.setProperty("world",world);var settings=new LevelSettings("Vita cittadina · giorno 120",GameType.CREATIVE,new LevelSettings.DifficultySettings(Difficulty.PEACEFUL,false,false),true,WorldDataConfiguration.DEFAULT);mc.createWorldOpenFlows().createFreshLevel(world,settings,SelectWorldScreen.TEST_OPTIONS,WorldPresets::createTestWorldDimensions,new TitleScreen());}}return;}
             mc.options.pauseOnLostFocus=false;mc.options.keyUp.setDown(forward);if(forward){mc.player.setYRot(yaw);mc.player.setXRot(8);}
             if(picture!=null){String name=picture;picture=null;Screenshot.grab(mc.gameDirectory,name+".png",mc.gameRenderer.mainRenderTarget(),1,message->{});}
-            if(closeMenu){mc.gui.setScreen(null);closeMenu=false;}if(openMenu){openMenu=false;KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_O));}
-            if(mc.gui.screen() instanceof dev.napuli.client.CompanionScreen screen)menuSeen=List.of("Richieste dei vicini","Arreda casa","Vita dei quartieri").stream().allMatch(label->screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast).anyMatch(b->b.getMessage().getString().equals(label)));
+            if(closeMenu){mc.gui.setScreen(null);closeMenu=false;}
+            if (openMenu && dev.napuli.client.CompanionScreen.handleOpenKey(mc,
+                    InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_O))) openMenu = false;
+            if (!menuSeen && mc.gui.screen() instanceof dev.napuli.client.CompanionScreen screen) {
+                // Services can occupy different pages. Verify each through the actual menu search.
+                var search = screen.children().stream().filter(net.minecraft.client.gui.components.EditBox.class::isInstance)
+                        .map(net.minecraft.client.gui.components.EditBox.class::cast).findFirst().orElseThrow();
+                for (String label : List.of("Richieste dei vicini", "Vita dei quartieri", "Arreda casa")) {
+                    search.setValue(label);
+                    check(screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                            .anyMatch(b -> b.active && b.getMessage().getString().equals(label)), "Missing service " + label);
+                }
+                menuSeen = true;
+            }
         }catch(Throwable failure){fail(failure);}});ServerTickEvents.END_SERVER_TICK.register(CityExpansionClientTest::tick);
     }
     private static void tick(net.minecraft.server.MinecraftServer server){var city=server.getLevel(NapoliMap.LEVEL);if(city==null||done)return;var p=server.getPlayerList().getPlayers().stream().filter(v->v.level()==city).findFirst().orElse(null);if(p==null)return;

@@ -76,9 +76,11 @@ final class CityHomeStations {
         points.add(new Station(sofa.kind(),sofa.block(),sofa.stand(),sofa.block()));
         addSeat(points,home,4,0,8,5,8);
         addSeat(points,home,4,0,10,5,10);
-        if(!television&&home.id().startsWith("atlas_"))for(int floor=1;floor<home.floors();floor++) {
-            addSeat(points,home,4,floor*5,11,4,12);
-            addSeat(points,home,12,floor*5,19,11,19);
+        if (!television && home.id().startsWith("atlas_")) {
+            for (int floor = 0; floor < home.floors(); floor++) {
+                for (int x = 3; x <= 5; x++) addSeat(points,home,x,floor*5,11,x,12);
+                if (floor > 0) addSeat(points,home,12,floor*5,19,11,19);
+            }
         }
         if(!television)points.addAll(HomeCustomization.stations(city,home,CityLivingHomes.Furniture.SOFA));
         var approaches=new ArrayList<Station>();

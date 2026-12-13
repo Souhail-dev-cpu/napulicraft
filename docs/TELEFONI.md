@@ -14,7 +14,11 @@ Apri **In corso** per vedere lo stato delle richieste. Se il servizio indica un 
 
 Porta un telefono nella barra rapida, nello zaino o nella mano secondaria. **Tasto destro con il telefono in mano**, **P** o **`/telefono`** apre lo schermo. P si può riassegnare nei comandi di Minecraft.
 
-I cinque oggetti hanno scocche 3D sottili, materiali e gruppi fotocamera diversi. Le interfacce ricreano in Minecraft l'aspetto di **ColorOS** e **OriginOS**: cornice arrotondata, fotocamera frontale, orologio, widget, icone e applicazioni. Sono interfacce della mod, non esecuzioni di Android o delle applicazioni del produttore.
+I sei telefoni hanno scocche 3D, materiali e gruppi ottici diversi. Napulicraft simula le interfacce di ColorOS, OriginOS e iOS 27. I sistemi operativi dei produttori restano esterni a Minecraft.
+
+## Modelli e finiture
+
+L’**iPhone 18 Pro Max** ha una scocca borgogna, tre obiettivi in rilievo e uno sfondo con due archi luminosi. La Home mostra orologio, meteo e batteria. Cercalo nella scheda creativa Napulicraft oppure usa `/give @s napuli:iphone_18_pro_max`.
 
 Il OnePlus 16 segue il riferimento visivo fornito dall'utente: scocca argento, capsula verticale delle fotocamere, incisioni e scritta luminosa `16 AREA`, con sfondo scuro e spirale dorata. [Asset e prompt dello sfondo](../tools/oneplus-16-art.md).
 
@@ -78,7 +82,7 @@ Il pulsante **Consegna** mostra lo stato del pacco. Un residente già in città 
 
 ## Batteria e ricarica
 
-Ogni dispositivo conserva la carica nel proprio oggetto. A parità di consumo, le capacità maggiori durano di più. In sopravvivenza, ogni minuto trascorso con il telefono nell'inventario consuma 1 mAh in standby, 30 mAh con lo schermo aperto oppure 80 mAh durante una chiamata. Un messaggio inviato consuma 1 mAh. Logout e riavvio non ricaricano il dispositivo. In creativa non c'è consumo periodico.
+Ogni dispositivo conserva la carica nel proprio oggetto. Le seguenti regole di consumo valgono per i cinque modelli Android. A parità di consumo, le capacità maggiori durano di più. In sopravvivenza, ogni minuto trascorso con il telefono nell'inventario consuma 1 mAh in standby, 30 mAh con lo schermo aperto oppure 80 mAh durante una chiamata. Un messaggio inviato consuma 1 mAh. Logout e riavvio non ricaricano il dispositivo. In creativa non c'è consumo periodico.
 
 Costruisci il **Caricatore USB-C** con **rame + ferro + filo + redstone**. Portalo nello zaino e usalo con il tasto destro, oppure scegli **Ricarica** nelle impostazioni del telefono. Una redstone aggiunge fino a 2000 mAh; un telefono già pieno non consuma risorse. In creativa non serve la redstone.
 
@@ -93,10 +97,11 @@ Tutti sono presenti nella scheda creativa **Napulicraft**. In sopravvivenza usa 
 | iQOO 15 | Colorante bianco |
 | iQOO 16 | Colorante blu |
 | OnePlus 15 | Colorante giallo |
+| iPhone 18 Pro Max | Colorante rosso |
 
 ## Hardware di riferimento
 
-Le configurazioni sono **16 GB / 512 GB**, riferite alle versioni cinesi per mantenere coerenti i sistemi ColorOS e OriginOS. Le frequenze massime dichiarate per alcuni giochi non rappresentano necessariamente la frequenza in tutte le applicazioni. Questi dati descrivono il modello riprodotto; non cambiano CPU, RAM o frequenza di rendering del computer.
+Le configurazioni Android sono **16 GB / 512 GB**, riferite alle versioni cinesi per mantenere coerenti i sistemi ColorOS e OriginOS. Le frequenze massime dichiarate per alcuni giochi non rappresentano necessariamente la frequenza in tutte le applicazioni. Questi dati descrivono il modello riprodotto; non cambiano CPU, RAM o frequenza di rendering del computer.
 
 | Modello | CPU | Schermo | Batteria | Ricarica dichiarata | Sistema |
 | --- | --- | --- | --- | --- | --- |
@@ -105,13 +110,16 @@ Le configurazioni sono **16 GB / 512 GB**, riferite alle versioni cinesi per man
 | iQOO 15 | Snapdragon 8 Elite Gen 5 | 6,85″ · 3168×1440 · 144 Hz | 7000 mAh | 100 W / 40 W wireless | OriginOS 6 |
 | iQOO 16 | Snapdragon 8 Elite Gen 6 + Q4 | 6,85″ · 3168×1440 · 165 Hz | 8400 mAh | 100 W / 40 W wireless | OriginOS 7 |
 | OnePlus 15 | Snapdragon 8 Elite Gen 5 | 6,78″ · 2772×1272 · fino a 165 Hz nei giochi | 7300 mAh | 120 W / 50 W wireless | ColorOS 16 |
+| iPhone 18 Pro Max | Apple A20 Pro | 6,9″ · 2868×1320 · fino a 120 Hz | 5391 mAh | USB-C / MagSafe 25 W | iOS 27 |
 
 Fonti ufficiali consultate il 26 novembre 2026: [OnePlus 16](https://www.oneplus.com/cn/16/specs), [vivo X500 Pro Max](https://www.vivo.com.cn/vivo/param/x500promax), [iQOO 15](https://www.vivo.com.cn/vivo/param/iQOO15), [iQOO 16](https://www.vivo.com.cn/vivo/param/iqoo16), [OnePlus 15](https://www.oneplus.com/cn/15).
+
+L'iPhone riproduce la versione da 512 GB con SIM fisica. Apple descrive il [modello e le sue fotocamere](https://www.apple.com/it/iphone-18-pro/specs/) e l'[interfaccia di iOS 27](https://www.apple.com/it/os/ios/). La configurazione riprende inoltre i [12 GB di RAM](https://www.tomsguide.com/best-picks/best-phones) e la [capacità della batteria per la versione europea](https://www.macrumors.com/2026/09/09/iphone-18-pro-max-battery-capacities/).
 
 ## Verifica
 
 `./gradlew build` include le regressioni di ricette, messaggi privati, persistenza, numeri, token scaduti, limite della cronologia, chiamate con consenso, destinatario dell'audio, saturazione dei pacchetti, modalità aereo, perdita del telefono e ricarica.
 
-`./gradlew runPhoneTest` avvia un client reale e un secondo giocatore sul server integrato. Prova i cinque modelli, le schede hardware, quattro dimensioni della GUI, messaggi e risposte, chiamate in entrambe le direzioni, instradamento della voce, GPS, ricerca, ricarica, modalità aereo e fotografia del mondo. Durante l'automazione il microfono rimane spento: il percorso dei pacchetti vocali viene verificato con campioni sintetici, senza registrare l'ambiente. Screenshot e risultato sono in `.gradle/phone-client/`; la prova richiede il marcatore `[PHONETEST] ALL PASSED`.
+`./gradlew runPhoneTest` avvia un client reale e un secondo giocatore sul server integrato. Prova i sei modelli, le schede hardware, quattro dimensioni della GUI, messaggi e risposte, chiamate in entrambe le direzioni, instradamento della voce, GPS, ricerca, ricarica, modalità aereo e fotografia del mondo. Durante l'automazione il microfono rimane spento: il percorso dei pacchetti vocali viene verificato con campioni sintetici, senza registrare l'ambiente. Screenshot e risultato sono in `.gradle/phone-client/`; la prova richiede il marcatore `[PHONETEST] ALL PASSED`.
 
-Per rigenerare modelli e materiali: `node tools/generate_phones.mjs`, `java tools/GenPhoneTextures.java` e `node tools/update_city_translations.mjs`.
+Per rigenerare modelli e materiali esegui `node tools/generate_phones.mjs`, `java tools/GenPhoneTextures.java`, `java tools/GenBurgundyPhone.java` e `node tools/update_city_translations.mjs`.

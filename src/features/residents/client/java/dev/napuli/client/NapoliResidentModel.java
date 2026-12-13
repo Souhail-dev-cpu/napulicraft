@@ -241,8 +241,10 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		boolean blink=(state.ageInTicks+state.animationOffset)%120<4||state.sleeping;
 		lidRight.visible=!peppe&&(blink||state.vitality<25);lidLeft.visible=lidRight.visible;
 		lidRight.yScale=blink?1:.45f;lidLeft.yScale=lidRight.yScale;
-		var looks = LOOKS.get(state.role);
-		Set<String> on = looks.get(Math.floorMod(state.variant, looks.size()));
+        boolean streetLook = state.rosterLook >= 0 && dev.napuli.RosterAppearance.group(state.rosterLook) == 0;
+        var looks = LOOKS.get(streetLook ? Role.PASSERBY : state.role);
+        int outfit = streetLook ? dev.napuli.RosterAppearance.texture(state.rosterLook) : state.variant;
+        Set<String> on = looks.get(Math.floorMod(outfit, looks.size()));
 		curls.visible = on.contains("curls"); ponytail.visible = on.contains("ponytail"); cap.visible = on.contains("cap");
 		scarf.visible = on.contains("scarf"); fringe.visible = on.contains("fringe"); bob.visible = on.contains("bob");
 		braid.visible = on.contains("braid"); curlsTop.visible = on.contains("curls_top"); earrings.visible = on.contains("earrings");
@@ -278,6 +280,8 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
             head.yScale=.9f+.03f*(shape/378);
             body.zScale=.83f+.065f*((shape/9)%7);
         }
+        if (state.gesture == dev.napuli.CityGestures.Gesture.DASH || state.gesture == dev.napuli.CityGestures.Gesture.SHOUT)
+            spectacles.visible = true;
         joints.animate(this, state, browRight, browLeft, lidRight, lidLeft, ponytail, braid, bag);
 	}
 

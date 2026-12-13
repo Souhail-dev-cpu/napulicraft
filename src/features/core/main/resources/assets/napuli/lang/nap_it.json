@@ -2505,5 +2505,7 @@
   "item.napuli.medicine_buscopan": "Buscopan",
   "item.napuli.medicine_rinazina": "Rinazina",
   "item.napuli.medicine_voltaren": "Voltaren",
-  "item.napuli.vicoli_tabacco": "Tabbacco"
+  "item.napuli.vicoli_tabacco": "Tabbacco",
+	"item.napuli.iphone_18_pro_max": "iPhone 18 Pro Max",
+  "napuli.ui.phone.flat": "Batteria scarreca"
 }

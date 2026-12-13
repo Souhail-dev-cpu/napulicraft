@@ -110,6 +110,7 @@ final class VicoliDelivery {
 
     private static boolean eligible(ServerLevel city, NapoliResident npc) {
         return npc.isAlive() && !npc.isNoAi() && !npc.isPassenger() && !npc.isSleeping() && !npc.isBaby()
+                && npc.ageInYears(city) >= NapoliCivicLife.ADULT_AGE
                 && !delivering(npc) && !RoadsideMechanic.assigned(npc) && !PhoneServices.temporary(npc)
                 && !Carabinieri.npcJailed(npc)
                 && switch (npc.role()) {

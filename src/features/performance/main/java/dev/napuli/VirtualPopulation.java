@@ -76,8 +76,11 @@ final class VirtualPopulation {
             .persistent(Codec.INT.listOf().xmap(Set::copyOf,List::copyOf)).buildAndRegister(Napuli.id("demographic_arrivals"));
 
     record Profile(int index, UUID id, String name, int age, int occupation, int savings, int appearance) {
-        NapoliCivicLife.Job job() { return CityJobCatalogue.at(occupation).base(); }
+        boolean student() { return age < NapoliCivicLife.ADULT_AGE; }
+        boolean female() { return (appearance & 1) != 0; }
+        NapoliCivicLife.Job job() { return student() ? null : CityJobCatalogue.at(occupation).base(); }
         int balance(long day) {
+            if (student()) return savings;
             // Compute settled wages and ordinary expenses in closed form for unobserved weeks.
             long elapsed=Math.clamp(day,0,10_000_000);
             long workdays=CityProfessions.night(job())?elapsed:elapsed/7*5+Math.min(elapsed%7,5);
@@ -110,7 +113,11 @@ final class VirtualPopulation {
     static Profile profile(long seed,int index) {
         if (index < 0 || index >= END) throw new IllegalArgumentException("Invalid census index: "+index);
         var random = new SplittableRandom(seed ^ (index * 0x9e3779b97f4a7c15L));
-        var names = random.nextBoolean() ? WOMEN : MEN;
+        boolean female = random.nextBoolean();
+        boolean pedestrian = index >= CAPACITY && !service(index);
+        // The baked pedestrian outfits alternate between masculine and feminine silhouettes.
+        if (pedestrian) female = (ordinal(index) & 1) != 0;
+        var names = female ? WOMEN : MEN;
         String name = names[random.nextInt(names.length)]+" "+SURNAMES[random.nextInt(SURNAMES.length)];
         int age=random.nextInt(18,76);
         int occupation=random.nextInt(CityJobCatalogue.size());
@@ -119,14 +126,25 @@ final class VirtualPopulation {
             var jobs=n<1000?FoodJobs.INDEX:Sectors.JOBS.get((n-1000)%SECTORS.size());
             occupation=jobs[(n<1000?n:(n-1000)/SECTORS.size())%jobs.length];
         }
-        return new Profile(index,new UUID(NAMESPACE,index),name,age,occupation,
-                random.nextInt(15,301),random.nextInt(NapoliResident.Role.PASSERBY.variants()/2)*2+(names == WOMEN ? 1 : 0));
+        int savings = random.nextInt(15,301);
+        int appearance = random.nextInt(NapoliResident.Role.PASSERBY.variants()/2)*2+(female ? 1 : 0);
+        if (pedestrian) {
+            int cohort = random.nextInt(10);
+            if (cohort < 3) {
+                age = cohort == 0 ? random.nextInt(6,13) : random.nextInt(13,18);
+                occupation = -1;
+                savings = random.nextInt(1,21);
+            } else if (cohort == 3) age = random.nextInt(65,90);
+            name = StreetNames.choose(random, female, name);
+        }
+        return new Profile(index,new UUID(NAMESPACE,index),name,age,occupation,savings,appearance);
     }
 
     static boolean managed(NapoliResident npc) { return npc.getUUID().getMostSignificantBits() == NAMESPACE && npc.entityTags().contains(VISITOR_TAG); }
     static void register() {
         ServerEntityEvents.ENTITY_LOAD.register((e,city)->{
             if (e instanceof NapoliResident n && managed(n)) {
+                n.setCivicAge(activeProfile(city,n).age());
                 city.getAttachedOrCreate(ACTIVE, HashSet::new).add(n.getUUID());
                 remember(city, (int)n.getUUID().getLeastSignificantBits(), true);
             }
@@ -170,7 +188,8 @@ final class VirtualPopulation {
         }
         var place=NapoliAtlas.nearest(resident.getBlockX(),resident.getBlockZ());
         NpcSpeech.say(player,resident,Component.literal("Mi chiamo "+p.name()+", ho "+p.age()+" anni. ")
-                .append(CityJobCatalogue.at(p.occupation()).label()).append(" · "+place.district()+". Accovacciati e interagisci per presentarti."));
+                .append(p.student() ? "Vado a scuola" : CityJobCatalogue.at(p.occupation()).label())
+                .append(" · "+place.district()+". Accovacciati e interagisci per presentarti."));
     }
 
     static boolean available(ServerLevel city,int index) {
@@ -188,12 +207,12 @@ final class VirtualPopulation {
                 .min(Comparator.comparingDouble(h->h.entrance().distSqr(npc.blockPosition()))).orElse(null);
         if(home==null)return false;
         long day=NapoliBroadcast.day(city);
-        var citizen=new NapoliCivicLife.Citizen(p.id(),p.name(),(p.appearance()&1)==1,
-                day-(long)p.age()*CityLifeConfig.settings.daysPerYear,p.balance(day),p.job().ordinal(),"",home.id(),"",true);
+        var citizen=new NapoliCivicLife.Citizen(p.id(),p.name(),p.female(),
+                day-(long)p.age()*CityLifeConfig.settings.daysPerYear,p.balance(day),p.student() ? -1 : p.job().ordinal(),"",home.id(),"",true);
         var updated=new ArrayList<>(census.people());
         updated.add(citizen);
         city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(census.day(),List.copyOf(updated)));
-        CityJobCatalogue.remember(city,p.id(),CityJobCatalogue.at(p.occupation()));
+        if (!p.student()) CityJobCatalogue.remember(city,p.id(),CityJobCatalogue.at(p.occupation()));
         var recruited=new HashSet<>(city.getAttachedOrElse(SETTLED,Set.of()));
         recruited.add(p.index());
         city.setAttached(SETTLED,Set.copyOf(recruited));
@@ -215,6 +234,7 @@ final class VirtualPopulation {
     }
 
     private static String venue(Profile person,long time,long day) {
+        if (person.student()) return time < 1000 || time >= 13000 ? "casa" : time < 7000 ? "scuola" : "mercato";
         if(CityProfessions.open(person.job(),time,day))return workplace(person.job());
         if(time<1500 || time>=18000)return "casa";
         return time>=13500?"discoteca":"mercato";
@@ -392,11 +412,12 @@ final class VirtualPopulation {
         if(profile.index()>=CAPACITY)npc.setRosterLook(RosterAppearance.look(service(profile.index())?1:0,ordinal(profile.index())));
         npc.addTag(VISITOR_TAG);
         npc.setEmploymentAppearance(role,profile.appearance()%role.variants());
+        npc.setCivicAge(profile.age());
         npc.setCustomName(Component.literal(profile.name()));
         return npc;
     }
 
-    private static Profile activeProfile(ServerLevel city,NapoliResident npc) {
+    static Profile activeProfile(ServerLevel city,NapoliResident npc) {
         var cached=npc.getAttached(ACTIVE_PROFILE);
         if(cached!=null)return cached;
         var profile=profile(city.getSeed(),(int)npc.getUUID().getLeastSignificantBits());

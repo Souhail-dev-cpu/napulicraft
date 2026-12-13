@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 public record NpcSpeech(UUID speaker, Component message, boolean immediate) implements CustomPacketPayload {
     public NpcSpeech(UUID speaker,Component message){this(speaker,message,false);}
     public static final int RANGE = 32;
+    public static int readingTicks(int characters) { return Math.clamp(60 + characters, 100, 240); }
     public static final Type<NpcSpeech> TYPE = new Type<>(Napuli.id("npc_speech"));
     static final StreamCodec<RegistryFriendlyByteBuf, NpcSpeech> CODEC = StreamCodec.composite(
             UUIDUtil.STREAM_CODEC, NpcSpeech::speaker,

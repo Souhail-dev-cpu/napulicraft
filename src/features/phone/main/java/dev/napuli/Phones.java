@@ -132,6 +132,10 @@ public final class Phones {
             return;
         }
         if(request.operation().equals("charge")){recharge(p);send(p,false,Component.empty());return;}
+        if(model(stack)==PhoneModel.IPHONE_18_PRO_MAX && charge(stack)==0 && !request.operation().equals("end")){
+            send(p,false,t("phone.unavailable"));
+            return;
+        }
         if(request.operation().equals("airplane")){p.setAttached(AIRPLANE,!p.getAttachedOrElse(AIRPLANE,false));if(p.getAttachedOrElse(AIRPLANE,false))end(p,t("phone.airplane"));send(p,false,Component.empty());return;}
         if(request.operation().equals("end")){end(p,t("phone.call_ended"));return;}
         switch(request.operation()){
@@ -294,18 +298,44 @@ public final class Phones {
             }
         }
     }
+    /** One simulation step per second. */
+    static void drain(ItemStack stack, boolean screen, boolean calling, boolean minute, boolean creative) {
+        var type = model(stack);
+        if (type == null) return;
+        int amount;
+        if (type == PhoneModel.IPHONE_18_PRO_MAX) {
+            int seconds = calling ? 10 : screen ? 20 : 90;
+            amount = Math.ceilDiv(type.battery, seconds);
+        } else {
+            if (!minute || creative) return;
+            amount = calling ? 80 : screen ? 30 : 1;
+        }
+        int remaining = charge(stack);
+        if (remaining > 0) charge(stack, remaining - amount);
+    }
+
     static void tick(MinecraftServer server){
         long now=server.overworld().getGameTime();
         PhoneBook.expire(server);
         for(var p:server.getPlayerList().getPlayers()){
             var call=CALLS.get(p.getUUID());var session=p.getAttached(SESSION);
+            boolean minute = server.getTickCount()%1200==0;
+            if (minute || call!=null || session!=null && session.watching) {
+                var stack=find(p,session==null?null:session.model);
+                drain(stack,session!=null && session.watching,call!=null,minute,p.isCreative());
+                standby(p,stack);
+            } else standby(p,ItemStack.EMPTY);
             if(call!=null&&(!available(p)||!available(server.getPlayerList().getPlayer(call.other(p.getUUID())))))end(p,t("phone.call_ended"));
             else if(call!=null&&!call.active&&now-call.started>=RING_TICKS)end(p,t("phone.call_missed"),"missed");
-            if(now%1200==0&&!p.isCreative()){
-                var stack=find(p,session==null?null:session.model);
-                if(!stack.isEmpty())charge(stack,charge(stack)-(call!=null?80:session!=null&&session.watching?30:1));
-            }
             if(session!=null&&(session.watching||call!=null))send(p,false,Component.empty());
+        }
+    }
+    private static void standby(ServerPlayer player, ItemStack active) {
+        var iphone = ITEMS.get(PhoneModel.IPHONE_18_PRO_MAX);
+        var inventory = player.getInventory();
+        for (int slot=0;slot<inventory.getContainerSize();slot++) {
+            var stack = inventory.getItem(slot);
+            if (stack!=active && stack.is(iphone)) drain(stack,false,false,false,false);
         }
     }
     static void register(){
@@ -313,7 +343,8 @@ public final class Phones {
         PhoneBook.register();
         for(var m:PhoneModel.values()){
             var key=ResourceKey.create(Registries.ITEM,Napuli.id(m.id));
-            var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key).stacksTo(1).component(DataComponents.LORE,new ItemLore(List.of(Component.literal(m.os),Component.translatable("napuli.ui.phone.item_help"))))) {
+            var lore = new ItemLore(List.of(Component.literal(m.os), t("phone.item_help")));
+            var item=Registry.register(BuiltInRegistries.ITEM,key,new Item(new Item.Properties().setId(key).stacksTo(1).component(DataComponents.LORE,lore)) {
                 @Override public InteractionResult use(Level level,Player player,InteractionHand hand){if(player instanceof ServerPlayer p)open(p,m);return InteractionResult.SUCCESS;}
                 @Override public boolean isBarVisible(ItemStack stack){return charge(stack)<m.battery;}
                 @Override public int getBarWidth(ItemStack stack){return Math.round(13f*charge(stack)/m.battery);}

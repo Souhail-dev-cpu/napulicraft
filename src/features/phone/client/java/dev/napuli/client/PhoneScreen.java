@@ -13,7 +13,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/** Interactive handset, with ColorOS flow cards and OriginOS modular widgets. */
+/** In-game handsets with model-specific layouts and input timing. */
 final class PhoneScreen extends Screen {
     private PhonePacket state;
     private record PendingMessage(UUID peer,String body){}
@@ -41,6 +41,8 @@ final class PhoneScreen extends Screen {
     private VicoliMarket.Product browserProduct;
     private UUID peer,note;
     private int page,ticks,x,y,toastTicks,sendTicks,noteTicks,photoIndex,lastGallerySize=-1;
+    private int readyAt, taps;
+    private Runnable pendingTap;
     private float scale;
     private EditBox input;
     private Button sendButton;
@@ -50,7 +52,12 @@ final class PhoneScreen extends Screen {
     private static final int W=248,H=512;
     private static final int HOME_NUMBER_X=22, HOME_NUMBER_Y=218, HOME_NUMBER_WIDTH=204, HOME_NUMBER_HEIGHT=40;
 
-    PhoneScreen(PhonePacket state){super(Component.literal(PhoneModel.values()[state.model()].name));this.state=state;if(state.call()!=null)app="calls";}
+    PhoneScreen(PhonePacket state){
+        super(Component.literal(PhoneModel.values()[state.model()].name));
+        this.state=state;
+        if (flat()) app="discharged";
+        else if (state.call()!=null) app="calls";
+    }
     PhonePacket snapshot(){return state;}
     List<PhonePacket.Service> serviceRequests(){return activeServices;}
     void services(List<PhonePacket.Service> incoming){
@@ -61,16 +68,19 @@ final class PhoneScreen extends Screen {
     String app(){return app;}
     PhonePhoto camera(){return camera;}
     private PhoneModel model(){return PhoneModel.values()[state.model()];}
+    boolean iphone(){return state.model()==PhoneModel.IPHONE_18_PRO_MAX.ordinal();}
+    private boolean flat(){return iphone() && state.charge()==0;}
+    int cameraFrame(){return iphone() ? ticks/10 : ticks;}
     private boolean colorOS(){return model().colorOS();}
     private int homeInk(){return model()==PhoneModel.VIVO_X500_PRO_MAX?0xff2b241e:0xffffffff;}
     private int ink(){return PhoneClient.dark?0xfff3f5fa:0xff182337;}
     private int muted(){return PhoneClient.dark?0xffabb8cc:0xff637086;}
     private int surface(){return PhoneClient.dark?0xff242b3a:0xfffafbff;}
-    private int accent(){return colorOS()?0xff226d52:0xff3759c5;}
+    private int accent(){return iphone()?0xff0066dc:colorOS()?0xff226d52:0xff3759c5;}
     private int accentInk(){return PhoneClient.dark?(colorOS()?0xff8cdbb8:0xffafc0ff):accent();}
     private int numberSurface(){return PhoneClient.dark?0xff29374e:0xffeaf0fb;}
     private int numberInk(){return PhoneClient.dark?0xfff1f5ff:0xff20355a;}
-    private int background(){return PhoneClient.dark?0xff121723:colorOS()?0xfff0f3f2:0xffeef0f8;}
+    private int background(){return PhoneClient.dark?0xff121723:iphone()?0xfff2f2f7:colorOS()?0xfff0f3f2:0xffeef0f8;}
     private int px(float v){return x+Math.round(v*scale);}
     private int py(float v){return y+Math.round(v*scale);}
     private long unread(){return state.messages().stream().filter(m->!m.outgoing()&&!m.read()).count();}
@@ -78,6 +88,7 @@ final class PhoneScreen extends Screen {
     private PhonePacket.Contact selected(){return state.contacts().stream().filter(c->c.id().equals(peer)).findFirst().orElseGet(()->state.personal().history().stream().filter(c->c.peer().equals(peer)).map(c->new PhonePacket.Contact(c.peer(),c.name(),c.number(),false,false)).findFirst().orElse(null));}
     void update(PhonePacket next){
         boolean reopened=!state.token().equals(next.token());
+        boolean wasFlat=flat(), swapped=state.model()!=next.model();
         boolean changed=reopened||state.model()!=next.model()||state.airplane()!=next.airplane()||!state.goal().equals(next.goal())
             ||!state.number().equals(next.number())||!state.contacts().equals(next.contacts())||!state.messages().equals(next.messages())
             ||!state.personal().equals(next.personal())||!state.places().equals(next.places())||(state.call()==null)!=(next.call()==null)
@@ -89,7 +100,13 @@ final class PhoneScreen extends Screen {
             pendingNumber="";
             notePending=false;
         }
+        if (reopened || swapped) { pendingTap=null; taps=0; }
         state=next;
+        if (flat()!=wasFlat || swapped && (iphone() || app.equals("discharged"))) {
+            toastTicks=0;
+            go(flat()?"discharged":state.call()!=null?"calls":"home");
+            return;
+        }
         if(!next.status().getString().isBlank()){
             notice(next.status());
             if(notePending&&next.status().equals(t("phone.note_saved"))){notePending=false;if(app.equals("note_edit")){go("notes");return;}}
@@ -110,6 +127,7 @@ final class PhoneScreen extends Screen {
                 changed=true;
             }
         }
+        if(flat()) return;
         if(!pendingNumber.isEmpty()){
             var contact=next.contacts().stream().filter(c->c.number().equals(pendingNumber)).findFirst().orElse(null);
             if(contact!=null){pendingNumber="";chat(contact.id());return;}
@@ -132,6 +150,8 @@ final class PhoneScreen extends Screen {
     }
     private void refreshWidgets(){boolean focus=input!=null&&input.isFocused();int cursor=input==null?0:input.getCursorPosition();saveInput();rebuildWidgets();if(focus&&input!=null){input.setCursorPosition(Math.min(cursor,input.getValue().length()));setFocused(input);}}
     private void go(String next){
+        pendingTap=null;
+        if(flat()) next="discharged";
         saveInput();
         if(app.equals("camera")&&!next.equals("camera")){aiming=false;camera.close();}
         app=next;query="";page=0;if(next.equals("photos"))gallery.load(minecraft);rebuildWidgets();
@@ -152,8 +172,22 @@ final class PhoneScreen extends Screen {
         pendingSend=new PendingMessage(peer,input.getValue());sendTicks=0;
         request("message",peer.toString(),pendingSend.body());refreshWidgets();
     }
+    // At most one delayed touch. Never sleep the render thread or replay a tap on another screen.
+    private void touch(Runnable action) {
+        if (!iphone() || flat()) { action.run(); return; }
+        if (pendingTap!=null) return;
+        readyAt=ticks+switch(taps++%4){case 0->16;case 1->28;case 2->38;default->22;};
+        if (state.charge()<20) readyAt+=12;
+        pendingTap=action;
+    }
     @Override public void tick(){
         super.tick();if(toastTicks>0)toastTicks--;
+        if (pendingTap!=null && ticks>=readyAt) {
+            var action=pendingTap;
+            pendingTap=null;
+            action.run();
+            if (minecraft.gui.screen()!=this) return;
+        }
         if(filterDirty){filterDirty=false;refreshWidgets();}
         if(pendingSend!=null&&++sendTicks>160){pendingSend=null;notice(t("phone.retry"));refreshWidgets();}
         if(notePending&&++noteTicks>160){notePending=false;notice(t("phone.retry"));}
@@ -161,11 +195,15 @@ final class PhoneScreen extends Screen {
         if(app.equals("photos")&&lastGallerySize!=gallery.photos().size()){lastGallerySize=gallery.photos().size();refreshWidgets();}
         if(++ticks%40==0)request("refresh","","");
     }
-    @Override public void removed(){saveInput();aiming=false;camera.close();gallery.close(minecraft);super.removed();request("close","","");}
+    @Override public void removed(){pendingTap=null;saveInput();aiming=false;camera.close();gallery.close(minecraft);super.removed();request("close","","");}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void extractBackground(GuiGraphicsExtractor g){}
     private void build(){
         input=null;sendButton=null;
+        if (flat()) {
+            tap(24,322,200,37,t("phone.recharge"),()->request("charge","",""),0xff343437,true);
+            return;
+        }
         tap(89,486,70,16,t("phone.home"),()->go("home"),0,false,g->{});
         if(!app.equals("home"))tap(17,43,26,25,Component.literal("‹"),this::back,0,app.equals("camera"));
         switch(app){
@@ -174,7 +212,8 @@ final class PhoneScreen extends Screen {
                 for(int i=0;i<icons.length;i++){String id=icons[i];icon(27+i%4*51,268+i/4*68,id,()->go(id));}
                 icon(28,422,"calls",()->go("calls"));icon(79,422,"messages",()->go("messages"));
                 icon(130,422,"camera",()->go("camera"));icon(181,422,"services",()->go("services"));
-                tap(24,396,53,18,t("phone.sport"),()->request("sport","",""),surface(),false);
+                tap(24,396,53,18,t("phone.sport"),()->request("sport","",""),surface(),false,
+                        iphone() ? g->center(g,"Sport",50,401,ink(),46) : null);
                 tap(81,396,98,18,Component.literal("Ultimate Team"),()->request("ultimate","",""),surface(),false);
                 tap(183,396,41,18,t("phone.tor"),()->go("tor"),surface(),false,g->{
                     g.blit(Napuli.id("textures/phone/icons/tor.png"),187,399,199,411,0,1,0,1);
@@ -512,7 +551,7 @@ final class PhoneScreen extends Screen {
                 rounded(g,bx+8,by+15,22,14,4,0xfff1f8f2);
                 g.fill(bx+8,by+21,bx+30,by+22,0xff27644f);
             }else g.blit(Napuli.id("textures/phone/icons/"+id+".png"),bx,by,bx+38,by+38,0,1,0,1);
-            scaledText(g,t(id.equals("services")?"phone.service.short":"phone."+id).getString(),bx+19,by+44,49,1,0xffffffff);
+            scaledText(g,t(id.equals("services")?"phone.service.short":"phone."+id).getString(),bx+19,by+44,iphone()?44:49,1,0xffffffff);
             long badge=id.equals("messages")?unread():id.equals("contacts")||id.equals("share")
                     ?state.personal().offers().size():id.equals("services")?activeServices.size():0;
             if(badge>0){rounded(g,bx+29,by-4,16,15,7,0xffed525c);center(g,Long.toString(Math.min(99,badge)),bx+37,by,0xffffffff,15);}
@@ -528,7 +567,7 @@ final class PhoneScreen extends Screen {
     }
     private Button tap(int bx,int by,int bw,int bh,Component label,Runnable action,int color,boolean white){return tap(bx,by,bw,bh,label,action,color,white,null);}
     private Button tap(int bx,int by,int bw,int bh,Component label,Runnable action,int color,boolean white,java.util.function.Consumer<GuiGraphicsExtractor> contents){
-        var button=new Button(px(bx),py(by),Math.max(1,Math.round(bw*scale)),Math.max(1,Math.round(bh*scale)),label,b->action.run(),s->s.get()){
+        var button=new Button(px(bx),py(by),Math.max(1,Math.round(bw*scale)),Math.max(1,Math.round(bh*scale)),label,b->touch(action),s->s.get()){
             @Override protected void extractContents(GuiGraphicsExtractor g){
                 g.pose().pushMatrix();g.pose().translate(PhoneScreen.this.x,PhoneScreen.this.y);g.pose().scale(scale);
                 if(color!=0){rounded(g,bx,by+1,bw,bh,Math.min(colorOS()?12:15,bh/2),0x16000000);rounded(g,bx,by,bw,bh,Math.min(colorOS()?12:15,bh/2),color);}
@@ -583,17 +622,21 @@ final class PhoneScreen extends Screen {
     private int pageStart(int count,int size){page=Math.clamp(page,0,Math.max(0,(count-1)/size));return page*size;}
     private void paging(int count,int size,int by){int pages=Math.max(1,(count+size-1)/size);page=Math.clamp(page,0,pages-1);if(page>0)tap(24,by,39,24,Component.literal("‹"),()->{saveInput();page--;rebuildWidgets();},surface(),false);if(page+1<pages)tap(185,by,39,24,Component.literal("›"),()->{saveInput();page++;rebuildWidgets();},surface(),false);}
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
+        if(flat() || pendingTap!=null)return true;
         if(mx<px(13)||mx>px(235)||my<py(72)||my>py(470)||vertical==0||Set.of("home","settings","camera","calls","calculator","note_edit","contact","mycard","battery","photo").contains(app))return super.mouseScrolled(mx,my,horizontal,vertical);
-        saveInput();page=Math.max(0,page+(vertical<0?1:-1));rebuildWidgets();return true;
+        touch(()->{saveInput();page=Math.max(0,page+(vertical<0?1:-1));rebuildWidgets();});return true;
     }
     @Override public boolean keyPressed(KeyEvent event){
-        if(event.key()==InputConstants.KEY_RETURN&&app.equals("thread")){sendMessage();return true;}
-        if(event.key()==InputConstants.KEY_RETURN&&app.equals("tor")&&input!=null&&input.isFocused()){browse();return true;}
+        if(event.key()==InputConstants.KEY_ESCAPE && iphone()){onClose();return true;}
+        if(pendingTap!=null)return true;
+        if(event.key()==InputConstants.KEY_RETURN&&app.equals("thread")){touch(this::sendMessage);return true;}
+        if(event.key()==InputConstants.KEY_RETURN&&app.equals("tor")&&input!=null&&input.isFocused()){touch(this::browse);return true;}
         if(event.key()==InputConstants.KEY_ESCAPE&&!app.equals("home")){back();return true;}
-        if(app.equals("calculator")){if(event.key()==InputConstants.KEY_RETURN){calculate("=");return true;}if(event.key()==InputConstants.KEY_BACKSPACE){calculate("⌫");return true;}}
+        if(app.equals("calculator")){if(event.key()==InputConstants.KEY_RETURN){touch(()->calculate("="));return true;}if(event.key()==InputConstants.KEY_BACKSPACE){touch(()->calculate("⌫"));return true;}}
         return super.keyPressed(event);
     }
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick){
+        if (pendingTap!=null)return true;
         if(app.equals("camera")&&event.button()==InputConstants.MOUSE_BUTTON_LEFT
                 &&event.x()>=px(PhonePhoto.FRAME_X)&&event.x()<px(PhonePhoto.FRAME_X+PhonePhoto.FRAME_WIDTH)
                 &&event.y()>=py(PhonePhoto.FRAME_Y)&&event.y()<py(PhonePhoto.FRAME_Y+PhonePhoto.FRAME_HEIGHT)){
@@ -616,6 +659,19 @@ final class PhoneScreen extends Screen {
         g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(scale);
         boolean viewfinder=app.equals("camera"),home=app.equals("home");
         g.blit(Napuli.id("textures/phone/"+model().id+(viewfinder?"_viewfinder":"_front")+".png"),0,0,W,H,0,1,0,1);
+        if (flat()) {
+            rounded(g,7,7,234,498,32,0xff050505);
+            rounded(g,92,218,61,31,7,0xff78787e);
+            rounded(g,94,220,57,27,5,0xff050505);
+            rounded(g,155,227,4,13,2,0xff78787e);
+            rounded(g,97,223,6,21,3,0xffff453a);
+            center(g,"0%",124,264,0xffff6961,160);
+            center(g,t("phone.flat").getString(),124,286,0xfff5f5f7,206);
+            g.pose().popMatrix();
+            super.extractRenderState(g);
+            if(toastTicks>0)drawNotice(g);
+            return;
+        }
         if(!home){
             int panel=app.equals("tor")?(PhoneClient.dark?0xff181424:0xfff2edf7):background();
             rounded(g,13,32,222,454,23,viewfinder?0xff121824:panel);
@@ -663,6 +719,13 @@ final class PhoneScreen extends Screen {
             }
         }
         rounded(g,96,490,56,3,2,home||viewfinder?0xeeffffff:ink());
+        if (iphone() && pendingTap!=null) {
+            // Stuttering progress in the pill, without changing Minecraft's frame rate.
+            rounded(g,84,12,80,20,10,0xff08080b);
+            center(g,"iOS 27",112,18,0xfff3f3f5,46);
+            for(int i=0;i<3;i++)rounded(g,137+i*7,20,4,4,2,
+                    (ticks/6)%3==i ? 0xffffb2ab : 0xff694546);
+        }
         g.pose().popMatrix();super.extractRenderState(g);
         if(toastTicks>0)drawNotice(g);
     }
@@ -691,7 +754,23 @@ final class PhoneScreen extends Screen {
         }
     }
     private void home(GuiGraphicsExtractor g){
-        if(colorOS()){
+        if(iphone()){
+            clockGlyphs(g,clock(),34,65,36,55);
+            center(g,t("phone.game_day",day()).getString(),124,130,0xfffbe6e3,194);
+            glass(g,22,153,100,54);
+            glass(g,126,153,100,54);
+            text(g,"iOS 27",34,165,0xffffffff,78);
+            text(g,weather(),34,184,0xffffe8e4,78);
+            text(g,t("phone.battery").getString(),138,165,0xfffbe6e3,76);
+            text(g,state.charge()+"%",138,184,0xffffffff,32);
+            rounded(g,170,184,43,8,4,0x60343236);
+            rounded(g,170,184,Math.max(1,state.charge()*43/100),8,4,state.charge()<=20?0xffff6259:0xff59dc88);
+            glass(g,HOME_NUMBER_X,HOME_NUMBER_Y,HOME_NUMBER_WIDTH,HOME_NUMBER_HEIGHT);
+            text(g,t("phone.mycard").getString(),34,225,0xffffd6d3,163);
+            scaledText(g,PhoneNumbers.format(state.number()),114,240,158,1.22f,0xffffffff);
+            center(g,"›",207,234,0xffffffff,18);
+            glass(g,19,417,210,66);
+        }else if(colorOS()){
             clockGlyphs(g,clock(),30,76,38,62);center(g,t("phone.game_day",day()).getString(),124,147,homeInk(),195);
             rounded(g,22,168,204,41,15,0x780f1c2b);text(g,t("phone.weather").getString(),34,176,0xffdbe5f0,178);text(g,weather(),34,191,0xfff5f8fc,179);
         }else{
@@ -699,15 +778,22 @@ final class PhoneScreen extends Screen {
             rounded(g,124,78,102,57,17,0x8c141e2e);text(g,t("phone.weather").getString(),134,89,0xffdbe5f0,82);text(g,weather(),134,111,0xfff5f8fc,82);
             rounded(g,124,143,102,61,17,0x8c141e2e);text(g,t("phone.battery").getString(),134,153,0xffdbe5f0,82);text(g,state.charge()+"% · "+(state.airplane()?"OFF":"5G"),134,177,0xfff5f8fc,83);
         }
-        rounded(g,HOME_NUMBER_X,HOME_NUMBER_Y,HOME_NUMBER_WIDTH,HOME_NUMBER_HEIGHT,14,numberSurface());
-        text(g,t("phone.mycard").getString(),34,225,muted(),163);
-        drawNumber(g,state.number(),114,240,158,1.22f);
-        center(g,"›",207,234,numberInk(),18);
-        rounded(g,18,265,212,133,19,0x67131c2d);
-        rounded(g,colorOS()?24:20,417,colorOS()?200:208,66,colorOS()?24:21,0xc41c283e);
+        if(!iphone()){
+            rounded(g,HOME_NUMBER_X,HOME_NUMBER_Y,HOME_NUMBER_WIDTH,HOME_NUMBER_HEIGHT,14,numberSurface());
+            text(g,t("phone.mycard").getString(),34,225,muted(),163);
+            drawNumber(g,state.number(),114,240,158,1.22f);
+            center(g,"›",207,234,numberInk(),18);
+            rounded(g,18,265,212,133,19,0x67131c2d);
+            rounded(g,colorOS()?24:20,417,colorOS()?200:208,66,colorOS()?24:21,0xc41c283e);
+        }
         rounded(g,215,42,10,9,4,0xeeffffff);if(unread()+state.personal().offers().size()>0)rounded(g,221,38,6,6,3,0xffed525c);
         if(state.call()!=null){rounded(g,67,37,126,19,10,0xdd1e392f);center(g,state.call().active()?t("phone.active_call",state.call().name()).getString():t("phone.ringing_in").getString(),130,43,0xffffffff,114);}
-        else{rounded(g,92,42,64,3,2,0x60ffffff);}
+        else if(!iphone()){rounded(g,92,42,64,3,2,0x60ffffff);}
+    }
+    private static void glass(GuiGraphicsExtractor g,int x,int y,int w,int h) {
+        rounded(g,x,y,w,h,18,0x70ffe4df);
+        rounded(g,x+1,y+1,w-2,h-2,17,0xb32e101b);
+        rounded(g,x+14,y+1,w-28,1,0,0x70ffffff);
     }
     private void clockGlyphs(GuiGraphicsExtractor g,String value,int bx,int by,int width,int height){
         String texture=model()==PhoneModel.VIVO_X500_PRO_MAX?"clock_dark":"clock";for(int i=0;i<value.length();i++){int glyph=value.charAt(i)==':'?10:value.charAt(i)-'0';g.blit(Napuli.id("textures/phone/"+texture+".png"),bx+i*width,by,bx+(i+1)*width,by+height,glyph/11f,(glyph+1)/11f,0,1);}
@@ -795,7 +881,7 @@ final class PhoneScreen extends Screen {
             g.fill(left,row,right,row+1,0x55ffffff);
         }
         center(g,t("phone.camera_aim").getString(),124,382,0xffb7c5d9,192);
-        center(g,"3:4",124,400,0xffb7c5d9,40);
+        center(g,"3:4",124,400,0xffb7c5d9,100);
     }
     private void drawPhoto(GuiGraphicsExtractor g,PhoneGallery.Photo photo,int bx,int by,int width,int height){float factor=Math.min(width/(float)photo.width(),height/(float)photo.height());int w=Math.round(photo.width()*factor),h=Math.round(photo.height()*factor),left=bx+(width-w)/2,top=by+(height-h)/2;g.blit(photo.texture(),left,top,left+w,top+h,0,1,0,1);}
     private void avatar(GuiGraphicsExtractor g,String name,int bx,int by,int size){rounded(g,bx,by,size,size,size/2,PhoneClient.dark?0xff3d526e:0xffdce9f9);large(g,name.isEmpty()?"?":name.substring(0,1).toUpperCase(Locale.ROOT),bx+size/2,by+size/2-5,0xff356292,size>50?2.2f:1.2f);}

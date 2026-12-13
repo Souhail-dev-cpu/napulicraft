@@ -279,8 +279,22 @@ public final class PhoneServicesGameTest {
     @GameTest(structure = "napuli:police_arena", maxTicks = 750, padding = 28)
     public void pizzaScooterLoadsAtTheShopHandsOverAndReturns(GameTestHelper h) {
         var city = h.getLevel();
-        for (int x = 0; x <= 16; x++) for (int z = 0; z <= 42; z++)
-            h.setBlock(x, 130, z, Blocks.POLISHED_DEEPSLATE);
+        // The delivery road extends beyond the 16x16 arena loaded by GameTest.
+        var roadEnd = new BlockPos(16, 130, 42);
+        var chunks = ChunkPos.rangeClosed(ChunkPos.containing(h.absolutePos(BlockPos.ZERO)),
+                ChunkPos.containing(h.absolutePos(roadEnd))).toList();
+        var forced = chunks.stream().filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+        for (int x = 0; x <= roadEnd.getX(); x++) for (int z = 0; z <= roadEnd.getZ(); z++)
+            h.setBlock(x, roadEnd.getY(), z, Blocks.POLISHED_DEEPSLATE);
+        h.startSequence().thenWaitUntil(() -> {
+            for (var chunk : chunks) h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),
+                    "The pizza route is ticking in chunk " + chunk);
+        }).thenExecute(() -> verifyPizzaDelivery(h));
+    }
+
+    private static void verifyPizzaDelivery(GameTestHelper h) {
+        var city = h.getLevel();
         var depot = h.absolutePos(new BlockPos(8, 131, 5));
         var delivery = h.absolutePos(new BlockPos(11, 131, 35));
         var customer = player(h, "PizzaScooterCustomer");

@@ -62,31 +62,40 @@ public final class PhoneServicesGameTest {
         h.succeed();
     }
 
+    private static void startDeliveryWhenReady(GameTestHelper h, BlockPos from, BlockPos to, Runnable start) {
+        var city = h.getLevel();
+        var chunks = ChunkPos.rangeClosed(ChunkPos.containing(from), ChunkPos.containing(to)).toList();
+        var forced = chunks.stream().filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+
+        // Entity ticking needs two full rings of neighbors. Fast test ticks can outrun async chunk loading.
+        chunks.stream().flatMap(chunk -> ChunkPos.rangeClosed(chunk, 2)).distinct()
+                .forEach(chunk -> city.getChunk(chunk.x(), chunk.z()));
+        h.startSequence().thenWaitUntil(() -> {
+            for (var chunk : chunks) h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),
+                    "The delivery route is ticking in chunk " + chunk);
+        }).thenExecute(start);
+    }
+
     @GameTest(maxTicks=500)
     public void aMarketOrderIsCarriedAroundAnObstacleByAnExistingCitizen(GameTestHelper h) {
         var city=h.getLevel();
         var fixture=h.absolutePos(new BlockPos(512,0,512));
         var origin=new BlockPos(fixture.getX(),120,fixture.getZ());
-        var chunks=ChunkPos.rangeClosed(ChunkPos.containing(origin),ChunkPos.containing(origin.offset(32,0,13))).toList();
-        var forced=chunks.stream().filter(chunk->city.setChunkForced(chunk.x(),chunk.z(),true)).toList();
-        h.runBeforeTestEnd(()->forced.forEach(chunk->city.setChunkForced(chunk.x(),chunk.z(),false)));
         for (int x=1; x<=31; x++) for (int z=4; z<=12; z++) {
             city.setBlockAndUpdate(origin.offset(x,0,z),Blocks.STONE_BRICKS.defaultBlockState());
             for (int y=1; y<=3; y++) city.setBlockAndUpdate(origin.offset(x,y,z),Blocks.AIR.defaultBlockState());
         }
         for (int z=7; z<=9; z++) for (int y=1; y<=3; y++) city.setBlockAndUpdate(origin.offset(14,y,z),Blocks.STONE.defaultBlockState());
+        startDeliveryWhenReady(h, origin, origin.offset(32, 0, 13), () -> verifyMarketDelivery(h, origin));
+    }
+
+    private static void verifyMarketDelivery(GameTestHelper h, BlockPos origin) {
+        var city = h.getLevel();
         var p=player(h,"MarketDelivery");
         var customer=origin.offset(4,1,8);
         p.teleportTo(city,customer.getX()+.5,customer.getY(),customer.getZ()+.5,Set.of(),0,0,true);
         p.setGameMode(GameType.SURVIVAL);
-        h.startSequence().thenWaitUntil(()->{
-            for(var chunk:chunks)h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),
-                    "The delivery corridor is loaded for entities");
-        }).thenExecute(()->verifyMarketDelivery(h,p,origin));
-    }
-
-    private static void verifyMarketDelivery(GameTestHelper h,ServerPlayer p,BlockPos origin) {
-        var city=h.getLevel();
         var start=origin.offset(25,1,8);
         var courier=NapoliResident.create(city,NapoliResident.Role.PASSERBY,start,0);
         h.assertTrue(city.addFreshEntity(courier),"The existing courier is present on the far side of the street");
@@ -278,19 +287,11 @@ public final class PhoneServicesGameTest {
 
     @GameTest(structure = "napuli:police_arena", maxTicks = 750, padding = 28)
     public void pizzaScooterLoadsAtTheShopHandsOverAndReturns(GameTestHelper h) {
-        var city = h.getLevel();
         // The delivery road extends beyond the 16x16 arena loaded by GameTest.
         var roadEnd = new BlockPos(16, 130, 42);
-        var chunks = ChunkPos.rangeClosed(ChunkPos.containing(h.absolutePos(BlockPos.ZERO)),
-                ChunkPos.containing(h.absolutePos(roadEnd))).toList();
-        var forced = chunks.stream().filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
-        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
         for (int x = 0; x <= roadEnd.getX(); x++) for (int z = 0; z <= roadEnd.getZ(); z++)
             h.setBlock(x, roadEnd.getY(), z, Blocks.POLISHED_DEEPSLATE);
-        h.startSequence().thenWaitUntil(() -> {
-            for (var chunk : chunks) h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),
-                    "The pizza route is ticking in chunk " + chunk);
-        }).thenExecute(() -> verifyPizzaDelivery(h));
+        startDeliveryWhenReady(h, h.absolutePos(BlockPos.ZERO), h.absolutePos(roadEnd), () -> verifyPizzaDelivery(h));
     }
 
     private static void verifyPizzaDelivery(GameTestHelper h) {

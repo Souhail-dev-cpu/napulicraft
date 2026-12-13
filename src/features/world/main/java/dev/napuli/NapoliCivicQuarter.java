@@ -8,8 +8,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.block.Block;
@@ -70,11 +68,36 @@ final class NapoliCivicQuarter {
         var landing = to.south();
         if (player.distanceToSqr(from.getX()+.5,from.getY(),from.getZ()+.5) > 25
                 || !CityAccessibility.walkable(city, landing)) return InteractionResult.FAIL;
-        city.playSound(null, from, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, .6f, 1);
-        player.teleportTo(city, landing.getX()+.5, landing.getY(), landing.getZ()+.5, Set.of(), 0, 0, true);
-        city.playSound(null, landing, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, .6f, 1);
-        player.sendOverlayMessage(Component.literal(to.equals(UPPER_LIFT) ? "Monte Echia · Belvedere" : "Monte Echia · Santa Lucia"));
-        return InteractionResult.SUCCESS;
+        if (!openShaft(city)) return InteractionResult.FAIL;
+        String label = to.equals(UPPER_LIFT) ? "Monte Echia · Belvedere" : "Monte Echia · Santa Lucia";
+        if (CityLift.start(player,from,to,landing,label)) return InteractionResult.SUCCESS;
+        player.sendOverlayMessage(Component.literal("Avvicinati al centro dell’ascensore e libera il passaggio."));
+        return InteractionResult.FAIL;
+    }
+
+    /** The old kiosk had a solid ceiling and a slab of stone across the top of the shaft.
+     * Open only those two original blocks, with a continuous ladder for an interrupted ride. */
+    private static boolean openShaft(ServerLevel city) {
+        var ceiling = LOWER_LIFT.above(4);
+        var floor = UPPER_LIFT.below();
+        for (int i=4;i<20;i++) {
+            var at = LOWER_LIFT.above(i);
+            var state = city.getBlockState(at);
+            if (state.is(Blocks.LADDER)) continue;
+            if (CityProperty.playerPlaced(city,at) || !(state.isAir()
+                    || at.equals(ceiling) && state.is(Blocks.TUFF_BRICKS)
+                    || at.equals(floor) && state.is(Blocks.SMOOTH_STONE))) return false;
+        }
+        var ladder = Blocks.LADDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH);
+        for (int i=4;i<20;i++) {
+            var at = LOWER_LIFT.above(i);
+            if (!ladder.canSurvive(city,at)) return false;
+        }
+        for (int i=4;i<20;i++) {
+            var at = LOWER_LIFT.above(i);
+            if (!city.getBlockState(at).is(Blocks.LADDER)) city.setBlock(at,ladder,2);
+        }
+        return true;
     }
 
     private void market() {

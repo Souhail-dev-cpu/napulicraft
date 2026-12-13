@@ -108,7 +108,7 @@ public final class PublicGym {
     private static int arrive(ServerPlayer p) {
         if (p.level().dimension() != NapoliMap.LEVEL || p.isSpectator() || p.isPassenger()
                 || FootballPractice.isPlaying(p) || Carabinieri.isJailed(p)) return 0;
-        p.teleportTo(p.level(), 354.5, 64, 13.5, java.util.Set.of(), 180, 0, true);
+        CityCompanion.pin(p, new CityCompanion.Goal("Palestra", new BlockPos(354, 64, 13)));
         NapoliNotice.show(p, Component.translatable("napuli.public_gym.profile", sessions(p)));
         return 1;
     }

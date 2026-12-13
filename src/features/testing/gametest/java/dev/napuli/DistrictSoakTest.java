@@ -22,6 +22,7 @@ public final class DistrictSoakTest implements ModInitializer {
     private final List<ServerPlayer> players=new ArrayList<>();
     private final List<EmbeddedChannel> channels=new ArrayList<>();
     private final String[][] trips={{"M6","augusto","lala"},{"B5","garibaldi","direzionale"},{"T1","mercato","carmine"}};
+    private boolean liftStarted;
     private final boolean[] boarded=new boolean[3],arrived=new boolean[3];
     private MinecraftServer server;private ServerLevel city;private int ticks;private boolean done,read,bought,resumeBooked;private UUID baker;private BlockPos workerStart;private double walked;private final int[] fares=new int[3];
     private static final Path CHECKPOINT=Path.of("district-checkpoint.json");
@@ -42,7 +43,33 @@ public final class DistrictSoakTest implements ModInitializer {
     private void tick()throws Exception{
         ticks++;network();if(read){if(ticks==1000){check(server.getPlayerList().getPlayerCount()==4,"Four connections remain online after reload");check(players.getFirst().getAttached(CityNetwork.TICKET)==null,"Interrupted journey resumes and arrives after restart");var saved=JsonParser.parseString(Files.readString(CHECKPOINT)).getAsJsonObject();check(NapoliStreet.cash(players.getFirst())==saved.getAsJsonArray("wallets").get(0).getAsInt(),"Restoring a paid trip does not charge a second fare");finish("READ");}return;}
         if(ticks<4500&&ticks%100==0)server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set 2300");
-        for(int i=0;i<3;i++){var p=players.get(i);var ticket=p.getAttached(CityNetwork.TICKET);if(ticket!=null&&ticket.state().equals("riding")){boarded[i]=true;check(p.getVehicle() instanceof CityVehicle,"Passenger rides a real moving entity");check(NapoliStreet.cash(p)==fares[i]-2,"Fare charged exactly once");}if(boarded[i]&&ticket==null&&!arrived[i]){arrived[i]=true;var target=CityNetwork.stop(trips[i][2]);check(p.blockPosition().distSqr(target.boarding(CityNetwork.line(trips[i][0])))<24*24,"Passenger alights at booked destination: "+trips[i][0]);if(i==0)check(CityNetwork.lift(p,target.id())==1&&p.getBlockY()>50,"Passenger can return to the street from the metro");move(p,target.entrance().east(16).above(4));Napuli.LOGGER.info("[DISTRICTSOAK] actual {} trip completed at tick {}",trips[i][0],ticks);}}
+        for (int i=0;i<3;i++) {
+            var p=players.get(i);
+            var ticket=p.getAttached(CityNetwork.TICKET);
+            if (ticket!=null && ticket.state().equals("riding")) {
+                boarded[i]=true;
+                check(p.getVehicle() instanceof CityVehicle,"Passenger rides a real moving entity");
+                check(NapoliStreet.cash(p)==fares[i]-2,"Fare charged exactly once");
+            }
+            if (!boarded[i] || ticket!=null || arrived[i]) continue;
+            var target=CityNetwork.stop(trips[i][2]);
+            if (i==0 && liftStarted) {
+                if (p.isPassenger()) continue;
+                check(p.getBlockY()>50,"Passenger can return to the street from the metro");
+            } else {
+                var platform=target.boarding(CityNetwork.line(trips[i][0]));
+                check(p.blockPosition().distSqr(platform)<24*24,"Passenger alights at booked destination: "+trips[i][0]);
+                if (i==0) {
+                    move(p,target.entrance().atY(platform.getY()).north(2));
+                    check(CityNetwork.lift(p,target.id())==1 && p.getVehicle() instanceof CityLift,"Metro lift starts");
+                    liftStarted=true;
+                    continue;
+                }
+            }
+            arrived[i]=true;
+            move(p,target.entrance().east(16).above(4));
+            Napuli.LOGGER.info("[DISTRICTSOAK] actual {} trip completed at tick {}",trips[i][0],ticks);
+        }
         var worker=city.getEntity(baker);if(worker!=null){walked=Math.max(walked,Math.sqrt(worker.blockPosition().distSqr(workerStart)));var observer=players.get(3);if(observer.distanceToSqr(worker)>20*20)move(observer,worker.blockPosition().above(4).east(8));var d=DistrictLife.districts().getFirst();if(!bought&&DistrictShops.staff(city,d)!=null){move(observer,worker.blockPosition().east(3));NapoliStreet.credit(observer,100-NapoliStreet.cash(observer));int stock=DistrictShops.quantity(city,d,"mele"),money=NapoliStreet.cash(observer),till=DistrictShops.ledger(city,d.id()).till();check(DistrictShops.buy(observer,d.id(),"mele")==1,"A present shopkeeper sells actual goods to a connected player");check(DistrictShops.quantity(city,d,"mele")==stock-1&&NapoliStreet.cash(observer)<money&&DistrictShops.ledger(city,d.id()).till()>till,"Purchase transfers stock, cash and goods exactly once");bought=true;move(observer,worker.blockPosition().above(4).east(8));}}
         if(ticks%1000==0){for(int index=0;index<3;index++){var passenger=players.get(index);var ticket=passenger.getAttached(CityNetwork.TICKET);var vehicle=ticket==null?null:CityNetwork.vehicle(city,ticket.vehicle());Napuli.LOGGER.info("[DISTRICTSOAK] ride {} ticket={} actor={} vehicle={} target={} delay={}",index,ticket,passenger.blockPosition(),vehicle==null?null:vehicle.position(),vehicle==null?null:CityNetwork.position(city,CityNetwork.line(trips[index][0]),Integer.parseInt(vehicle.networkKey().split("/")[1])),ticket==null?0:CityNetwork.delay(city,ticket.vehicle()));}Napuli.LOGGER.info("[DISTRICTSOAK] tick={} boarded={} arrived={} worker={} walked={} bought={}",ticks,Arrays.toString(boarded),Arrays.toString(arrived),worker==null?"virtual":worker.blockPosition(),walked,bought);check(server.getPlayerList().getPlayerCount()==4,"All four connections remain online");}
         if(ticks==4500){for(boolean ok:arrived)check(ok,"All three public transport modes complete their trips");check(walked>8&&bought,"A district resident visibly travels from home to the working shop");}

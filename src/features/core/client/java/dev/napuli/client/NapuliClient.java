@@ -67,6 +67,7 @@ public class NapuliClient implements ClientModInitializer {
 		dev.napuli.LivingCityTest.register();
         dev.napuli.CityQualityClientTest.register();
         dev.napuli.HomeFurnitureClientTest.register();
+        if (Boolean.getBoolean("napuli.npclifetest")) ResidentMotionTest.run();
         dev.napuli.NpcLifeClientTest.register();
         dev.napuli.NightlifeClientTest.register();
         dev.napuli.MobilityClientTest.register();
@@ -132,6 +133,7 @@ public class NapuliClient implements ClientModInitializer {
 	}
 
 	static class ResidentRenderer extends HumanoidMobRenderer<dev.napuli.NapoliResident, NapoliResidentModel.State, NapoliResidentModel> {
+		private final ResidentMotion motion = new ResidentMotion();
 		private static final Identifier[][] ROLE_TEXTURES = new Identifier[dev.napuli.NapoliResident.Role.values().length][];
 		private static final Identifier[] ROSTER_TEXTURES = new Identifier[3000];
 		private static final Identifier[] CIVIC_WOMEN_ALTERNATE = new Identifier[10];
@@ -219,6 +221,7 @@ public class NapuliClient implements ClientModInitializer {
 			state.footballActor = npc.getId(); state.gesture=npc.gesture();state.mood=npc.mood();state.vitality=npc.vitality();state.animationOffset=Math.floorMod(npc.getUUID().hashCode(),97);
 			state.sleeping=npc.isSleeping();
 			state.activity = npc.activity();
+			motion.extract(npc, state, partialTick);
 			if (npc.getVehicle() instanceof Motorino bike) {
 				state.bodyRot = bike.getYRot(partialTick);
 				state.yRot = 0;
@@ -230,6 +233,8 @@ public class NapuliClient implements ClientModInitializer {
 	static class MotorinoRenderer extends MobRenderer<Motorino, MotorinoModel.State, MotorinoModel> {
 		static final Identifier TEX = Napuli.id("textures/entity/motorino.png");
 
+        private final VehicleMotion motion = new VehicleMotion();
+
 		MotorinoRenderer(EntityRendererProvider.Context ctx) { super(ctx, new MotorinoModel(ctx.bakeLayer(MotorinoModel.LAYER)), 0.5f); }
 
 		@Override public Identifier getTextureLocation(MotorinoModel.State s) { return TEX; }
@@ -238,7 +243,12 @@ public class NapuliClient implements ClientModInitializer {
             state.police=bike.policeVehicle();
             state.headlights=bike.mechanics().headlights();
             state.delivery=bike.deliveryScooter();
-            state.lidProgress=state.delivery ? bike.deliveryLid(delta) : 0;
+            state.lidProgress=state.delivery ? VehicleMotion.ease(bike.deliveryLid(delta)) : 0;
+            var dynamics = motion.sample(bike,state,delta,.28f);
+            state.rotation = dynamics.rotation;
+            state.steering = dynamics.steering;
+            state.roll = CompanionOptions.current.reducedMotion ? 0 : dynamics.roll;
+            state.pitch = CompanionOptions.current.reducedMotion ? 0 : dynamics.pitch;
         }
 		@Override public MotorinoModel.State createRenderState() { return new MotorinoModel.State(); }
 	}

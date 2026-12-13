@@ -105,10 +105,10 @@ final class TowTruckModel {
         root.getChild("ramps").visible = state.winch >= 0 && state.winch < .999f;
         root.getChild("ramps").xRot = RAMP_ANGLE;
         root.getChild("headlights").visible = state.headlights;
-        for (int side : new int[]{-1, 1}) for (int axle = 0; axle < AXLES.length; axle++) {
+        for (int side = -1; side <= 1; side += 2) for (int axle = 0; axle < AXLES.length; axle++) {
             var wheel = root.getChild("wheel" + side + "_" + axle);
             wheel.yRot = axle == 0 ? state.steering : 0;
-            wheel.getChild("rolling").xRot = state.walkAnimationPos / (float)(4 * WHEEL_RADIUS);
+            wheel.getChild("rolling").xRot = state.rotation;
         }
     }
 

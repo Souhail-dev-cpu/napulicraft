@@ -79,7 +79,7 @@ scale e ascensore per la superficie.
 - `/trasporti cerca <id>`: indicazioni a piedi verso una fermata.
 - `/trasporti viaggia <destinazione>`: percorso con eventuali cambi, da una fermata vicina.
 - `/trasporti corsa <linea> <destinazione>`: scelta esplicita della linea da prendere.
-- `/trasporti ascensore <id>`: passaggio fra superficie e banchina, mentre si è alla stazione.
+- `/trasporti ascensore <id>` avvia la corsa fra superficie e banchina entro quattro blocchi dal vano.
 - `/trasporti annulla`: interrompe la prenotazione o il viaggio.
 
 Il biglietto costa **2 euro di gioco** e viene addebitato solo quando si sale. Il viaggio comprende i
@@ -87,6 +87,18 @@ cambi e dà una validità temporanea di 6.000 tick. Un mezzo pieno non addebita 
 si aspetta la corsa successiva. Destinazione, cambi rimanenti e pagamento vengono salvati; una
 riconnessione non addebita nuovamente la corsa. Gli NPC usano lo stesso servizio per gli spostamenti
 lunghi e proseguono a piedi dalla fermata di arrivo, tornando in superficie dopo la metro.
+
+### Come raggiungere la destinazione
+
+Avvicinati all'ascensore della metro e attendi che la corsa finisca prima di scendere.
+Per cambiare linea segui le indicazioni fino alla banchina successiva. Dopo una disconnessione
+puoi risalire sul mezzo se è ancora vicino. Se la corsa è ripartita, torna alla fermata indicata.
+
+A Monte Echia usa il pulsante al piano. Al primo utilizzo la mod apre il vano nel soffitto e nel
+pavimento originali e aggiunge una scala. Se il passaggio è ostruito la corsa resta bloccata.
+
+`/casa vai ID` e `/palestra vai` impostano una destinazione sulla mappa. Puoi scegliere se
+raggiungerla a piedi, con un veicolo o con i mezzi pubblici.
 
 ## Fonti dei nomi della metropolitana
 

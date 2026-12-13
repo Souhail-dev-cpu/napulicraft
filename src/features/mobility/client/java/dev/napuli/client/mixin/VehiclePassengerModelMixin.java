@@ -16,4 +16,8 @@ abstract class VehiclePassengerModelMixin {
         var city=Minecraft.getInstance().level;if(city==null)return;var passenger=city.getEntity(state.id);
         if(passenger!=null&&passenger.getVehicle() instanceof CityVehicle vehicle&&vehicle.standing(passenger))state.isPassenger=false;
     }
+    @Inject(method="setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V",at=@At("TAIL"))
+    private void napuli$hands(AvatarRenderState state,CallbackInfo ci){
+        dev.napuli.client.PassengerMotion.apply((PlayerModel)(Object)this,state);
+    }
 }

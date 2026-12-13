@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 public class MotorinoModel extends EntityModel<MotorinoModel.State> {
     public static final class State extends LivingEntityRenderState {
         boolean police, headlights, delivery;
-        float lidProgress;
+        float lidProgress, rotation, steering, roll, pitch;
     }
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(Napuli.id("motorino"), "main");
     private final ModelPart frontWheel;
@@ -39,16 +39,17 @@ public class MotorinoModel extends EntityModel<MotorinoModel.State> {
         box(root, "shield", 76, 0, -6, 4, -12, 12, 14, 3);
         box(root, "fork", 24, 0, -2, 13, -14, 4, 6, 3);
         box(root, "column", 40, 0, -1, 0, -12, 2, 5, 3);
-        box(root, "handlebar", 40, 12, -8, 0, -13, 16, 2, 2);
-        box(root, "headlight", 108, 0, -2.5f, 2, -14, 5, 4, 2);
-        box(root, "headlight_housing", 0, 40, -2.5f, 2, -13, 5, 4, 1);
+        var bars = root.addOrReplaceChild("bars",CubeListBuilder.create(),PartPose.offset(0,0,-12));
+        box(bars, "handlebar", 40, 12, -8, 0, -1, 16, 2, 2);
+        box(bars, "headlight", 108, 0, -2.5f, 2, -2, 5, 4, 2);
+        box(bars, "headlight_housing", 0, 40, -2.5f, 2, -1, 5, 4, 1);
         box(root, "tail_light", 108, 8, -2.5f, 11, 19, 5, 2, 1);
         box(root, "grab_rail", 72, 54, -4, 6, 18, 8, 3, 2);
         box(root, "exhaust", 72, 62, 5, 15, 6, 2, 3, 13);
-        box(root, "left_mirror_stem", 40, 0, -8, -4, -12, 1, 5, 1);
-        box(root, "right_mirror_stem", 40, 0, 7, -4, -12, 1, 5, 1);
-        box(root, "left_mirror", 108, 0, -10, -5, -13, 4, 2, 1);
-        box(root, "right_mirror", 108, 0, 6, -5, -13, 4, 2, 1);
+        box(bars, "left_mirror_stem", 40, 0, -8, -4, 0, 1, 5, 1);
+        box(bars, "right_mirror_stem", 40, 0, 7, -4, 0, 1, 5, 1);
+        box(bars, "left_mirror", 108, 0, -10, -5, -1, 4, 2, 1);
+        box(bars, "right_mirror", 108, 0, 6, -5, -1, 4, 2, 1);
         box(root, "front_fender", 76, 0, -3, 15, -17, 6, 1, 10);
         box(root, "rear_fender", 54, 18, -3, 15, 9, 6, 1, 10);
         box(root, "plate", 108, 0, -3, 14, 20, 6, 3, 1);
@@ -76,16 +77,23 @@ public class MotorinoModel extends EntityModel<MotorinoModel.State> {
     @Override
     public void setupAnim(State state) {
         super.setupAnim(state);
-        root.getChild("headlight").visible=state.headlights;
+        var bars = root.getChild("bars");
+        bars.getChild("headlight").visible = state.headlights;
+        bars.yRot = state.steering;
         root.xScale=root.yScale=root.zScale=1.12f;
         root.y=24*(1-1.12f);
+        root.zRot = state.roll;
+        root.xRot = state.pitch;
+        root.x = 24 * 1.12f * net.minecraft.util.Mth.sin(state.roll);
+        root.z = -24 * 1.12f * net.minecraft.util.Mth.sin(state.pitch);
         var beacon=root.getChild("beacon");beacon.visible=state.police;beacon.yScale=1+(float)Math.sin(state.ageInTicks*.6)*.15f;
         root.getChild("delivery_box").visible = state.delivery;
         var lid = root.getChild("delivery_lid");
         lid.visible = state.delivery;
         lid.xRot = 1.15f * state.lidProgress;
-        float spin = state.walkAnimationPos * 1.4f;
-        frontWheel.xRot = spin;
-        rearWheel.xRot = spin;
+        frontWheel.yRot = state.steering;
+        frontWheel.xRot = rearWheel.xRot = state.rotation;
+        frontWheel.y = 20 - 12*state.pitch;
+        rearWheel.y = 20 + 13*state.pitch;
     }
 }

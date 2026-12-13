@@ -10,6 +10,49 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.storage.*;
 
 public final class VehicleCabinGameTest {
+    @GameTest public void boardingStartsAtThePassengerAndFollowsTheTurningVehicle(GameTestHelper h) {
+        var city = h.getLevel();
+        var car = Napuli.CITY_VEHICLE.create(city, EntitySpawnReason.EVENT);
+        car.snapTo(7,64,3,121,0);
+        var rider = NapoliResident.create(city,NapoliResident.Role.CIVIC_MAN,new BlockPos(7,64,3),0);
+        var origin = new net.minecraft.world.phys.Vec3(-2,0,.2);
+        var seat = car.cabin().seat(0);
+        rider.setPos(VehicleCabin.world(car.position(),car.getYRot(),origin));
+        var boarding = new Boarding();
+        boarding.begin(car,rider,true);
+        var prior = origin;
+        for (int tick=0;tick<=14;tick++) {
+            car.tickCount = tick;
+            car.setYRot(car.getYRot()+2);
+            var at = boarding.at(car,rider,seat);
+            h.assertTrue(at.distanceTo(prior)<.22, "No jump at either boundary of the boarding motion");
+            if (tick==0) h.assertTrue(at.distanceTo(origin)<1e-5,"Starts in the passenger's actual position");
+            if (tick==7) h.assertTrue(at.y>0 && at.distanceTo(seat)>.5,"Steps up before sitting");
+            prior = at;
+        }
+        h.assertTrue(prior.equals(seat),"Passenger finishes at exactly the assigned seat");
+        boarding.begin(car,rider,false);
+        boarding.end(rider);
+        h.assertTrue(boarding.at(car,rider,seat)==seat,"Dismount clears the interpolation immediately");
+        h.succeed();
+    }
+
+    @GameTest public void elevatorAcceleratesAndBrakesInBothDirections(GameTestHelper h) {
+        var a = new net.minecraft.world.phys.Vec3(10.5,11,4.5);
+        var b = a.add(0,53,0);
+        for (int i=0;i<212;i++) {
+            var from = CityLift.interpolate(a,b,i,212);
+            var to = CityLift.interpolate(a,b,i+1,212);
+            h.assertTrue(to.y>from.y && to.y-from.y<=.376 && from.x==a.x && from.z==a.z,
+                    "Cabin stays in the vertical shaft, with bounded speed");
+            h.assertTrue(from.distanceTo(CityLift.interpolate(b,a,212-i,212))<1e-6,
+                    "Ascent and descent follow the same curve");
+        }
+        h.assertTrue(CityLift.interpolate(a,b,0,212).equals(a) && CityLift.interpolate(a,b,212,212).equals(b),
+                "Both landings are exact");
+        h.succeed();
+    }
+
     @GameTest public void vehicleBodiesAndSeatsFitHumanPassengersAndDifferByMode(GameTestHelper h){
         int[] capacities={4,8,12,16};float previous=0;
         for(int kind=0;kind<4;kind++){

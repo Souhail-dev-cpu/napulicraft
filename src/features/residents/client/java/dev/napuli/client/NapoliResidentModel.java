@@ -3,7 +3,11 @@ package dev.napuli.client;
 import dev.napuli.NapoliResident;
 import dev.napuli.NapoliResident.Role;
 import dev.napuli.Napuli;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Set;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -21,6 +25,7 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State> {
 	static final ModelLayerLocation LAYER = new ModelLayerLocation(Napuli.id("residente"), "main");
 
+	private final ResidentMotion.Joints joints;
 	private final ModelPart curls, ponytail, cap, scarf, fringe, bob, braid, curlsTop, earrings, hood, bag, waves, sidePart;
 	private final ModelPart peppePortrait, nose, ears, apron, beltPouch, spectacles;
 	private final ModelPart browRight,browLeft,lidRight,lidLeft;
@@ -28,6 +33,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 
 	NapoliResidentModel(ModelPart root) {
 		super(root);
+        joints = new ResidentMotion.Joints(this);
 		peppePortrait = head.getChild("peppe_portrait");
         spectacles=head.getChild("spectacles");
         nose=head.getChild("roster_nose");
@@ -47,6 +53,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 
 	static LayerDefinition layer() {
 		var mesh = HumanoidModel.createMesh(CubeDeformation.NONE, 0);
+		ResidentMotion.addJoints(mesh.getRoot());
 		var head = mesh.getRoot().getChild("head");
 		var torso = mesh.getRoot().getChild("body");
 		var glasses=CubeListBuilder.create().texOffs(0,20);
@@ -124,7 +131,16 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		return LayerDefinition.create(mesh, 128, 128);
 	}
 
-	/** which extra parts each look shows */
+    // Role variants are immutable. Avoid allocating several small sets for every visible citizen every frame.
+    private static final EnumMap<Role, List<Set<String>>> LOOKS = new EnumMap<>(Role.class);
+    static {
+        for (var role : Role.values()) {
+            LOOKS.put(role, java.util.stream.IntStream.range(0, role.variants())
+                    .mapToObj(index -> parts(role, index)).toList());
+        }
+    }
+
+    /** which extra parts each look shows */
 	static Set<String> parts(Role role, int variant) {
 		return switch (role) {
 			case GENNARO -> Set.of("cap");
@@ -225,7 +241,8 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		boolean blink=(state.ageInTicks+state.animationOffset)%120<4||state.sleeping;
 		lidRight.visible=!peppe&&(blink||state.vitality<25);lidLeft.visible=lidRight.visible;
 		lidRight.yScale=blink?1:.45f;lidLeft.yScale=lidRight.yScale;
-		Set<String> on = parts(state.role, state.variant);
+		var looks = LOOKS.get(state.role);
+		Set<String> on = looks.get(Math.floorMod(state.variant, looks.size()));
 		curls.visible = on.contains("curls"); ponytail.visible = on.contains("ponytail"); cap.visible = on.contains("cap");
 		scarf.visible = on.contains("scarf"); fringe.visible = on.contains("fringe"); bob.visible = on.contains("bob");
 		braid.visible = on.contains("braid"); curlsTop.visible = on.contains("curls_top"); earrings.visible = on.contains("earrings");
@@ -261,50 +278,24 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
             head.yScale=.9f+.03f*(shape/378);
             body.zScale=.83f+.065f*((shape/9)%7);
         }
-        if (state.isPassenger) {
-			rightLeg.xRot = -0.99f; leftLeg.xRot = -0.99f;
-			rightLeg.yRot = 0.23f; leftLeg.yRot = -0.23f;
-			rightLeg.zRot = 0.18f; leftLeg.zRot = -0.18f;
-			if (state.role == Role.GENNARO) {
-				body.xRot = 0.13f;
-				leftArm.xRot = -0.97f; rightArm.xRot = -0.97f;
-				leftArm.zRot = -0.12f; rightArm.zRot = 0.12f;
-			} else {
-				leftArm.xRot = -0.50f; rightArm.xRot = -0.50f;
-			}
-		}
-		if (state.gesture == dev.napuli.CityGestures.Gesture.PHONE_CALL) {
-			rightArm.xRot = -2.62f;
-			rightArm.yRot = -.16f;
-			rightArm.zRot = -.27f;
-			head.zRot += .08f;
-			return;
-		}
-		if(CompanionOptions.current.reducedMotion)return;
-		float t=state.ageInTicks+state.animationOffset,s=(float)Math.sin(t*.22),c=(float)Math.cos(t*.22);
-		if(state.vitality<30&&!state.sleeping){body.xRot+=.10f;head.xRot+=.12f;}
-		if (FootballActionClient.pose(this, state.footballActor, state.ageInTicks)) return;
-		switch(state.gesture){
-			case CHOP->{rightArm.xRot=-1.15f+(float)Math.sin(t*.65)*.38f;leftArm.xRot=-1.0f;head.xRot+=.3f;}
-			case STIR->{rightArm.xRot=-1.1f+s*.13f;rightArm.yRot=c*.20f;leftArm.xRot=-.9f;leftArm.yRot=.15f;}
-			case CARRY,PACK->{rightArm.xRot=-1.18f;leftArm.xRot=-1.18f;rightArm.yRot=-.18f;leftArm.yRot=.18f;}
-			case EAT->{leftArm.xRot=-1.0f;rightArm.xRot=-1.65f+s*.28f;head.xRot+=s*.04f;}
-			case WASH->{rightArm.xRot=-1+s*.17f;leftArm.xRot=-1-s*.17f;rightArm.yRot=-.12f;leftArm.yRot=.12f;}
-			case YAWN->{rightArm.xRot=-2.0f;rightArm.yRot=-.45f;head.xRot-=.18f;body.xRot+=.05f;}
-			case WAVE->{rightArm.xRot=-2.5f;rightArm.zRot=.35f+s*.28f;head.zRot=.06f;}
-			case SAD->{body.xRot+=.15f;head.xRot+=.28f;leftArm.zRot=-.06f;rightArm.zRot=.06f;}
-			case HAPPY->{rightArm.xRot=-2.1f+s*.18f;leftArm.xRot=-2.1f-s*.18f;head.zRot=s*.08f;}
-			case SWEEP->{rightArm.xRot=-.8f+s*.3f;leftArm.xRot=-.5f+s*.25f;body.yRot=s*.12f;}
-			case EXAMINE->{head.xRot+=.4f;body.xRot+=.12f;rightArm.xRot=-1.1f+s*.08f;}
-			case WRITE->{head.xRot+=.35f;rightArm.xRot=-1.05f+s*.06f;rightArm.yRot=c*.08f;leftArm.xRot=-.8f;}
-			case TEACH->{rightArm.xRot=-1.7f+s*.12f;rightArm.yRot=-.35f;leftArm.xRot=-.8f;}
-			default->{}
-		}
+        joints.animate(this, state, browRight, browLeft, lidRight, lidLeft, ponytail, braid, bag);
 	}
+
+    @Override
+    public void translateToHand(HumanoidRenderState state, HumanoidArm arm, PoseStack stack) {
+        super.translateToHand(state, arm, stack);
+        // Vanilla holds items in shoulder space. Rotate the grip around the same elbow as the sleeve.
+        var elbow = arm == HumanoidArm.RIGHT ? joints.rightElbow : joints.leftElbow;
+        if (elbow.visible) {
+            elbow.translateAndRotate(stack);
+            stack.translate(0, -elbow.y / 16f, 0);
+        }
+    }
 
 	// Coprime stride distributes neighbouring census entries across different silhouettes.
     static int shape(int look){return (dev.napuli.RosterAppearance.texture(look)*719+dev.napuli.RosterAppearance.faceShape(look)*457)%3000;}
     static final class State extends HumanoidRenderState {
+        final ResidentMotion.Frame motion = new ResidentMotion.Frame();
         int rosterLook=-1;
 		NpcSpeechBubbles.Bubble speech;
 		Role role = Role.GENNARO;

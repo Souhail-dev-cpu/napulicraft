@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
  * Sneak + right click to pick it up when empty. Riding it turns the radio on.
  */
 public class Motorino extends Mob {
+    private final Boarding boarding = new Boarding();
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> MECHANICAL=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
     private final VehicleMechanics mechanics=new VehicleMechanics(this);
     public VehicleMechanics mechanics(){return mechanics;}
@@ -257,6 +258,7 @@ public class Motorino extends Mob {
 	@Override
 	protected void addPassenger(Entity passenger) {
 		super.addPassenger(passenger);
+        boarding.begin(this,passenger,true);
 		if(CityMobility.managed(this)||PoliceVehicles.managed(this))return;
 		if (level().isClientSide() || inParade()) return;
 		if (getPassengers().size() == 1 && getControllingPassenger() instanceof ServerPlayer) setStation(lastStation);
@@ -306,16 +308,17 @@ public class Motorino extends Mob {
 	protected void positionRider(Entity passenger, Entity.MoveFunction move) {
 		int i = this.getPassengers().indexOf(passenger);
 		double alongSeat = 0.125 - Math.max(0, i) * 0.52;
-		double yaw = Math.toRadians(this.getYRot());
-		double x = this.getX() - Math.sin(yaw) * alongSeat;
-		double z = this.getZ() + Math.cos(yaw) * alongSeat;
-		move.accept(passenger, x, this.getY() + 0.38, z);
+        var seat = boarding.at(this,passenger,new net.minecraft.world.phys.Vec3(0,.38,alongSeat));
+        var at = VehicleCabin.world(position(),getYRot(),seat);
+        move.accept(passenger,at.x,at.y,at.z);
 	}
 
 	@Override
 	protected void removePassenger(Entity passenger) {
 		boolean driverLeft = passenger == getControllingPassenger();
 		super.removePassenger(passenger);
+        boarding.end(passenger);
+        for (var remaining : getPassengers()) boarding.begin(this,remaining,false);
 		if (driverLeft) setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
 		if(CityMobility.managed(this)||PoliceVehicles.managed(this))return;
 		if (!level().isClientSide() && !inParade()) ScooterGarage.observe(this,null);

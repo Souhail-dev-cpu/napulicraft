@@ -57,6 +57,7 @@ loom {
         npcLifeTest {
             client()
             vmArg '-Dnapuli.npclifetest=true'
+            if (project.hasProperty('motionPreview')) vmArg '-Dnapuli.motionPreview=true'
             runDir '.gradle/npc-life-client'
             programArgs '--width', '1280', '--height', '800'
         }

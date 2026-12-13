@@ -80,6 +80,22 @@ Grano, farina, patate, carote e pane nel frigo vengono consumati realmente. In m
 l'abitante trasferisce una propria razione nel frigo: le scorte personali non sono infinite. Una postazione
 è usata da una persona alla volta; chi la trova occupata può preparare la tavola o aspettare sul divano.
 
+## Animazioni e movimento
+
+Osserva un abitante da vicino mentre cucina. Le mani seguono la flessione dei gomiti, il busto
+accompagna il gesto e gli oggetti restano nella presa. Se l'azione cambia a metà, il movimento
+riparte dalla posa raggiunta. In terza persona puoi vedere anche il tuo personaggio inclinarsi
+nella corsa, assorbire un atterraggio, consultare il telefono e seguire lo sterzo.
+
+Il client semplifica braccia e gambe in lontananza. Il profilo leggero riduce da 42 a 20 blocchi
+la distanza massima delle articolazioni dettagliate degli abitanti. Con il movimento ridotto puoi
+disattivare questi dettagli e le oscillazioni aggiuntive senza modificare i tempi di viaggio.
+
+Per ripetere la scena del pizzaiolo in un mondo di prova, esegui
+`./gradlew -PmotionPreview runNpcLifeTest` oppure `.\gradlew.bat -PmotionPreview runNpcLifeTest`
+su Windows. Il client salva i fotogrammi in `.gradle/npc-life-client/screenshots/motion-*.png`.
+La registrazione è facoltativa e resta disattivata nelle partite normali.
+
 ## Memoria, dialoghi e scene di quartiere
 
 Tasto destro su un cittadino apre un dialogo personale. Il cittadino riconosce incontri in giorni diversi,
@@ -140,7 +156,7 @@ controllati dal server anche in multiplayer. Le case occupate non possono essere
 | `/casa paga ID` | Pagamento delle rate e bollette in scadenza |
 | `/casa lascia ID` | Chiude un affitto dopo aver saldato gli arretrati |
 | `/casa vendi ID` | Rivendita all'80%, saldando prima il debito |
-| `/casa vai ID` | Raggiunge l'ingresso della propria casa |
+| `/casa vai ID` | Imposta l'ingresso della propria casa come destinazione da raggiungere |
 | `/casa ospiti ID` | Menu per invitare amici e NPC vicini |
 | `/casa invita ID NomeGiocatore` | Invita un giocatore, anche oltre i cinque occupanti |
 | `/casa revoca ID NomeGiocatore` | Revoca un invito |

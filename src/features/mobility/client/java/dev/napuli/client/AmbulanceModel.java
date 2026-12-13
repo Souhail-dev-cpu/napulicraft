@@ -32,7 +32,7 @@ final class AmbulanceModel {
         box(root, RUBBER, -.99, .35, -2.30, 1.98, .16, .14);
         box(root, LAMP, -.26, .53, -2.313, .52, .11, .015);
         var lamps = root.addOrReplaceChild("lamps", CubeListBuilder.create(), PartPose.ZERO);
-        for (int side : new int[]{-1, 1}) {
+        for (int side = -1; side <= 1; side += 2) {
             double x = side < 0 ? -half : half - .09;
             box(root, PAINT, x, .53, -2.21, .09, 1.75, 2.83);
             box(root, PAINT, x, .54, .60, .09, .66, 1.24);
@@ -115,7 +115,7 @@ final class AmbulanceModel {
             root.getChild("rear" + side).yRot = side * state.doors * 1.15f;
             for (int axle = 0; axle < 2; axle++) {
                 var wheel = root.getChild("wheel" + side + axle);
-                wheel.xRot = state.walkAnimationPos * 2;
+                wheel.xRot = state.rotation;
                 wheel.yRot = axle == 0 ? state.steering : 0;
             }
         }

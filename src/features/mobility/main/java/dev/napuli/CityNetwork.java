@@ -351,15 +351,51 @@ final class CityNetwork {
                 t=new Ticket(t.legs(),"waiting","",t.created(),0,0,t.paid());
             }
         }
-        if(t.state().equals("exit")){if(now<t.due())return t;ensureStation(city,destination);var exit=destination.entrance();actor.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);return null;}
-        if(t.state().equals("riding")){
-            boolean voluntary=player&&ABOARD.contains(actor.getUUID())&&(!(actor.getVehicle() instanceof CityVehicle v)||!v.networkKey().equals(t.vehicle()));if(voluntary){ABOARD.remove(actor.getUUID());return null;}
-            if(now>=t.due()+Math.max(0,delay(city,t.vehicle())-t.delay())){actor.stopRiding();ensureStation(city,destination);var p=destination.boarding(l);actor.teleportTo(p.getX()+.5,p.getY(),p.getZ()+.5);ABOARD.remove(actor.getUUID());return !player&&t.legs().size()==1&&l.mode()==Mode.METRO?new Ticket(t.legs(),"exit","",now,now+40,0,true):advance(t,now);}
-            if(!(actor.getVehicle() instanceof CityVehicle)){var v=spawn(city,l,Integer.parseInt(t.vehicle().split("/")[1]),player);if(v!=null&&v.canAddPassenger(actor)){actor.teleportTo(v.getX(),v.getY()+1,v.getZ());if(actor.startRiding(v,true,false))ABOARD.add(actor.getUUID());}}return t;
+        var board = origin.boarding(l);
+        if (actor instanceof ServerPlayer p) {
+            if (p.getVehicle() instanceof CityLift) return t;
+            if (t.state().equals("exit")) {
+                CityCompanion.pin(p,new CityCompanion.Goal(destination.name(),destination.entrance()));
+                return null;
+            }
+            if (t.state().equals("riding")) {
+                if (!(p.getVehicle() instanceof CityVehicle car) || !car.networkKey().equals(t.vehicle())) {
+                    if (ABOARD.remove(p.getUUID()) || p.isPassenger()) return null;
+                    // Reconnect only to a nearby carriage. Never drag a passenger across the map.
+                    var v = spawn(city,l,Integer.parseInt(t.vehicle().split("/")[1]),true);
+                    if (v!=null && v.distanceToSqr(p)<16*16 && v.canAddPassenger(p) && p.startRiding(v,true,false)) {
+                        ABOARD.add(p.getUUID());
+                        return t;
+                    }
+                    if (v==null && now<t.due()) return t;
+                    CityCompanion.pin(p,new CityCompanion.Goal(origin.name(),board));
+                    return new Ticket(t.legs(),"waiting","",now,0,0,t.paid());
+                }
+                if (now<t.due()+Math.max(0,delay(city,t.vehicle())-t.delay())
+                        || destination.boarding(l).distToCenterSqr(car.position())>16*16) return t;
+                var outside = car.getDismountLocationForPassenger(p);
+                if (!NapoliResidentHomes.walkable(city,BlockPos.containing(outside))) return t;
+                p.stopRiding();
+                ABOARD.remove(p.getUUID());
+                return advance(t,now);
+            }
+            if (p.isPassenger()) return t;
+            if (Math.abs(p.getY()-board.getY())>5 && (l.mode()==Mode.METRO
+                    || p.getY()<origin.entrance().getY()-5 && t.paid())) {
+                if (!t.state().equals("lift") || now%20==0) {
+                    if (!stationLift(p,origin,board.getY())) {
+                        var entry = origin.entrance().atY(p.getBlockY()).north();
+                        CityCompanion.pin(p,new CityCompanion.Goal("Ascensore · "+origin.name(),entry));
+                    }
+                }
+                return t.state().equals("lift") ? t : new Ticket(t.legs(),"lift","",t.created(),0,0,t.paid());
+            }
+            if (t.state().equals("transfer") || t.state().equals("lift")) {
+                if (now<t.due()) return t;
+                CityCompanion.pin(p,new CityCompanion.Goal(origin.name(),board));
+                t = new Ticket(t.legs(),"waiting","",t.created(),0,0,t.paid());
+            }
         }
-        var board=origin.boarding(l);double horizontal=Math.hypot(actor.getX()-board.getX(),actor.getZ()-board.getZ());if(player&&horizontal<10&&Math.abs(actor.getY()-board.getY())>5){
-            if(!t.state().equals("lift"))return new Ticket(t.legs(),"lift","",t.created(),now+40,0,t.paid());if(now<t.due())return t;ensureStation(city,origin);actor.teleportTo(board.getX()+.5,board.getY(),board.getZ()+.5);t=new Ticket(t.legs(),"waiting","",t.created(),0,0,t.paid());
-        }else if(t.state().equals("transfer")){if(now<t.due())return t;ensureStation(city,origin);actor.teleportTo(board.getX()+.5,board.getY(),board.getZ()+.5);t=new Ticket(t.legs(),"waiting","",t.created(),0,0,t.paid());}
         if(!open(city,l)||actor.blockPosition().distSqr(board)>(player?12*12:4*4))return t;
         for(int slot=0;slot<plan(l).fleet();slot++){var where=position(city,l,slot);if(!where.stop().equals(origin.id())||!towards(l,where.phase(),origin.id(),destination.id()))continue;String key=vehicleKey(l,slot);if(!hasSeat(city,l,key,actor.getUUID()))continue;var v=spawn(city,l,slot,player);if(v==null||!v.canAddPassenger(actor)||!player&&!actor.hasLineOfSight(v))continue;
             int fare=t.paid()?0:player&&((ServerPlayer)actor).getAttachedOrElse(PASS,0L)>now||!player&&hasPass(city,actor.getUUID())?0:2;var citizen=player?null:NapoliCivicLife.profile(city,actor.getUUID());if((player?NapoliStreet.cash((ServerPlayer)actor):citizen==null?0:citizen.balance())<fare){if(player)((ServerPlayer)actor).sendOverlayMessage(t("travel.fare_needed"));else WALK_UNTIL.put(actor.getUUID(),now+2400);return null;}
@@ -412,7 +448,29 @@ final class CityNetwork {
         p.openDialog(Holder.direct(new MultiActionDialog(new CommonDialogData(Component.literal(s.name()),Optional.empty(),true,false,DialogAction.CLOSE,body,List.of()),buttons,Optional.empty(),1)));return 1;}
     static int lift(ServerPlayer p,String id){
         var s=stop(id);if(s==null||p.level().dimension()!=NapoliMap.LEVEL||!p.isAlive()||p.isSpectator()||Carabinieri.isJailed(p)||p.isPassenger()||Math.hypot(p.getX()-s.street().getX(),p.getZ()-s.street().getZ())>12)return 0;
-        var metro=lines().stream().filter(l->l.mode()==Mode.METRO&&l.stops().contains(id)).toList();if(metro.isEmpty())return 0;ensureStation(p.level(),s);var target=p.getY()<s.street().getY()-5?s.entrance():s.boarding(metro.getFirst());p.teleportTo(target.getX()+.5,target.getY(),target.getZ()+.5);return 1;
+        var metro=lines().stream().filter(l->l.mode()==Mode.METRO&&l.stops().contains(id)).findFirst();
+        if (metro.isEmpty()) return 0;
+        ensureStation(p.level(),s);
+        int target = p.getY()<s.entrance().getY()-5 ? s.entrance().getY() : s.boarding(metro.get()).getY();
+        if (stationLift(p,s,target)) return 1;
+        CityCompanion.pin(p,new CityCompanion.Goal("Ascensore · "+s.name(),s.entrance().atY(p.getBlockY()).north()));
+        p.sendOverlayMessage(Component.literal("Avvicinati all’ingresso dell’ascensore e riprova."));
+        return 0;
+    }
+
+    private static boolean stationLift(ServerPlayer player, Stop station, int destinationY) {
+        BlockPos shaft = station.entrance();
+        int street = shaft.getY();
+        int originY = Math.abs(player.getY()-street)<1.1 ? street : Integer.MIN_VALUE;
+        boolean destinationValid = destinationY==street;
+        for (var route : lines()) {
+            if (route.mode()!=Mode.METRO || !route.stops().contains(station.id())) continue;
+            if (Math.abs(player.getY()-route.level()-1)<1.1) originY = route.level()+1;
+            if (destinationY==route.level()+1) destinationValid = true;
+        }
+        if (originY==Integer.MIN_VALUE || !destinationValid) return false;
+        var end = shaft.atY(destinationY);
+        return CityLift.start(player,shaft.atY(originY),end,end.north(2),station.name());
     }
     // Opposite-direction vehicles must not take a passenger the long way around.
     static boolean towards(Line l,int phase,String origin,String destination){long arrival=until(l,phase,destination);long nextOrigin=Long.MAX_VALUE;for(var f:plan(l).frames())if(f.stop().equals(origin)&&!(phase>=f.start()&&phase<f.end())){long d=Math.floorMod(f.start()-phase,plan(l).cycle());if(d>0)nextOrigin=Math.min(nextOrigin,d);}return arrival>=0&&arrival<nextOrigin;}

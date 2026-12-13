@@ -193,7 +193,7 @@ final class NapoliProperties {
             NapoliNotice.show(player, Component.translatable("napuli.property.wait_landing"));
             return 0;
         }
-        visit(player, house.entrance().south());
+        CityCompanion.pin(player, new CityCompanion.Goal(house.address(), house.entrance().south()));
         return 1;
     }
 

@@ -23,16 +23,23 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     private static final Identifier POLICE_TEXTURE=texture("police"),TAXI_TEXTURE=texture("taxi");
     private static final Identifier AMBULANCE_TEXTURE=texture("ambulance"),TOW_TEXTURE=texture("tow_truck");
     static final class State extends LivingEntityRenderState {
-        int kind,color;boolean police,taxi,ambulance,towTruck,headlights;float doors,steering,winch;
+        int kind,color;boolean police,taxi,ambulance,towTruck,headlights;float doors,steering,winch,rotation,roll,pitch;
         NpcSpeechBubbles.Bubble speech;
     }
+    private final VehicleMotion motion = new VehicleMotion();
     CityVehicleRenderer(EntityRendererProvider.Context context){super(context,new Model(context.bakeLayer(LAYER)),1.25f);}
     @Override public State createRenderState(){return new State();}
     @Override public void extractRenderState(CityVehicle vehicle,State state,float delta){
         super.extractRenderState(vehicle,state,delta);state.kind=vehicle.kind();state.police=vehicle.policeVehicle()||vehicle.serviceKind()==2;state.taxi=vehicle.taxi()&&vehicle.serviceKind()==0;state.ambulance=vehicle.ambulance();
         state.headlights=vehicle.mechanics().headlights();state.towTruck=vehicle.towTruck();state.winch=vehicle.winchProgress();
-        state.color=Math.floorMod(vehicle.getUUID().hashCode(),CAR_TEXTURES.length);state.doors=vehicle.doorOpening(delta);
-        state.steering=Math.clamp(net.minecraft.util.Mth.wrapDegrees(vehicle.getYRot()-vehicle.yRotO)*.07f,-.4f,.4f);
+        state.color=Math.floorMod(vehicle.getUUID().hashCode(),CAR_TEXTURES.length);state.doors=VehicleMotion.ease(vehicle.doorOpening(delta));
+        float radius = state.towTruck ? .41f : state.ambulance ? 5.7f/16 : state.kind==0 ? .35f : .43f;
+        var dynamics = motion.sample(vehicle,state,delta,radius);
+        state.rotation = dynamics.rotation;
+        state.steering = state.kind == 3 ? 0 : dynamics.steering;
+        boolean tilt = !CompanionOptions.current.reducedMotion && state.kind == 0;
+        state.roll = tilt ? -dynamics.roll*.27f : 0;
+        state.pitch = tilt ? dynamics.pitch*.38f : 0;
         state.speech=NpcSpeechBubbles.extract(vehicle,delta);
     }
     @Override public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -144,7 +151,10 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
         box(root,FABRIC,x-.28,y+.12,z-.37,.56,coach?.72:.59,.13);box(root,FABRIC,x-.19,y+.72,z-.36,.38,.2,.12);
     }
     private static void steering(PartDefinition root,double x,double y,double z){
-        var wheel=root.addOrReplaceChild("steering",CubeListBuilder.create(),PartPose.ZERO);
+        var wheel=root.addOrReplaceChild("steering",CubeListBuilder.create(),
+                PartPose.offset((float)(-x*16),(float)(24-(y+.16)*16),(float)(-z*16)));
+        x = z = 0;
+        y = 1.5-.16;
         box(wheel,RUBBER,x-.21,y,z,.42,.045,.04);box(wheel,RUBBER,x-.21,y+.28,z,.42,.045,.04);
         for(double side:new double[]{-.21,.17})box(wheel,RUBBER,x+side,y,z,.04,.3,.04);box(wheel,METAL,x-.02,y+.1,z,.04,.08,.19);
     }
@@ -185,8 +195,13 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
                 visibleBody=active;
             }
             // These animations assign absolute transforms. Static cubes retain their baked poses.
+            active.xRot = s.pitch;
+            active.zRot = s.roll;
+            active.x = 24 * net.minecraft.util.Mth.sin(s.roll);
+            active.z = -24 * net.minecraft.util.Mth.sin(s.pitch);
             if(s.towTruck){TowTruckModel.pose(towTruck,s);return;}
             if(s.ambulance){AmbulanceModel.pose(ambulance,s);return;}
+            body.root().getChild("steering").zRot = s.steering*1.65f;
             body.headlights().visible=s.kind>0||s.headlights;
             if(s.kind==0){
                 beacon.visible=s.police;
@@ -199,7 +214,9 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
             }
             for(int i=0;i<body.wheels().length;i++){
                 var wheel=body.wheels()[i];
-                wheel.xRot=s.walkAnimationPos*2;
+                wheel.xRot=s.rotation;
+                var rest = wheel.getInitialPose();
+                wheel.y = rest.y() + s.pitch*rest.z() - s.roll*rest.x();
                 wheel.yRot=i<2?s.steering:0;
             }
         }

@@ -35,7 +35,8 @@ public final class DistrictClientTest {
     private static final boolean LEGACY_GROUND_EVENTS = Boolean.getBoolean("napuli.legacyGroundEvents");
     private static final boolean LEGACY_HOUSES_MEMES = Boolean.getBoolean("napuli.legacyHousesMemes");
     private static final boolean LEGACY_FOOTBALL_STATS = Boolean.getBoolean("napuli.legacyFootballStats");
-    private static int walkStage, walkTicks;
+    private static int walkStage, walkTicks, seatWait;
+    private static volatile BlockPos sofaPosition;
     private static int legacyLoadTicks;
     private static int museumScene, museumReadyTicks;
     private static boolean legacyBackupAccepted;
@@ -108,9 +109,23 @@ public final class DistrictClientTest {
                 var stair=new net.minecraft.core.BlockPos(home.x()+16,home.ground(),home.z()+16);
                 check(p.level().getBlockState(stair).is(net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS),"The district house has an interior staircase");
                 p.teleportTo(p.level(),sofa.getX()+.5,sofa.getY(),sofa.getZ()-1.5,Set.of(),0,0,true);
-                sofaState.useWithoutItem(p.level(), p, sofaHit);
-                check(CityMovement.isSeat(p.getVehicle()),"Clicking the sofa seats the player");
+                sofaPosition = sofa;
             });
+            if (tick==30) {
+                var sofa = sofaPosition;
+                if (sofa == null || !mc.level.getBlockState(sofa).is(NapoliFurniture.DIVANO)
+                        || mc.player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(sofa))>16) {
+                    check(++seatWait<300,"The district sofa and player must both be loaded on the client");
+                    tick--;
+                    return;
+                }
+                server(mc,p -> {
+                    var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(sofa),
+                            Direction.NORTH,sofa,false);
+                    p.level().getBlockState(sofa).useWithoutItem(p.level(),p,hit);
+                    check(CityMovement.isSeat(p.getVehicle()),"Clicking the loaded sofa seats the player");
+                });
+            }
             if(tick==50){
                 check(mc.player.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand marker && marker.isInvisible(),"The seat mount is synced to the real client");
                 shot(mc,"interni-divano");
@@ -151,7 +166,8 @@ public final class DistrictClientTest {
                 check(p.level().getBlockState(awning).is(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("white_wool"))),
                         "The MCP Borgo stall module installs its canopy");
                 Napuli.LOGGER.info("[DISTRICTTEST] Borgo stall canopy verified");
-                for(var pos:java.util.List.of(new net.minecraft.core.BlockPos(365,68,5),new net.minecraft.core.BlockPos(354,68,18)))
+                // The expanded gym roof now overhangs its entrance at y=73, z=17.
+                for(var pos:java.util.List.of(new BlockPos(365,68,5),new BlockPos(354,73,17)))
                     check(p.level().getBlockState(pos).is(net.minecraft.world.level.block.Blocks.SMOOTH_QUARTZ_SLAB),
                             "The sports facility canopy is installed at "+pos);
                 Napuli.LOGGER.info("[DISTRICTTEST] Fuorigrotta canopies verified");
@@ -776,17 +792,23 @@ public final class DistrictClientTest {
             check(city.isEmptyBlock(carmine.offset(-17,23,16)), "Old Carmine cornice no longer protrudes from the roof");
             p.setGameMode(GameType.ADVENTURE);
             p.teleportTo(city, lower.getX()+.5, lower.getY(), lower.getZ()+1.5, Set.of(), 0, 0, true);
-            for (var landing : java.util.List.of(lower,upper)) {
+        });
+        if (tick==2 || tick==116) server(mc,p -> {
+                var city = p.level();
+                var landing = tick<100 ? lower : upper;
+                check(p.blockPosition().equals(landing.south()), "Lift starts at its landing");
                 var button = NapoliCivicQuarter.liftButton(landing);
                 var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(button),
                         Direction.SOUTH, button, false);
                 var result = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker().interact(
                         p,city,net.minecraft.world.InteractionHand.MAIN_HAND,hit);
                 check(result == net.minecraft.world.InteractionResult.SUCCESS, "Monte Echia lift button responds");
-                check(p.blockPosition().equals((landing.equals(lower) ? upper : lower).south()), "Lift arrives at its other landing");
-            }
+                check(p.getVehicle() instanceof CityLift, "Lift carries the player");
         });
-        if (tick == 140) server(mc, p -> {
+        if (tick==52 || tick==166) server(mc,p -> check(p.getY()>lower.getY()+3 && p.getY()<upper.getY()-3,
+                "The passenger travels through the shaft"));
+        if (tick == 225) server(mc, p -> {
+            check(p.blockPosition().equals(lower.south()) && !p.isPassenger(), "Lift completed both directions");
             p.setGameMode(GameType.SPECTATOR);
             p.teleportTo(p.level(), carmine.getX()-18, carmine.getY()+18, carmine.getZ()+35, Set.of(), 207, 12, true);
         });

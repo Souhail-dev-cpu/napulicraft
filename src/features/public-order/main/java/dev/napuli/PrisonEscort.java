@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Walk the prisoner from the drop-off to the corridor outside their assigned cell. */
 final class PrisonEscort {
+    static void initialize() {} // Register persistent player data before login.
     private static final String OFFICER = "napuli_prison_escort";
     private static final int NO_PROGRESS_TICKS = 100, WALK_LIMIT_TICKS = 400, INTAKE_TICKS = 24;
     private static final AttachmentType<BlockPos> CELL = AttachmentRegistry.<BlockPos>builder()

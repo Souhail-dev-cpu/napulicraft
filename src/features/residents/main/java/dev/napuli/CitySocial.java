@@ -120,6 +120,7 @@ final class CitySocial {
         NpcSpeech.say(p,c.id(),Component.literal("Grazie, queste provviste ci servivano davvero."));return 1;
     }
     static void register() {
+        NeighbourMemory.initialize();
         CommandRegistrationCallback.EVENT.register((d,a,e)->{
             var root=Commands.literal("vicino");
             for(var action:List.of("aiuta","scusa","bottega"))root.then(Commands.literal(action).then(Commands.argument("persona",StringArgument.word()).executes(c->{

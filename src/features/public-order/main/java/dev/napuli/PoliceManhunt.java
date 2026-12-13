@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Radio descriptions come exclusively from sightings. A parked vehicle is a clue, not a player locator. */
 final class PoliceManhunt {
+    static void initialize() {} // Register persistent world data before loading the level.
     record Sighting(String vehicle,String description,BlockPos place,long at,Vec3 direction){
         static final Codec<Sighting> CODEC=RecordCodecBuilder.create(i->i.group(Codec.STRING.fieldOf("vehicle").forGetter(Sighting::vehicle),Codec.STRING.fieldOf("description").forGetter(Sighting::description),BlockPos.CODEC.fieldOf("place").forGetter(Sighting::place),Codec.LONG.fieldOf("at").forGetter(Sighting::at),Vec3.CODEC.fieldOf("direction").forGetter(Sighting::direction)).apply(i,Sighting::new));
     }

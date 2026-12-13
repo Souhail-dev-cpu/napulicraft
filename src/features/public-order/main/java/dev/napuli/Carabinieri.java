@@ -101,6 +101,8 @@ public final class Carabinieri {
 			.persistent(Jail.CODEC).copyOnDeath().buildAndRegister(Napuli.id("jail"));
 	public static void register() {
 		PolicePatrols.register();
+        PoliceManhunt.initialize();
+        PrisonEscort.initialize();
         ParadeCustody.register();
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player,world,hand,entity,hit)->
             player.hasAttached(CUSTODY)||player.hasAttached(JAIL)?InteractionResult.FAIL:InteractionResult.PASS);
@@ -257,7 +259,7 @@ public final class Carabinieri {
             Wanted w = WANTED.get(p.getUUID());
 			if (w != null) chase(city, p, w, now);
 		}
-		for (var entity : city.getAllEntities()) if (entity instanceof NapoliResident cc && cc.role() == NapoliResident.Role.CARABINIERE) {
+		for (var cc : CityEntities.residents(city)) if (cc.role() == NapoliResident.Role.CARABINIERE) {
 			if (PoliceInspection.holds(cc)) continue;
 			boolean pursuing = false;
 			for (ServerPlayer player : city.players()) if (WANTED.containsKey(player.getUUID()) && PoliceTactics.assignedTo(cc, player)) { pursuing = true; break; }

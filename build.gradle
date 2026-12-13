@@ -286,10 +286,18 @@ loom {
 	}
 }
 
+def fabricApiCoordinates = "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+def serverModArtifacts = configurations.create('serverModArtifacts') {
+	canBeConsumed = false
+	canBeResolved = true
+	transitive = false
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation fabricApiCoordinates
+	add(serverModArtifacts.name, fabricApiCoordinates)
 	// MP3 decoding for the songs people drop in napulicraft/canzoni (LGPL-2.1, bundled jar-in-jar)
 	include(implementation("javazoom:jlayer:1.0.1"))
 }
@@ -320,6 +328,21 @@ def featureRoots = file('src/features').listFiles().findAll { it.directory }.sor
 // Loom 1.19.7 must read compiled client entries after the compilation tasks finish.
 tasks.named('jar') {
 	notCompatibleWithConfigurationCache('Loom reads client output files when writing the JAR manifest')
+}
+
+// Keep Fabric API as a separate mod so it can also be updated by the server operator.
+def serverModsZip = tasks.register('serverModsZip', Zip) {
+	group = 'distribution'
+	description = 'Package the mod and its Fabric API dependency for a dedicated server.'
+	archiveClassifier = 'server-mods'
+	destinationDirectory = layout.buildDirectory.dir('distributions')
+	into('mods') {
+		from(tasks.named('jar').flatMap { it.archiveFile })
+		from(serverModArtifacts)
+	}
+}
+tasks.named('assemble') {
+	dependsOn(serverModsZip)
 }
 
 // Separate disposable multiplayer world; run write and read with the same -PsoakRun.

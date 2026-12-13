@@ -43,12 +43,40 @@ final class CitySimulation {
     }
     static final AttachmentType<Map<String,Life>> LIFE=AttachmentRegistry.<Map<String,Life>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING,Life.CODEC)).buildAndRegister(Napuli.id("city_life"));
+    private static final AttachmentType<Map<String,Life>> PENDING = AttachmentRegistry.create(Napuli.id("city_life_batch"));
     private static final String[] PERSONALITIES = {"socievole","tranquillo","ambizioso","creativo","sportivo"};
     static Life fresh(UUID id) { return new Life(new Needs(85,85,85,75,75,85),100,50,0,0,0,8,0,
             PERSONALITIES[Math.floorMod(id.hashCode(),PERSONALITIES.length)],Map.of(),List.of(),0,0,-100); }
-    static Life life(ServerLevel city,UUID id) { var saved=city.getAttachedOrElse(LIFE,Map.of()).get(id.toString());return saved==null?fresh(id):saved; }
+    static Life savedLife(ServerLevel city, UUID id) {
+        var pending = city.getAttached(PENDING);
+        return (pending == null ? city.getAttachedOrElse(LIFE, Map.of()) : pending).get(id.toString());
+    }
+    static Life life(ServerLevel city,UUID id) {
+        var saved = savedLife(city, id);
+        return saved == null ? fresh(id) : saved;
+    }
     static void put(ServerLevel city,UUID id,Life state) {
+        var pending = city.getAttached(PENDING);
+        if (pending != null) {
+            pending.put(id.toString(), state);
+            return;
+        }
         var copy=new HashMap<>(city.getAttachedOrElse(LIFE,Map.of()));copy.put(id.toString(),state);city.setAttached(LIFE,Map.copyOf(copy));
+    }
+    /** Later decisions in the same simulation step see earlier changes without copying the census per citizen. */
+    static void batch(ServerLevel city, Runnable work) {
+        if (city.hasAttached(PENDING)) {
+            work.run();
+            return;
+        }
+        var states = new HashMap<>(city.getAttachedOrElse(LIFE, Map.of()));
+        city.setAttached(PENDING, states);
+        try {
+            work.run();
+            city.setAttached(LIFE, Map.copyOf(states));
+        } finally {
+            city.removeAttached(PENDING);
+        }
     }
     private static int clamp(int n) { return Math.clamp(n,0,100); }
     static List<String> memory(Life l,String message) {
@@ -108,18 +136,35 @@ final class CitySimulation {
         return ids;
     }
     static void relationships(ServerLevel city,Map<UUID,NapoliCivicLife.Citizen> people,long day) {
-        var states=new HashMap<>(city.getAttachedOrElse(LIFE,Map.of()));
-        for(var c:people.values()) {
-            var l=states.getOrDefault(c.id().toString(),fresh(c.id()));var relationships=new HashMap<>(l.relations());
-            for(var other:people.values())if(!c.id().equals(other.id())&&
-                    (!c.property().isEmpty()&&c.property().equals(other.property())||c.job()>=0&&c.job()==other.job())) {
-                int previous=relationships.getOrDefault(other.id().toString(),50);
-                boolean conflict=l.needs().mood()<25&&Math.floorMod(day+c.id().hashCode(),4)==0;
-                relationships.put(other.id().toString(),clamp(previous+(conflict?-3:1)));
-            }
-            states.put(c.id().toString(),new Life(l.needs(),l.health(),l.reputation(),l.experience(),l.rank(),l.absences(),l.food(),l.last(),l.personality(),Map.copyOf(relationships),l.memories(),l.water(),l.energy(),l.lastBirth()));
+        // Use the current day's households and jobs, including moves and births since the saved census.
+        var homes = new HashMap<String, List<NapoliCivicLife.Citizen>>();
+        var jobs = new HashMap<Integer, List<NapoliCivicLife.Citizen>>();
+        for (var c : people.values()) {
+            if (!c.property().isEmpty()) homes.computeIfAbsent(c.property(), k -> new ArrayList<>()).add(c);
+            if (c.job() >= 0) jobs.computeIfAbsent(c.job(), k -> new ArrayList<>()).add(c);
         }
-        city.setAttached(LIFE,Map.copyOf(states));
+        batch(city, () -> {
+            for (var c : people.values()) {
+                var life = life(city, c.id());
+                var relations = new HashMap<>(life.relations());
+                int change = life.needs().mood() < 25 && Math.floorMod(day + c.id().hashCode(), 4) == 0 ? -3 : 1;
+                for (var other : homes.getOrDefault(c.property(), List.of())) {
+                    if (!other.id().equals(c.id())) adjustRelation(relations, other.id(), change);
+                }
+                for (var other : jobs.getOrDefault(c.job(), List.of())) {
+                    // Co-workers who also live together have already met today.
+                    if (other.id().equals(c.id()) || !c.property().isEmpty() && c.property().equals(other.property())) continue;
+                    adjustRelation(relations, other.id(), change);
+                }
+                put(city, c.id(), new Life(life.needs(), life.health(), life.reputation(), life.experience(),
+                        life.rank(), life.absences(), life.food(), life.last(), life.personality(), Map.copyOf(relations),
+                        life.memories(), life.water(), life.energy(), life.lastBirth()));
+            }
+        });
+    }
+    private static void adjustRelation(Map<String, Integer> relations, UUID other, int change) {
+        var key = other.toString();
+        relations.put(key, clamp(relations.getOrDefault(key, 50) + change));
     }
     static void encounter(ServerLevel city,UUID a,UUID b,long day){
         for(var pair:List.of(List.of(a,b),List.of(b,a))){
@@ -134,6 +179,7 @@ final class CitySimulation {
         long now=city.getGameTime(), time=NapoliBroadcast.time(city);
         var saved = city.getAttachedOrElse(LIFE, Map.of());
         Map<String, Life> states = null;
+        Map<String, CityRoutines.Work> attendance = null;
         List<UUID> shoppers = null;
         int interval = CityLifeConfig.settings.needsIntervalTicks;
         for(var person:census.people()) {
@@ -147,7 +193,10 @@ final class CitySimulation {
             int elapsed=(int)Math.clamp((now-l.last())/interval,1,12);
             Needs n=l.needs().change(-3*elapsed,-2*elapsed,-2*elapsed,-2*elapsed,-elapsed,-3*elapsed);
             var action=activity(city,person,l,time);
-            CityRoutines.attendance(city,person,action==NapoliHouseholds.Activity.WORK);
+            if (action == NapoliHouseholds.Activity.WORK) {
+                if (attendance == null) attendance = new HashMap<>(city.getAttachedOrElse(CityRoutines.WORK, Map.of()));
+                CityRoutines.attendance(city, person, attendance);
+            }
             int food=l.food(),water=l.water(),energy=l.energy();
             if(food==0&&CityJourneys.at(city,person,NapoliCivicLife.home(person),12)&&CityTraces.takePantry(city,person.property()))food=1;
             if(food==0&&!person.parents().isEmpty()) {
@@ -191,6 +240,7 @@ final class CitySimulation {
             states.put(key,l.withNeeds(n,food,now,water,energy));
         }
         if (states != null) city.setAttached(LIFE, Map.copyOf(states));
+        if (attendance != null) city.setAttached(CityRoutines.WORK, Map.copyOf(attendance));
         if (shoppers != null) for (var id : shoppers) {
             var person = NapoliCivicLife.profile(city, id);
             if (person != null) CityEconomy.shopResident(city, person);

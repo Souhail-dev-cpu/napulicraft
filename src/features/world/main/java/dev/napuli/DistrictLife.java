@@ -48,6 +48,9 @@ final class DistrictLife {
     private static final AttachmentType<Set<String>> EXTRA_FITTED=AttachmentRegistry.<Set<String>>builder().persistent(Codec.STRING.listOf().xmap(Set::copyOf,List::copyOf)).buildAndRegister(Napuli.id("district_extra_homes_v1"));
     private static final AttachmentType<Boolean> INTERIORS = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_interiors_v2"));
+    // Older chunks store this flag alongside the revision. Only INTERIORS completes the current refit.
+    private static final AttachmentType<Boolean> LEGACY_KITCHEN_STORAGE = AttachmentRegistry.<Boolean>builder()
+            .persistent(Codec.BOOL).buildAndRegister(Napuli.id("atlas_kitchen_storage_v1"));
     static boolean additional(NapoliMergellina.House h){return h.id().startsWith("atlas_home_")&&!h.id().endsWith("_0")&&!h.id().endsWith("_1");}
     private static List<District> layout(){
         var anchors=new LinkedHashMap<String,NapoliAtlas.Place>();for(var p:NapoliAtlas.PLACES)if(!p.original())anchors.putIfAbsent(p.district(),p);
@@ -266,6 +269,7 @@ final class DistrictLife {
         }
         if(!legacyDone)DistrictShops.fit(city,chunk);
         chunk.setAttached(INTERIORS,true);
+        chunk.removeAttached(LEGACY_KITCHEN_STORAGE);
     }
 
     private static void furnish(ServerLevel city,LevelChunk chunk,NapoliMergellina.House home){

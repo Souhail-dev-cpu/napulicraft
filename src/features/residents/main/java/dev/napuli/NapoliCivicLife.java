@@ -181,8 +181,8 @@ final class NapoliCivicLife {
             CityCalendar.sync(city);
             advance(city, NapoliBroadcast.day(city));
             CitySimulation.update(city);
-            int freeSlots = city.players().isEmpty() ? 0 : materializeNearby(city);
-            VirtualPopulation.update(city, freeSlots);
+            var limits = materializeNearby(city);
+            VirtualPopulation.update(city, limits);
         });
     }
 
@@ -250,14 +250,16 @@ final class NapoliCivicLife {
         long last = Math.min(today, before.day() + 32);
         var people = new LinkedHashMap<UUID, Citizen>();
         for (Citizen citizen : before.people()) people.put(citizen.id(), citizen);
-        for (long day = before.day() + 1; day <= last; day++) {
-            payWorkers(city, people, day);
-            CityHousingFinance.settleResidents(city,people,day);
-            formHouseholds(city, people, day);
-            CitySimulation.inherit(city, people, day);
-            CitySimulation.relationships(city,people,day);
-            CityRelationships.daily(city,people,day);
-        }
+        CitySimulation.batch(city, () -> {
+            for (long day = before.day() + 1; day <= last; day++) {
+                payWorkers(city, people, day);
+                CityHousingFinance.settleResidents(city,people,day);
+                formHouseholds(city, people, day);
+                CitySimulation.inherit(city, people, day);
+                CitySimulation.relationships(city,people,day);
+                CityRelationships.daily(city,people,day);
+            }
+        });
         for(var child:List.copyOf(people.values())) if(!child.parents().isEmpty()) {
             var parent=people.get(UUID.fromString(child.parents()));
             if(parent!=null && child.age(last)<ADULT_AGE) people.put(child.id(),child.withHousehold(child.partner(),parent.property(),child.balance()));
@@ -266,20 +268,21 @@ final class NapoliCivicLife {
     }
 
     private static void payWorkers(ServerLevel city, Map<UUID, Citizen> people, long day) {
-        var filled = new int[Job.values().length];
+        var filled = new int[Citizen.JOBS.length];
         for (Citizen c : people.values()) if (c.profession() != null) filled[c.job()]++;
         for (var entry : people.entrySet()) {
             Citizen c = entry.getValue();
             if (c.age(day) < ADULT_AGE||CityResidentSafety.absent(city,c.id())) continue;
-            int index = c.job();
+            int index = c.profession() == null ? -1 : c.job();
             if (index < 0 && c.age(day)<CityLifeConfig.settings.retirementAge && CityJobCatalogue.activeContract(city,c.id())==null) {
-                for (Job job : Job.values()) if (filled[job.ordinal()] < 3 && CityProfessions.eligible(job,c,CitySimulation.life(city,c.id()),day)) {
+                var life = CitySimulation.life(city,c.id());
+                for (Job job : Citizen.JOBS) if (filled[job.ordinal()] < 3 && CityProfessions.eligible(job,c,life,day)) {
                     index = job.ordinal();
                     filled[index]++;
                     break;
                 }
             }
-            int pay = index < 0 || c.age(day) >= CityLifeConfig.settings.retirementAge ? 0 : Job.values()[index].wage;
+            int pay = index < 0 || c.age(day) >= CityLifeConfig.settings.retirementAge ? 0 : Citizen.JOBS[index].wage;
             Citizen next = CitySimulation.daily(city,c.withMoney(c.balance(), index),day,pay);
             if(c.age(day)>=CityLifeConfig.settings.retirementAge) next=next.withMoney(Math.min(99999,next.balance()+8),-1);
             entry.setValue(next);
@@ -292,12 +295,14 @@ final class NapoliCivicLife {
             Citizen first = people.get(candidate.id());
             if (!first.woman() || first.age(day) < ADULT_AGE || !first.partner().isEmpty()
                     || day < first.birth() + ADULT_AGE + 1) continue;
+            var relations = CitySimulation.life(city, first.id()).relations();
+            if (relations.isEmpty()) continue;
             for (Citizen other : available) {
                 Citizen second = people.get(other.id());
                 if (second.woman() || !second.partner().isEmpty() || second.age(day) < ADULT_AGE || Math.abs(second.age(day)-first.age(day))>20
+                        || relations.getOrDefault(second.id().toString(), 0) < 60
+                        || CitySimulation.life(city,second.id()).relations().getOrDefault(first.id().toString(),0)<60
                         || related(city,first, second, people)) continue;
-                if(CitySimulation.life(city,first.id()).relations().getOrDefault(second.id().toString(),0)<60
-                        ||CitySimulation.life(city,second.id()).relations().getOrDefault(first.id().toString(),0)<60)continue;
                 String address=!first.property().isEmpty()&&!first.property().startsWith("public_")?first.property():second.property();
                 people.put(first.id(), first.withHousehold(second.id().toString(), address, first.balance()));
                 people.put(second.id(), second.withHousehold(first.id().toString(), address, second.balance()));
@@ -327,19 +332,26 @@ final class NapoliCivicLife {
                 }
             }
             if (a.property().isEmpty() || a.property().startsWith("public_") || a.balance() + b.balance() < CHILD_RESERVE) continue;
+            if (people.size() >= CityLifeConfig.settings.maximumPopulation || a.age(day) >= 50) continue;
+            var life = CitySimulation.life(city, a.id());
+            if (day - life.lastBirth() < 7 || life.food() < 2) continue;
             String family = a.id().toString();
-            long children=people.values().stream().filter(child -> child.parents().equals(family)).count();
+            long children=people.values().stream().filter(child -> child.parents().equals(family)).limit(2).count();
+            if (children >= 2) continue;
             String familyHome=a.property();
             var familyHouse=CityLivingHomes.find(familyHome);
             long occupants=familyHouse==null?people.values().stream().filter(person->person.property().equals(familyHome)).count()
                     :HousingCapacity.reservedOccupants(city,familyHouse,people.values());
-            if(children>=2 || occupants>=HousingCapacity.MAX_OCCUPANTS || people.size()>=CityLifeConfig.settings.maximumPopulation || a.age(day)>=50
-                    || day-CitySimulation.life(city,a.id()).lastBirth()<7 || CitySimulation.life(city,a.id()).food()<2) continue;
+            if (occupants >= HousingCapacity.MAX_OCCUPANTS) continue;
             int contribution = Math.min(a.balance(), CHILD_RESERVE / 2);
             contribution = Math.max(contribution, CHILD_RESERVE - b.balance());
             people.put(a.id(), a.withMoney(a.balance() - contribution, a.job()));
             people.put(b.id(), b.withMoney(b.balance() - (CHILD_RESERVE - contribution), b.job()));
-            UUID childId = identity(family + ":child:" + children);
+            // A sibling may have left the census. Never reuse their saved life or overwrite a younger sibling.
+            UUID childId;
+            do {
+                childId = identity(family + ":child:" + children++);
+            } while (people.containsKey(childId) || CitySimulation.savedLife(city, childId) != null);
             boolean daughter = (childId.hashCode() & 1) == 0;
             String surname = b.name().substring(b.name().lastIndexOf(' ') + 1);
             CitySimulation.birth(city,a.id(),day);
@@ -388,16 +400,17 @@ final class NapoliCivicLife {
     }
 
     private static final Map<ServerLevel,Integer> ARRIVAL_CURSOR=new java.util.WeakHashMap<>();
-    static int materializeNearby(ServerLevel city) {
+    static ResidentArrival.Limits materializeNearby(ServerLevel city) {
+        var limits = new ResidentArrival.Limits(city);
         Census before = census(city);
-        if(before==null||city.players().isEmpty())return 0;
-        var viewers=city.players().stream().filter(p->!p.isSpectator()).toList();
-        if(viewers.isEmpty())return 0;
-        int loaded=0;var local=new java.util.HashMap<UUID,Integer>();
-        for(var npc:CityEntities.residents(city))if(VirtualPopulation.managed(npc)||profile(city,npc.getUUID())!=null){loaded++;for(var p:viewers)if(p.distanceToSqr(npc)<96*96)local.merge(p.getUUID(),1,Integer::sum);}
-        int budget=Math.min(8,CityLifeConfig.settings.visibleResidentsMaximum-loaded);
-        if(budget<=0)return 0;
-        if(before.people().isEmpty())return Math.max(0,CityLifeConfig.settings.visibleResidentsMaximum-loaded);
+        if (before != null && !before.people().isEmpty() && limits.hasSpace()) {
+            CityJourneys.batch(city, () -> materializeNearby(city, before, limits));
+        }
+        return limits;
+    }
+
+    private static void materializeNearby(ServerLevel city, Census before, ResidentArrival.Limits limits) {
+        int budget = Math.min(8, limits.remaining());
         ArrayList<Citizen> updated = null;
         var arrivals = new java.util.HashSet<BlockPos>();
         int population = before.people().size();
@@ -410,12 +423,10 @@ final class NapoliCivicLife {
             BlockPos desired = CitySimulation.location(city,c);
             var targetHome=CityLivingHomes.at(desired);
             BlockPos approach = targetHome!=null&&!HousingCapacity.canEnter(city,desired,c.id())?targetHome.approach(1):desired;
-            if(!city.hasChunkAt(approach)||viewers.stream().noneMatch(p->approach.distToCenterSqr(p.position())<68*68&&local.getOrDefault(p.getUUID(),0)<CityLifeConfig.settings.visibleResidentsPerPlayer))continue;
+            if (!city.hasChunkAt(approach) || !limits.allows(approach, 68)) continue;
             BlockPos spawn = CityJourneys.spawn(city,approach,arrivals);
-            if (spawn==null||!NapoliResidentHomes.walkable(city, spawn) || !ResidentArrival.unobserved(city,spawn)
-                    || !HousingCapacity.canEnter(city,spawn,c.id())
-                    || viewers.stream().noneMatch(p -> spawn.distToCenterSqr(p.position()) < 64 * 64)) continue;
-            if(viewers.stream().anyMatch(p->spawn.distToCenterSqr(p.position())<96*96&&local.getOrDefault(p.getUUID(),0)>=CityLifeConfig.settings.visibleResidentsPerPlayer))continue;
+            if (spawn == null || !limits.allows(spawn, 64) || !ResidentArrival.unobserved(city, spawn)
+                    || !HousingCapacity.canEnter(city, spawn, c.id())) continue;
             if (city.getEntity(c.id()) == null) {
                 if(CityJourneys.known(city,c.id()))continue;
                 var npc = NapoliResident.create(city, c.profession()==Job.CARABINIERE ? NapoliResident.Role.CARABINIERE : c.woman() ? NapoliResident.Role.CIVIC_WOMAN : NapoliResident.Role.CIVIC_MAN, spawn, 0);
@@ -425,14 +436,14 @@ final class NapoliCivicLife {
                 if (!city.addFreshEntity(npc)) continue;
                 arrivals.add(spawn);
                 budget--;
-                for(var p:viewers)if(p.distanceToSqr(npc)<96*96)local.merge(p.getUUID(),1,Integer::sum);
+                limits.count(npc);
+                if (!limits.hasSpace()) budget = 0;
             }
             if (updated == null) updated = new ArrayList<>(before.people());
             updated.set(i, c.materialized());
         }
         ARRIVAL_CURSOR.put(city,(start+Math.max(1,examined))%population);
         if (updated != null) city.setAttached(CENSUS, new Census(before.day(), List.copyOf(updated)));
-        return Math.max(0,CityLifeConfig.settings.visibleResidentsMaximum-loaded-arrivals.size());
     }
 
     static void commute(NapoliResident npc, ServerLevel city) { CitySimulation.tickEntity(npc, city); }

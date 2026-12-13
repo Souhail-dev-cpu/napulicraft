@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.state.properties.WallSide;
 
 /** Target the authored roof outlines and the old seafront palm footprints. */
 final class NapoliRoofRepairs {
+    static void initialize() {} // Register the completion marker before world data is decoded.
     private static final net.fabricmc.fabric.api.attachment.v1.AttachmentType<Boolean> DONE =
             net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry.<Boolean>builder()
                     .persistent(com.mojang.serialization.Codec.BOOL).buildAndRegister(Napuli.id("roof_repairs_74"));

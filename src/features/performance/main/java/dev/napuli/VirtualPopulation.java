@@ -307,7 +307,7 @@ final class VirtualPopulation {
                 && net.minecraft.core.Direction.Plane.HORIZONTAL.stream().anyMatch(dir->street(city,at.relative(dir)));
     }
 
-    static void update(ServerLevel city,int freeSlots) {
+    static void update(ServerLevel city, ResidentArrival.Limits limits) {
         // Existing civic families take priority. A few new arrivals per second suffice for crowds.
         var active = city.getAttached(ACTIVE);
         if (active != null) active.removeIf(id -> !(city.getEntity(id) instanceof NapoliResident));
@@ -315,14 +315,13 @@ final class VirtualPopulation {
         int population = config.virtualPopulation;
         int residents = districtResidents();
         int slots = config.virtualResidentsMaximum - (active == null ? 0 : active.size());
-        if (freeSlots <= 0 || slots <= 0 || population == 0 || city.players().isEmpty()) return;
-        var viewers = city.players().stream().filter(p -> !p.isSpectator()).toList();
-        if (viewers.isEmpty()) return;
+        if (!limits.hasSpace() || slots <= 0 || population == 0) return;
+        var viewers = limits.viewers();
         long day=NapoliBroadcast.day(city),time=NapoliBroadcast.time(city);
         int zones=NapoliAtlas.PLACES.size();
         var admitted = city.getAttachedOrElse(ADMITTED, Set.of());
         int remaining = Math.min(config.maximumPopulation, population) - admitted.size();
-        int budget = Math.min(remaining, Math.min(freeSlots, slots));
+        int budget = Math.min(remaining, Math.min(limits.remaining(), slots));
         if (budget <= 0) return;
         budget = Math.min(budget, CityLoading.pressure() ? 1 : 4);
         if (active == null) active = city.getAttachedOrCreate(ACTIVE, HashSet::new);
@@ -367,19 +366,20 @@ final class VirtualPopulation {
                             player.getBlockZ()) + 1, player.getBlockZ());
                 var center = worker ? site.pos() : seat == 0 ? entrance : sidewalk;
                 var at=streetArrival(city,center,seat,phase);
-                if(at==null || at.distToCenterSqr(player.position())>=radius*radius || !HousingCapacity.canEnter(city,at,id))continue;
-                var box=new AABB(at);
+                if(at==null || at.distToCenterSqr(player.position())>=radius*radius
+                        || !limits.allows(at, radius) || !HousingCapacity.canEnter(city,at,id))continue;
                 int chunkX=(at.getX()>>4)<<4,chunkZ=(at.getZ()>>4)<<4;
                 var chunkBox=new AABB(chunkX,city.getMinY(),chunkZ,chunkX+16,city.getMaxY()+1,chunkZ+16);
                 nearbyResidents.clear();
                 city.getEntities(RESIDENTS,chunkBox,VirtualPopulation::managed,nearbyResidents,config.virtualResidentsPerChunk);
                 if(nearbyResidents.size()>=config.virtualResidentsPerChunk)continue;
-                nearbyResidents.clear();
-                city.getEntities(RESIDENTS,box.inflate(96),n->managed(n)||NapoliCivicLife.profile(city,n.getUUID())!=null,
-                        nearbyResidents,config.visibleResidentsPerPlayer);
-                if(nearbyResidents.size()>=config.visibleResidentsPerPlayer)continue;
                 var npc = visitorEntity(city, profile(city.getSeed(), index), at, seat * 45);
-                if (city.addFreshEntity(npc)) { active.add(id); budget--; }
+                if (city.addFreshEntity(npc)) {
+                    active.add(id);
+                    limits.count(npc);
+                    if (!limits.hasSpace()) return;
+                    budget--;
+                }
             }
         }
     }

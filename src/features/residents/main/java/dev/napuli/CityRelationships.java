@@ -29,26 +29,51 @@ final class CityRelationships {
         var result=new Agreement(day,cook.id().toString(),washer.id().toString(),shopper.id().toString(),carer.id().toString());all.put(c.property(),result);city.setAttached(AGREEMENTS,Map.copyOf(all));return result;
     }
     static void event(ServerLevel city,UUID person,String kind,String detail,long day,int days){
-        var all=new HashMap<>(city.getAttachedOrElse(EVENTS,Map.of()));var events=new ArrayList<>(all.getOrDefault(person.toString(),List.of()));if(events.stream().anyMatch(e->e.kind().equals(kind)&&e.day()==day))return;
-        events.add(new Event(kind,detail,day,day+days));while(events.size()>8)events.removeFirst();all.put(person.toString(),List.copyOf(events));city.setAttached(EVENTS,Map.copyOf(all));
+        var all = new HashMap<>(city.getAttachedOrElse(EVENTS, Map.of()));
+        recordEvent(city, all, person, kind, detail, day, days);
+        city.setAttached(EVENTS, Map.copyOf(all));
+    }
+
+    private static void recordEvent(ServerLevel city, Map<String,List<Event>> all, UUID person,
+                                    String kind, String detail, long day, int days) {
+        var events = new ArrayList<>(all.getOrDefault(person.toString(), List.of()));
+        if (events.stream().anyMatch(e -> e.kind().equals(kind) && e.day() == day)) return;
+        events.add(new Event(kind, detail, day, day + days));
+        while (events.size() > 8) events.removeFirst();
+        all.put(person.toString(), List.copyOf(events));
         var life=CitySimulation.life(city,person);CitySimulation.put(city,person,life.career(life.health(),life.reputation(),life.experience(),life.rank(),life.absences(),CitySimulation.memory(life,detail)));
     }
     static String recent(ServerLevel city,UUID person,String kind){long day=NapoliBroadcast.day(city);return city.getAttachedOrElse(EVENTS,Map.of()).getOrDefault(person.toString(),List.of()).stream().filter(e->e.kind().equals(kind)&&e.until()>=day).reduce((a,b)->b).map(Event::detail).orElse("");}
     static void loss(ServerLevel city,UUID heir,NapoliCivicLife.Citizen deceased,long day){event(city,heir,"grief","Mi manca "+deceased.name()+". Per qualche giorno preferisco stare con la famiglia.",day,3);var l=CitySimulation.life(city,heir);CitySimulation.put(city,heir,l.withNeeds(l.needs().change(0,0,0,-15,-15,0),l.food(),l.last(),l.water(),l.energy()));}
     static void daily(ServerLevel city,Map<UUID,NapoliCivicLife.Citizen> people,long day){
         var strain=new HashMap<>(city.getAttachedOrElse(STRAIN,Map.of()));var addresses=new HashMap<>(city.getAttachedOrElse(ADDRESSES,Map.of()));
+        var events = new HashMap<>(city.getAttachedOrElse(EVENTS, Map.of()));
         for(var c:List.copyOf(people.values())){
-            if(Math.floorMod(day-c.birth(),CityLifeConfig.settings.daysPerYear)==0)event(city,c.id(),"birthday","Oggi compio "+c.age(day)+" anni. Mi piacerebbe incontrare qualcuno davanti a casa.",day,1);
-            String previous=addresses.put(c.id().toString(),c.property());var residence=CityLivingHomes.find(c.property());
-            if(previous!=null&&!c.property().isEmpty()&&!previous.equals(c.property()))event(city,c.id(),"home","Mi sono trasferito "+(residence==null?"in una nuova casa.":"a "+residence.name()+"."),day,3);
+            int age = c.age(day);
+            if (age > c.age(day - 1)) {
+                String years = age == 1 ? "un anno" : age + " anni";
+                recordEvent(city, events, c.id(), "birthday", "Oggi compio " + years
+                        + ". Mi piacerebbe incontrare qualcuno davanti a casa.", day, 1);
+            }
+            String previous=addresses.put(c.id().toString(),c.property());
+            if (previous != null && !c.property().isEmpty() && !previous.equals(c.property())) {
+                var residence = CityLivingHomes.find(c.property());
+                recordEvent(city, events, c.id(), "home", "Mi sono trasferito "
+                        + (residence == null ? "in una nuova casa." : "a " + residence.name() + "."), day, 3);
+            }
             if(c.partner().isEmpty()||c.id().toString().compareTo(c.partner())>0)continue;var partner=people.get(UUID.fromString(c.partner()));if(partner==null)continue;
             int a=CitySimulation.life(city,c.id()).relations().getOrDefault(partner.id().toString(),50),b=CitySimulation.life(city,partner.id()).relations().getOrDefault(c.id().toString(),50);String key=c.id()+"/"+partner.id();
             if(a>=25||b>=25){strain.remove(key);continue;}long began=strain.computeIfAbsent(key,k->day);if(day-began<3)continue;
             var leaver=partner;var home=CityLivingHomes.find(c.property());if(home!=null&&partner.id().equals(NapoliProperties.owner(city,home)))leaver=c;var staying=leaver.id().equals(c.id())?partner:c;
             String destination=CityLivingHomes.PUBLIC_HOMES.stream().filter(h->!h.id().equals(staying.property())&&HousingCapacity.reservedOccupants(city,h,people.values())<HousingCapacity.MAX_OCCUPANTS).map(NapoliMergellina.House::id).findFirst().orElse(leaver.property());
             people.put(leaver.id(),leaver.withHousehold("",destination,leaver.balance()));people.put(staying.id(),staying.withHousehold("",staying.property(),staying.balance()));
-            event(city,leaver.id(),"separation","Abbiamo deciso di vivere separati dopo diversi giorni difficili.",day,4);event(city,staying.id(),"separation","La nostra relazione è finita: sto cambiando le mie abitudini.",day,4);strain.remove(key);
-        }city.setAttached(STRAIN,Map.copyOf(strain));city.setAttached(ADDRESSES,Map.copyOf(addresses));
+            recordEvent(city, events, leaver.id(), "separation", "Abbiamo deciso di vivere separati dopo diversi giorni difficili.", day, 4);
+            recordEvent(city, events, staying.id(), "separation", "La nostra relazione è finita: sto cambiando le mie abitudini.", day, 4);
+            strain.remove(key);
+        }
+        city.setAttached(EVENTS, Map.copyOf(events));
+        city.setAttached(STRAIN,Map.copyOf(strain));
+        city.setAttached(ADDRESSES,Map.copyOf(addresses));
     }
     static Meeting attending(ServerLevel city,UUID id){long now=city.getGameTime();return city.getAttachedOrElse(MEETINGS,Map.of()).values().stream().filter(m->!m.settled()&&(m.first().equals(id)||m.second().equals(id))&&now>=m.starts()-2000&&now<m.ends()).findFirst().orElse(null);}
     static BlockPos socialDestination(ServerLevel city,NapoliCivicLife.Citizen c){var m=attending(city,c.id());return m==null?null:m.place();}

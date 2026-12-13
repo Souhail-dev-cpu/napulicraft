@@ -1,5 +1,6 @@
 package dev.napuli;
 
+import com.google.common.collect.Iterables;
 import java.util.*;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -18,7 +19,6 @@ final class HousingCapacity {
     private record Home(CityProperty.Home bounds, BlockPos entrance, String property) {}
     private static final class State {
         List<CityProperty.Home> layout;
-        List<Home> homes;
         final Map<Long,List<Home>> index=new HashMap<>();
         final Map<Home, List<UUID>> admitted = new HashMap<>();
         final Map<UUID, Vec3> outside = new HashMap<>();
@@ -40,20 +40,22 @@ final class HousingCapacity {
         });
     }
 
-    private static boolean occupant(Entity entity) {
-        return !entity.isRemoved() && entity.isAlive()
-                && (entity instanceof NapoliResident || entity instanceof ServerPlayer);
+    private static Iterable<Entity> occupants(ServerLevel city) {
+        // A player can already be inside just after teleporting, before the destination chunk ticks.
+        return Iterables.concat(CityEntities.residents(city), city.players());
     }
 
-    private static List<Home> homes(ServerLevel city) {
+    private static CityProperty.Home bounds(NapoliMergellina.House h) {
+        return new CityProperty.Home(new BlockPos(h.x(), h.ground() - 3, h.z()),
+                new BlockPos(h.x() + h.width() - 1, h.ground() + Math.max(14, h.floors() * 5), h.z() + h.depth() - 1));
+    }
+
+    private static State state(ServerLevel city) {
         var state = STATES.computeIfAbsent(city, ignored -> new State());
         var layout = CityProperty.homes(city);
-        if (layout == state.layout) return state.homes;
+        if (layout == state.layout) return state;
         var homes = new ArrayList<Home>();
-        for (var h : AUTHORED) homes.add(new Home(new CityProperty.Home(
-                new BlockPos(h.x(), h.ground()-3, h.z()),
-                new BlockPos(h.x() + h.width() - 1, Math.max(h.ground()+14, h.ground() + h.floors() * 5), h.z() + h.depth() - 1)),
-                h.entrance().south(), h.id()));
+        for (var h : AUTHORED) homes.add(new Home(bounds(h), h.entrance().south(), h.id()));
         // The four inhabited Borgo Marinari buildings predate the property registry.
         for (int i = 0; i < 4; i++) {
             int x = 19 + i * 7;
@@ -70,11 +72,10 @@ final class HousingCapacity {
                     bounds.min().getY() + 1, bounds.max().getZ() + 2), ""));
         }
         state.layout = layout;
-        state.homes = List.copyOf(homes);
         state.index.clear();
         for(var home:homes)for(int x=home.bounds().min().getX()>>4;x<=home.bounds().max().getX()>>4;x++)for(int z=home.bounds().min().getZ()>>4;z<=home.bounds().max().getZ()>>4;z++)
             state.index.computeIfAbsent(net.minecraft.world.level.ChunkPos.pack(x,z),k->new ArrayList<>()).add(home);
-        return state.homes;
+        return state;
     }
 
     private static Home at(State state, BlockPos position) {
@@ -83,16 +84,16 @@ final class HousingCapacity {
     }
 
     static boolean canEnter(ServerLevel city, BlockPos destination, UUID entrant) {
-        homes(city);
-        var state=STATES.get(city);
+        var state = state(city);
         var home = at(state, destination);
         if (home == null) return true;
         if (HouseGuests.capacityExempt(city, home.property(), entrant)) return true;
         int count = 0;
-        for (var entity : city.getAllEntities()) {
-            if (occupant(entity) && !entity.getUUID().equals(entrant)
-                    && !HouseGuests.capacityExempt(city, home.property(), entity.getUUID())
-                    && home.equals(at(state, entity.blockPosition())) && ++count >= MAX_OCCUPANTS) return false;
+        for (var entity : occupants(city)) {
+            if (!home.bounds().contains(entity.blockPosition()) || !entity.isAlive() || entity.isRemoved()
+                    || entity.getUUID().equals(entrant) || home != at(state, entity.blockPosition())
+                    || HouseGuests.capacityExempt(city, home.property(), entity.getUUID())) continue;
+            if (++count >= MAX_OCCUPANTS) return false;
         }
         return true;
     }
@@ -101,19 +102,19 @@ final class HousingCapacity {
                                  Collection<NapoliCivicLife.Citizen> residents) {
         var ids = new HashSet<UUID>();
         for (var citizen : residents) if (citizen.property().equals(house.id())) ids.add(citizen.id());
-        for (var entity : city.getAllEntities())
-            if (occupant(entity) && house.contains(entity.blockPosition())
-                    && !HouseGuests.capacityExempt(city, house.id(), entity.getUUID())) ids.add(entity.getUUID());
+        for (var entity : occupants(city))
+            if (house.contains(entity.blockPosition()) && entity.isAlive() && !entity.isRemoved()
+                    && !HouseGuests.capacityExempt(city, house.id(), entity.getUUID()))
+                ids.add(entity.getUUID());
         return ids.size();
     }
 
     static void enforce(ServerLevel city) {
-        var state = STATES.computeIfAbsent(city, ignored -> new State());
-        var homes = homes(city);
+        var state = state(city);
         var groups = new HashMap<Home, List<Entity>>();
         var present = new HashSet<UUID>();
-        for (var entity : city.getAllEntities()) {
-            if (!occupant(entity)) continue;
+        for (var entity : occupants(city)) {
+            if (!entity.isAlive() || entity.isRemoved()) continue;
             present.add(entity.getUUID());
             var home = at(state, entity.blockPosition());
             if (home == null) state.outside.put(entity.getUUID(), entity.position());
@@ -136,7 +137,7 @@ final class HousingCapacity {
             state.admitted.put(home, inside.subList(0, allowed).stream().map(Entity::getUUID).toList());
             for (int i = allowed; i < inside.size(); i++) {
                 var entity = inside.get(i);
-                Vec3 exit = exit(city, homes, home, state.outside.get(entity.getUUID()));
+                Vec3 exit = exit(city, home, state.outside.get(entity.getUUID()));
                 entity.stopRiding();
                 if (entity instanceof NapoliResident npc) {
                     if (npc.isSleeping()) npc.stopSleeping();
@@ -157,7 +158,7 @@ final class HousingCapacity {
         state.notified.keySet().retainAll(present);
     }
 
-    private static Vec3 exit(ServerLevel city, List<Home> homes, Home home, Vec3 previous) {
+    private static Vec3 exit(ServerLevel city, Home home, Vec3 previous) {
         var state=STATES.get(city);
         if (previous != null && at(state, BlockPos.containing(previous)) == null
                 && NapoliResidentHomes.walkable(city, BlockPos.containing(previous))) return previous;

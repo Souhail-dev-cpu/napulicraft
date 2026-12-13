@@ -155,6 +155,7 @@ public final class NapoliMap {
     }
 
     static void registerSpawn() {
+        NapoliRoofRepairs.initialize();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             SEND_TO_NAPOLI.clear();
         });

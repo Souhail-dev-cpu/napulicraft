@@ -16,21 +16,17 @@ final class CityRoutines {
     static final AttachmentType<Map<String,Work>> WORK=AttachmentRegistry.<Map<String,Work>>builder().persistent(Codec.unboundedMap(Codec.STRING,Work.CODEC)).buildAndRegister(Napuli.id("work_attendance"));
     private record Trip(BlockPos goal,long waiting,long walking){}
     private static final Map<ServerLevel,Map<UUID,Trip>> TRIPS=new WeakHashMap<>();
-    static void attendance(ServerLevel city,NapoliCivicLife.Citizen c,boolean working){
-        if(!working)return;var entity=city.getEntity(c.id());
+    static void attendance(ServerLevel city,NapoliCivicLife.Citizen c,Map<String,Work> attendance){
+        var entity=city.getEntity(c.id());
         var workshop=CityPrivateWorkshop.worksite(city,c);
         var district=DistrictLife.district(c);boolean market=district!=null&&DistrictCulture.selling(city,c,district);
         if(entity!=null&&(c.profession()==null||(workshop!=null?workshop:CityOccupations.workplace(c)).distToCenterSqr(entity.position())>144&&!market&&!CityOccupations.kind(c).equals("courier")&&!CityOccupations.kind(c).equals("cleaner")))return;
         if(entity==null&&c.profession()!=null&&!CityJourneys.at(city,c,CitySimulation.destination(city,c),8))return;
-        var saved=city.getAttachedOrElse(WORK,Map.of());
         var id=c.id().toString();
         long day=NapoliBroadcast.day(city);
-        var previous=saved.get(id);
+        var previous=attendance.get(id);
         var entry=new Work(day,Math.min(32,previous==null||previous.day()!=day?1:previous.periods()+1));
-        if(entry.equals(previous))return;
-        var all=new HashMap<>(saved);
-        all.put(id,entry);
-        city.setAttached(WORK,Map.copyOf(all));
+        attendance.put(id,entry);
     }
     static int performance(ServerLevel city,UUID id,long day){var work=city.getAttachedOrElse(WORK,Map.of()).get(id.toString());return work!=null&&work.day()==day?work.periods():0;}
     static boolean commute(NapoliResident npc,ServerLevel city,BlockPos goal){

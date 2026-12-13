@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 final class NeighbourMemory {
+    static void initialize() {} // Keep saved relationships readable on the first login.
     static final AttachmentType<Map<String, Integer>> RELATIONS = AttachmentRegistry
             .<Map<String, Integer>>builder().persistent(Codec.unboundedMap(Codec.STRING, Codec.INT))
             .buildAndRegister(Napuli.id("neighbour_memory"));

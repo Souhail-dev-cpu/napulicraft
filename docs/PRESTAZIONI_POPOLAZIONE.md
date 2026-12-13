@@ -27,6 +27,16 @@ Le nuove installazioni ricevono il preset al primo avvio. Per usarlo su un serve
 - Il server raggruppa i salvataggi di bisogni e tragitti per le nuove famiglie. Durante la simulazione copia le mappe dei bisogni e il censimento soltanto quando ci sono aggiornamenti da applicare.
 - Gli indici delle abitazioni e delle costruzioni dei giocatori vengono aggiornati quando cambiano i rispettivi dati. Prima di generare un passante il server verifica i limiti e la piazzola, così prepara il profilo completo solo per un possibile arrivo.
 
+## Arrivi, case e cambio di giornata
+
+Il limite locale conta gli abitanti e i passanti entro 96 blocchi da ciascun giocatore vivo che non sia spettatore. Se due giocatori si avvicinano, un nuovo arrivo deve rispettare entrambi i limiti. Lo stesso controllo vale per gli NPC che tornano visibili a bordo di un mezzo. Quando un giocatore si sposta verso una folla già esistente, il server sospende i nuovi arrivi nella zona e lascia al loro posto gli abitanti presenti.
+
+Per verificare la capienza di una casa, il server consulta i residenti caricati e i giocatori del livello. Controlla la posizione corrente anche subito dopo un teletrasporto. Un ospite autorizzato mantiene il suo posto extra e un familiare presente fisicamente conta una sola volta.
+
+Al cambio di giornata, il server raggruppa i cittadini per abitazione e lavoro. Due persone che vivono e lavorano insieme aggiornano il proprio rapporto una sola volta al giorno. Durante un salto di calendario, ogni giornata vede subito le variazioni di salute, scorte e relazioni di quella precedente. Il server salva la nuova mappa dei profili al termine del gruppo di giornate.
+
+Il GameTest `dailyContactsMatchHouseholdsAndJobsAcrossTheWholeCensus` confronta il risultato di due giornate con un controllo esaustivo su 690 profili sintetici. Per quella distribuzione di case e professioni, il ciclo sulle relazioni esamina **8.230 candidati al giorno** contro i **476.100** del confronto fra tutte le coppie. Il conteggio comprende i candidati scartati ed è specifico del test. I tempi per tick dipendono anche da navigazione, generazione dei quartieri e giocatori connessi.
+
 ## Client
 
 - Il renderer dei residenti riusa gli identificatori di skin per ruolo e variante. Le tabelle di ruoli, professioni, attività e gesti evitano copie degli enum durante rendering e simulazione.

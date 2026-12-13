@@ -1,7 +1,12 @@
 package dev.napuli;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -65,36 +70,71 @@ final class CityLifeConfig {
     }
     static boolean load() {
         var file = FabricLoader.getInstance().getConfigDir().resolve("napulicraft-city.json");
-        var gson = new GsonBuilder().setPrettyPrinting().create();
-        Settings next = new Settings();
         try {
-            if (Files.exists(file)) {
-                next = gson.fromJson(Files.readString(file), Settings.class);
-                if (next == null) throw new IllegalArgumentException("Empty city settings");
-            } else {
-                Files.createDirectories(file.getParent());
-                Files.writeString(file, gson.toJson(next));
-            }
+            settings = read(file);
+            return true;
         } catch (Exception error) {
-            Napuli.LOGGER.warn("Cannot read city settings; retaining the active configuration", error);
+            Napuli.LOGGER.warn("Cannot load or migrate {}; retaining the active configuration", file, error);
             return false;
         }
-        settings=next;
-        boolean upgraded = upgradePopulation(settings);
-        boolean venueUpgrade = settings.venueVersion < 2;
-        if (settings.venueVersion < 2 && settings.virtualResidentsMaximum == 48 && settings.virtualResidentsPerChunk == 4) {
-            settings.virtualResidentsMaximum = 72;
-            settings.virtualResidentsPerChunk = 6;
+    }
+
+    /** Publish the new settings only after any required migration has been saved successfully. */
+    static Settings read(Path file) throws IOException {
+        var gson = new GsonBuilder().setPrettyPrinting().create();
+        String contents = "{}";
+        if (!Files.notExists(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            file = file.toRealPath();
+            contents = Files.readString(file);
         }
-        settings.venueVersion = 2;
-        boolean nightUpgrade=settings.nightVersion<1;settings.nightVersion=1;
-        boolean mobilityUpgrade=settings.mobilityVersion<2;settings.mobilityVersion=2;
+        // Parse integer settings directly from the file so fractional and overflowing numbers are rejected.
+        var next = gson.fromJson(contents, Settings.class);
+        if (next == null) throw new IOException("Empty city settings");
+        if (normalize(next)) {
+            var source = gson.fromJson(contents, JsonObject.class);
+            var updated = gson.toJsonTree(next).getAsJsonObject();
+            for (var entry : source.entrySet()) {
+                if (!updated.has(entry.getKey())) updated.add(entry.getKey(), entry.getValue());
+            }
+            save(file, gson.toJson(updated));
+        }
+        return next;
+    }
+
+    private static void save(Path file, String json) throws IOException {
+        var directory = file.toAbsolutePath().getParent();
+        Files.createDirectories(directory);
+        var temp = Files.createTempFile(directory, "napulicraft-city-", ".tmp");
+        try {
+            Files.writeString(temp, json);
+            try {
+                Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private static boolean normalize(Settings settings) {
+        boolean upgraded = upgradePopulation(settings);
+        if (settings.venueVersion < 2) {
+            if (settings.virtualResidentsMaximum == 48 && settings.virtualResidentsPerChunk == 4) {
+                settings.virtualResidentsMaximum = 72;
+                settings.virtualResidentsPerChunk = 6;
+            }
+            settings.venueVersion = 2;
+            upgraded = true;
+        }
+        if (settings.nightVersion < 1) { settings.nightVersion = 1; upgraded = true; }
+        if (settings.mobilityVersion < 2) { settings.mobilityVersion = 2; upgraded = true; }
+        if (settings.placesVersion < 1) { settings.placesVersion = 1; upgraded = true; }
         settings.virtualPopulation = Math.clamp(settings.virtualPopulation, 0, 5_000_000);
         settings.simulatedPopulation = Math.clamp(settings.simulatedPopulation, 0, VirtualPopulation.CAPACITY);
         settings.virtualActivationRadius = Math.clamp(settings.virtualActivationRadius, 16, 96);
         settings.virtualResidentsMaximum = Math.clamp(settings.virtualResidentsMaximum, 0, 128);
         settings.virtualResidentsPerChunk = Math.clamp(settings.virtualResidentsPerChunk, 1, 8);
-        boolean placesUpgrade=settings.placesVersion<1;settings.placesVersion=1;
         settings.maximumPopulation = Math.clamp(settings.maximumPopulation, 24, 2048);
         settings.marketPricePercent = Math.clamp(settings.marketPricePercent,50,200);
         settings.startingCash = Math.clamp(settings.startingCash, 8, 1000);
@@ -121,9 +161,7 @@ final class CityLifeConfig {
                 && !f.opponent.isBlank() && f.everyDays > 0 && f.kickoff >= 0
                 && f.fullTime > f.kickoff && f.fullTime < 21000).toList();
         for(var fixture:settings.fixtures){fixture.opponent=fixture.opponent.substring(0,Math.min(64,fixture.opponent.length()));fixture.napoliGoals=Math.clamp(fixture.napoliGoals,-1,20);fixture.opponentGoals=Math.clamp(fixture.opponentGoals,-1,20);}
-        if (upgraded||nightUpgrade||mobilityUpgrade||venueUpgrade||placesUpgrade) try { Files.writeString(file, gson.toJson(settings)); }
-        catch (Exception error) { Napuli.LOGGER.warn("Cannot save upgraded population settings", error); return false; }
-        return true;
+        return upgraded;
     }
     private CityLifeConfig() {}
 }

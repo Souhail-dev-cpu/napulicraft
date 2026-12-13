@@ -264,9 +264,8 @@ final class CityMobility {
         }
     }
     static boolean mayRestore(ServerLevel city,BlockPos at){
-        var viewers=city.players().stream().filter(p->p.isAlive()&&!p.isSpectator()).toList();if(viewers.stream().noneMatch(p->at.distToCenterSqr(p.position())<64*64)||!ResidentArrival.unobserved(city,at))return false;
-        int total=0;var nearby=new HashMap<UUID,Integer>();for(var npc:CityEntities.residents(city))if(NapoliCivicLife.profile(city,npc.getUUID())!=null){total++;for(var p:viewers)if(p.distanceToSqr(npc)<96*96)nearby.merge(p.getUUID(),1,Integer::sum);}
-        return total<CityLifeConfig.settings.visibleResidentsMaximum&&viewers.stream().noneMatch(p->at.distToCenterSqr(p.position())<96*96&&nearby.getOrDefault(p.getUUID(),0)>=CityLifeConfig.settings.visibleResidentsPerPlayer);
+        if (city.players().stream().noneMatch(p -> p.isAlive() && !p.isSpectator() && at.distToCenterSqr(p.position()) < 64 * 64)) return false;
+        return ResidentArrival.unobserved(city, at) && new ResidentArrival.Limits(city).allows(at, 64);
     }
     static void markMaterialized(ServerLevel city,UUID id){var census=NapoliCivicLife.census(city);if(census!=null)city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(census.day(),census.people().stream().map(c->c.id().equals(id)?c.materialized():c).toList()));}
     static void register(){

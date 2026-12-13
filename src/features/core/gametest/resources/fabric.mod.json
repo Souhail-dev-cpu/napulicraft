@@ -18,6 +18,7 @@
       "dev.napuli.KitchenGameTest",
       "dev.napuli.PoliceNavigationGameTest",
       "dev.napuli.CityLifeGameTest",
+      "dev.napuli.CityLifeConfigGameTest",
       "dev.napuli.HousingCapacityGameTest",
       "dev.napuli.HouseGuestsGameTest",
       "dev.napuli.CityBehaviorGameTest",

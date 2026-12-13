@@ -80,7 +80,7 @@ final class CityAdmin {
 
     private static int activeResidents(ServerLevel city){
         int count=0;
-        for(var entity:city.getAllEntities())if(entity instanceof NapoliResident&&entity.isAlive())count++;
+        for(var npc:CityEntities.residents(city))if(npc.isAlive())count++;
         return count;
     }
 

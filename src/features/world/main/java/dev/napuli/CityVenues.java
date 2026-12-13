@@ -136,7 +136,7 @@ final class CityVenues {
             catch(java.io.IOException e){Napuli.LOGGER.warn("Esportazione catalogo fallita",e);return fail(c.getSource(),"Impossibile scrivere il catalogo.");}
         }));
         root.then(literal("config").requires(admin).executes(c->reply(c.getSource(),"config/napulicraft-city.json · massimo residenti visibili: "+CityLifeConfig.settings.visibleResidentsMaximum)));
-        root.then(literal("reload").requires(admin).executes(c->CityLifeConfig.load()?reply(c.getSource(),"Configurazione cittadina ricaricata."):fail(c.getSource(),"Configurazione illeggibile. Controlla il log del server.")));
+        root.then(literal("reload").requires(admin).executes(c->CityLifeConfig.load()?reply(c.getSource(),"Configurazione cittadina ricaricata."):fail(c.getSource(),"Impossibile ricaricare la configurazione. Restano attive le impostazioni precedenti. Controlla il log del server.")));
         CityDanceFloor.commands(root);
     }
     private CityVenues(){}

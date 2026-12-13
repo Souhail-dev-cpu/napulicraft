@@ -74,7 +74,7 @@ final class CityDialogue {
     }
     static void observe(ServerLevel city){
         var all=new HashMap<>(city.getAttachedOrElse(SIGHTINGS,Map.of()));long now=city.getGameTime();var observers=new ArrayList<NapoliResident>();
-        for(var entity:city.getAllEntities())if(entity instanceof NapoliResident npc&&npc.isAlive()&&!npc.isSleeping()&&NapoliCivicLife.profile(city,npc.getUUID())!=null)observers.add(npc);
+        for(var npc:CityEntities.residents(city))if(npc.isAlive()&&!npc.isSleeping()&&NapoliCivicLife.profile(city,npc.getUUID())!=null)observers.add(npc);
         observers.sort(Comparator.comparing(NapoliResident::getUUID));int start=observers.isEmpty()?0:Math.floorMod(OBSERVERS.getOrDefault(city,0),observers.size()),count=Math.min(16,observers.size());
         for(int n=0;n<count;n++){
             var observer=observers.get((start+n)%observers.size());var neighbors=city.getEntitiesOfClass(NapoliResident.class,observer.getBoundingBox().inflate(12),other->other!=observer&&other.isAlive()&&NapoliCivicLife.profile(city,other.getUUID())!=null);

@@ -7,6 +7,152 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.BlockPos;
 
 public final class CityVividGameTest {
+    @GameTest public void dailyContactsMatchHouseholdsAndJobsAcrossTheWholeCensus(GameTestHelper h) {
+        var city = h.getLevel();
+        var saved = city.removeAttached(CitySimulation.LIFE);
+        var people = new LinkedHashMap<UUID, NapoliCivicLife.Citizen>();
+        try {
+            for (int i = 0; i < 690; i++) {
+                var id = new UUID(0, i + 1);
+                var home = i % 11 == 0 ? "" : "family_" + i / 5;
+                int job = i % 7 == 0 ? -1 : (i / 2) % 70;
+                people.put(id, adult(id, false, home, 0, job));
+            }
+            var first = people.keySet().iterator().next();
+            var other = UUID.randomUUID();
+            CitySimulation.batch(city, () -> {
+                CitySimulation.parentage(city, first, other, UUID.randomUUID());
+                CitySimulation.relationships(city, people, 1);
+                CitySimulation.relationships(city, people, 2);
+                h.assertTrue(city.getAttached(CitySimulation.LIFE) == null,
+                        "A nested update does not publish an intermediate census");
+            });
+            for (var c : people.values()) {
+                var expected = new HashSet<String>();
+                for (var peer : people.values()) {
+                    if (c == peer) continue;
+                    if ((!c.property().isEmpty() && c.property().equals(peer.property()))
+                            || (c.job() >= 0 && c.job() == peer.job())) expected.add(peer.id().toString());
+                }
+                var relations = CitySimulation.life(city, c.id()).relations();
+                h.assertTrue(relations.size() == expected.size() + (c.id().equals(first) ? 2 : 0)
+                                && expected.stream().allMatch(id -> relations.getOrDefault(id, 0) == 52),
+                        "Each colleague or housemate counts once per day, even with both roles");
+            }
+            h.assertTrue(CitySimulation.life(city, first).relations().get("parent:" + other) == 100,
+                    "Daily updates retain family ties created in the same batch");
+        } finally {
+            restore(city, CitySimulation.LIFE, saved);
+        }
+        h.succeed();
+    }
+
+    @GameTest public void laterBirthCannotReplaceASiblingOrReuseAnArchivedIdentity(GameTestHelper h) {
+        var city = h.getLevel();
+        var census = city.removeAttached(NapoliCivicLife.CENSUS);
+        var lives = city.removeAttached(CitySimulation.LIFE);
+        var accounts = city.removeAttached(CityHousingFinance.ACCOUNTS);
+        var events = city.removeAttached(CityRelationships.EVENTS);
+        var addresses = city.removeAttached(CityRelationships.ADDRESSES);
+        var strain = city.removeAttached(CityRelationships.STRAIN);
+        var stocks = city.removeAttached(CityEconomy.STOCKS);
+        try {
+            UUID mother = UUID.randomUUID(), father = UUID.randomUUID();
+            var a = adult(mother, true, "family_test", 0, 0).withHousehold(father.toString(), "family_test", 500);
+            var b = adult(father, false, "family_test", 0, 1).withHousehold(mother.toString(), "family_test", 500);
+            city.setAttached(NapoliCivicLife.CENSUS, new NapoliCivicLife.Census(0, List.of(a, b)));
+            NapoliCivicLife.advance(city, 8);
+            var family = NapoliCivicLife.census(city).people();
+            h.assertTrue(family.size() == 4, "Both births were processed during the calendar jump");
+            var older = family.get(2);
+            var younger = family.get(3);
+            var archived = CitySimulation.life(city, older.id());
+            city.setAttached(NapoliCivicLife.CENSUS, new NapoliCivicLife.Census(8,
+                    List.of(family.get(0), family.get(1), younger)));
+            NapoliCivicLife.advance(city, 15);
+            var updated = NapoliCivicLife.census(city).people();
+            h.assertTrue(updated.size() == 4 && updated.get(2).id().equals(younger.id())
+                    && updated.get(2).birth() == younger.birth() && updated.get(3).birth() == 15,
+                    "The surviving sibling keeps its birthday and the newborn gets a new identity");
+            h.assertTrue(NapoliCivicLife.profile(city, older.id()) == null
+                    && archived.equals(CitySimulation.savedLife(city, older.id())), "An archived identity stays separate");
+        } finally {
+            restore(city, NapoliCivicLife.CENSUS, census);
+            restore(city, CitySimulation.LIFE, lives);
+            restore(city, CityHousingFinance.ACCOUNTS, accounts);
+            restore(city, CityRelationships.EVENTS, events);
+            restore(city, CityRelationships.ADDRESSES, addresses);
+            restore(city, CityRelationships.STRAIN, strain);
+            restore(city, CityEconomy.STOCKS, stocks);
+        }
+        h.succeed();
+    }
+
+    @GameTest public void birthdaysFollowTheSavedChildhoodRate(GameTestHelper h) {
+        var city = h.getLevel();
+        var saved = city.removeAttached(CitySimulation.LIFE);
+        var events = city.removeAttached(CityRelationships.EVENTS);
+        var addresses = city.removeAttached(CityRelationships.ADDRESSES);
+        var strain = city.removeAttached(CityRelationships.STRAIN);
+        try {
+            int year = CityLifeConfig.settings.daysPerYear;
+            var child = new NapoliCivicLife.Citizen(UUID.randomUUID(), "Lucia", true,
+                    0, 0, -1, "", "public_0", "", false, 2 * year);
+            var family = Map.of(child.id(), child);
+            CityRelationships.daily(city, family, year);
+            h.assertTrue(CitySimulation.life(city, child.id()).memories().isEmpty(),
+                    "An adult year is only half of the child's first year");
+            CityRelationships.daily(city, family, 2L * year);
+            CityRelationships.daily(city, family, 2L * year);
+            var memories = CitySimulation.life(city, child.id()).memories();
+            h.assertTrue(memories.size() == 1 && memories.getFirst().contains("un anno"),
+                    "The first birthday is remembered exactly once");
+        } finally {
+            restore(city, CitySimulation.LIFE, saved);
+            restore(city, CityRelationships.EVENTS, events);
+            restore(city, CityRelationships.ADDRESSES, addresses);
+            restore(city, CityRelationships.STRAIN, strain);
+        }
+        h.succeed();
+    }
+
+    @GameTest public void pedestriansAndReturningPassengersShareLimitsAcrossViewers(GameTestHelper h) {
+        var city = h.getLevel();
+        var cfg = CityLifeConfig.settings;
+        int local = cfg.visibleResidentsPerPlayer, global = cfg.visibleResidentsMaximum;
+        var admitted = city.removeAttached(VirtualPopulation.ADMITTED);
+        var census = city.removeAttached(NapoliCivicLife.CENSUS);
+        var origin = h.absolutePos(new BlockPos(2, 2, 2));
+        var pedestrian = VirtualPopulation.visitorEntity(city, VirtualPopulation.profile(city.getSeed(), 98), origin, 0);
+        try {
+            cfg.visibleResidentsPerPlayer = 1;
+            cfg.visibleResidentsMaximum = 2;
+            city.setAttached(NapoliCivicLife.CENSUS, new NapoliCivicLife.Census(0, List.of()));
+            h.assertTrue(city.addFreshEntity(pedestrian), "The virtual pedestrian is present");
+            HousingCapacityGameTest.withPlayers(h, 2, players -> {
+                players.getFirst().snapTo(origin.getX() + 40.5, origin.getY(), origin.getZ() + .5, 90, 0);
+                players.getLast().snapTo(origin.getX() + 140.5, origin.getY(), origin.getZ() + .5, 90, 0);
+                var limits = new ResidentArrival.Limits(city);
+                h.assertTrue(limits.remaining() == 1 && !limits.allows(origin.east(110), 64),
+                        "The first player is full even though the spawn is far from the pedestrian");
+                h.assertTrue(ResidentArrival.unobserved(city, origin.east(66)) && !CityMobility.mayRestore(city, origin.east(66)),
+                        "A returning driver cannot bypass the pedestrian limit");
+                h.assertTrue(limits.allows(origin.east(170), 64), "A distant player can still receive arrivals");
+                var arrival = NapoliResident.create(city, NapoliResident.Role.CIVIC_MAN, origin.east(170), 0);
+                limits.count(arrival);
+                h.assertTrue(limits.remaining() == 0 && !limits.allows(origin.east(170), 64),
+                        "A successful arrival consumes the last global place immediately");
+            });
+        } finally {
+            pedestrian.discard();
+            cfg.visibleResidentsPerPlayer = local;
+            cfg.visibleResidentsMaximum = global;
+            restore(city, VirtualPopulation.ADMITTED, admitted);
+            restore(city, NapoliCivicLife.CENSUS, census);
+        }
+        h.succeed();
+    }
+
     @GameTest public void residentsAndRotatingPatrolsHaveThreeDistinctRosters(GameTestHelper h) {
         var people=new HashSet<UUID>();
         for(int i=0;i<1000;i++){
@@ -110,19 +256,19 @@ public final class CityVividGameTest {
                         player.setYRot(180);
                     }
                     cfg.virtualResidentsMaximum=1;
-                    VirtualPopulation.update(city,1);
+                    VirtualPopulation.update(city,new ResidentArrival.Limits(city));
                     var box=new net.minecraft.world.phys.AABB(arrival).inflate(9);
                     var arrivals=city.getEntitiesOfClass(NapoliResident.class,box,VirtualPopulation::managed);
                     h.assertTrue(arrivals.size()==1,"Nearby co-op players must see the same single physical representative");
                     var first=arrivals.getFirst().getUUID();
-                    VirtualPopulation.update(city,1);
+                    VirtualPopulation.update(city,new ResidentArrival.Limits(city));
                     h.assertTrue(VirtualPopulation.active(city)==1 && city.getEntity(first)!=null,"Subsequent scans keep the original representative");
                     cfg.virtualResidentsMaximum=0;
-                    VirtualPopulation.update(city,1);
+                    VirtualPopulation.update(city,new ResidentArrival.Limits(city));
                     h.assertTrue(VirtualPopulation.active(city)==1 && city.getEntity(first)==arrivals.getFirst(),
                             "Disabling new arrivals leaves the same physical pedestrian in the world");
                     cfg.virtualResidentsMaximum=1;
-                    VirtualPopulation.update(city,1);
+                    VirtualPopulation.update(city,new ResidentArrival.Limits(city));
                     h.assertTrue(city.getEntity(first)==arrivals.getFirst(),"Resuming arrivals does not duplicate that identity");
                 });
             } finally {

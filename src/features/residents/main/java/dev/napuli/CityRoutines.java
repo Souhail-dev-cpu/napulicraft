@@ -34,7 +34,11 @@ final class CityRoutines {
         if(trip==null||!trip.goal().equals(goal)){trip=new Trip(goal,now,0);all.put(npc.getUUID(),trip);}
         if(trip.walking()>now)return false;
         if(npc.getVehicle() instanceof CityVehicle bus){
-            if(goal.distToCenterSqr(bus.position())<20*20||now-trip.waiting()>1200){npc.stopRiding();all.put(npc.getUUID(),new Trip(goal,now,now+2400));return false;}
+            if (bus.atStop() && (goal.distToCenterSqr(bus.position())<20*20 || now-trip.waiting()>1200)
+                    && VehicleAccess.leave(npc,bus,goal)) {
+                all.put(npc.getUUID(),new Trip(goal,now,now+2400));
+                return false;
+            }
             npc.setActivity(NapoliHouseholds.Activity.COMMUTE);return true;
         }
         if(goal.distToCenterSqr(npc.position())<48*48)return false;
@@ -46,7 +50,10 @@ final class CityRoutines {
         long eta=CityTransit.eta(city,stop);if(now-trip.waiting()>120&&(eta<0||eta>patience)){all.put(npc.getUUID(),new Trip(goal,now,now+2400));CityMovement.release(city,npc.getUUID());return false;}
         boolean front=CityMovement.acquire(city,stop,npc.getUUID(),60);
         npc.setActivity(NapoliHouseholds.Activity.WAIT);CityDomestic.move(npc,front?stop:CityMovement.waitingSpot(city,stop,npc.getUUID()));
-        for(var bus:city.getEntitiesOfClass(CityVehicle.class,npc.getBoundingBox().inflate(6)))if(front&&bus.kind()>0&&bus.atStop()&&Math.signum(bus.getLookAngle().z)==Math.signum(goal.getZ()-npc.getZ())&&npc.startRiding(bus)){npc.getNavigation().stop();CityMovement.release(city,npc.getUUID());break;}
+        if (front) for (var bus:city.getEntitiesOfClass(CityVehicle.class,npc.getBoundingBox().inflate(6))) {
+            if (bus.kind()>0 && bus.atStop() && Math.signum(bus.getLookAngle().z)==Math.signum(goal.getZ()-npc.getZ())
+                    && VehicleAccess.board(npc,bus)) break;
+        }
         return true;
     }
     static BlockPos sheltered(ServerLevel city,NapoliResident npc,BlockPos goal){
@@ -66,6 +73,10 @@ final class CityRoutines {
         for(var service:CityProfessions.Category.values())if(inside(service.site(),npc.blockPosition())&&!inside(service.site(),goal))return service.site().offset(8,0,13);
         if(city.hasChunkAt(goal)&&goal.distToCenterSqr(npc.position())<40*40){var direct=npc.getNavigation().createPath(goal,0);if(direct!=null&&direct.canReach())return goal;}
         final BlockPos requested=goal;
+        if (npc.getX()>=-349 && goal.distSqr(npc.blockPosition())>=40*40) {
+            var street = ResidentNavigation.streetGoal(city,npc,goal);
+            if (street!=null) return street;
+        }
         var destination=CityLivingHomes.at(requested);if(destination!=null&&destination.style()<0)destination=null;
         var service=Arrays.stream(CityProfessions.Category.values()).filter(c->requested.distSqr(c.site().offset(8,0,7))<4).findFirst().orElse(null);
         int arrivalZ=destination!=null?destination.z()+24:service!=null?service.site().getZ()+15:goal.getZ();

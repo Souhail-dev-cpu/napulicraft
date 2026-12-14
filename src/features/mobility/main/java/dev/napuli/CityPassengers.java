@@ -23,19 +23,57 @@ final class CityPassengers {
     private record Motion(Vec3 at,double speed,float yaw,float condition,long stopped){}
     private static final Map<ServerLevel,Map<UUID,Motion>> MOTION=new WeakHashMap<>();
     private static final Map<ServerLevel,Set<NapoliResident>> RIDERS=new WeakHashMap<>();
-    static boolean hold(NapoliResident npc){return npc.hasAttached(RIDER)&&npc.isPassenger();}
+    private static final AttachmentType<Long> APPROACH = AttachmentRegistry.create(Napuli.id("ride_approach"));
+    static boolean hold(NapoliResident npc) {
+        return npc.hasAttached(RIDER) && (npc.isPassenger() || npc.hasAttached(APPROACH));
+    }
     static boolean mayBoard(Entity vehicle,Entity actor){var r=actor.getAttached(RIDER);return r!=null&&r.vehicle().equals(vehicle.getUUID())&&vehicle.getFirstPassenger() instanceof Player p&&r.driver().equals(p.getUUID())&&vehicle.getPassengers().size()<(vehicle instanceof Motorino?3:4);}
     static boolean invite(ServerPlayer p,NapoliResident npc){
         var vehicle=p.getVehicle();if(vehicle==null||!VehicleMechanics.supported(vehicle)||vehicle.getControllingPassenger()!=p||npc==null||!npc.isAlive()||npc.isPassenger()||npc.isSleeping()||npc.role()==NapoliResident.Role.CARABINIERE||npc.distanceToSqr(p)>36||!npc.hasLineOfSight(p))return false;
         var c=NapoliCivicLife.profile(p.level(),npc.getUUID());if(c==null||!CityCompanionship.trusted(p.level(),c.id(),p.getUUID()))return false;
-        CityMovement.stand(npc);npc.setAttached(RIDER,new Ride(p.getUUID(),vehicle.getUUID(),p.level().getGameTime(),0,p.level().getGameTime(),false,false));
-        if(!npc.startRiding(vehicle,false,false)){npc.removeAttached(RIDER);return false;}RIDERS.computeIfAbsent(p.level(),k->new HashSet<>()).add(npc);npc.getNavigation().stop();NpcSpeech.reply(p,npc,Component.literal("Volentieri! Guidiamo con calma, per favore."));return true;
+        if (hold(npc) || !VehicleAccess.stopped(vehicle)) return false;
+        long now = p.level().getGameTime();
+        npc.setAttached(RIDER, new Ride(p.getUUID(),vehicle.getUUID(),now,0,now,false,false));
+        if (!mayBoard(vehicle,npc)) {
+            npc.removeAttached(RIDER);
+            return false;
+        }
+        RIDERS.computeIfAbsent(p.level(),k->new HashSet<>()).add(npc);
+        if (!VehicleAccess.board(npc, vehicle)) {
+            npc.setAttached(APPROACH, now + 120);
+            VehicleAccess.approach(npc, vehicle);
+            NpcSpeech.reply(p,npc,Component.literal("Arrivo, aspetta che salga!"));
+        } else NpcSpeech.reply(p,npc,Component.literal("Volentieri! Guidiamo con calma, per favore."));
+        return true;
+    }
+
+    private static boolean approach(ServerLevel city,NapoliResident npc,ServerPlayer driver,Ride ride) {
+        var car = driver == null ? null : driver.getVehicle();
+        long now = city.getGameTime();
+        if (car != null && driver.level() == city && car.getControllingPassenger() == driver
+                && mayBoard(car,npc) && !npc.isPassenger() && VehicleAccess.stopped(car)
+                && now < npc.getAttached(APPROACH) && npc.distanceToSqr(car) <= 64) {
+            if (VehicleAccess.board(npc, car)) {
+                npc.removeAttached(APPROACH);
+                npc.setAttached(RIDER,new Ride(ride.driver(),ride.vehicle(),now,0,now,false,false));
+                NpcSpeech.reply(driver,npc,Component.literal("Ci sono, possiamo partire."));
+            } else VehicleAccess.approach(npc, car);
+            return true;
+        }
+        npc.getNavigation().stop();
+        npc.removeAttached(APPROACH);
+        npc.removeAttached(RIDER);
+        return false;
     }
     static int stress(int current,double previous,double speed,float turn,boolean collision){return Math.clamp(current+(collision?32:previous>.45&&previous-speed>.32?12:speed>.25&&Math.abs(turn)>35?12:-2),0,100);}
     static void tick(ServerLevel city){
         var snapshots=MOTION.computeIfAbsent(city,k->new HashMap<>());var baseline=new HashMap<>(snapshots);var seen=new HashSet<UUID>();
         var riders=RIDERS.computeIfAbsent(city,k->new HashSet<>());
         for(var npc:List.copyOf(riders)){var r=npc.getAttached(RIDER);if(r==null||!npc.isAlive()||npc.isRemoved()){riders.remove(npc);continue;}var vehicle=npc.getVehicle();var p=city.getServer().getPlayerList().getPlayer(r.driver());
+            if (npc.hasAttached(APPROACH)) {
+                if (!approach(city,npc,p,r)) riders.remove(npc);
+                continue;
+            }
             if(vehicle==null||!vehicle.getUUID().equals(r.vehicle())){npc.removeAttached(RIDER);riders.remove(npc);continue;}
             seen.add(vehicle.getUUID());var previous=baseline.get(vehicle.getUUID());double speed=previous==null?0:vehicle.position().subtract(previous.at()).horizontalDistance()/5;
             if(speed>2)speed=0;float condition=VehicleMechanics.of(vehicle).condition();long now=city.getGameTime();long stopped=speed<.03?(previous==null||previous.stopped()==0?now:previous.stopped()):0;
@@ -53,8 +91,9 @@ final class CityPassengers {
         }snapshots.keySet().retainAll(seen);
     }
     private static boolean safeExit(ServerLevel city,NapoliResident npc,Entity vehicle){
-        var at=vehicle.getDismountLocationForPassenger(npc);var feet=net.minecraft.core.BlockPos.containing(at);if(!city.hasChunkAt(feet)||!NapoliResidentHomes.walkable(city,feet))return false;
-        if(!city.noCollision(npc,npc.getDimensions(Pose.STANDING).makeBoundingBox(at)))return false;npc.stopRiding();CityMovement.release(city,npc.getUUID());return true;
+        if (!VehicleAccess.leave(npc,vehicle,null)) return false;
+        CityMovement.release(city,npc.getUUID());
+        return true;
     }
     static void register(){ServerTickEvents.END_SERVER_TICK.register(s->{if(s.getTickCount()%5==0){var city=s.getLevel(NapoliMap.LEVEL);if(city!=null)tick(city);}});ServerEntityEvents.ENTITY_LOAD.register((e,city)->{if(e instanceof NapoliResident npc&&npc.hasAttached(RIDER))RIDERS.computeIfAbsent(city,k->new HashSet<>()).add(npc);});ServerEntityEvents.ENTITY_UNLOAD.register((e,city)->{if(e instanceof NapoliResident npc){var riders=RIDERS.get(city);if(riders!=null)riders.remove(npc);}});ServerLifecycleEvents.SERVER_STOPPED.register(s->{RIDERS.clear();MOTION.clear();});}
     private CityPassengers(){}

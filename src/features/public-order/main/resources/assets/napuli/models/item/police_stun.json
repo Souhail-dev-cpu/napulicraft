@@ -1,0 +1,98 @@
+{
+  "textures": {
+    "navy": "minecraft:block/black_concrete",
+    "gold": "minecraft:block/yellow_concrete",
+    "light": "minecraft:block/sea_lantern",
+    "particle": "minecraft:block/yellow_concrete"
+  },
+  "elements": [
+    {
+      "from": [6, 0, 6],
+      "to": [10, 7, 10],
+      "faces": {
+        "north": { "texture": "#navy" },
+        "south": { "texture": "#navy" },
+        "east": { "texture": "#navy" },
+        "west": { "texture": "#navy" },
+        "up": { "texture": "#navy" },
+        "down": { "texture": "#navy" }
+      }
+    },
+    {
+      "from": [5, 5, 5],
+      "to": [11, 7, 11],
+      "faces": {
+        "north": { "texture": "#gold" },
+        "south": { "texture": "#gold" },
+        "east": { "texture": "#gold" },
+        "west": { "texture": "#gold" },
+        "up": { "texture": "#gold" },
+        "down": { "texture": "#gold" }
+      }
+    },
+    {
+      "from": [5, 7, 5],
+      "to": [11, 12, 11],
+      "faces": {
+        "north": { "texture": "#navy" },
+        "south": { "texture": "#navy" },
+        "east": { "texture": "#navy" },
+        "west": { "texture": "#navy" },
+        "up": { "texture": "#navy" },
+        "down": { "texture": "#navy" }
+      }
+    },
+    {
+      "from": [6, 8, 4.7],
+      "to": [10, 11, 11.3],
+      "faces": {
+        "north": { "texture": "#light" },
+        "south": { "texture": "#light" },
+        "east": { "texture": "#light" },
+        "west": { "texture": "#light" },
+        "up": { "texture": "#light" },
+        "down": { "texture": "#light" }
+      }
+    },
+    {
+      "from": [5, 12, 5],
+      "to": [11, 13, 11],
+      "faces": {
+        "north": { "texture": "#gold" },
+        "south": { "texture": "#gold" },
+        "east": { "texture": "#gold" },
+        "west": { "texture": "#gold" },
+        "up": { "texture": "#gold" },
+        "down": { "texture": "#gold" }
+      }
+    },
+    {
+      "from": [6, 13, 6],
+      "to": [10, 15, 10],
+      "faces": {
+        "north": { "texture": "#light" },
+        "south": { "texture": "#light" },
+        "east": { "texture": "#light" },
+        "west": { "texture": "#light" },
+        "up": { "texture": "#light" },
+        "down": { "texture": "#light" }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [-55, 0, 0],
+      "translation": [0, 1.5, 0],
+      "scale": [0.85, 0.85, 0.85]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [-55, 0, 0],
+      "translation": [0, 1.5, 0],
+      "scale": [0.85, 0.85, 0.85]
+    },
+    "gui": {
+      "rotation": [20, 40, -30],
+      "scale": [0.87, 0.87, 0.87]
+    }
+  }
+}

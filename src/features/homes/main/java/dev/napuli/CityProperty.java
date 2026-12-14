@@ -85,6 +85,7 @@ public final class CityProperty {
         return NapoliMergellina.PROPERTIES.stream().noneMatch(h -> h.contains(pos) && !NapoliProperties.owns(player, h));
     }
     static boolean storageAllowed(ServerPlayer player,BlockPos pos){
+        if (StarterHomes.assignedAt(player.level(), player.getUUID(), pos)) return true;
         if(DistrictLife.homes().stream().anyMatch(h->h.contains(pos)&&HomePermissions.allows(player,h,HomePermissions.Capability.STORAGE)))return true;
         return NapoliMergellina.PROPERTIES.stream().anyMatch(h->h.contains(pos)&&HomePermissions.allows(player,h,HomePermissions.Capability.STORAGE));
     }

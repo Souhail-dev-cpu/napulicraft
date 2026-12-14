@@ -2,6 +2,7 @@ package dev.napuli;
 
 import java.util.*;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
@@ -13,6 +14,67 @@ import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class PlayerSafetyRegressionGameTest {
+    @GameTest(structure="napuli:police_arena")
+    public void oldFamilyKitchenKeepsItsStockAndHasAWalkableStaircase(GameTestHelper h) {
+        var city=h.getLevel();
+        var base=h.absolutePos(new BlockPos(1,1,1));
+        for (int x=0;x<=10;x++) for (int z=0;z<=11;z++) for (int y=-1;y<7;y++) {
+            var block = x==0 || x==10 || z==0 || z==11 ? Blocks.BRICKS
+                    : y==-1 || y==3 ? Blocks.SPRUCE_PLANKS : Blocks.AIR;
+            city.setBlock(base.offset(x,y,z),block.defaultBlockState(),18);
+        }
+        for (int y=0;y<=4;y++) city.setBlock(base.offset(1,y,1),Blocks.LADDER.defaultBlockState(),18);
+        for (int x=1;x<10;x++) {
+            if (x==8) continue;
+            var block=x==6 ? Blocks.BARREL : x==7 ? NapoliFurniture.SINK : Blocks.OAK_PLANKS;
+            city.setBlock(base.offset(x,0,2),block.defaultBlockState(),18);
+        }
+        city.setBlock(base.offset(7,1,1),NapoliFurniture.TERMOSIFONE.defaultBlockState(),18);
+        city.setBlock(base.offset(8,0,3),Blocks.CRAFTING_TABLE.defaultBlockState(),18);
+        var pantry=base.offset(6,0,2);
+        var stock=(BarrelBlockEntity)city.getBlockEntity(pantry);
+        stock.setItem(0,new ItemStack(Items.BREAD,3));
+        FamilyResidence.furnish(city,base);
+        FamilyResidence.furnish(city,base);
+        h.assertTrue(city.getBlockEntity(pantry)==stock && stock.getItem(0).getCount()==3,"Food stays in the original barrel");
+        var kitchen=base.offset(6,0,3);
+        var bedroom=base.offset(5,4,5);
+        h.assertTrue(PlayerNavigator.walking(city,kitchen,bedroom,1024).reached()
+                && PlayerNavigator.walking(city,bedroom,kitchen,1024).reached(),"The staircase works both ways after upgrading");
+        h.succeed();
+    }
+
+    @GameTest public void parentsEatWhenThePlayerIsCalledHome(GameTestHelper h) {
+        for (int time : List.of(Situazioni.LUNCH,Situazioni.DINNER)) for (int parent=0;parent<2;parent++) {
+            h.assertTrue(NapoliHouseholds.familyActivity(parent,time)==NapoliHouseholds.Activity.EAT
+                    && NapoliHouseholds.familyActivity(parent,time+Situazioni.RETURN_TICKS-1)==NapoliHouseholds.Activity.EAT,
+                    "Both parents stay at the table during the invitation");
+        }
+        h.succeed();
+    }
+
+    @GameTest public void familyCupboardsFollowTheReservationAcrossBothFloors(GameTestHelper h) {
+        HousingCapacityGameTest.withPlayers(h,2,players -> {
+            var city=h.getLevel();
+            var original=city.getAttachedOrElse(StarterHomes.FAMILIES,Map.of());
+            var child=players.getFirst();
+            var neighbour=players.getLast();
+            var family=NapoliMergellina.familyHome();
+            var second=NapoliMergellina.allHouses().stream().filter(l -> l.price()==0 && !l.equals(family)).findFirst().orElseThrow();
+            try {
+                city.setAttached(StarterHomes.FAMILIES,Map.of(family.id(),child.getUUID(),second.id(),neighbour.getUUID()));
+                for (var point : List.of(family.inside(),family.inside().above(4))) {
+                    h.assertTrue(CityProperty.storageAllowed(child,point),"The family reservation grants access to the cupboards");
+                    h.assertTrue(!CityProperty.storageAllowed(neighbour,point),"Another family's key is not valid here");
+                }
+                h.assertTrue(!CityProperty.storageAllowed(child,second.inside()),"Family access is limited to the assigned address");
+                StarterHomes.release(child);
+                h.assertTrue(!CityProperty.storageAllowed(child,family.inside()),"Moving out revokes access, including Casa del Sole");
+            } finally { city.setAttached(StarterHomes.FAMILIES,original); }
+        });
+        h.succeed();
+    }
+
     @GameTest public void losingStoragePermissionClosesTheOpenContainerImmediately(GameTestHelper h) {
         HousingCapacityGameTest.withPlayers(h,2,players->{
             try(var fixture=new HomeFixture(h,players)) {

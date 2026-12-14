@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
@@ -46,10 +47,21 @@ final class PoliceTactics {
         pursue(officer,suspect,now,suspect.blockPosition(),suspect.getDeltaMovement(),now,0);
     }
 
+    static double runningPace(NapoliResident officer, ServerPlayer player) {
+        // Mob.setSpeed also supplies forward input, so ground acceleration scales with speed squared.
+        // When the player stops, keep running at their normal sprint pace to close the remaining gap.
+        double sprint = player.isSprinting() ? player.getAttributeValue(Attributes.MOVEMENT_SPEED)
+                : player.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) * 1.3;
+        double base = officer.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        return base > 0 && sprint > 0 ? Math.sqrt(sprint) / base : 1;
+    }
+
     static void pursue(NapoliResident officer,ServerPlayer suspect,long now,BlockPos known,Vec3 velocity,long observedAt,int role) {
         if (officer.role() != NapoliResident.Role.CARABINIERE || officer.isNoAi() || officer.isPassenger()
                 || !suspect.isAlive() || officer.level() != suspect.level()) return;
         Chase chase = officer.getAttachedOrCreate(CHASE, Chase::new);
+        double pace=runningPace(officer,suspect);
+        officer.getNavigation().setSpeedModifier(pace);
         if(officer.isSleeping())officer.stopSleeping();
         if (!suspect.getUUID().equals(chase.suspect)) {
             cancelMining(officer, chase);
@@ -67,13 +79,13 @@ final class PoliceTactics {
             if (now-observedAt>100 || chase.goal != null && observed.distanceToSqr(chase.goal) > 4) cancelMining(officer, chase);
             else if (now % 10 == 0) {
                 var route = officer.getNavigation().createPath(known, 0);
-                if (route != null && route.canReach()) { cancelMining(officer, chase); officer.getNavigation().moveTo(route, 1.3); }
+                if (route != null && route.canReach()) { cancelMining(officer, chase); officer.getNavigation().moveTo(route, pace); }
             }
             if (chase.obstacle != null) { mine(officer, chase, now); return; }
         }
         if (now >= chase.nextRepath) {
-            if(!officer.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,1.3)&&!target.equals(known))
-                officer.getNavigation().moveTo(known.getX()+.5,known.getY(),known.getZ()+.5,1.3);
+            if(!officer.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,pace)&&!target.equals(known))
+                officer.getNavigation().moveTo(known.getX()+.5,known.getY(),known.getZ()+.5,pace);
             chase.nextRepath = now + 6;
         }
         var route = officer.getNavigation().getPath();
@@ -81,7 +93,7 @@ final class PoliceTactics {
         if (!blockedLadder && (chase.stuck < 20 || route != null && route.canReach() && chase.stuck < 40)) return;
         var obstruction = now-observedAt<=100?obstruction(officer, observed):null;
         if (obstruction == null) {
-            if(chase.stuck>=40&&!officer.onClimbable()&&officer.getNavigation() instanceof ResidentNavigation navigation){navigation.moveSmart(target,1.3);chase.nextRepath=now+20;}
+            if(chase.stuck>=40&&!officer.onClimbable()&&officer.getNavigation() instanceof ResidentNavigation navigation){navigation.moveSmart(target,pace);chase.nextRepath=now+20;}
             return;
         }
         chase.obstacle = obstruction;
@@ -206,5 +218,6 @@ final class PoliceTactics {
         }
         // An in-progress chase is transient. A server restart must not leave the mining tool equipped forever.
         if (officer.getMainHandItem().is(Items.IRON_PICKAXE)) officer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Napuli.BATON));
+        PoliceResponse.restore(officer);
     }
 }

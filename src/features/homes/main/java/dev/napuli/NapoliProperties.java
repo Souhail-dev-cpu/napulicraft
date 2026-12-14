@@ -99,7 +99,7 @@ final class NapoliProperties {
                         .executes(c -> list(c.getSource().getPlayerOrException()))
                         .then(Commands.literal("famiglia").executes(c -> {
                             var p = c.getSource().getPlayerOrException();
-                            if (!CityCompanion.inCity(p)) return 0;
+                            if (!CityCompanion.inCity(p) || !Situazioni.livesWithFamily(p)) return 0;
                             var home = StarterHomes.home(p);
                             if (home == null) {
                                 home = StarterHomes.choose(p.level(),p.getUUID());

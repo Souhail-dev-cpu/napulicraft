@@ -352,7 +352,8 @@ public final class NapoliEmployment {
     private static void checkPost(ServerLevel city, BlockPos anchor, String tag, NapoliResident.Role role, String name) {
         if (!city.hasChunkAt(anchor) || city.players().stream().noneMatch(p -> anchor.distToCenterSqr(p.position()) < 40 * 40)) return;
         var actors = staff(city, anchor, tag);
-        if (actors.size() == 1 && actors.getFirst().role() == role) return;
+        if (actors.size() == 1 && actors.getFirst().role() == role
+                && !CityRoutes.seafrontLane(actors.getFirst().blockPosition())) return;
         putWorker(city, anchor, tag, role, name, actors);
     }
 
@@ -407,6 +408,7 @@ public final class NapoliEmployment {
     }
 
     private static boolean availablePost(ServerLevel city, BlockPos at, NapoliResident worker) {
+        if (CityRoutes.seafrontLane(at)) return false;
         return Arrays.stream(NapoliCivicLife.Job.values()).noneMatch(job -> job.site.distSqr(at) < 5)
                 && clearPost(city, at, worker);
     }

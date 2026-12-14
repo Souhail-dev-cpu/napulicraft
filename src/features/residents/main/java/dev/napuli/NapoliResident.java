@@ -151,13 +151,14 @@ public final class NapoliResident extends PathfinderMob {
     }
 
     public Role role() { return ROLES[entityData.get(ROLE)]; }
+    @Override public boolean isPushable() { return !PrisonEscort.officer(this) && !PrisonRoster.actor(this) && super.isPushable(); }
     BlockPos returnPost(){return dayPost==null?blockPosition():dayPost;}
     @Override public boolean shouldBeSaved() { return persistentResident() && super.shouldBeSaved(); }
     @Override public boolean saveAsPassenger(ValueOutput out) { return persistentResident() && super.saveAsPassenger(out); }
 
     private boolean persistentResident() {
-        return !entityTags().contains(CityDanceFloor.DJ) && !NapoliStreetMemes.actor(this)
-                && !PolicePatrols.managed(this) && !PhoneServices.temporary(this);
+        return !PrisonRoster.actor(this) && !entityTags().contains(CityDanceFloor.DJ) && !NapoliStreetMemes.actor(this)
+                && !PolicePatrols.managed(this) && !PhoneServices.temporary(this) && !FamilyResidence.temporary(this);
     }
 
     @Override
@@ -238,10 +239,14 @@ public final class NapoliResident extends PathfinderMob {
     @Override
     public void aiStep() {
         super.aiStep();
-        if (level().isClientSide() || Pickpocket.holding(this)) return;
+        if (level().isClientSide() || PrisonRoster.actor(this) || Pickpocket.holding(this)) return;
         if (ParadeCustody.hold((ServerLevel)level(), this)) return;
+        if (AmbulanceCrew.medic(this)) {
+            AmbulanceCrew.tickMedic(this,(ServerLevel)level());
+            return;
+        }
         if (CityVehicle.serviceDriver(this)) {
-            if (!(getVehicle() instanceof CityVehicle vehicle) || !vehicle.isAlive()) discard();
+            if (!(getVehicle() instanceof CityVehicle vehicle && vehicle.isAlive()) && !PatrolPickup.onFoot(this)) discard();
             return;
         }
         CityGestures.tick(this,(ServerLevel)level());
@@ -312,7 +317,7 @@ public final class NapoliResident extends PathfinderMob {
             if(destination!=null&&!HousingCapacity.canEnter(city,destination,getUUID())) {getNavigation().stop();return true;}
             if (destination != null && destination.distToCenterSqr(position()) > 1.6) {
                 if (commuteTicks > 0) {
-                    getNavigation().moveTo(destination.getX() + .5, destination.getY(), destination.getZ() + .5, 0.85);
+                    if (getNavigation() instanceof ResidentNavigation nav) nav.moveSmart(destination,.85);
                     commuteTicks = Math.max(0, commuteTicks - 20);
                 } else {
                     getNavigation().stop();
@@ -410,6 +415,10 @@ public final class NapoliResident extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (PrisonRoster.actor(this)) {
+            if (hand==InteractionHand.MAIN_HAND && player instanceof ServerPlayer p) PrisonRoster.talk(p,this);
+            return InteractionResult.SUCCESS;
+        }
         if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer) NeighbourScenes.interrupt(this);
         if (hand == InteractionHand.MAIN_HAND && VirtualPopulation.managed(this)) {
             if (player instanceof ServerPlayer visitor) VirtualPopulation.greet(visitor, this);
@@ -434,6 +443,7 @@ public final class NapoliResident extends PathfinderMob {
             return InteractionResult.SUCCESS;
         }
         if (hand == InteractionHand.MAIN_HAND && NapoliHouseholds.family(role())) {
+            if (player instanceof ServerPlayer visitor && FamilyResidence.greet(visitor, this)) return InteractionResult.SUCCESS;
             if (player instanceof ServerPlayer sp) NpcSpeech.say(sp,this,Component.translatable(
                     "napuli.family." + activity().name().toLowerCase(Locale.ROOT)));
             return InteractionResult.SUCCESS;

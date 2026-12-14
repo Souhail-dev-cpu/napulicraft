@@ -87,7 +87,7 @@ final class NapoliHomeDecor {
 
         // Keep the work aisle at z+3 and the house's scripted stove, fridge and table.
         floor(new BlockPos(x + 4, y, z + 2), NapoliFurniture.facing(Blocks.FURNACE.defaultBlockState(), Direction.SOUTH));
-        wall(new BlockPos(x + 3, y + 2, z + 1), NapoliFurniture.CAPPA, Direction.NORTH);
+        if (house.style()>=0) wall(new BlockPos(x + 3, y + 2, z + 1), NapoliFurniture.CAPPA, Direction.NORTH);
         floor(new BlockPos(x + 5, y, z + 2), NapoliFurniture.WORKTOP);
         floor(new BlockPos(x + 5, y + 1, z + 2), NapoliFurniture.KITCHEN_SET);
         floor(new BlockPos(x + 5, y, z + 4), NapoliFurniture.SINK);
@@ -148,12 +148,14 @@ final class NapoliHomeDecor {
         floor(bed.west().south(), NapoliFurniture.PLAID);
         floor(desk.south().east(2), NapoliFurniture.SEDIA_SCRIVANIA);
         floor(new BlockPos(x + 4, y, z + 2).above(), NapoliFurniture.BOLLITORE);
-        floor(new BlockPos(x + 6, y, z + 2), Blocks.BARREL);
-        floor(new BlockPos(x + 6, y + 1, z + 2), NapoliFurniture.KIT_TAVOLA);
+        if (house.style()>=0) {
+            floor(new BlockPos(x + 6, y, z + 2), Blocks.BARREL);
+            floor(new BlockPos(x + 6, y + 1, z + 2), NapoliFurniture.KIT_TAVOLA);
+        }
         floor(new BlockPos(x + 4, y + 1, entranceZ).west(3), NapoliFurniture.KIT_BAGNO);
         floor(new BlockPos(x + house.width() - 2, y, entranceZ - 3), Blocks.CHEST);
         wall(new BlockPos(x + house.width() - 2, y + 1, entranceZ), NapoliFurniture.SPECCHIO);
-        wall(sink.above().north(), NapoliFurniture.TERMOSIFONE);
+        wall(sink.above().north().east(house.style()<0 ? 2 : 0), NapoliFurniture.TERMOSIFONE);
         wall(bed.north(2).above(), NapoliFurniture.TENDA);
         if (roomy) {
             floor(new BlockPos(x + 13, y, z + 11), NapoliFurniture.COFFEE_TABLE);

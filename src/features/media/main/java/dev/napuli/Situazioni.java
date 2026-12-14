@@ -110,7 +110,8 @@ public final class Situazioni {
 	}
 
 	// ---------------------------------------------------------------- Mammà
-    private static final int LUNCH = 7000, DINNER = 14000, CALL_WINDOW = 250, RETURN_TICKS = 1800;
+    static final int LUNCH = 7000, DINNER = 14000, RETURN_TICKS = 1800;
+    private static final int CALL_WINDOW = 250;
     static final AttachmentType<Boolean> FIRST_HOME_BOUGHT = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("first_home_bought"));
 

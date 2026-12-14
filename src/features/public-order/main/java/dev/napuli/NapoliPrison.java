@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 /** Poggioreale's map, with shared coordinates for the building and custody. */
-final class NapoliPrison {
+class NapoliPrison {
     static final int CENTER = 136, WEST = 121, EAST = 153, NORTH = 8, SOUTH = 77;
     static final int GROUND = 64, UPPER = 70;
     static final BlockPos LOBBY = new BlockPos(CENTER, GROUND, 12);
@@ -40,13 +40,15 @@ final class NapoliPrison {
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("poggioreale"));
     static final AttachmentType<Boolean> DOOR_FRAMES = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("poggioreale_door_frames"));
+    static final AttachmentType<Boolean> GALLERIES = AttachmentRegistry.<Boolean>builder()
+            .persistent(Codec.BOOL).buildAndRegister(Napuli.id("poggioreale_galleries"));
     private static final Block STONE = Blocks.TUFF_BRICKS;
     private static final Block TRIM = Blocks.POLISHED_DEEPSLATE;
     private static final Block FACADE = Blocks.SMOOTH_SANDSTONE;
     private final ServerLevel level;
     private final List<BlockPos> panes = new ArrayList<>();
 
-    private NapoliPrison(ServerLevel level) { this.level = level; }
+    NapoliPrison(ServerLevel level) { this.level = level; }
 
     private static List<BlockPos> cells() {
         var cells = new ArrayList<>(NapoliDistrict.CELLS);
@@ -85,7 +87,11 @@ final class NapoliPrison {
     }
 
     static void upgrade(ServerLevel level) {
-        if (installed(level)) return;
+        if (PrisonCampus.installEntrance(level)) return;
+        if (installed(level)) {
+            upgradeGalleries(level);
+            return;
+        }
         var map = new NapoliPrison(level);
         map.fill(WEST, 64, NORTH, EAST, 81, SOUTH, Blocks.AIR);
         map.fill(WEST, 62, NORTH, EAST, 63, SOUTH, STONE);
@@ -100,6 +106,85 @@ final class NapoliPrison {
         }
         level.setAttached(BUILT, true);
         upgradeDoorFrames(level);
+        level.removeAttached(GALLERIES);
+        upgradeGalleries(level);
+    }
+
+    static int number(BlockPos cell) {
+        return (cell.getY() == GROUND ? 100 : 200) + NapoliDistrict.CELLS.indexOf(cell.atY(GROUND)) + 1;
+    }
+
+    /** Upgrade only the original circulation spaces. The cell addresses and inventories stay intact. */
+    static void upgradeGalleries(ServerLevel level) {
+        if (PrisonCampus.gatehouse(level)) return;
+        if (!installed(level) || level.getAttachedOrElse(GALLERIES,false)) return;
+        var map = new NapoliPrison(level);
+        map.renovating = true;
+        for (int y = GROUND; y <= UPPER; y++) {
+            var old = new BlockPos(135,y,40);
+            if (level.getBlockState(old).is(Blocks.LADDER))
+                map.put(old,y == UPPER-1 ? Blocks.SMOOTH_STONE : Blocks.AIR);
+        }
+        for (int x : new int[]{123,151}) for (int z : new int[]{10,75}) map.towerStairs(x,z);
+        // Two independent, two-wide flights with a full-width landing on each floor.
+        for (int west : new int[]{129,142}) {
+            map.opening(west,44,west+1,47,69,72);
+            for (int step=0; step<6; step++) {
+                int z=42+step, y=GROUND+step;
+                if (step>0) map.fill(west,GROUND,z,west+1,y-1,z,STONE);
+                for (int x=west;x<=west+1;x++) map.facing(x,y,z,Blocks.POLISHED_ANDESITE_STAIRS,Direction.SOUTH);
+                for (int side : new int[]{west-1,west+2}) {
+                    map.put(side,y,z,TRIM);
+                    map.put(side,y+1,z,Blocks.IRON_BARS);
+                    if (step>=1) map.put(side,UPPER,z,Blocks.IRON_BARS);
+                }
+            }
+            map.put(west,68,41,Blocks.SEA_LANTERN);
+            map.put(west,75,48,Blocks.SEA_LANTERN);
+        }
+        for (int y : new int[]{GROUND,UPPER}) {
+            map.fill(135,y+3,39,137,y+3,39,TRIM);
+            for (int x : new int[]{135,137}) map.fill(x,y+4,39,x,y==GROUND ? 68 : 75,39,Blocks.IRON_BARS);
+            map.sign(136,y+3,38,Direction.NORTH,y==GROUND ? "REPARTO A" : "REPARTO B",
+                    y==GROUND ? "101 – 110" : "201 – 210",y==GROUND ? "← Scale B →" : "← Scale A →");
+            for (int x : new int[]{133,139}) {
+                map.fill(x,y-1,40,x,y-1,48,CityBlocks.vanilla("yellow_terracotta"));
+                map.put(x,y+5,45,Blocks.SEA_LANTERN);
+            }
+        }
+        for (var cell : CELLS) {
+            int side = cell.getX()<CENTER ? 1 : -1;
+            map.put(cell.offset(side,0,1),Blocks.SPRUCE_PLANKS);
+            map.put(cell.offset(side,1,1),Blocks.FLOWER_POT);
+            map.facing(cell.getX(),cell.getY(),cell.getZ()+1,Blocks.SPRUCE_STAIRS,side==1?Direction.EAST:Direction.WEST);
+            map.put(cell.offset(-side,2,-1),Blocks.BOOKSHELF);
+        }
+        map.put(141,65,11,Blocks.LECTERN);
+        map.put(143,65,11,Blocks.LANTERN);
+        map.put(136,67,49,STONE);
+        map.sign(136,67,50,Direction.SOUTH,"RIENTRO","Appello","Reparti A e B");
+        for (var pos : map.panes) {
+            var state=level.getBlockState(pos);
+            level.setBlock(pos,Block.updateFromNeighbourShapes(state,level,pos),Block.UPDATE_CLIENTS);
+        }
+        level.setAttached(GALLERIES,true);
+    }
+
+    private void towerStairs(int x,int z) {
+        int inward=x<CENTER?1:-1;
+        // Quarter landings around a central pier, four blocks between successive turns.
+        int[][] ring={{inward,0},{inward,1},{0,1},{-inward,1},{-inward,0},{-inward,-1},{0,-1},{inward,-1}};
+        for (int[] offset:ring) opening(x+offset[0],z+offset[1],x+offset[0],z+offset[1],64,73);
+        fill(x,64,z,x,73,z,TRIM);
+        for (int i=0;i<18;i++) {
+            var at=ring[i%8];
+            var next=ring[(i+1)%8];
+            int y=GROUND+i/2;
+            if (i%2==0) facing(x+at[0],y,z+at[1],Blocks.POLISHED_ANDESITE_STAIRS,
+                    Direction.getNearest(next[0]-at[0],0,next[1]-at[1],Direction.SOUTH));
+            else put(x+at[0],y,z+at[1],TRIM);
+        }
+        put(x+inward,73,z+1,Blocks.AIR);
     }
 
     static void upgradeDoorFrames(ServerLevel level) {
@@ -157,7 +242,6 @@ final class NapoliPrison {
             fill(x - 2, 78, z - 2, x + 2, 78, z + 2, TRIM);
             put(x, 77, z, Blocks.SEA_LANTERN);
             fill(x - 2, 64, z - 2, x + 2, 72, z + 2, STONE);
-            for (int y = 64; y <= 73; y++) facing(x, y, z, Blocks.LADDER, Direction.SOUTH);
             int inward = x < CENTER ? 1 : -1;
             opening(x + inward, z, x + 2 * inward, z, 64, 65);
         }
@@ -222,17 +306,6 @@ final class NapoliPrison {
         sign(136, 67, 48, Direction.NORTH, "CORTILE", "ORA D'ARIA");
         door(YARD_GATE, Direction.NORTH);
 
-        // The rear landing links the two galleries. The side ladder is the staff route.
-        fill(134, 64, 40, 134, 74, 40, TRIM);
-        for (int y = GROUND; y <= UPPER; y++) facing(135, y, 40, Blocks.LADDER, Direction.EAST);
-        opening(142, 44, 143, 47, 69, 71);
-        for (int step = 0; step < 6; step++) {
-            int z = 42 + step, y = 64 + step;
-            if (step > 0) fill(142, 64, z, 143, y - 1, z, STONE);
-            for (int x = 142; x <= 143; x++) facing(x, y, z, Blocks.POLISHED_ANDESITE_STAIRS, Direction.SOUTH);
-        }
-        fill(141, 70, 43, 141, 70, 47, Blocks.IRON_BARS);
-        fill(144, 70, 43, 144, 70, 47, Blocks.IRON_BARS);
         fill(126, 77, 16, 146, 77, 16, TRIM);
         fill(126, 77, 49, 146, 77, 49, TRIM);
         fill(134, 76, 18, 138, 76, 46, CityBlocks.vanilla("gray_stained_glass"));
@@ -317,7 +390,7 @@ final class NapoliPrison {
         }
     }
 
-    private void room(int x1, int z1, int x2, int z2, int floor, int roof, Block material) {
+    void room(int x1, int z1, int x2, int z2, int floor, int roof, Block material) {
         fill(x1, floor, z1, x2, floor, z2, TRIM);
         fill(x1, roof, z1, x2, roof, z2, material);
         fill(x1, floor + 1, z1, x2, roof - 1, z1, material);
@@ -326,17 +399,18 @@ final class NapoliPrison {
         fill(x2, floor + 1, z1 + 1, x2, roof - 1, z2 - 1, material);
     }
 
-    private void opening(int x1, int z1, int x2, int z2, int y1, int y2) {
+    void opening(int x1, int z1, int x2, int z2, int y1, int y2) {
         fill(x1, y1, z1, x2, y2, z2, Blocks.AIR);
     }
 
-    private void door(BlockPos pos, Direction direction) {
+    void door(BlockPos pos, Direction direction) {
         var state = Blocks.IRON_DOOR.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, direction);
         set(pos, state);
         set(pos.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER));
     }
 
-    private void sign(int x, int y, int z, Direction direction, String... lines) {
+    void sign(int x, int y, int z, Direction direction, String... lines) {
+        if (renovating && level.getBlockEntity(new BlockPos(x,y,z)) != null) return;
         facing(x, y, z, Blocks.SPRUCE_WALL_SIGN, direction);
         if (level.getBlockEntity(new BlockPos(x, y, z)) instanceof SignBlockEntity sign) {
             var text = SignText.EMPTY.asMutable();
@@ -347,19 +421,27 @@ final class NapoliPrison {
         }
     }
 
-    private void facing(int x, int y, int z, Block block, Direction direction) {
+    void facing(int x, int y, int z, Block block, Direction direction) {
         set(new BlockPos(x, y, z), block.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, direction));
     }
 
-    private void fill(int x1, int y1, int z1, int x2, int y2, int z2, Block block) {
+    void fill(int x1, int y1, int z1, int x2, int y2, int z2, Block block) {
         var state = block.defaultBlockState();
         for (var pos : BlockPos.betweenClosed(x1, y1, z1, x2, y2, z2)) set(pos, state);
     }
 
-    private void put(int x, int y, int z, Block block) { put(new BlockPos(x, y, z), block); }
-    private void put(BlockPos pos, Block block) { set(pos, block.defaultBlockState()); }
+    void put(int x, int y, int z, Block block) { put(new BlockPos(x, y, z), block); }
+    void put(BlockPos pos, Block block) { set(pos, block.defaultBlockState()); }
 
-    private void set(BlockPos pos, BlockState state) {
+    private boolean renovating;
+    void set(BlockPos pos, BlockState state) {
+        if (renovating) {
+            var old = level.getBlockState(pos);
+            if (CityProperty.playerPlaced(level,pos) || level.getBlockEntity(pos)!=null
+                    || !(old.isAir() || old.is(STONE) || old.is(TRIM) || old.is(Blocks.LADDER)
+                    || old.is(Blocks.POLISHED_ANDESITE) || old.is(Blocks.SMOOTH_STONE)
+                    || old.is(Blocks.IRON_BARS) || old.is(Blocks.POLISHED_ANDESITE_STAIRS))) return;
+        }
         if (state.getBlock() instanceof IronBarsBlock) panes.add(pos.immutable());
         level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }

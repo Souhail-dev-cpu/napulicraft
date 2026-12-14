@@ -18,11 +18,11 @@ final class NeighbourCommute {
         long day = NapoliBroadcast.day(city), now = city.getGameTime();
         var wait = npc.getAttached(WAIT);
         if (wait != null && wait.day() == day && wait.done()) return destination;
-        BlockPos stop = new BlockPos(-340, 64, Math.clamp(home.getZ(), -182, 195));
-        if (npc.getVehicle() instanceof CityVehicle) {
+        BlockPos stop = CityTransit.stop(home.getZ(),destination.getZ()>home.getZ());
+        if (npc.getVehicle() instanceof CityVehicle bus) {
             npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
-            if (Math.abs(npc.getZ() - destination.getZ()) < 6 || wait == null || now - wait.arrived() > 360) {
-                npc.stopRiding();
+            if (bus.atStop() && (Math.abs(npc.getZ() - destination.getZ()) <= 30 || wait == null || now - wait.arrived() > 1200)
+                    && VehicleAccess.leave(npc,bus,destination)) {
                 npc.setAttached(WAIT, new Wait(day, now, true));
             }
             return destination;
@@ -38,8 +38,8 @@ final class NeighbourCommute {
         }
         double direction = Math.signum(destination.getZ() - npc.getZ());
         for (var bus : city.getEntitiesOfClass(CityVehicle.class, new AABB(stop).inflate(4),
-                v -> v.kind() == 1 && Math.signum(v.getLookAngle().z) == direction)) {
-            if (npc.startRiding(bus, false, false)) {
+                v -> v.kind() == 1 && v.atStop() && Math.signum(v.getLookAngle().z) == direction)) {
+            if (VehicleAccess.board(npc,bus)) {
                 npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
                 return destination;
             }

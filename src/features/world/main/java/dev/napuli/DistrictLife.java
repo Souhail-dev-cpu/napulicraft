@@ -233,8 +233,8 @@ final class DistrictLife {
         // Follow the generated street grid and approach the destination's doorway from the frontage.
         var house=CityLivingHomes.at(goal);
         if(house!=null&&house.id().startsWith("atlas_home_")&&house.entrance().distToCenterSqr(npc.position())<32*32)return house.approach(1);
-        var street=CityRoutes.between(npc.blockPosition(),goal);
-        if(!street.isEmpty()){var first=street.getFirst();var next=street.size()>1?street.get(1):first;double dx=next.getX()-first.getX(),dz=next.getZ()-first.getZ(),length=Math.max(1,Math.hypot(dx,dz));double along=((npc.getX()-first.getX())*dx+(npc.getZ()-first.getZ())*dz)/length;double cross=Math.abs((npc.getX()-first.getX())*dz-(npc.getZ()-first.getZ())*dx)/length;var at=along>0&&cross<5||first.distToCenterSqr(npc.position())<6*6?next:first;if(city.hasChunkAt(at)){var path=npc.getNavigation().createPath(at,0);if(path!=null&&path.canReach())return at;}}
+        var street=ResidentNavigation.streetGoal(city,npc,goal);
+        if (street!=null) return street;
         double angle=Math.atan2(goal.getZ()-npc.getZ(),goal.getX()-npc.getX());BlockPos best=npc.blockPosition();double score=best.distSqr(goal);
         for(int turn:new int[]{0,1,-1,2,-2}){double a=angle+turn*Math.PI/4;int x=npc.getBlockX()+(int)Math.round(Math.cos(a)*12),z=npc.getBlockZ()+(int)Math.round(Math.sin(a)*12);var p=new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z);if(!city.hasChunkAt(p)||p.distSqr(goal)>=score||!NapoliResidentHomes.walkable(city,p))continue;var path=npc.getNavigation().createPath(p,0);if(path!=null&&path.canReach()){best=p;score=p.distSqr(goal);}}return best;
     }

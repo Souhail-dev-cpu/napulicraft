@@ -54,10 +54,11 @@ public final class Carabinieri {
 	static final List<BlockPos> CELLS = NapoliPrison.CELLS;
 	static final BlockPos RELEASE = NapoliDistrict.PRISON_GATE;
 	static final int JAIL_SECONDS = 90, FINE = 15;
-	private static final int YARD_OPEN_LEFT = 45 * 20, YARD_CLOSE_LEFT = 25 * 20;
+	private static final int YARD_OPEN_LEFT = 52 * 20, YARD_CLOSE_LEFT = 24 * 20;
     private static final int CUSTODY_PICKUP_TICKS = 400, CUSTODY_STALL_TICKS = 240;
 
 	private static final class Wanted {
+        final PoliceResponse response=new PoliceResponse();
 		int gravity; long lastSeen; int grip; Crime crime;
         int hidden;boolean visible,covered;long nextSight;
 		BlockPos position; net.minecraft.world.phys.Vec3 velocity=net.minecraft.world.phys.Vec3.ZERO;
@@ -80,7 +81,6 @@ public final class Carabinieri {
 	private static final AttachmentType<Map<String, Reservation>> RESERVATIONS =
 			AttachmentRegistry.<Map<String, Reservation>>builder().persistent(Codec.unboundedMap(Codec.STRING, Reservation.CODEC))
 					.buildAndRegister(Napuli.id("prison_reservations"));
-	private static final AttachmentType<Boolean> IN_YARD = AttachmentRegistry.create(Napuli.id("prison_yard"));
 
 	private static final Map<UUID, Wanted> WANTED = new HashMap<>();
 	private static final AttachmentType<Integer> CUSTODY = AttachmentRegistry.<Integer>builder()
@@ -90,6 +90,10 @@ public final class Carabinieri {
     private static final AttachmentType<CustodyProgress> CUSTODY_PROGRESS =
             AttachmentRegistry.create(Napuli.id("custody_progress"));
     private static final class CustodyProgress {
+        UUID patrol;
+        boolean aboard, replacementSent;
+        BlockPos rendezvous;
+        long walkUntil;
         long lastAdvance;
         long lastCloser;
         double closest = Double.POSITIVE_INFINITY;
@@ -101,13 +105,16 @@ public final class Carabinieri {
 			.persistent(Jail.CODEC).copyOnDeath().buildAndRegister(Napuli.id("jail"));
 	public static void register() {
 		PolicePatrols.register();
+        PoliceResponse.initialize();
+        PoliceRescue.initialize();
         PoliceManhunt.initialize();
         PrisonEscort.initialize();
+        PrisonCampus.initialize();
         ParadeCustody.register();
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player,world,hand,entity,hit)->
-            player.hasAttached(CUSTODY)||player.hasAttached(JAIL)?InteractionResult.FAIL:InteractionResult.PASS);
+            player.hasAttached(CUSTODY)||player.hasAttached(JAIL)||player instanceof ServerPlayer p && PoliceResponse.stunned(p) ?InteractionResult.FAIL:InteractionResult.PASS);
         net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player,world,hand,pos,face)->
-            player.hasAttached(CUSTODY)||player.hasAttached(JAIL)?InteractionResult.FAIL:InteractionResult.PASS);
+            player.hasAttached(CUSTODY)||player.hasAttached(JAIL)||player instanceof ServerPlayer p && PoliceResponse.stunned(p) ?InteractionResult.FAIL:InteractionResult.PASS);
 		PoliceDispatch.register();
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(s->WANTED.clear());
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
@@ -132,19 +139,34 @@ public final class Carabinieri {
 		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((victim, source, base, dealt, blocked) -> {
 			if (dealt > 0 && source.getEntity() instanceof ServerPlayer attacker && punishable(attacker, victim)) {
-                if(victim instanceof NapoliResident npc){CityResidentSafety.attacked(npc,attacker);if(carabinieri(attacker.level(),attacker.blockPosition(),32).stream().anyMatch(cc->cc.hasLineOfSight(attacker)&&cc.hasLineOfSight(npc)))denounce(attacker,Crime.ASSAULT,attacker.blockPosition());}
+                if(victim instanceof NapoliResident npc) {
+                    CityResidentSafety.attacked(npc,attacker);
+                    if (npc.role()==NapoliResident.Role.CARABINIERE) officerHit(attacker,source);
+                    else if(carabinieri(attacker.level(),attacker.blockPosition(),32).stream()
+                            .anyMatch(cc->cc.hasLineOfSight(attacker)&&cc.hasLineOfSight(npc)))
+                        denounce(attacker,Crime.ASSAULT,attacker.blockPosition());
+                }
                 else reportViolence(attacker, Crime.ASSAULT);
             }
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((victim, source) -> {
-			if (source.getEntity() instanceof ServerPlayer attacker && punishable(attacker, victim))
+			if (source.getEntity() instanceof ServerPlayer attacker && punishable(attacker, victim)) {
 				reportViolence(attacker, Crime.HOMICIDE);
+                if (victim instanceof NapoliResident npc && npc.role()==NapoliResident.Role.CARABINIERE)
+                    officerHit(attacker,source);
+            }
 		});
 	}
 
+    private static void officerHit(ServerPlayer attacker,net.minecraft.world.damagesource.DamageSource source) {
+        denounce(attacker,Crime.ASSAULT,attacker.blockPosition());
+        var w=WANTED.get(attacker.getUUID());
+        if (w!=null) w.response.officerHit(attacker.level().getGameTime(),source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE));
+    }
+
 	private static boolean punishable(ServerPlayer attacker, net.minecraft.world.entity.LivingEntity victim) {
 		if (attacker == victim || attacker.level() != victim.level() || attacker.level().dimension() != NapoliMap.LEVEL
-				|| attacker.isSpectator() || isJailed(attacker)) return false;
+				|| attacker.isSpectator() || isJailed(attacker) || restrained(attacker)) return false;
 		return (victim instanceof ServerPlayer || victim instanceof NapoliResident
 				|| victim instanceof net.minecraft.world.entity.npc.villager.Villager)
 				&& !victim.entityTags().contains("napuli_practice_actor") && !FootballPractice.isPlaying(attacker);
@@ -198,14 +220,17 @@ public final class Carabinieri {
 
 	/** A crime happened. Was it seen? Then they're coming. */
 	public static void crime(ServerPlayer p, Crime c) {
-		if (!(p.level() instanceof ServerLevel level) || level.dimension() != NapoliMap.LEVEL || isJailed(p)) return;
+		if (!(p.level() instanceof ServerLevel level) || level.dimension() != NapoliMap.LEVEL || isJailed(p) || restrained(p)) return;
 		long now = level.getGameTime();
+        var current=WANTED.get(p.getUUID());
+        if (current!=null && c==Crime.SHOOTING) current.response.shooting(now);
 		boolean seen = !witnesses(level, p, c.witnessRange).isEmpty();
 		boolean called = !seen && p.getRandom().nextFloat() < 0.3f; // "na vecchia ha chiammato 'o 112"
 		if (!seen && !called) return;
 		Wanted w = WANTED.get(p.getUUID());
 		if (w == null) {
 			WANTED.put(p.getUUID(), new Wanted(c, now,p.blockPosition()));
+            if (c==Crime.SHOOTING) WANTED.get(p.getUUID()).response.shooting(now);
 			title(p, "napuli.cc.title", seen ? "napuli.cc.seen." + c.id() : "napuli.cc.called");
 			siren(level, p);
 			if (called) reinforcements(level, p);
@@ -248,8 +273,13 @@ public final class Carabinieri {
 		long now = city.getGameTime();
 		if (now % 40 == 0 && !city.players().isEmpty()) NapoliMap.upgradeIfBuilt(city);
 		// A logout, death, server restart or dimension change must not erase a prison sentence.
-		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) tickPrisoner(city, p, now);
+		var prison=PrisonCampus.tick(city);
+		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+            PoliceResponse.updateStun(p,now);
+			tickPrisoner(p.level()==prison ? prison : city, p, now);
+        }
 		PrisonSecurity.tick(city);
+		if (prison!=null && !prison.players().isEmpty()) PrisonSecurity.tick(prison);
 		boolean removed=WANTED.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null
 				|| server.getPlayerList().getPlayer(id).level() != city || !server.getPlayerList().getPlayer(id).isAlive());
 		if(removed)PoliceDispatch.invalidate(city);
@@ -273,7 +303,20 @@ public final class Carabinieri {
 		if (!p.isAlive()) return;
 		Jail jail = p.getAttached(JAIL);
 		if (jail != null) serve(city, p, jail, now);
-		else if (restrained(p) && (p.getAttachedOrElse(AT_STATION, false) || now % 20 == 0)) tickCustody(city, p);
+        else if (restrained(p)) {
+            boolean atStation=p.getAttachedOrElse(AT_STATION,false);
+            if (!atStation && !PoliceRescue.active(p) && p.level()==city && city.dimension()==NapoliMap.LEVEL
+                    && PoliceResponse.critical(p) && p.getHealth()<p.getMaxHealth()) {
+                PhoneServices.endEscort(p);
+                PhoneServices.cancel(p,"taxi");
+                PrisonEscort.endWalk(city,p);
+                p.removeAttached(CUSTODY_PROGRESS);
+                PoliceRescue.start(p);
+            }
+            var transfer=p.getAttached(CUSTODY_PROGRESS);
+            if (PoliceRescue.active(p) || atStation || transfer!=null && transfer.rendezvous!=null || now%20==0)
+                tickCustody(city,p);
+        }
 	}
 
 	private static void chase(ServerLevel city, ServerPlayer p, Wanted w, long now) {
@@ -283,6 +326,7 @@ public final class Carabinieri {
         }
         w.hidden=PoliceSearch.advance(w.hidden,w.visible,w.covered);
 		List<NapoliResident> near = PoliceDispatch.team(p);
+        w.response.tick(p,near,now,w.gravity);
 		boolean caught = false;
 		for (NapoliResident cc : near) {
 			if (!PoliceTactics.assignedTo(cc, p)) continue;
@@ -293,7 +337,7 @@ public final class Carabinieri {
 		}
         if(now%40==0){siren(city,p);p.sendOverlayMessage(Component.translatable(w.visible?"napuli.cc.search.visible":w.covered?"napuli.cc.search.hidden":"napuli.cc.search.cover",wantedSecondsLeft(p)));}
 		w.grip = caught ? w.grip + 1 : Math.max(0, w.grip - 2);
-		if (w.grip >= 25) { arrest(city, p, w.crime, w.gravity); return; }
+		if (w.grip >= 25 && PoliceResponse.readyForCustody(p,now)) { arrest(city, p, w.crime, w.gravity); return; }
 		if (w.hidden>=PoliceSearch.HIDE_TICKS) {
 			endPursuit(p);
 			title(p, "napuli.cc.lost.title", "napuli.cc.lost");
@@ -303,6 +347,10 @@ public final class Carabinieri {
     static boolean restrained(ServerPlayer player) { return player.hasAttached(CUSTODY); }
 
     static void tickCustody(ServerLevel city, ServerPlayer p) {
+        if (PoliceRescue.active(p)) {
+            PoliceRescue.tick(city,p);
+            return;
+        }
         if (p.level() != city || p.getAttachedOrElse(AT_STATION, false)) {
             arriveAtPrison(city, p);
             PrisonEscort.walk(city, p);
@@ -311,27 +359,58 @@ public final class Carabinieri {
         p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS, 35, 1));
         long now = city.getGameTime();
         var progress = p.getAttachedOrCreate(CUSTODY_PROGRESS, () -> new CustodyProgress(now));
+        if (progress.rendezvous!=null) {
+            if (now<progress.walkUntil && !PrisonEscort.accompany(city,p,progress.rendezvous)) return;
+            PrisonEscort.endWalk(city,p);
+            p.removeAttached(CUSTODY_PROGRESS);
+            PhoneServices.serviceRide(p,PhoneServices.ESCORT,RELEASE);
+            return;
+        }
         var ride = p.getAttached(PhoneServices.TAXI);
         if (ride != null && !ride.label().equals(PhoneServices.ESCORT)) {
             PhoneServices.cancel(p, "taxi");
             ride = null;
         }
-        boolean aboard = ride != null && p.getVehicle() instanceof CityVehicle vehicle && ride.id().equals(vehicle.taxiId());
-        if (aboard) {
-            var position = p.getVehicle().position();
+        var patrol = ride != null && city.getEntity(ride.id()) instanceof CityVehicle car
+                && p.getUUID().equals(car.taxiOwner()) ? car : null;
+        boolean aboard = patrol != null && p.getVehicle()==patrol;
+        if (patrol != null) {
+            if (!ride.id().equals(progress.patrol) || aboard!=progress.aboard) {
+                progress.patrol = ride.id();
+                progress.aboard = aboard;
+                progress.closest = Double.POSITIVE_INFINITY;
+                progress.lastCloser = now;
+                progress.observedPosition = null;
+            }
+            var position = aboard ? patrol.position() : PatrolPickup.position(patrol);
             if (progress.observedPosition == null || position.subtract(progress.observedPosition).horizontalDistanceSqr() >= .5 * .5) {
                 progress.observedPosition = position;
                 progress.lastAdvance = now;
             }
-            double distance = Math.sqrt(ride.goal().distToCenterSqr(position));
+            double distance = aboard ? Math.sqrt(ride.goal().distToCenterSqr(position)) : p.position().distanceTo(position);
             if (distance + 1 <= progress.closest) {
                 progress.closest = distance;
                 progress.lastCloser = now;
             }
         }
-        long timeout = Double.isInfinite(progress.closest) ? CUSTODY_PICKUP_TICKS : CUSTODY_STALL_TICKS;
-        if ((now - progress.lastAdvance >= timeout && (!aboard || !RoadDriving.resolvingTraffic(p.getVehicle(), now)))
+        boolean yielding = patrol!=null && RoadDriving.resolvingTraffic(patrol,now);
+        if (!aboard && patrol!=null && !progress.replacementSent && !yielding
+                && (patrol.mechanics().disabled() || now-progress.lastAdvance>=160)) {
+            progress.replacementSent=true;
+            PhoneServices.endEscort(p);
+            PhoneServices.serviceRide(p,PhoneServices.ESCORT,RELEASE);
+            return;
+        }
+        long timeout = aboard ? CUSTODY_STALL_TICKS : CUSTODY_PICKUP_TICKS;
+        if ((now - progress.lastAdvance >= timeout && !yielding)
                 || now - progress.lastCloser >= 1200) {
+            if (PrisonCampus.gatehouse(city) && PrisonCampus.THRESHOLD.distToCenterSqr(p.position()) > 32*32) {
+                var officer=PhoneServices.dismountEscort(p);
+                if (p.isPassenger()) p.stopRiding();
+                progress.rendezvous=PrisonEscort.bypass(city,p,officer);
+                progress.walkUntil=now+240;
+                return;
+            }
             arriveAtPrison(city, p);
             return;
         }
@@ -341,42 +420,62 @@ public final class Carabinieri {
         }
         if (aboard) return;
         if (p.isPassenger()) p.stopRiding();
-        if (city.getEntity(ride.id()) instanceof CityVehicle vehicle) {
-            if (PhoneServices.boardTaxi(p, vehicle)) return;
-            p.sendOverlayMessage(Component.literal("Raggiungi la pattuglia · " + vehicle.blockPosition().toShortString()));
-        } else {
-            p.sendOverlayMessage(Component.literal("Pattuglia in arrivo"));
-        }
+        p.sendOverlayMessage(Component.translatable(patrol!=null && PatrolPickup.collecting(patrol)
+                ? "napuli.cc.pickup.follow" : "napuli.cc.pickup.wait"));
     }
 
     static void arriveAtPrison(ServerLevel city, ServerPlayer p) {
         if (p.getAttachedOrElse(AT_STATION, false)) return;
         var officer = PhoneServices.dismountEscort(p);
         if (p.isPassenger()) p.stopRiding();
+        if (p.level() != city && !prisonTeleport(city,p,RELEASE,0)) return;
         p.setAttached(AT_STATION, true);
         PrisonEscort.start(city, p, officer);
     }
 
+    static void legacyAdmission(ServerLevel city, ServerPlayer p, BlockPos cell) {
+        if (!NapoliPrison.installed(city) && prisonTeleport(city,p,cell,p.getYRot())) finishCustody(city,p,cell);
+    }
+
+    static boolean servedUnderGuard(ServerLevel city, ServerPlayer p, long elapsed) {
+        if (elapsed < 20L * p.getAttachedOrElse(CUSTODY, JAIL_SECONDS)) return false;
+        clearCustody(city,p);
+        title(p,"napuli.cc.free.title","napuli.cc.free");
+        return true;
+    }
+
     static void finishCustody(ServerLevel city, ServerPlayer p, BlockPos cell) {
         Integer seconds = p.getAttached(CUSTODY);
-        if (seconds == null) return;
-        if (!imprison(city, p, seconds, cell)) return;
+        if (seconds == null || !p.blockPosition().equals(cell)) return;
+        imprison(city, p, seconds, cell);
+        clearCustody(city,p);
+        title(p, "napuli.cc.jail.title", "napuli.cc.jail");
+    }
+
+    private static void clearCustody(ServerLevel city, ServerPlayer p) {
         PrisonEscort.finish(city, p);
         p.removeAttached(CUSTODY);
         p.removeAttached(CUSTODY_PROGRESS);
         p.removeAttached(AT_STATION);
-        title(p, "napuli.cc.jail.title", "napuli.cc.jail");
     }
 
     static void beginCustody(ServerPlayer p, int seconds) {
+        beginCustody(p,seconds,false);
+    }
+
+    private static void beginCustody(ServerPlayer p, int seconds, boolean medical) {
+        PoliceResponse.clearStun(p);
         p.setAttached(CUSTODY, seconds);
         PhoneServices.cancel(p, "taxi");
         if (p.isPassenger()) p.stopRiding();
-        p.sendSystemMessage(Component.literal("Sei in manette. Raggiungi la pattuglia per il trasferimento."));
+        if (medical) PoliceRescue.start(p);
+        else p.sendSystemMessage(Component.translatable("napuli.cc.pickup.arrest"));
         tickCustody(p.level(), p);
+        PoliceVehicles.finish(p);
     }
 
     static void endPursuit(ServerPlayer player) {
+        PoliceResponse.clearStun(player);
 		WANTED.remove(player.getUUID());
         PoliceVehicles.finish(player);
 		PoliceDispatch.invalidate(player.level());
@@ -387,13 +486,14 @@ public final class Carabinieri {
 	}
 
 	private static void arrest(ServerLevel city, ServerPlayer p, Crime crime, int gravity) {
+        PoliceResponse.clearStun(p);
         CityCrimeEvidence.confiscate(p);
-		WANTED.remove(p.getUUID());
-        PoliceVehicles.finish(p);
+		var pursuit=WANTED.remove(p.getUUID());
 		PoliceDispatch.invalidate(city);
 		for (NapoliResident cc : carabinieri(city, p.blockPosition(), 36)) cc.getNavigation().stop();
 		NapoliNotice.show(p, Component.translatable("napuli.cc.reason", Component.translatable("napuli.cc.crime." + crime.id())));
 		if (gravity <= 1 && NapoliStreet.cash(p) >= FINE) {
+            PoliceVehicles.finish(p);
 			NapoliStreet.credit(p, -FINE,"fine");
 			title(p, "napuli.cc.fine.title", "napuli.cc.fine");
 			NapoliNotice.show(p, Component.translatable("napuli.cc.fine.reason", Component.translatable("napuli.cc.crime." + crime.id()), FINE));
@@ -404,7 +504,8 @@ public final class Carabinieri {
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             if (inventory.getItem(i).is(CONFISCABLE)) inventory.setItem(i, ItemStack.EMPTY);
         }
-        beginCustody(p, JAIL_SECONDS * Math.max(1, gravity - 1));
+        boolean medical=PoliceResponse.critical(p) || pursuit!=null && pursuit.response.needsAmbulance();
+        beginCustody(p, JAIL_SECONDS * Math.max(1, gravity - 1),medical);
 	}
 
 	/** Tax refusal is explicit, and never confiscates weapons, armor or tools. */
@@ -415,7 +516,9 @@ public final class Carabinieri {
 			return false;
 		}
 		NapoliMap.ensureBuilt(city);
-		if (!imprison(city, p, JAIL_SECONDS)) return false;
+		if (isJailed(p) || restrained(p)) return false;
+		if (p.level()!=city && !prisonTeleport(city,p,RELEASE,0)) return false;
+		beginCustody(p,JAIL_SECONDS);
 		WANTED.remove(p.getUUID());
 		title(p, "napuli.cc.jail.title", "napuli.tax.evasion");
 		PoliceDispatch.invalidate(city);
@@ -423,22 +526,24 @@ public final class Carabinieri {
 		return true;
 	}
 
-	private static boolean imprison(ServerLevel city, ServerPlayer p, int seconds) {
-		return imprison(city, p, seconds, assignCell(city, p));
+	static BlockPos assignCell(ServerLevel city, ServerPlayer player) {
+		return alternateCell(city, player, Set.of());
 	}
 
-	static BlockPos assignCell(ServerLevel city, ServerPlayer player) {
-		return assignCell(city, player, player.getRandom(), false);
+	static BlockPos alternateCell(ServerLevel city, ServerPlayer player, Set<BlockPos> excluded) {
+		return assignCell(city, player, player.getRandom(), false, excluded);
 	}
 
 	static BlockPos assignCell(ServerLevel city, NapoliResident resident) {
-		return assignCell(city, null, resident.getRandom(), true);
+		return assignCell(city, null, resident.getRandom(), true, Set.of());
 	}
 
-	private static BlockPos assignCell(ServerLevel city, ServerPlayer player, net.minecraft.util.RandomSource random, boolean groundFirst) {
+	private static BlockPos assignCell(ServerLevel city, ServerPlayer player, net.minecraft.util.RandomSource random, boolean groundFirst, Set<BlockPos> excluded) {
 		var available = NapoliPrison.cells(city);
 		if (!NapoliPrison.installed(city) && !groundFirst) return available.get(random.nextInt(available.size()));
 		var usage = new HashMap<BlockPos, Integer>();
+		if (PrisonCampus.inside(city) || PrisonCampus.gatehouse(city))
+			for (var bed:PrisonRoster.BEDS) usage.put(bed,1);
 		long now = city.getGameTime();
 		var reservations = city.getAttachedOrElse(RESERVATIONS, Map.of());
 		reservations.values().stream().filter(booking -> booking.until() > now)
@@ -450,7 +555,8 @@ public final class Carabinieri {
 					: reservations.containsKey(other.getStringUUID()) ? null : jail.cell();
 			if (cell != null) usage.merge(cell, 1, Integer::sum);
 		}
-		for (var incident : city.getAttachedOrElse(CityPublicOrder.INCIDENTS, Map.of()).values()) {
+		var district=PrisonCampus.inside(city) ? city.getServer().getLevel(NapoliMap.LEVEL) : city;
+		if (district!=null) for (var incident : district.getAttachedOrElse(CityPublicOrder.INCIDENTS, Map.of()).values()) {
 			if (incident.release() != 0) usage.merge(incident.cell(), 1, Integer::sum);
 		}
 		var choices = new ArrayList<>(available);
@@ -458,25 +564,32 @@ public final class Carabinieri {
 		var byUsage = Comparator.<BlockPos>comparingInt(cell -> usage.getOrDefault(cell, 0));
 		choices.sort(groundFirst ? byUsage.thenComparingInt(BlockPos::getY) : byUsage);
 		for (var cell : choices) {
+			if (excluded.contains(cell)) continue;
+			if (PrisonCampus.gatehouse(city)) return cell;
 			city.getChunkAt(cell);
-			if (PlayerNavigator.free(city, cell)) return cell;
+			if (!PlayerNavigator.free(city, cell)) continue;
+			if (NapoliPrison.installed(city) && !city.getBlockState(NapoliPrison.cellDoor(cell)).is(net.minecraft.world.level.block.Blocks.IRON_DOOR)) continue;
+			return cell;
 		}
-		return choices.getFirst();
+		return excluded.isEmpty() ? choices.getFirst() : null;
 	}
 
-	private static boolean imprison(ServerLevel city, ServerPlayer p, int seconds, BlockPos cell) {
+	private static void imprison(ServerLevel city, ServerPlayer p, int seconds, BlockPos cell) {
 		var existing = p.getAttached(JAIL);
 		GameType previous = existing == null ? p.gameMode() : existing.previous();
-		if (!prisonTeleport(city, p, cell, cell.getX() < NapoliPrison.CENTER ? -90 : 90)) return false;
 		long until = city.getGameTime() + 20L * seconds;
 		var reservations = new HashMap<>(city.getAttachedOrElse(RESERVATIONS, Map.of()));
 		reservations.values().removeIf(booking -> booking.until() <= city.getGameTime());
 		reservations.put(p.getStringUUID(), new Reservation(cell, until));
 		city.setAttached(RESERVATIONS, Map.copyOf(reservations));
 		p.setAttached(JAIL, new Jail(until, previous, cell, seconds >= 60));
-		p.removeAttached(IN_YARD);
+		if (PrisonCampus.inside(city)) PrisonLife.begin(p);
+		if (p.getFoodData().getFoodLevel() < 20) {
+			p.getFoodData().eat(6,.6f);
+			p.sendSystemMessage(Component.translatable("napuli.prison.meal"));
+		}
+		PrisonExercise.finish(city,p);
 		p.setGameMode(GameType.ADVENTURE);
-		return true;
 	}
 
 	private static boolean prisonTeleport(ServerLevel city, ServerPlayer p, BlockPos pos, float yaw) {
@@ -486,37 +599,50 @@ public final class Carabinieri {
 	}
 
 	private static void serve(ServerLevel city, ServerPlayer p, Jail j, long now) {
-		if (now >= j.until()) {
-			release(city, p, j);
+		if (PrisonCampus.gatehouse(city)) {
+			PrisonCampus.resume(city,p,j.cell());
 			return;
 		}
 		if (p.gameMode() != GameType.ADVENTURE) p.setGameMode(GameType.ADVENTURE);
 		if (p.isPassenger()) p.stopRiding();
 		long left = j.until() - now;
 		boolean installed = NapoliPrison.installed(city);
-		boolean yard = installed && j.exercise() && left > YARD_CLOSE_LEFT && left <= YARD_OPEN_LEFT;
-		if (yard) {
-			if (p.level() != city || !NapoliPrison.inYard(p.blockPosition())) {
-				city.getChunkAt(NapoliPrison.YARD);
-				yard = PlayerNavigator.free(city, NapoliPrison.YARD) && prisonTeleport(city, p, NapoliPrison.YARD, 180);
+		boolean campus=PrisonCampus.inside(city);
+		boolean visit=campus && PrisonVisits.visiting(p);
+		boolean yard = visit || installed && j.exercise() && left > YARD_CLOSE_LEFT
+				&& (campus ? PrisonLife.freeTime(p,now) : left <= YARD_OPEN_LEFT);
+		boolean inCell = installed ? NapoliPrison.inCell(j.cell(), p.blockPosition()) : p.blockPosition().distSqr(j.cell()) <= 9;
+		boolean common=campus && PrisonCampus.common(p.blockPosition());
+		if (left<=0 && p.level()==city) {
+			if (!installed) { release(city,p,j,true); return; }
+			if (PrisonExercise.active(p) || !PrisonRelease.active(p) && (NapoliPrison.inYard(p.blockPosition()) || common)) {
+				PrisonExercise.tick(city,p,j.cell(),false,0);
+				return;
 			}
-			if (yard && !p.getAttachedOrElse(IN_YARD, false)) {
-				p.setAttached(IN_YARD, true);
-				p.sendSystemMessage(Component.translatable("napuli.prison.yard", (left - YARD_CLOSE_LEFT + 19) / 20));
-			}
+			if (PrisonRelease.tick(city,p,j.cell())) release(city,p,j,false);
+			return;
 		}
-		if (!yard) {
-			boolean inCell = installed ? NapoliPrison.inCell(j.cell(), p.blockPosition()) : p.blockPosition().distSqr(j.cell()) <= 9;
-			if (p.level() != city || !inCell) prisonTeleport(city, p, j.cell(), p.getYRot());
-			if (p.removeAttached(IN_YARD) != null) p.sendSystemMessage(Component.translatable("napuli.prison.roll_call"));
+		if (p.level() != city || !inCell && !common && (!installed || !NapoliPrison.grounds(p.blockPosition())
+				|| p.getBlockZ() < NapoliPrison.WING.getZ() || p.getBlockZ() > 62)) {
+			// Emergency recovery only for escape or dimension changes.
+			prisonTeleport(city,p,j.cell(),p.getYRot());
+			PrisonExercise.finish(city,p);
+			return;
 		}
-		if (now % 20 == 0) p.sendOverlayMessage(Component.translatable(yard ? "napuli.prison.yard_time" : "napuli.cc.jail.left", (left + 19) / 20));
+		if (yard || !inCell || PrisonExercise.active(p)) {
+			PrisonExercise.tick(city,p,j.cell(),yard,visit ? left : left-YARD_CLOSE_LEFT);
+		}
+		if (now % 20 == 0) p.sendOverlayMessage(Component.translatable(yard && NapoliPrison.inYard(p.blockPosition())
+				? "napuli.prison.yard_time" : "napuli.cc.jail.left", (left + 19) / 20));
 	}
 
-	private static boolean release(ServerLevel city, ServerPlayer p, Jail j) {
-		if (!prisonTeleport(city, p, RELEASE, 180)) return false;
+	private static boolean release(ServerLevel city, ServerPlayer p, Jail j, boolean immediate) {
+		var street=PrisonCampus.inside(city) ? city.getServer().getLevel(NapoliMap.LEVEL) : city;
+		if (street==null || (immediate || street!=city) && !prisonTeleport(street, p, RELEASE, 180)) return false;
 		p.removeAttached(JAIL);
-		p.removeAttached(IN_YARD);
+		PrisonExercise.finish(city,p);
+		PrisonRelease.finish(city,p);
+		PrisonLife.end(p);
 		var reservations = new HashMap<>(city.getAttachedOrElse(RESERVATIONS, Map.of()));
 		reservations.remove(p.getStringUUID());
 		city.setAttached(RESERVATIONS, Map.copyOf(reservations));
@@ -530,7 +656,7 @@ public final class Carabinieri {
 		Jail j = p.getAttached(JAIL);
 		ServerLevel city = p.level().getServer().getLevel(NapoliMap.LEVEL);
 		if (j == null || city == null) return false;
-		return release(city, p, j);
+		return release(PrisonCampus.inside(p.level()) ? p.level() : city, p, j,true);
 	}
 
 	/** for /napuli carabinieri: get yourself reported */

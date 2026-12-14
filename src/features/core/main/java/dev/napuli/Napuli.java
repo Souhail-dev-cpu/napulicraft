@@ -57,7 +57,7 @@ public class Napuli implements ModInitializer {
 		for (Music.Situation s : Music.Situation.values()) s.sound = sound(s.id());
 	}
 
-	private static SoundEvent sound(String name) {
+	static SoundEvent sound(String name) {
 		Identifier id = id(name);
 		return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
 	}

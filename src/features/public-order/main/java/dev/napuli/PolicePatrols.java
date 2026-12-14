@@ -89,6 +89,7 @@ final class PolicePatrols {
             var at=street(city,zone.center().offset(slot*3,0,0),18,point->ResidentArrival.unobserved(city,point));if(at==null)continue;
             if(!city.areEntitiesActuallyLoadedAndTicking(net.minecraft.world.level.ChunkPos.containing(at)))continue;
             var npc=NapoliResident.create(city,NapoliResident.Role.CARABINIERE,at,0);npc.setUUID(id);npc.addTag(TAG);
+            if (slot==1) PoliceResponse.shield(npc);
             int district=zones().indexOf(zone);
             if(district>=0)npc.setRosterLook(RosterAppearance.look(2,district+zones().size()*shiftSlot(district,slot,day)));
             npc.setAttached(ROUTE,new Route(zone,slot*2,0,null));npc.setHomeTo(at,48);

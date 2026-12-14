@@ -41,6 +41,8 @@ final class PrisonSecurity {
             if (!(level instanceof ServerLevel city) || !(player instanceof ServerPlayer p) || !NapoliPrison.installed(city))
                 return InteractionResult.PASS;
             var pos = hit.getBlockPos();
+            if (PrisonCampus.inside(city) && PrisonVisitorDesk.interact(p,pos,hand)) return InteractionResult.SUCCESS;
+            if (PrisonCampus.inside(city) && PrisonLife.use(city,p,pos,hand)) return InteractionResult.SUCCESS;
             if (blocksConstruction(city, p, pos) || blocksConstruction(city, p, pos.relative(hit.getDirection()))) {
                 if (pos.equals(NapoliPrison.OUTER_GATE) || pos.equals(NapoliPrison.OUTER_GATE.above()))
                     p.sendOverlayMessage(Component.translatable("napuli.prison.escort_only"));
@@ -49,18 +51,21 @@ final class PrisonSecurity {
             return InteractionResult.PASS;
         });
         UseItemCallback.EVENT.register((player, level, hand) -> {
-            if (!(player instanceof ServerPlayer p) || !Carabinieri.isJailed(p) && !Carabinieri.restrained(p))
+            if (!(player instanceof ServerPlayer p) || !Carabinieri.isJailed(p) && !Carabinieri.restrained(p)
+                    && (!PrisonCampus.inside(p.level()) || staff(p)))
                 return InteractionResult.PASS;
             var item = p.getItemInHand(hand);
             return item.is(Items.ENDER_PEARL) || item.is(Items.CHORUS_FRUIT) || item.is(Items.FIREWORK_ROCKET)
                     || item.is(Items.WIND_CHARGE) ? InteractionResult.FAIL : InteractionResult.PASS;
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((victim, source, amount) ->
-                !(source.getEntity() instanceof ServerPlayer p && (Carabinieri.isJailed(p) || Carabinieri.restrained(p))));
+                !(source.getEntity() instanceof ServerPlayer p && (Carabinieri.isJailed(p) || Carabinieri.restrained(p)
+                        || PrisonCampus.inside(p.level()) && !staff(p))));
     }
 
     static boolean blocksConstruction(ServerLevel city, ServerPlayer player, BlockPos pos) {
-        return NapoliPrison.grounds(pos) && NapoliPrison.installed(city)
+        return NapoliPrison.installed(city) && (PrisonCampus.inside(city)
+                || (PrisonCampus.gatehouse(city) ? PrisonCampus.entrance(pos) : NapoliPrison.grounds(pos)))
                 && (Carabinieri.isJailed(player) || Carabinieri.restrained(player) || !staff(player));
     }
 
@@ -84,7 +89,7 @@ final class PrisonSecurity {
 
     /** A single escort holds the chamber until both occupants are on the far side. */
     static boolean transfer(ServerLevel city, ServerPlayer p, BlockPos openGate) {
-        return Carabinieri.restrained(p)&&p.level()==city&&transfer(city,p.getUUID(),openGate);
+        return (Carabinieri.restrained(p)||PrisonRelease.active(p)) && p.level()==city && transfer(city,p.getUUID(),openGate);
     }
 
     static boolean transfer(ServerLevel city,NapoliResident npc,BlockPos openGate){
@@ -109,7 +114,10 @@ final class PrisonSecurity {
     }
 
     static boolean cellDoor(ServerLevel city,BlockPos cell){
-        var gate=NapoliPrison.cellDoor(cell);
+        return openForPassage(city,NapoliPrison.cellDoor(cell));
+    }
+
+    static boolean openForPassage(ServerLevel city,BlockPos gate){
         if(!door(city,gate,true))return false;
         city.getAttachedOrCreate(CONTROL,Control::new).cellDoors.put(gate,city.getGameTime()+20);
         return true;
@@ -138,21 +146,23 @@ final class PrisonSecurity {
     }
 
     static void tick(ServerLevel city) {
-        if (!NapoliPrison.installed(city)) return;
+        if (!NapoliPrison.installed(city) || PrisonCampus.gatehouse(city)) return;
         var control = city.getAttachedOrCreate(CONTROL, Control::new);
         long now = city.getGameTime();
         if (now % 40 == 0) staffPosts(city);
         var escort = control.escort == null ? null : city.getEntity(control.escort);
-        boolean authorized=escort instanceof ServerPlayer p && Carabinieri.restrained(p)
+        boolean authorized=escort instanceof ServerPlayer p && (Carabinieri.restrained(p) || PrisonRelease.active(p))
                 || escort instanceof NapoliResident npc && CityPublicOrder.jailed(city,npc.getUUID());
         if (!authorized || !escort.isAlive() || now >= control.gateUntil) closeTransfer(city, control);
         control.cellDoors.entrySet().removeIf(entry->now>=entry.getValue()&&door(city,entry.getKey(),false));
+        if (now%20==0 && !control.cellDoors.containsKey(NapoliPrison.YARD_GATE)) door(city,NapoliPrison.YARD_GATE,false);
         if(now%20==0)for(var cell:NapoliPrison.CELLS){
             var gate=NapoliPrison.cellDoor(cell);
             if(!control.cellDoors.containsKey(gate))door(city,gate,false);
         }
         for (var p : city.players()) {
-            if (!p.isAlive() || staff(p) || Carabinieri.isJailed(p) || !NapoliPrison.restricted(p.blockPosition())
+            if (!p.isAlive() || staff(p) || Carabinieri.isJailed(p)
+                    || (PrisonCampus.inside(city) ? PrisonVisitorDesk.publicArea(p) : !NapoliPrison.restricted(p.blockPosition()))
                     || p.getUUID().equals(control.escort) || PrisonEscort.inWing(p)) continue;
             var exit = NapoliDistrict.PRISON_GATE;
             p.stopRiding();

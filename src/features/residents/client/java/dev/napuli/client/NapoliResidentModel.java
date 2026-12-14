@@ -283,6 +283,11 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
         if (state.gesture == dev.napuli.CityGestures.Gesture.DASH || state.gesture == dev.napuli.CityGestures.Gesture.SHOUT)
             spectacles.visible = true;
         joints.animate(this, state, browRight, browLeft, lidRight, lidLeft, ponytail, braid, bag);
+        if (!state.sleeping && state.policeProp) rightArm.xRot=-1.05f+.06f*(float)Math.sin(state.ageInTicks*.18);
+        if (!state.sleeping && state.policeShield) {
+            leftArm.xRot=-.9f;
+            leftArm.yRot=.32f;
+        }
 	}
 
     @Override
@@ -307,6 +312,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		dev.napuli.CityGestures.Gesture gesture=dev.napuli.CityGestures.Gesture.NONE;
 		int mood=70,vitality=80,animationOffset;
 		boolean sleeping;
+        boolean policeProp,policeShield;
 		boolean alternateCivic;
 		dev.napuli.NapoliHouseholds.Activity activity = dev.napuli.NapoliHouseholds.Activity.REST;
 	}

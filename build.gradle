@@ -212,6 +212,13 @@ loom {
 			vmArg "-Dnapuli.citytest=true"
 			runDir "run-autotest"
 		}
+		prisonWalkTest {
+			client()
+			name "Napoli prison escort and exercise"
+			vmArg "-Dnapuli.prisonwalktest=true"
+			runDir ".gradle/prison-walk-client"
+			programArgs '--width', '960', '--height', '600'
+		}
 		policetest {
 			client()
 			name "Napoli police test"
@@ -858,6 +865,22 @@ loom.runs {
         vmArg '-Dnapuli.firstLoginTest=true'
         vmArg '-Xms512m'
         vmArg '-Xmx1536m'
+    }
+}
+tasks.named('runPrisonWalkTest') {
+    if (project.hasProperty('prisonVisits')) systemProperty 'napuli.prisonvisittest','true'
+    if (project.hasProperty('policeResponse')) systemProperty 'napuli.policeresponsetest','true'
+    def log = layout.projectDirectory.file('.gradle/prison-walk-client/logs/latest.log').asFile
+    def directory = layout.projectDirectory.dir('.gradle/prison-walk-client').asFile
+    mustRunAfter 'runGameTest', 'runFirstLogin'
+    jvmArgs '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + layout.projectDirectory.dir('.gradle/prison-walk-natives').asFile.absolutePath
+    doFirst {
+        directory.mkdirs()
+        new File(directory,'options.txt').text = 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:5\nsimulationDistance:5\nguiScale:2\nmaxFps:60\npauseOnLostFocus:false\nlang:it_it\n'
+    }
+    doLast {
+        if (!log.exists() || !log.text.contains('[ESCORT] PASS'))
+            throw new GradleException('Prison walk check failed')
     }
 }
 tasks.named('runFirstLogin') {

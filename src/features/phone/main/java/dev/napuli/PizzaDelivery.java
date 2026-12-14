@@ -4,7 +4,6 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -140,12 +139,8 @@ final class PizzaDelivery {
                 var result = RoadDriving.serviceTrip(bike, city, run.pickup, RoadDriving.DELIVERY_SPEED, 1.4);
                 boolean blocked = result == RoadDriving.Result.WAITING && RoadDriving.stoppedFor(bike, now, 480);
                 if (result == RoadDriving.Result.ARRIVED || blocked && bike.distanceToSqr(owner) < 12 * 12) {
-                    var rear = besideBike(city, bike);
-                    if (rear != null) {
-                        courier.stopRiding();
-                        // Set the dismount position next to the scooter, outside its collision box.
-                        var feet = Vec3.atBottomCenterOf(rear);
-                        courier.snapTo(feet.x, feet.y, feet.z, bike.getYRot(), 0);
+                    RoadDriving.stop(bike);
+                    if (VehicleAccess.leave(courier, bike, owner.blockPosition())) {
                         run.phase = Phase.UNPACK;
                         break;
                     }
@@ -184,14 +179,8 @@ final class PizzaDelivery {
                 }
             }
             case REBOARD -> {
-                if (courier.getVehicle() == bike || courier.distanceToSqr(bike) <= 6.25
-                        && courier.hasLineOfSight(bike) && courier.startRiding(bike, false, false)) {
-                    courier.getNavigation().stop();
-                    run.phase = Phase.RETURN;
-                } else if (now % 10 == 0) {
-                    var goal = besideBike(city, bike);
-                    if (goal != null) CityDomestic.move(courier, CityRoutines.localGoal(city, courier, goal));
-                }
+                if (VehicleAccess.board(courier, bike)) run.phase = Phase.RETURN;
+                else if (now % 10 == 0) VehicleAccess.approach(courier, bike);
             }
             case RETURN -> {
                 if (RoadDriving.serviceTrip(bike, city, run.depot, RoadDriving.DELIVERY_SPEED, 1.4) == RoadDriving.Result.ARRIVED)
@@ -201,18 +190,6 @@ final class PizzaDelivery {
         return true;
     }
 
-    private static BlockPos besideBike(ServerLevel city, Motorino bike) {
-        var rear = bike.getDirection().getOpposite();
-        for (Direction side : new Direction[]{rear, rear.getClockWise(), rear.getCounterClockWise()}) {
-            var at = bike.blockPosition().relative(side, 2);
-            for (int dy : new int[]{0, 1, -1}) {
-                var feet = at.above(dy);
-                if (city.hasChunkAt(feet) && NapoliResidentHomes.walkable(city, feet)
-                        && city.getEntities(bike, new net.minecraft.world.phys.AABB(feet), RoadTraffic::obstacle).isEmpty()) return feet;
-            }
-        }
-        return null;
-    }
 
     static void tickCourier(NapoliResident courier, ServerLevel city) {
         var id = courier.getAttached(BIKE);

@@ -25,6 +25,7 @@ final class RoadTraffic {
     private static final int LOCAL_TRAFFIC_LIMIT = 4;
     private static final int STALL_TICKS = 240;
     private static final AttachmentType<Intent> APPROACH = AttachmentRegistry.create(Napuli.id("traffic_approach"));
+    private static final AttachmentType<Long> LAST_SIREN = AttachmentRegistry.create(Napuli.id("last_siren"));
     private static final AttachmentType<Progress> PROGRESS = AttachmentRegistry.create(Napuli.id("traffic_progress"));
     private static final AttachmentType<Warning> WARNING = AttachmentRegistry.create(Napuli.id("traffic_warning"));
     private static final AttachmentType<Refuge> REFUGE = AttachmentRegistry.create(Napuli.id("traffic_refuge"));
@@ -69,7 +70,7 @@ final class RoadTraffic {
         var position = vehicle.position();
         double dx = progress.position == null ? 1 : position.x - progress.position.x;
         double dz = progress.position == null ? 0 : position.z - progress.position.z;
-        if (dx * dx + dz * dz >= 1) {
+        if (dx * dx + dz * dz >= 1 || EmergencyTraffic.yielding(vehicle)) {
             progress.position = position;
             progress.since = now;
         }
@@ -87,6 +88,26 @@ final class RoadTraffic {
     }
 
     static boolean activeDriver(Entity vehicle, long now) { return active(vehicle, now) != null; }
+
+    static boolean emergency(Entity vehicle) {
+        return vehicle instanceof CityVehicle car && (car.ambulance() || car.serviceKind()==2)
+                || PoliceVehicles.managed(vehicle);
+    }
+
+    static void respond(ServerLevel city, Entity vehicle, long now) {
+        var mechanics = VehicleMechanics.of(vehicle);
+        mechanics.respond(city,now);
+        if (mechanics.siren()) city.setAttached(LAST_SIREN,now);
+    }
+
+    static boolean sirensNearby(ServerLevel city, long now) {
+        return city.getAttachedOrElse(LAST_SIREN,-10L) >= now-2;
+    }
+
+    static Vec3 sirenDirection(Entity vehicle, long now) {
+        var intent = active(vehicle,now);
+        return intent != null && VehicleMechanics.of(vehicle).siren() ? intent.direction() : null;
+    }
 
     private static Intent active(Entity vehicle, long now) {
         var intent = vehicle.getAttached(APPROACH);
@@ -113,8 +134,10 @@ final class RoadTraffic {
     }
 
     private static int priority(Entity vehicle) {
+        if (VehicleMechanics.of(vehicle).siren()) return vehicle instanceof CityVehicle car && car.ambulance() ? 7 : 6;
         if (vehicle instanceof CityVehicle car) {
-            if (car.kind() > 0) return 5; // Fixed routes have no space to pull aside.
+            if (car.kind() > 1) return 8;
+            if (car.kind() == 1) return 5;
             if (car.ambulance()) return 4;
             if (car.serviceKind() == 2) return 3;
             if (car.towTruck() && RoadsideMechanic.onCall(car)) return 2;
@@ -145,7 +168,7 @@ final class RoadTraffic {
             if (ahead >= body && otherAhead >= otherBody) {
                 double ourSpeed = movement(vehicle, now).dot(direction);
                 double theirSpeed = Math.clamp(approaching.movement().dot(approaching.direction()), .14, 1.05);
-                if (ourSpeed >= .12 && ourSpeed <= 1.1 && (ahead + body) / ourSpeed + 4 < (otherAhead - otherBody) / theirSpeed)
+                if (!VehicleMechanics.of(other).siren() && ourSpeed >= .12 && ourSpeed <= 1.1 && (ahead + body) / ourSpeed + 4 < (otherAhead - otherBody) / theirSpeed)
                     continue;
             }
             if (otherAhead < otherBody && ahead >= body || !goesFirst(vehicle, other, now)) yield = true;
@@ -207,6 +230,28 @@ final class RoadTraffic {
                 && Math.abs(offset.dot(sideways)) < halfWidth(vehicle) + projectedRadius(other.getBoundingBox(), sideways) + .1;
     }
 
+    /** Clear turning space as well as the next stretch of road, even when the driver has not yet lined up. */
+    static void makeWay(ServerLevel city, CityVehicle car, BlockPos waypoint, long now) {
+        var offset = Vec3.atBottomCenterOf(waypoint).subtract(car.position());
+        var along = Math.abs(offset.x) >= Math.abs(offset.z)
+                ? new Vec3(Math.signum(offset.x), 0, 0) : new Vec3(0, 0, Math.signum(offset.z));
+        if (along.horizontalDistanceSqr() < .5) return;
+        var radius = Math.hypot(car.cabin().width(), car.cabin().length()) * .5 + .4;
+        var turn = new AABB(car.getX()-radius,car.getY(),car.getZ()-radius,
+                car.getX()+radius,car.getY()+car.cabin().height(),car.getZ()+radius);
+        var lane = turn.expandTowards(along.scale(Math.min(9, offset.horizontalDistance())));
+        int requests = 0;
+        for (var npc : city.getEntitiesOfClass(NapoliResident.class,lane,RoadTraffic::obstacle)) {
+            if (npc.isNoAi() || npc.isSleeping() || !npc.hasLineOfSight(car)
+                    || now < npc.getAttachedOrElse(REFUGE_RETRY,0L)
+                    || !RoadDriving.paved(city,npc.blockPosition()) && !turn.intersects(npc.getBoundingBox())) continue;
+            var refuge=npc.getAttached(REFUGE);
+            if (refuge!=null && now<refuge.expires()) continue;
+            findRefuge(city,npc,car,along,now,lane);
+            if (++requests >= 4) break;
+        }
+    }
+
     static Pedestrians watchPedestrians(ServerLevel city, Entity vehicle, Vec3 direction, double lookAhead, double speed) {
         if (direction.horizontalDistanceSqr() < .001) return NO_PEDESTRIAN;
         long now = city.getGameTime();
@@ -226,6 +271,10 @@ final class RoadTraffic {
             double lateral = cross(direction, walked);
             double horizon = Math.clamp(distance / Math.max(.18, speed) + 4, 6, 18);
             boolean inLane = Math.abs(side) < width;
+            // Give pedestrians in front of an ambulance or a custody transfer time to reach the sidewalk.
+            if (inLane && now%6==0 && VehicleMechanics.of(vehicle).siren()
+                    && !npc.isNoAi() && npc.hasLineOfSight(vehicle))
+                findRefuge(city,npc,vehicle,direction,now,null);
             boolean entering = !inLane && Math.abs(lateral) > .035 && side * lateral < 0
                     && Math.abs(side) - width <= Math.abs(lateral) * horizon;
             if (!inLane && !entering) continue;

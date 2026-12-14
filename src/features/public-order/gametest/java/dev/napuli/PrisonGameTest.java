@@ -132,7 +132,7 @@ public final class PrisonGameTest {
         });
     }
 
-    @GameTest(maxTicks = 2400)
+    @GameTest(maxTicks = 3600)
     public void prisonChecksAccessAndServesTwoConcurrentSentences(GameTestHelper h) {
         // Keep the prison coordinates separate from the legacy overworld escort fixtures.
         var city = h.getLevel().getServer().getLevel(Level.END);
@@ -151,11 +151,18 @@ public final class PrisonGameTest {
         NapoliPrison.upgrade(city);
         h.assertTrue(NapoliPrison.CELLS.size() == 20 && NapoliPrison.CELLS.containsAll(NapoliDistrict.CELLS),
                 "Both floors are present and old cell addresses still exist");
+        for (var pos : BlockPos.betweenClosed(NapoliPrison.WEST,64,NapoliPrison.NORTH,NapoliPrison.EAST,74,NapoliPrison.SOUTH))
+            if (city.getBlockState(pos).is(Blocks.LADDER)) h.fail("Unexpected prison ladder at "+pos);
+        var oldShaft = new BlockPos(135,69,40);
+        city.setBlock(oldShaft,Blocks.LADDER.defaultBlockState(),18);
+        city.removeAttached(NapoliPrison.GALLERIES);
+        NapoliPrison.upgradeGalleries(city);
+        h.assertTrue(city.getBlockState(oldShaft).is(Blocks.SMOOTH_STONE),"Old saves have a solid floor over the former ladder");
         for (var cell : NapoliPrison.CELLS) {
             city.getChunkAt(cell);
             h.assertTrue(PlayerNavigator.free(city, cell), "The cell has a clear spawn: " + cell);
             assertDoorFrame(h, city, NapoliPrison.cellDoor(cell));
-            h.assertTrue(PlayerNavigator.search(city, NapoliPrison.WING, PrisonEscort.front(cell), 4096).reached(),
+            h.assertTrue(PlayerNavigator.walking(city, NapoliPrison.WING, PrisonEscort.front(cell), 4096).reached(),
                     "The escort can reach the cell door from the wing entrance: " + cell);
         }
         for (var gate : List.of(NapoliPrison.OUTER_GATE, NapoliPrison.INNER_GATE, NapoliPrison.YARD_GATE,
@@ -180,9 +187,15 @@ public final class PrisonGameTest {
             Carabinieri.beginCustody(p, 60);
             Carabinieri.arriveAtPrison(city, p);
         }
+        prisoners.getFirst().setAttached(PrisonEscort.CELL, NapoliPrison.CELLS.get(10));
+        prisoners.getLast().setAttached(PrisonEscort.CELL, NapoliPrison.CELLS.get(9));
+        var previousSteps = new HashMap<ServerPlayer, Vec3>();
+        var climbed = new AtomicBoolean();
         var assigned = new HashMap<ServerPlayer, BlockPos>();
         var exercise = new HashSet<ServerPlayer>();
         var rollCall = new HashSet<ServerPlayer>();
+        var releasedThroughGates = new HashSet<ServerPlayer>();
+        var leaving = new HashMap<ServerPlayer,Vec3>();
         var reachedDoor = new HashSet<ServerPlayer>();
         var opened = new HashSet<BlockPos>();
         var chamber = new HashSet<ServerPlayer>();
@@ -207,6 +220,16 @@ public final class PrisonGameTest {
                         "A resident in custody never skips an intermediate position");
             }
             for (var p : prisoners) {
+                if (PrisonRelease.active(p)) {
+                    var previous=leaving.put(p,p.position());
+                    h.assertTrue(previous==null || previous.distanceToSqr(p.position())<1,"Release is a continuous walk");
+                    if (p.blockPosition().equals(NapoliPrison.VESTIBULE)) releasedThroughGates.add(p);
+                }
+                if (Carabinieri.restrained(p)) {
+                    var previous=previousSteps.put(p,p.position());
+                    h.assertTrue(previous==null || previous.distanceToSqr(p.position())<1,"No warp during intake or on the stairs");
+                    if (p.getY()>65 && p.getY()<69) climbed.set(true);
+                }
                 if (Carabinieri.restrained(p) && p.blockPosition().equals(NapoliPrison.VESTIBULE)) chamber.add(p);
                 var cell = PrisonEscort.assignedCell(p);
                 if (cell != null && p.blockPosition().equals(PrisonEscort.front(cell))) reachedDoor.add(p);
@@ -225,10 +248,12 @@ public final class PrisonGameTest {
             h.assertTrue(opened.size() == 2, "Both interlocked gates operate during the transfer");
             h.assertTrue(chamber.containsAll(prisoners), "Both escorted players pass through the chamber");
             h.assertTrue(reachedDoor.containsAll(prisoners), "Both escorts reach their assigned cell doors");
+            h.assertTrue(climbed.get(),"The upper-floor prisoner walks up the staircase");
             h.assertTrue(assigned.size() == 2 && new HashSet<>(assigned.values()).size() == 2,
                     "Concurrent transfers receive distinct cells");
             h.assertTrue(returnedAfterEscape.containsAll(prisoners), "Escaping to the public gate returns inmates to their own cells");
             h.assertTrue(rollCall.containsAll(prisoners), "Both prisoners visit the yard and return to their cells");
+            h.assertTrue(releasedThroughGates.containsAll(prisoners),"Each released player walks back through the double gate");
             for (var p : prisoners)
                 h.assertTrue(!Carabinieri.isJailed(p) && p.gameMode() == GameType.SURVIVAL
                         && p.blockPosition().distSqr(Carabinieri.RELEASE) <= 2, "Time served restores the old game mode at the public gate");

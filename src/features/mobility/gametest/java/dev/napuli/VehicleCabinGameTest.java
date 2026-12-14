@@ -23,6 +23,7 @@ public final class VehicleCabinGameTest {
         var prior = origin;
         for (int tick=0;tick<=14;tick++) {
             car.tickCount = tick;
+            h.assertTrue(boarding.entering(car)==(tick<14),"Driver waits only until entry is complete");
             car.setYRot(car.getYRot()+2);
             var at = boarding.at(car,rider,seat);
             h.assertTrue(at.distanceTo(prior)<.22, "No jump at either boundary of the boarding motion");

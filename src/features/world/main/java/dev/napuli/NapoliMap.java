@@ -42,6 +42,8 @@ public final class NapoliMap {
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("napoli_built"));
     private static final AttachmentType<Boolean> PARTENOPE_CHECKED = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).buildAndRegister(Napuli.id("partenope_pizzeria_lot_checked"));
+    private static final AttachmentType<Boolean> CLINIC_ROAD = AttachmentRegistry.<Boolean>builder()
+            .persistent(Codec.BOOL).buildAndRegister(Napuli.id("clinic_road"));
     private static final AttachmentType<Boolean> TRACK_UNDERGROUND = AttachmentRegistry.<Boolean>builder()
             .persistent(Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("track_underground"));
     public static final BlockPos ENTRANCE = new BlockPos(0, 64, -37);
@@ -61,8 +63,32 @@ public final class NapoliMap {
         if (CityLifeConfig.settings.allowLegacyLandmarkRebuilds) NapoliInteriors.upgrade(city);
         else NapoliInteriors.upgradeRooms(city);
         preparePartenopePizzeria(city);
-        NapoliPrison.upgradeDoorFrames(city);
+        connectClinic(city);
+        if (!PrisonCampus.installEntrance(city)) {
+            NapoliPrison.upgradeDoorFrames(city);
+            NapoliPrison.upgradeGalleries(city);
+        }
         NapoliRoofRepairs.upgrade(city);
+    }
+
+    private static void connectClinic(ServerLevel city) {
+        if (city.getAttachedOrElse(CLINIC_ROAD,false)) return;
+        // Only bridge gaps in the generated sand. Preserve player blocks, the tram crossing and existing paving.
+        paveGap(city,-423,10,-348,16,true);
+        paveGap(city,-88,-3,-74,4,true);
+        paveGap(city,-88,45,-82,48,false);
+        city.setAttached(CLINIC_ROAD,true);
+    }
+
+    private static void paveGap(ServerLevel city,int west,int north,int east,int south,boolean markings) {
+        for (var ground:BlockPos.betweenClosed(west,63,north,east,63,south)) {
+            if (!city.getBlockState(ground).is(Blocks.SAND) || !city.isEmptyBlock(ground.above())
+                    || CityProperty.playerPlaced(city,ground) || CityProperty.home(city,ground.above())) continue;
+            boolean edge=ground.getZ()==north || ground.getZ()==south;
+            boolean stripe=markings && ground.getZ()==(north+south)/2 && Math.floorMod(ground.getX(),6)<3;
+            var surface=edge ? Blocks.POLISHED_ANDESITE : stripe ? Blocks.CALCITE : Blocks.POLISHED_DEEPSLATE;
+            city.setBlock(ground,surface.defaultBlockState(),2);
+        }
     }
 
     private static void preparePartenopePizzeria(ServerLevel city) {
@@ -72,6 +98,7 @@ public final class NapoliMap {
     }
 
     static void register(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> d) {
+        PrisonVisitorDesk.register(d);
         d.register(net.minecraft.commands.Commands.literal("napoli")
                 .executes(c -> visit(c.getSource().getPlayerOrException()))
                 .then(net.minecraft.commands.Commands.literal("sotterranea").executes(c -> trackUnderground(c.getSource().getPlayerOrException())))
@@ -106,6 +133,8 @@ public final class NapoliMap {
     }
 
     public static int visit(ServerPlayer player) {
+        if (Carabinieri.isJailed(player) || Carabinieri.restrained(player)) return 0;
+        if (PrisonCampus.inside(player.level())) return PrisonCampus.exitVisitor(player) ? 1 : 0;
         ServerLevel city = player.level().getServer().getLevel(LEVEL);
         if (city == null) {
             NapoliNotice.show(player, Component.translatable("napuli.city.unavailable"));
@@ -231,6 +260,7 @@ public final class NapoliMap {
     }
 
     static int leave(ServerPlayer player) {
+        if (PrisonCampus.inside(player.level())) return PrisonCampus.exitVisitor(player) ? 1 : 0;
         if (player.level().dimension() != LEVEL) return 0;
         if (Carabinieri.isJailed(player) || Carabinieri.restrained(player)) {
             player.sendOverlayMessage(Component.translatable("napuli.prison.custody"));
@@ -318,6 +348,7 @@ public final class NapoliMap {
         world.setAttached(BUILT, true);
         NapoliInteriors.upgrade(world);
         preparePartenopePizzeria(world);
+        connectClinic(world);
         Napuli.LOGGER.info("Napoli built");
     }
 

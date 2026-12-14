@@ -39,10 +39,19 @@ final class VehicleTheft {
         if(occupants.stream().anyMatch(p->p instanceof Player)){if(taken(vehicle)&&vehicle instanceof CityVehicle&&player.startRiding(vehicle,false,false))return true;player.sendOverlayMessage(CityText.t("vehicle.theft.occupied"));return false;}
         var movement=vehicle.position().subtract(vehicle.getPosition(0));if(!occupants.isEmpty()&&(vehicle.tickCount>0&&movement.horizontalDistanceSqr()>.23*.23||vehicle.getDeltaMovement().horizontalDistanceSqr()>.23*.23)){player.sendOverlayMessage(CityText.t("vehicle.theft.moving"));return false;}
         var exits=new LinkedHashMap<NapoliResident,BlockPos>();var reserved=new HashSet<BlockPos>();
-        for(var actor:occupants){if(!(actor instanceof NapoliResident npc))return false;var at=exit(city,vehicle,reserved);if(at==null){player.sendOverlayMessage(CityText.t("vehicle.theft.no_exit"));return false;}exits.put(npc,at);reserved.add(at);}
+        for (var actor : occupants) {
+            if (!(actor instanceof NapoliResident npc)) return false;
+            var at = VehicleAccess.doors(vehicle,npc,null).stream()
+                    .filter(pos -> !reserved.contains(pos) && !CityProperty.home(city,pos) && CityLivingHomes.at(pos)==null)
+                    .findFirst().orElse(null);
+            if (at==null) {player.sendOverlayMessage(CityText.t("vehicle.theft.no_exit"));return false;}
+            exits.put(npc,at);
+            reserved.add(at);
+        }
         var previous=vehicle.getAttached(STOLEN);UUID owner=previous==null?CityMobility.owner(vehicle):previous.owner();if(owner==null)owner=PoliceVehicles.owner(vehicle);if(owner==null)owner=vehicle.getUUID();
         boolean already=taken(vehicle);boolean noAi=vehicle instanceof Mob mob&&mob.isNoAi();var state=new Stolen(owner,player.getUUID(),city.getGameTime(),false,!occupants.isEmpty());
-        vehicle.setAttached(STOLEN,state);mark(vehicle,true);for(var e:exits.entrySet()){e.getKey().stopRiding();var at=e.getValue();e.getKey().snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,e.getKey().getYRot(),0);}
+        vehicle.setAttached(STOLEN,state);mark(vehicle,true);
+        exits.forEach(VehicleAccess::leaveAt);
         if(!player.startRiding(vehicle,false,false)){
             mark(vehicle,already);if(previous==null)vehicle.removeAttached(STOLEN);else vehicle.setAttached(STOLEN,previous);if(vehicle instanceof Mob mob)mob.setNoAi(noAi);for(var npc:exits.keySet())npc.startRiding(vehicle,true,false);return false;
         }
@@ -51,9 +60,6 @@ final class VehicleTheft {
         report(player,vehicle,exits.keySet());player.sendOverlayMessage(CityText.t(vehicle instanceof Motorino?"vehicle.theft.bike_controls":"vehicle.theft.car_controls"));return true;
     }
     private static void mark(Entity vehicle,boolean stolen){if(stolen)vehicle.addTag(TAG);else vehicle.removeTag(TAG);if(vehicle instanceof Motorino bike)bike.setStolenVehicle(stolen);if(vehicle instanceof CityVehicle car)car.setStolenVehicle(stolen);}
-    private static BlockPos exit(ServerLevel city,Entity vehicle,Set<BlockPos> reserved){
-        for(int[] d:new int[][]{{-2,0},{2,0},{0,-2},{0,2},{-3,0},{3,0},{0,-3},{0,3}}){var at=vehicle.blockPosition().offset(d[0],0,d[1]);if(!city.hasChunkAt(at)||CityProperty.home(city,at)||CityLivingHomes.at(at)!=null)continue;var free=CityJourneys.spawn(city,at,reserved);if(free!=null)return free;}return null;
-    }
     static boolean sees(NapoliResident npc,ServerPlayer player,Entity vehicle){
         if(!npc.isAlive()||npc.isSleeping()||!CityResidentSafety.human(npc)||npc.level()!=player.level()||CityPublicOrder.jailed(player.level(),npc.getUUID())||npc.distanceToSqr(vehicle)>(npc.role()==NapoliResident.Role.CARABINIERE?32*32:20*20)||!npc.hasLineOfSight(player)||!npc.hasLineOfSight(vehicle))return false;
         var toward=player.position().subtract(npc.position()).multiply(1,0,1);return toward.lengthSqr()<1||Vec3.directionFromRotation(0,npc.getYHeadRot()).dot(toward.normalize())>=0;

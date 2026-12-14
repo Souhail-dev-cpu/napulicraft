@@ -6,7 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 
-/** Pure street graph: no world or chunk reads. Surface routes avoid monuments, houses and the old core. */
+/** Street graphs for the generated districts and the original hand-built avenues. No chunk reads. */
 final class CityRoutes {
     private static final int GRID_STEP=40, MIN_X=-2038, MAX_X=2002, MIN_Z=-798, MAX_Z=522;
     record Node(int x,int z){BlockPos position(){return new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z);}}
@@ -15,6 +15,84 @@ final class CityRoutes {
         static final Long2ObjectOpenHashMap<Node> NODES=nodes();
         static final Map<Node,List<Node>> EDGES=edges();
         static final Set<Node> MAIN=main();
+    }
+
+    private static final class Historic {
+        static final Map<Node,List<Node>> ROADS = new LinkedHashMap<>();
+        static {
+            // Rione Partenope, the seafront, Via Toledo and the two approaches to Municipio.
+            road(-339,-184,-339,13);
+            road(-339,13,-339,48);
+            road(-339,13,-417,13);
+            road(-339,48,-339,199);
+            road(-339,48,-315,48);
+            road(-315,48,-85,48);
+            road(-85,48,0,48);
+            // The passage at the seafront arcade narrows to two blocks. Vans use the west side of the piazza.
+            road(-85,48,-85,0);
+            road(-85,0,-73,0);
+            road(0,-65,0,0);
+            road(0,0,0,48);
+            road(-73,0,0,0);
+            road(0,0,136,0);
+            road(136,0,206,0);
+            road(206,0,287,0);
+            road(287,0,311,0);
+            road(311,0,347,0);
+            road(311,0,311,60);
+            road(206,0,206,-29);
+            road(206,-29,287,-29);
+            road(287,-29,287,0);
+        }
+
+        private static void road(int x,int z,int endX,int endZ) {
+            var previous = new Node(x,z);
+            int count = (Math.abs(endX-x) + Math.abs(endZ-z) + 21)/22;
+            for (int i=1;i<=count;i++) {
+                var next = new Node(x+(endX-x)*i/count,z+(endZ-z)*i/count);
+                ROADS.computeIfAbsent(previous,k -> new ArrayList<>()).add(next);
+                ROADS.computeIfAbsent(next,k -> new ArrayList<>()).add(previous);
+                previous = next;
+            }
+        }
+
+        static Node nearest(BlockPos at, int radius) {
+            Node best = null;
+            double distance = radius*radius;
+            for (var n : ROADS.keySet()) {
+                double d = squared(at.getX(),n.x())+squared(at.getZ(),n.z())+squared(at.getY(),64);
+                if (d <= distance) { best=n; distance=d; }
+            }
+            return best;
+        }
+    }
+
+    static boolean avenue(BlockPos at) { return Historic.nearest(at,12)!=null; }
+
+    static boolean seafrontLane(BlockPos at) {
+        return at.getY()==64 && at.getX()>=-317 && at.getX()<=-109 && at.getZ()>=43 && at.getZ()<=50;
+    }
+
+    static List<BlockPos> streets(BlockPos from, BlockPos to, ToIntBiFunction<BlockPos,BlockPos> delay) {
+        if (CityMobility.western(from) && CityMobility.western(to) && !hospitalRoad(from) && !hospitalRoad(to)) {
+            int start=Math.clamp(from.getZ(),-184,199), end=Math.clamp(to.getZ(),-184,199);
+            return start==end ? List.of() : List.of(new BlockPos(-339,64,start),new BlockPos(-339,64,end));
+        }
+        boolean original = NapoliAtlas.ORIGINAL.contains(from.getX(),from.getZ());
+        if (original != NapoliAtlas.ORIGINAL.contains(to.getX(),to.getZ())) return List.of();
+        if (!original) {
+            var route = delay==null ? between(from,to) : between(from,to,delay);
+            return route.size()<2 || route.getFirst().distSqr(from)>96*96 || route.getLast().distSqr(to)>96*96 ? List.of() : route;
+        }
+        var start=Historic.nearest(from,22);
+        var end=Historic.nearest(to,22);
+        if (start==null || end==null || start.equals(end)) return List.of();
+        return search(start,end,Historic.ROADS,(a,b) -> delay==null ? (a.x()==-85 && a.z()!=b.z() ? 1 : 0)
+                : delay.applyAsInt(a.position(),b.position()));
+    }
+
+    private static boolean hospitalRoad(BlockPos pos) {
+        return pos.getX()<=-345 && pos.getX()>=-430 && Math.abs(pos.getZ()-13)<=10;
     }
     private static Set<Node> main(){var remaining=new HashSet<>(Graph.NODES.values());Set<Node> best=Set.of();while(!remaining.isEmpty()){var component=new HashSet<Node>();var todo=new ArrayDeque<Node>();todo.add(remaining.iterator().next());while(!todo.isEmpty()){var n=todo.remove();if(!remaining.remove(n))continue;component.add(n);todo.addAll(Graph.EDGES.getOrDefault(n,List.of()));}if(component.size()>best.size())best=component;}return Set.copyOf(best);}
     private static Long2ObjectOpenHashMap<Node> nodes(){
@@ -85,7 +163,7 @@ final class CityRoutes {
             var cached=CACHE.get(key);
             if(cached!=null)return cached;
         }
-        var result=search(start,end,(a,b)->0);
+        var result=search(start,end,Graph.EDGES,(a,b)->0);
         synchronized(CACHE){
             CACHE.put(key,result);
             if(CACHE.size()>512)CACHE.pollFirstEntry();
@@ -95,11 +173,11 @@ final class CityRoutes {
 
     static List<BlockPos> between(BlockPos from, BlockPos to, ToIntBiFunction<BlockPos, BlockPos> delay) {
         Map<Node, BlockPos> positions = new HashMap<>();
-        return search(nearest(from), nearest(to), (a, b) ->
+        return search(nearest(from), nearest(to), Graph.EDGES, (a, b) ->
                 delay.applyAsInt(positions.computeIfAbsent(a, Node::position), positions.computeIfAbsent(b, Node::position)));
     }
 
-    private static List<BlockPos> search(Node start, Node end, ToIntBiFunction<Node, Node> delay) {
+    private static List<BlockPos> search(Node start, Node end, Map<Node,List<Node>> edges, ToIntBiFunction<Node, Node> delay) {
         record Cost(Node node, int time, int estimate) {}
         var open=new PriorityQueue<Cost>(Comparator.comparingInt(Cost::estimate));
         var distance=new HashMap<Node,Integer>();
@@ -111,8 +189,8 @@ final class CityRoutes {
             var at=cost.node();
             if(cost.time()!=distance.get(at))continue;
             if(at.equals(end))break;
-            for(var next:Graph.EDGES.getOrDefault(at,List.of())){
-                int time=cost.time()+40+delay.applyAsInt(at,next);
+            for(var next:edges.getOrDefault(at,List.of())){
+                int time=cost.time()+Math.abs(at.x()-next.x())+Math.abs(at.z()-next.z())+delay.applyAsInt(at,next);
                 if(time>=distance.getOrDefault(next,Integer.MAX_VALUE))continue;
                 distance.put(next,time);
                 previous.put(next,at);

@@ -33,11 +33,11 @@ import net.minecraft.world.phys.Vec3;
 
 import static dev.napuli.CityText.t;
 
-/** A service truck leaves its workshop, carries the original vehicle and returns under its own power. */
+/** One workshop crew. The empty trip home can yield to another call, a tow cannot. */
 final class RoadsideMechanic {
     static final int PRICE = 12;
     private static final long REQUEST_TICKS = 6000;
-    private static final int ROADSIDE_TICKS = 70, WORKSHOP_TICKS = 140;
+    private static final int ROADSIDE_TICKS = 70, WORKSHOP_TICKS = 140, DISPATCH_INTERVAL = 10;
     private static final double EMPTY_SPEED = RoadDriving.TOW_EMPTY_SPEED, LOADED_SPEED = RoadDriving.TOW_LOADED_SPEED;
     private static final float WORKSHOP_CONDITION = .20f;
     private static final int RAMP_REACH = 6;
@@ -67,6 +67,10 @@ final class RoadsideMechanic {
                 BlockPos.CODEC.fieldOf("stop").forGetter(Run::stop), Direction.CODEC.fieldOf("facing").forGetter(Run::facing),
                 Stage.CODEC.fieldOf("stage").forGetter(Run::stage), Codec.LONG.fieldOf("since").forGetter(Run::since)).apply(i, Run::new));
         Run at(Stage next, long time) { return new Run(customer, vehicle, stop, facing, next, time); }
+        boolean serves(ServerPlayer player, Request request) {
+            return stage != Stage.RETURN && stage != Stage.REBOARD && request != null
+                    && customer.equals(player.getUUID()) && vehicle.equals(request.vehicle());
+        }
     }
 
     private record Fleet(BlockPos lastPosition, boolean working) {
@@ -104,7 +108,8 @@ final class RoadsideMechanic {
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             var city = server.getLevel(NapoliMap.LEVEL);
-            if (city != null && server.getTickCount() % 20 == 0) {
+            if (city == null || server.getTickCount() % DISPATCH_INTERVAL != 0) return;
+            if (server.getTickCount() % 20 == 0) {
                 var fleet = city.getAttached(FLEET);
                 if (fleet != null && fleet.working() && city.getEntity(identity(WORKSHOP)) == null) {
                     var chunk = ChunkPos.containing(fleet.lastPosition());
@@ -115,6 +120,7 @@ final class RoadsideMechanic {
                     dispatchFromBay(city, WORKSHOP);
                 }
             }
+            dispatch(city, WORKSHOP, city.players());
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, city) -> {
             if (entity instanceof CityVehicle truck && truck.towTruck() && WORKSHOP.equals(truck.getAttached(BAY))
@@ -158,41 +164,50 @@ final class RoadsideMechanic {
         return player.getUUID().equals(owner) || owner == null && vehicle.getControllingPassenger() == player;
     }
 
-    static void dispatch(ServerPlayer player) {
-        collectDeferred(player);
-        dispatch(player, WORKSHOP);
-    }
-
-    static void dispatch(ServerPlayer player, BlockPos bay) {
-        var request = player.getAttached(REQUEST);
-        if (request == null) return;
-        var city = player.level();
+    static void dispatch(ServerLevel city, BlockPos bay, List<ServerPlayer> callers) {
+        if (callers.isEmpty()) return;
         long now = city.getGameTime();
         var truck = city.getEntity(identity(bay)) instanceof CityVehicle cab ? cab : null;
         var fleet = WORKSHOP.equals(bay) ? city.getAttached(FLEET) : null;
-        if (truck == null && fleet != null && fleet.working()) return;
         var running = truck == null ? null : truck.getAttached(RUN);
-        if (running != null && running.customer().equals(player.getUUID()) && running.stage().committed()) return;
-        if (!CarItem.canUse(player)) { cancel(player, "cancelled"); return; }
-        if (now >= request.expires()) { cancel(player, "expired"); return; }
-        if (!(city.getEntity(request.vehicle()) instanceof Mob vehicle) || !serviceable(player, vehicle)
-                || player.distanceToSqr(vehicle) > 24 * 24) { cancel(player, "vehicle_left"); return; }
-        var condition = VehicleMechanics.of(vehicle);
-        if (condition.condition() >= 1) { cancel(player, "healthy"); return; }
-        if (running != null || now < player.getAttachedOrElse(RETRY, 0L) || !condition.stationary()) return;
-        player.setAttached(RETRY, now + 40);
-        var pickup = pickup(city, vehicle, condition.condition() <= WORKSHOP_CONDITION, bay, null);
-        if (pickup == null) {
-            player.setAttached(RETRY, now + 100);
-            if (request.expires() - now > REQUEST_TICKS - 120) reply(player, "truck_access");
-            return;
+        var calls = new ArrayList<ServiceCall<Mob>>();
+        for (var player : callers) {
+            if (player.level() != city) continue;
+            if (city.hasAttached(COLLECTIONS) && CarItem.canUse(player)) collectDeferred(player);
+            var request = player.getAttached(REQUEST);
+            if (request == null || truck == null && fleet != null && fleet.working()) continue;
+            if (running != null && running.serves(player, request) && running.stage().committed()) continue;
+            if (!CarItem.canUse(player)) { cancel(player, "cancelled"); continue; }
+            if (now >= request.expires()) { cancel(player, "expired"); continue; }
+            if (!(city.getEntity(request.vehicle()) instanceof Mob vehicle) || !serviceable(player, vehicle)
+                    || player.distanceToSqr(vehicle) > 24 * 24) { cancel(player, "vehicle_left"); continue; }
+            var condition = VehicleMechanics.of(vehicle);
+            if (condition.condition() >= 1) { cancel(player, "healthy"); continue; }
+            if (running != null && running.stage() != Stage.RETURN || now < player.getAttachedOrElse(RETRY, 0L)
+                    || !condition.stationary()) continue;
+            if (NapoliStreet.cash(player) < PRICE) { cancel(player, "need_cash", PRICE); continue; }
+            calls.add(new ServiceCall<>(player, vehicle, vehicle.blockPosition(), request.expires() - REQUEST_TICKS));
         }
+        if (calls.isEmpty()) return;
         if (truck == null) truck = dispatchFromBay(city, bay);
-        if (truck == null) return;
+        if (truck == null || truck.winchProgress() >= 0 || truck.getPassengers().size() != 1) return;
         var driver = worker(truck, city);
-        if (driver == null || driver.getVehicle() != truck) return;
-        stage(truck, new Run(player.getUUID(), vehicle.getUUID(), pickup.stop(), pickup.facing(), Stage.APPROACH, now));
-        reply(player, "truck_on_way");
+        if (driver == null || !driver.isAlive() || driver.getVehicle() != truck) return;
+        calls.sort(ServiceCall.priority(truck.position(), now));
+        for (var call : calls) {
+            var vehicle = call.job();
+            var player = call.customer();
+            var pickup = pickup(city, vehicle, VehicleMechanics.of(vehicle).condition() <= WORKSHOP_CONDITION, truck, null);
+            if (pickup == null) {
+                player.setAttached(RETRY, now + 100);
+                if (now - call.bookedAt() < 120) reply(player, "truck_access");
+                continue;
+            }
+            player.removeAttached(RETRY);
+            stage(truck, new Run(player.getUUID(), vehicle.getUUID(), pickup.stop(), pickup.facing(), Stage.APPROACH, now));
+            reply(player, truck.blockPosition().equals(bay) ? "truck_on_way" : "truck_redirected");
+            break;
+        }
     }
 
     private static CityVehicle dispatchFromBay(ServerLevel city, BlockPos bay) {
@@ -224,7 +239,8 @@ final class RoadsideMechanic {
         return null;
     }
 
-    private static Pickup pickup(ServerLevel city, Mob vehicle, boolean tow, BlockPos from, BlockPos previous) {
+    private static Pickup pickup(ServerLevel city, Mob vehicle, boolean tow, CityVehicle truck, BlockPos previous) {
+        var from = truck.blockPosition();
         var center = vehicle.blockPosition();
         if (tow) {
             Pickup best = null;
@@ -234,7 +250,7 @@ final class RoadsideMechanic {
                     for (int rise = -1; rise <= 1; rise++) {
                         var stop = center.relative(facing, reach).above(rise);
                         double score = stop.distSqr(from) + 32 * (Math.abs(reach - RAMP_REACH) + Math.abs(rise));
-                        if (score >= distance || stop.equals(previous) || !truckStop(city, stop, facing, vehicle)) continue;
+                        if (score >= distance || stop.equals(previous) || !truckStop(city, stop, facing, vehicle, truck)) continue;
                         var feet = Vec3.atBottomCenterOf(stop);
                         if (rampPosition(feet, facing.toYRot(), 0).distanceToSqr(vehicle.position()) > 2.25
                                 || !rampClear(city, feet, facing.toYRot(), vehicle, null)) continue;
@@ -247,14 +263,14 @@ final class RoadsideMechanic {
         }
         // The mechanic can leave the flatbed on a nearby street and finish this service on foot.
         var stop = RoadDriving.findStop(city, center, from, VehicleCabin.TOW_TRUCK, 28, 4,
-                (at, direction) -> !at.equals(previous) && truckStop(city, at, direction, vehicle));
+                (at, direction) -> !at.equals(previous) && truckStop(city, at, direction, vehicle, truck));
         return stop == null ? null : new Pickup(stop.position(), stop.facing());
     }
 
-    private static boolean truckStop(ServerLevel city, BlockPos at, Direction facing, Mob vehicle) {
+    private static boolean truckStop(ServerLevel city, BlockPos at, Direction facing, Mob vehicle, CityVehicle truck) {
         var layout = VehicleCabin.TOW_TRUCK;
         return RoadDriving.fits(city, at, layout.width(), layout.height())
-                && clear(city, vehicle, CityVehicle.roadBox(Vec3.atBottomCenterOf(at), facing.toYRot(), layout).inflate(.12,0,.12), null)
+                && clear(city, vehicle, CityVehicle.roadBox(Vec3.atBottomCenterOf(at), facing.toYRot(), layout).inflate(.12,0,.12), truck)
                 && !vehicle.getBoundingBox().intersects(CityVehicle.roadBox(Vec3.atBottomCenterOf(at), facing.toYRot(), layout));
     }
 
@@ -274,6 +290,8 @@ final class RoadsideMechanic {
         if (player != null && player.level() != city) player = null;
         var vehicle = city.getEntity(run.vehicle()) instanceof Mob mob ? mob : null;
         if (run.stage() == Stage.RETURN) {
+            // Give the dispatcher one pass after boarding before starting an empty trip.
+            if (now - run.since() <= DISPATCH_INTERVAL) return;
             if (drive(truck, mechanic, city, bay, EMPTY_SPEED)) finishAtBay(truck, city, bay);
             return;
         }
@@ -282,7 +300,7 @@ final class RoadsideMechanic {
             return;
         }
         if (run.stage() == Stage.APPROACH || run.stage() == Stage.INSPECT) {
-            if (player == null || !pending(player) || vehicle == null || !serviceable(player, vehicle)) {
+            if (player == null || !run.serves(player, player.getAttached(REQUEST)) || vehicle == null || !serviceable(player, vehicle)) {
                 stage(truck, run.at(Stage.REBOARD, now));
                 return;
             }
@@ -298,7 +316,7 @@ final class RoadsideMechanic {
                 boolean tow = condition.condition() <= WORKSHOP_CONDITION;
                 boolean moved = run.stop().distToCenterSqr(vehicle.position()) > 30 * 30;
                 if (moved && condition.stationary() && now % 20 == 0) {
-                    var updated = pickup(city, vehicle, tow, truck.blockPosition(), null);
+                    var updated = pickup(city, vehicle, tow, truck, null);
                     if (updated != null) stage(truck, new Run(run.customer(), run.vehicle(), updated.stop(), updated.facing(), Stage.APPROACH, now));
                     return;
                 }
@@ -307,12 +325,12 @@ final class RoadsideMechanic {
                 if (drive(truck, mechanic, city, run.stop(), EMPTY_SPEED, rampNearby ? .18 : 1.4)
                         && (!rampNearby || face(truck, city, run.facing())
                         || now - run.since() > 900)) {
-                    mechanic.stopRiding();
+                    if (!VehicleAccess.leave(mechanic, truck, vehicle.blockPosition())) return;
                     moveWorker(mechanic, city, vehicle);
                     stage(truck, run.at(Stage.INSPECT, now));
                     reply(player, "truck_here");
                 } else if (now % 80 == 0 && RoadDriving.stoppedFor(truck, now, 160)) {
-                    var alternate = pickup(city, vehicle, tow, truck.blockPosition(), run.stop());
+                    var alternate = pickup(city, vehicle, tow, truck, run.stop());
                     if (alternate != null) stage(truck, new Run(run.customer(), run.vehicle(), alternate.stop(), alternate.facing(), Stage.APPROACH, now));
                 }
             }
@@ -332,9 +350,9 @@ final class RoadsideMechanic {
             case UNLOAD -> {
                 if (truck.winchProgress() > 0) stepRamp(truck, vehicle, -.025f);
                 else {
+                    if (!VehicleAccess.leave(mechanic, truck, vehicle.blockPosition())) return;
                     vehicle.stopRiding();
                     truck.winchProgress(-1);
-                    mechanic.stopRiding();
                     stage(truck, run.at(Stage.WORKSHOP, now));
                     if (player != null) reply(player, "workshop", vehicle.blockPosition().toShortString());
                 }
@@ -514,12 +532,8 @@ final class RoadsideMechanic {
 
     private static boolean board(CityVehicle truck, NapoliResident worker) {
         if (worker == null || !worker.isAlive()) return false;
-        if (worker.getVehicle() == truck) return true;
-        var city = (ServerLevel)truck.level();
-        var door = nearestSide(city, worker, truck, 1.65);
-        if (door == null) return false;
-        if (door.distToCenterSqr(worker.position()) <= 2.8 && worker.startRiding(truck, false, false)) return true;
-        if (city.getGameTime() % 10 == 0) CityDomestic.move(worker, door);
+        if (VehicleAccess.board(worker, truck)) return true;
+        if (truck.level().getGameTime() % 10 == 0) VehicleAccess.approach(worker, truck);
         return false;
     }
 
@@ -555,10 +569,10 @@ final class RoadsideMechanic {
         var city=player.level();
         var truck=city.getEntity(identity(WORKSHOP));
         var run=truck==null?null:truck.getAttached(RUN);
-        boolean assigned=run!=null&&run.customer().equals(player.getUUID());
+        boolean assigned=run!=null&&run.serves(player,request);
         var title=t("phone.mechanic.button",PRICE);
         if(!assigned)return new PhonePacket.Service("mechanic",title,
-                t("phone.service.status_dispatch"),null,true);
+                t(run!=null && run.stage()!=Stage.RETURN ? "phone.mechanic.queued" : "phone.service.status_dispatch"),null,true);
         boolean towing=run.stage().committed();
         var summary=t(towing?"phone.service.status_towing":"phone.service.status_approaching");
         return new PhonePacket.Service("mechanic",title,summary,towing?WORKSHOP:run.stop(),!towing);

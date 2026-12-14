@@ -26,7 +26,12 @@ final class PoliceVehicles {
     static boolean riding(Entity officer){return managed(officer.getVehicle());}
     static UUID identity(UUID officer){return UUID.nameUUIDFromBytes(("napuli:police_vehicle:"+officer).getBytes(StandardCharsets.UTF_8));}
     static UUID owner(Entity vehicle){return vehicle.getAttached(DRIVER);}
-    static void taken(Entity vehicle){vehicle.removeAttached(DRIVE);var queue=RETIRING.get((ServerLevel)vehicle.level());if(queue!=null)queue.remove(vehicle);}
+    static void taken(Entity vehicle){detach(vehicle);}
+    private static void detach(Entity vehicle) {
+        vehicle.removeAttached(DRIVE);
+        var queue=RETIRING.get((ServerLevel)vehicle.level());
+        if (queue!=null) queue.remove(vehicle);
+    }
     static boolean mayBoard(Entity vehicle,Entity passenger){return passenger instanceof NapoliResident npc&&npc.role()==NapoliResident.Role.CARABINIERE&&(vehicle.level().isClientSide()||passenger.getUUID().equals(vehicle.getAttached(DRIVER)));}
     private static NapoliResident driver(Entity vehicle){var id=vehicle.getAttached(DRIVER);var actor=id==null?null:((ServerLevel)vehicle.level()).getEntity(id);if(actor instanceof NapoliResident npc)return npc;return vehicle.getPassengers().stream().filter(p->p instanceof NapoliResident).map(p->(NapoliResident)p).findFirst().orElse(null);}
     static boolean saved(Entity vehicle){return vehicle.getAttachedOrElse(LEGACY,false);}
@@ -35,12 +40,13 @@ final class PoliceVehicles {
     static boolean road(ServerLevel city,BlockPos at){
         if(!city.hasChunkAt(at)||!NapoliResidentHomes.walkable(city,at)||CityLivingHomes.at(at)!=null||CityProperty.home(city,at)||Math.abs(at.getY()-CityStreets.walkingHeight(at.getX(),at.getZ())-1)>1)return false;
         if(CityMobility.western(at))return Math.abs(at.getX()+339)<=5&&at.getZ()>=-184&&at.getZ()<=199;
-        return !NapoliAtlas.ORIGINAL.contains(at.getX(),at.getZ())&&CityStreets.paved(at.getX(),at.getZ());
+        return RoadDriving.paved(city,at) && (NapoliAtlas.ORIGINAL.contains(at.getX(),at.getZ())
+                ? CityRoutes.avenue(at) : CityStreets.paved(at.getX(),at.getZ()));
     }
     static List<BlockPos> path(BlockPos from,BlockPos goal){
-        List<BlockPos> streets;
-        if(CityMobility.western(from)&&CityMobility.western(goal))streets=List.of(new BlockPos(-339,64,Math.clamp(from.getZ(),-184,199)),new BlockPos(-339,64,Math.clamp(goal.getZ(),-184,199)));
-        else{if(NapoliAtlas.ORIGINAL.contains(from.getX(),from.getZ())||NapoliAtlas.ORIGINAL.contains(goal.getX(),goal.getZ()))return List.of();streets=CityRoutes.between(from,goal);if(streets.size()<2||streets.getFirst().distSqr(from)>26*26||streets.getLast().distSqr(goal)>80*80)return List.of();}
+        var streets=CityRoutes.streets(from,goal,null);
+        if (streets.size()<2 || streets.getFirst().distSqr(from)>26*26 || streets.getLast().distSqr(goal)>80*80)
+            return List.of();
         var points=new ArrayList<>(CityMobility.route(streets,from));if(points.size()>3){var a=Vec3.atBottomCenterOf(points.get(1));var edge=Vec3.atBottomCenterOf(points.get(2)).subtract(a);double t=Vec3.atBottomCenterOf(from).subtract(a).dot(edge)/Math.max(.01,edge.lengthSqr());if(t>0&&t<1)points.remove(1);}return List.copyOf(points);
     }
     private static int count(ServerLevel city){int n=0;for(var e:CityEntities.vehicles(city))if(managed(e)&&!VehicleTheft.taken(e))n++;return n;}
@@ -50,7 +56,7 @@ final class PoliceVehicles {
         if(officer.isPassenger()||role>3||now<officer.getAttachedOrElse(REST,0L)||known.distToCenterSqr(officer.position())<24*24||!road(city,officer.blockPosition())||count(city)>=CityLifeConfig.settings.policeVehicleLimit)return false;
         var route=path(officer.blockPosition(),known);if(route.size()<2||CityJourneys.known(city,identity(officer.getUUID())))return false;
         var vehicle=create(city,officer,role>=2?"car":mode(role));if(vehicle==null)return false;
-        if(!officer.startRiding(vehicle,false,false)){vehicle.discard();return false;}
+        if(!VehicleAccess.board(officer,vehicle)){vehicle.discard();return false;}
         course(vehicle,suspect,known,observed,route);vehicle.getAttached(DRIVE).role=role;officer.getNavigation().stop();PoliceDispatch.invalidate(city);return true;
     }
     static void course(Entity vehicle,ServerPlayer suspect,BlockPos known,long observed,List<BlockPos> route){var d=new Drive(suspect.getUUID(),known.immutable(),observed,route);d.repath=vehicle.level().getGameTime()+20;vehicle.setAttached(DRIVE,d);}
@@ -70,43 +76,70 @@ final class PoliceVehicles {
         var suspect=d==null?null:city.getServer().getPlayerList().getPlayer(d.suspect);
         if(d!=null&&d.parkedUntil>0){vehicle.setDeltaMovement(Vec3.ZERO);if(now>=d.parkedUntil||suspect==null||!Carabinieri.isWanted(suspect)||suspect.level()!=city||npc==null||!npc.isAlive())release(vehicle,city);return true;}
         if(npc==null||!npc.isAlive()||npc.getVehicle()!=vehicle||d==null||suspect==null||suspect.level()!=city||!suspect.isAlive()||!Carabinieri.isWanted(suspect)||Carabinieri.isJailed(suspect)||city.players().stream().noneMatch(p->p.distanceToSqr(vehicle)<128*128)){release(vehicle,city);return true;}
-        if(d.goal.distToCenterSqr(vehicle.position())<6*6||VehicleMechanics.of(vehicle).disabled()){if(d.role>=2&&!VehicleMechanics.of(vehicle).disabled()&&park(vehicle,city,npc,d))return true;release(vehicle,city);return true;}
+        if(d.goal.distToCenterSqr(vehicle.position())<6*6||VehicleMechanics.of(vehicle).disabled()){if(!VehicleMechanics.of(vehicle).disabled()&&park(vehicle,city,npc,d))return true;release(vehicle,city);return true;}
         if(now>=d.repath && d.goal.distSqr(d.planned)>4*4){var route=path(vehicle.blockPosition(),d.goal);if(route.size()<2){release(vehicle,city);return true;}d.route=route;d.planned=d.goal;d.next=1;d.repath=now+40;}
         if(d.next>=d.route.size()){release(vehicle,city);return true;}
-        var result = RoadDriving.advance(vehicle, city, d.route.get(d.next), speed(vehicle) * VehicleMechanics.of(vehicle).speedFactor(), 1.15);
-        if (result == RoadDriving.Result.ARRIVED) d.next++;
-        else if (RoadDriving.stoppedFor(vehicle, now, 200)) release(vehicle, city);
+        var progress = RoadDriving.followRoute(vehicle,city,d.route,d.next,speed(vehicle) * VehicleMechanics.of(vehicle).speedFactor(),1.15);
+        d.next = progress.next();
+        d.route = progress.route();
+        if (RoadDriving.stoppedFor(vehicle, now, 200)) release(vehicle, city);
         return true;
     }
-    private static BlockPos exit(ServerLevel city,Entity vehicle,NapoliResident npc){
-        var center=vehicle.blockPosition();
-        var forward=vehicle.getDirection();
-        var left=forward.getCounterClockWise();
-        var right=forward.getClockWise();
-        for(int radius=2;radius<=4;radius++){
-            for(var side:List.of(left,right,forward.getOpposite(),forward)){
-                var horizontal=center.relative(side,radius);
-                for(int dy:DISMOUNT_HEIGHTS){
-                    var at=horizontal.offset(0,dy,0);
-                    if(!city.hasChunkAt(at)||!NapoliResidentHomes.walkable(city,at))continue;
-                    var box=npc.getBoundingBox().move(Vec3.atBottomCenterOf(at).subtract(npc.position()));
-                    if(box.intersects(vehicle.getBoundingBox())||city.getBlockCollisions(npc,box).iterator().hasNext())continue;
-                    if(city.getEntities(npc,box,actor->actor!=vehicle&&RoadTraffic.obstacle(actor)).isEmpty())return at;
-                }
-            }
+    static boolean roadblock(Entity vehicle){var d=vehicle.getAttached(DRIVE);return d!=null&&d.parkedUntil>0&&d.role>=2;}
+    private static boolean park(Entity vehicle,ServerLevel city,NapoliResident npc,Drive d){
+        if (!(vehicle instanceof CityVehicle) || !road(city,vehicle.blockPosition())) return false;
+        RoadDriving.stop(vehicle);
+        if (!VehicleAccess.leave(npc,vehicle,d.goal)) return false;
+        npc.setAttached(REST,city.getGameTime()+400);
+        vehicle.setDeltaMovement(Vec3.ZERO);
+        d.parkedUntil=city.getGameTime()+300;
+        if (d.role>=2) {
+            vehicle.setYRot(vehicle.getYRot()+90);
+            vehicle.setCustomName(Component.literal("Carabinieri · Posto di blocco"));
+        }
+        return true;
+    }
+    /** Keep the nearest available car when a pursuit becomes a prisoner transfer. */
+    static CityVehicle claimEscort(ServerPlayer p) {
+        var city=p.level();
+        var cars=city.getEntitiesOfClass(CityVehicle.class,p.getBoundingBox().inflate(80),car -> {
+            var drive=car.getAttached(DRIVE);
+            return car.isAlive() && car.policeVehicle() && car.serviceKind()==0 && car.taxiId()==null
+                    && !VehicleTheft.taken(car) && !car.mechanics().disabled() && !RoadsideMechanic.onFlatbed(car)
+                    && (drive==null || drive.suspect.equals(p.getUUID())) && car.distanceToSqr(p)<=80*80
+                    && RoadDriving.paved(city,car.blockPosition())
+                    && car.getPassengers().stream().allMatch(passenger -> mayBoard(car,passenger));
+        });
+        cars.sort(Comparator.comparingDouble(p::distanceToSqr));
+        for (var car : cars) {
+            // Return the regular patrol officer to duty. Only the temporary escort travels to prison.
+            if (!releaseDriver(car,city)) continue;
+            detach(car);
+            car.removeAttached(DRIVER);
+            car.removeAttached(LEGACY);
+            car.removeTag(TAG);
+            car.configureEscort(p.getUUID());
+            car.setCustomName(Component.literal(PhoneServices.ESCORT));
+            RoadDriving.stop(car);
+            return car;
         }
         return null;
     }
-    private static final int[] DISMOUNT_HEIGHTS={0,1,-1};
-    static boolean roadblock(Entity vehicle){var d=vehicle.getAttached(DRIVE);return d!=null&&d.parkedUntil>0;}
-    private static boolean park(Entity vehicle,ServerLevel city,NapoliResident npc,Drive d){
-        if(!(vehicle instanceof CityVehicle)||!road(city,vehicle.blockPosition()))return false;var at=exit(city,vehicle,npc);if(at==null)return false;
-        npc.stopRiding();npc.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,npc.getYRot(),0);npc.setAttached(REST,city.getGameTime()+400);vehicle.setYRot(vehicle.getYRot()+90);vehicle.setDeltaMovement(Vec3.ZERO);d.parkedUntil=city.getGameTime()+300;vehicle.setCustomName(Component.literal("Carabinieri · Posto di blocco"));return true;
+
+    private static boolean releaseDriver(Entity vehicle,ServerLevel city) {
+        var npc=driver(vehicle);
+        if (npc==null || npc.getVehicle()!=vehicle) return true;
+        RoadDriving.stop(vehicle);
+        if (!VehicleAccess.leave(npc,vehicle,null)) return false;
+        npc.setAttached(REST,city.getGameTime()+160);
+        npc.getNavigation().stop();
+        if(npc.isAlive()&&!npc.isRemoved())npc.resumePatrol();
+        return true;
     }
     private static void release(Entity vehicle,ServerLevel city){
         if(VehicleTheft.taken(vehicle))return;
         RoadDriving.stop(vehicle);
-        var npc=driver(vehicle);if(npc!=null&&npc.getVehicle()==vehicle){var at=exit(city,vehicle,npc);if(at==null)return;npc.stopRiding();npc.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,npc.getYRot(),0);npc.setAttached(REST,city.getGameTime()+160);npc.getNavigation().stop();if(npc.isAlive()&&!npc.isRemoved())npc.resumePatrol();}
+        if(!releaseDriver(vehicle,city))return;
         vehicle.discard();PoliceDispatch.invalidate(city);
     }
     static void requestStop(NapoliResident officer){if(riding(officer)&&!VehicleTheft.taken(officer.getVehicle()))RETIRING.computeIfAbsent((ServerLevel)officer.level(),k->new HashSet<>()).add(officer.getVehicle());}

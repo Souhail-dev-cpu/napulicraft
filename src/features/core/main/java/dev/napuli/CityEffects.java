@@ -42,9 +42,13 @@ public final class CityEffects {
     public static void sound(Level level,Player excluded,double x,double y,double z,SoundEvent sound,SoundSource source,float volume,float pitch){
         if(!(level instanceof ServerLevel city)){level.playSound(excluded,x,y,z,sound,source,volume,pitch);return;}
         double radius=16*Math.max(1,volume);for(var p:city.players())if(p!=excluded&&p.distanceToSqr(x,y,z)<=radius*radius){
-            if((flags(p)&QUIET)!=0){cue(p,sound==SoundEvents.FIREWORK_ROCKET_BLAST?"warning":source==SoundSource.HOSTILE||sound==Napuli.URLO?"danger":sound==SoundEvents.NOTE_BLOCK_BELL.value()&&source==SoundSource.BLOCKS?"bell":source==SoundSource.BLOCKS?"appliance":"ambience");continue;}
+            if((flags(p)&QUIET)!=0){cue(p,sound==SoundEvents.FIREWORK_ROCKET_BLAST||weaponReport(sound)?"warning":source==SoundSource.HOSTILE||sound==Napuli.URLO?"danger":sound==SoundEvents.NOTE_BLOCK_BELL.value()&&source==SoundSource.BLOCKS?"bell":source==SoundSource.BLOCKS?"appliance":"ambience");continue;}
             p.connection.send(new ClientboundSoundPacket(Holder.direct(sound),source,x,y,z,volume,pitch,java.util.concurrent.ThreadLocalRandom.current().nextLong()));
         }
+    }
+    private static boolean weaponReport(SoundEvent sound) {
+        var id = sound.location();
+        return id.getNamespace().equals("napuli") && id.getPath().startsWith("weapon/") && id.getPath().endsWith("_shot");
     }
     static void register(){PayloadTypeRegistry.serverboundPlay().register(Preferences.TYPE,Preferences.CODEC);ServerPlayNetworking.registerGlobalReceiver(Preferences.TYPE,(packet,context)->context.player().setAttached(FLAGS,packet.flags()&31));}
     private CityEffects(){}

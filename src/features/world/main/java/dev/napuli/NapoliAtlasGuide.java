@@ -30,7 +30,6 @@ final class NapoliAtlasGuide {
     }
     static int target(ServerPlayer p,String id){var place=NapoliAtlas.find(id);if(place==null||p.level().dimension()!=NapoliMap.LEVEL)return 0;p.removeAttached(CityCompanion.GOAL);p.removeAttached(CityNetwork.WAYPOINT);p.setAttached(CityCompanion.TRACK,"meta");p.setAttached(TARGET,id);p.closeContainer();p.sendSystemMessage(t("nav.follow",place.name()));return 1;}
     static String direction(double dx,double dz){if(Math.abs(dx)>Math.abs(dz)*2)return dx>0?"est →":"ovest ←";if(Math.abs(dz)>Math.abs(dx)*2)return dz>0?"sud ↓":"nord ↑";return (dz>0?"sud":"nord")+(dx>0?"-est":"-ovest");}
-    static void fixtures(ServerLevel city){var p=new net.minecraft.core.BlockPos(-337,64,-253);if(!CityProperty.playerPlaced(city,p)&&city.getBlockState(p).isAir()){city.setBlock(p.below(),Blocks.STONE_BRICKS.defaultBlockState(),2);NapoliEmploymentMap.sign(city,p,"NAPOLI · ATLANTE","Nuovi quartieri","/napoli luoghi","10 × area della città");}}
     static void register(){
         CommandRegistrationCallback.EVENT.register((d,ctx,sel)->d.register(Commands.literal("napoli")
             .then(Commands.literal("luoghi").executes(c->menu(c.getSource().getPlayerOrException(),0)).then(Commands.argument("pagina",IntegerArgument.integer(0)).executes(c->menu(c.getSource().getPlayerOrException(),IntegerArgument.getInteger(c,"pagina")))))

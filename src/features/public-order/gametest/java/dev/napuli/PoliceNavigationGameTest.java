@@ -189,11 +189,11 @@ public final class PoliceNavigationGameTest {
 
     @GameTest public void vandalismDistinguishesHomesFromPlayerConstruction(GameTestHelper helper) {
         var level = helper.getLevel();
-        var home = new BlockPos(-65,64,-55);
+        var home = CityLivingHomes.find("leone").inside();
         helper.assertTrue(CityProperty.isVandalism(level,home,Blocks.OAK_PLANKS.defaultBlockState()),"Breaking a resident's furniture is vandalism");
-        helper.assertTrue(CityProperty.home(level,new BlockPos(213,65,-45)),"Municipio houses are indexed in existing worlds");
-        helper.assertTrue(CityProperty.home(level,new BlockPos(-48,65,-134)),"Centro houses are indexed in existing worlds");
-        helper.assertTrue(!CityProperty.isVandalism(level,new BlockPos(272,64,-29),Blocks.IRON_ORE.defaultBlockState()),"Quest mine stays legal");
+        helper.assertTrue(CityProperty.home(level,DistrictLife.homes().getFirst().inside()),"Houses of the neighbourhoods are indexed");
+        helper.assertTrue(CityProperty.home(level,CityLivingHomes.PUBLIC_HOMES.getFirst().inside()),"Public homes are indexed");
+        helper.assertTrue(!CityProperty.isVandalism(level,RealGrounds.Ground.MINIERA.at(246,50,-65),Blocks.IRON_ORE.defaultBlockState()),"Quest mine stays legal");
         CityProperty.placed(level,home);
         helper.assertTrue(!CityProperty.isVandalism(level,home,Blocks.OAK_PLANKS.defaultBlockState()),"Player construction is exempt");
         CityProperty.forget(level,home);

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/fornelli"},"facing=east":{"model":"napuli:block/fornelli","y":90},"facing=south":{"model":"napuli:block/fornelli","y":180},"facing=west":{"model":"napuli:block/fornelli","y":270}}}

@@ -15,8 +15,8 @@ final class CityTradeWork {
             var guest=city.getEntity(UUID.fromString(task.recipient()));if(guest!=null)return guest.blockPosition();
         }
         if(kind.equals("gardener")){
-            for(int i=0;i<6;i++){var at=new BlockPos(-225+i*2,64,56);if(city.hasChunkAt(at)&&city.isEmptyBlock(at)&&city.getBlockState(at.below()).is(Blocks.GRASS_BLOCK))return at;}
-            return new BlockPos(-225,64,56);
+            for(int i=0;i<6;i++){var at=RealPlaces.point("aiuole").east(i*2);if(city.hasChunkAt(at)&&city.isEmptyBlock(at)&&city.getBlockState(at.below()).is(Blocks.GRASS_BLOCK))return at;}
+            return RealPlaces.point("aiuole");
         }
         return kind.equals("carpenter")?NapoliEmployment.Contract.CARPENTER.task:CityProfessions.Category.FOOD.site().offset(10,0,7);
     }

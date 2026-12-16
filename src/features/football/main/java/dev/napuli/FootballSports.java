@@ -26,8 +26,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Open practice events at the Fuorigrotta sports ground. */
 final class FootballSports {
-    private static final Vec3 HOOP = new Vec3(457.5, 67.05, 30.5);
-    private static final Vec3 FREE_THROW = new Vec3(452.5, 64, 30.5);
+    private static final Vec3 HOOP = Vec3.atLowerCornerOf(FootballGround.at(457, 67, 30)).add(.5, .05, .5);
+    private static final Vec3 FREE_THROW = Vec3.atBottomCenterOf(FootballGround.at(452, 64, 30));
     private static final String BALL_TAG = "napuli_basket_shot";
     private static final int ATTEMPTS = 5;
     private static final Map<UUID, Basket> BASKET = new HashMap<>();
@@ -43,26 +43,6 @@ final class FootballSports {
 
     private static AttachmentType<Integer> record(String name) {
         return AttachmentRegistry.<Integer>builder().persistent(Codec.INT).copyOnDeath().buildAndRegister(Napuli.id(name));
-    }
-
-    static void build(ServerLevel city) {
-        for (int x=445;x<=462;x++) for (int z=23;z<=37;z++) {
-            boolean line=x==445||x==462||z==23||z==37||x==452&&Math.abs(z-30)<=3;
-            put(city,new BlockPos(x,63,z),line?Blocks.CALCITE:block("orange_terracotta"));
-        }
-        for (int y=64;y<=68;y++) put(city,new BlockPos(459,y,30),Blocks.IRON_BLOCK);
-        for (int z=29;z<=31;z++) put(city,new BlockPos(458,68,z),block("white_stained_glass"));
-        for (var edge : new BlockPos[]{new BlockPos(457,66,29),new BlockPos(457,66,31),new BlockPos(458,66,30)})
-            put(city,edge,block("orange_concrete"));
-    }
-
-    private static Block block(String name) {
-        return BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(name));
-    }
-
-    private static void put(ServerLevel city,BlockPos pos,Block block) {
-        if(!CityProperty.playerPlaced(city,pos)&&city.getBlockEntity(pos)==null)
-            city.setBlock(pos,block.defaultBlockState(),Block.UPDATE_CLIENTS);
     }
 
     static void register() {
@@ -131,7 +111,7 @@ final class FootballSports {
         Long start=SPRINT.get(p.getUUID());
         if(start==null)return;
         double progress=p.getZ()-(FootballGround.START_RUN.getZ()+.5);
-        if(Math.abs(p.getX()-(FootballGround.START_RUN.getX()+.5))>1.25||Math.abs(p.getY()-64)>1.8||progress< -1||progress>18){
+        if(Math.abs(p.getX()-(FootballGround.START_RUN.getX()+.5))>1.25||Math.abs(p.getY()-FootballGround.Y)>1.8||progress< -1||progress>18){
             clear(p);return;
         }
         if(start<0){
@@ -157,7 +137,7 @@ final class FootballSports {
             double fraction=(previous.y-HOOP.y)/(previous.y-next.y);
             if(previous.lerp(next,fraction).subtract(HOOP).horizontalDistanceSqr()<.42*.42){finishShot(p,s,true);return;}
         }
-        if(++s.airborne>=50||next.y<64||next.x>459.5)finishShot(p,s,false);
+        if(++s.airborne>=50||next.y<FootballGround.Y||next.x>HOOP.x+2)finishShot(p,s,false);
     }
 
     private static void finishShot(ServerPlayer p,Basket s,boolean made) {

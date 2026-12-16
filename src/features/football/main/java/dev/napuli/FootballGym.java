@@ -44,9 +44,9 @@ public final class FootballGym {
 
     private static final AttachmentType<SeasonTraining> SEASON_TRAINING = AttachmentRegistry.<SeasonTraining>builder()
             .persistent(SeasonTraining.CODEC).copyOnDeath().buildAndRegister(Napuli.id("football_season_training"));
-    private static final BlockPos FIRING_LINE = new BlockPos(355, 64, 37);
-    private static final List<BlockPos> TARGETS = List.of(new BlockPos(353, 65, 40),
-            new BlockPos(357, 65, 40), new BlockPos(355, 66, 40));
+    private static final BlockPos FIRING_LINE = FootballGround.at(355, 64, 37);
+    private static final List<BlockPos> TARGETS = List.of(FootballGround.at(353, 65, 40),
+            FootballGround.at(357, 65, 40), FootballGround.at(355, 66, 40));
 
     enum Drill {
         SPRINT("sprint", "pace", List.of(lane(354, 23), lane(354, 28), lane(354, 35)), 16),
@@ -92,7 +92,7 @@ public final class FootballGym {
 
     private FootballGym() {}
 
-    private static BlockPos lane(int x, int z) { return new BlockPos(x, 64, z); }
+    private static BlockPos lane(int x, int z) { return FootballGround.at(x, 64, z); }
 
     static int bonus(ServerPlayer p, String rating) {
         return p.getAttachedOrElse(ATTACHMENTS.gains, Map.of()).getOrDefault(rating, 0)

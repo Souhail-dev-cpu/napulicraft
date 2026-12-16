@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/targa_via"
+    },
+    "facing=east": {
+      "model": "napuli:block/targa_via",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/targa_via",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/targa_via",
+      "y": 270
+    }
+  }
+}

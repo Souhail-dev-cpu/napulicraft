@@ -19,11 +19,11 @@ final class PolicePatrols {
         var all=new ArrayList<Zone>();
         all.add(new Zone("comando",Carabinieri.POST));
         all.add(new Zone("plebiscito",Carabinieri.PIAZZA));
-        all.add(new Zone("artigiani",new BlockPos(-313,64,53)));
-        all.add(new Zone("rione_partenope",new BlockPos(-347,64,150)));
-        all.add(new Zone("centro_storico",new BlockPos(24,64,-93)));
+        all.add(new Zone("artigiani",RealPlaces.point("ronda_artigiani")));
+        all.add(new Zone("rione_partenope",RealPlaces.point("ronda_rione")));
+        all.add(new Zone("centro_storico",RealPlaces.point("ronda_centro")));
         for(var place:NapoliAtlas.PLACES)addZone(all,new Zone("luogo/"+place.id(),place.arrival()));
-        for(var district:DistrictLife.districts())addZone(all,new Zone("rione/"+district.id(),district.business().approach(3)));
+        for(var district:DistrictLife.districts())addZone(all,new Zone("rione/"+district.id(),district.business().street()));
         for(var stop:CityNetwork.stops().stream().sorted(Comparator.comparing(CityNetwork.Stop::id)).toList())
             addZone(all,new Zone("fermata/"+stop.id(),stop.entrance()));
         return List.copyOf(all);

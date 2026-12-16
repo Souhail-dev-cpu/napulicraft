@@ -1,0 +1,402 @@
+# Wanted places: kind id x z [options]. RealPlanner finds the nearest good spot on the real map and writes luoghi.json.
+# punto = open paving, prato = open grass (size), negozio = real shop (kinds), tetto = flat roof, casa/sala = six rooms (storey: 0 ground, 1 up), terreno = ground built by hand
+punto ingresso 10 3
+punto piazza -6 12
+punto lungomare -120 660
+punto busker 84 -262 galleria
+punto galleria 76 -290 galleria
+punto giusy -200 655
+punto sofia -20 -350
+punto ada -70 -560
+punto michele -110 -520
+punto salvatore -40 760
+punto rosa -30 765
+punto molo -100 690
+punto castello 300 -330
+punto terminal 530 -285
+punto garage 230 -520
+punto parcheggio_lungomare -1150 330
+punto lavanderia -180 -470
+punto sotterranea 700 -1680
+punto turista 62 -212
+punto pescatore -60 790
+punto cartomante 300 -1236
+punto mercatante -120 -1000
+punto musicista 110 -230
+punto presepe 766 -1592
+punto presepaio_1 758 -1575
+punto presepaio_2 772 -1612
+punto nonna -160 -560
+punto parcheggiatore 140 -1440
+punto tifoso_1 -130 -400
+punto tifoso_2 -60 -900
+punto scugnizzo_1 -200 -520
+punto scugnizzo_2 -230 -460
+punto passante_1 -30 -250
+punto passante_2 -10 -500
+punto passante_3 30 50
+punto passante_4 250 -400
+punto passante_5 600 -1250
+punto passante_6 -400 -50
+punto passante_7 -600 380
+punto passante_8 -90 -620
+punto passante_9 540 -1500
+punto passante_10 900 -1700
+punto passante_11 -1400 -900
+punto passante_12 -300 655
+punto passante_13 0 -700
+punto passante_14 1800 -1800
+punto passante_15 -2430 770
+punto passante_16 -560 170
+punto comando 170 -930
+punto cc_municipio 240 -440
+punto cc_castello 290 -350
+punto cc_molo 520 -295
+punto cc_plebiscito 20 -20
+punto meme_justin -220 655
+punto meme_presepe 780 -1570
+punto meme_pulcinella 735 -1640
+punto meme_mercato -100 -1020
+punto meme_cantante -330 645
+punto meme_ordinanza 180 -490
+punto meme_ricetta -170 -440
+punto meme_ballo -1150 318
+punto meme_giubbetto 1690 -1500
+punto meme_saluto 560 -270
+punto meme_indicazioni -4742 4430
+punto meme_modello 1450 -1265
+punto peppe 500 -1360
+punto fornaio_turno -140 -440
+punto fornaio_lavoro -120 -475
+punto facchino_turno 500 -305
+punto facchino_lavoro 560 -275
+punto mercante_turno -100 -985
+punto mercante_lavoro -85 -960
+punto pulizie_turno 25 15
+punto pulizie_lavoro -15 0
+punto giardiniere_turno -900 345
+punto pescatore_turno -70 770
+punto molo_pesca -45 800 acqua
+punto corriere_turno 100 -880
+punto corriere_lavoro 60 -840
+punto deposito 85 -860
+punto falegname_turno -215 -500
+punto falegname_lavoro -240 -520
+punto segheria -880 350
+punto sede_lanterne -80 -580
+punto ronda_artigiani -210 -490
+punto ronda_rione -150 -900
+punto ronda_centro 500 -1350
+punto incontro_munaciello -150 -620
+prato aiuole -850 345 7
+prato orto -820 350 9
+prato albero_1 -800 345 5
+prato albero_2 -780 350 5
+prato albero_3 -760 345 5
+prato albero_4 -740 350 5
+prato albero_5 -720 345 5
+prato albero_6 -700 350 5
+tetto tetto -170 -490
+negozio caffe 10 -150 bar
+negozio pizzeria -130 -430 pizzeria,ristorante
+negozio totonno 700 -1640 pizzeria
+negozio megaride -60 720 ristorante,pizzeria
+negozio partenope -150 620 pizzeria,ristorante
+negozio puteca -40 -330 alimentari
+negozio sartoria 0 -380 abbigliamento
+negozio mercato -110 -980 alimentari
+negozio armeria 180 -600 officina,bottega,tabacchi
+sala forno -150 -500 0
+sala mercato -100 -950 0
+sala servizi -130 -800 0
+sala pubblico 180 -520 0
+sala trasporti 330 -600 0
+sala media -300 -120 0
+sala cantiere 800 -900 0
+sala uffici 500 -700 0
+sala ospedale -100 -1050 0
+sala caserma 170 -960 0
+sala impiego 20 -620 0
+sala banca_1 380 -650 0
+sala banca_2 -450 60 0
+casa leone -2430 740 1
+casa chiara -2380 720 1
+casa golfo -2330 660 1
+casa limoni -2480 800 1
+casa approdo -2520 840 1
+casa giardini -2300 760 1
+casa ponente -2560 880 1
+casa viva_1 -120 -480 1
+casa viva_2 -200 -560 1
+casa viva_3 -550 90 1
+casa viva_4 250 -1300 1
+casa viva_5 420 -520 1
+casa viva_6 -650 250 1
+casa viva_7 620 -1500 1
+casa viva_8 -260 -420 1
+casa viva_9 -1250 -180 1
+casa viva_10 -1500 -850 1
+casa viva_11 180 -1420 1
+casa viva_12 600 -600 1
+casa viva_13 -1350 -1000 1
+casa viva_14 800 -1750 1
+casa viva_15 60 -2600 1
+casa viva_16 -1700 -1300 1
+casa viva_17 -2900 1600 1
+casa viva_18 950 -1800 1
+casa viva_19 1300 -1300 1
+casa viva_20 -1550 -1600 1
+casa viva_21 1500 -2000 1
+casa viva_22 -900 -50 1
+casa viva_23 -1600 -700 1
+casa viva_24 -4300 3200 1
+casa viva_25 -800 150 1
+casa viva_26 300 -700 1
+casa viva_27 -5200 3700 1
+casa viva_28 -400 180 1
+casa corte -140 -520 0
+casa marina -230 -600 0
+casa terrazza -90 -650 0
+casa corallo -280 -520 0
+casa sole -170 -450 0
+casa pergola -60 -480 0
+casa pini -320 -450 0
+casa posto -60 -700 0
+terreno carcere 2618 -2653 33 70
+terreno centro_sportivo -4500 1000 119 76
+terreno miniera -330 130 5 18
+# --- generated: squares, stations, districts
+punto luogo_plebiscito 10 3
+punto luogo_teatro_san_carlo 62 -216
+punto luogo_galleria_umberto 76 -290 galleria
+punto luogo_dante 104 -1475
+punto luogo_duomo 872 -1859
+punto luogo_municipio 250 -430
+punto luogo_castel_nuovo 300 -330
+punto luogo_castel_ovo -66 728
+punto luogo_mergellina -2451 768
+punto luogo_vanvitelli -1423 -902
+punto luogo_santelmo -699 -824
+punto luogo_san_martino -610 -780
+punto luogo_floridiana -1557 -450
+punto luogo_artisti -1690 -1338
+punto luogo_medaglie -1515 -1645
+punto luogo_amedeo -1249 -130
+punto luogo_martiri -552 180
+punto luogo_vittoria -620 371
+punto luogo_villa_comunale -1165 330
+punto luogo_sannazaro -2360 700
+punto luogo_donnanna -2890 1740
+punto luogo_marechiaro -4742 4430
+punto luogo_virgiliano -5834 4173
+punto luogo_pausilypon -5400 4600
+punto luogo_nisida -7041 4375
+punto luogo_scienza -6285 3479
+punto luogo_pontile -6980 2760
+punto luogo_mostra -4760 1330
+punto luogo_maradona -4455 768
+punto luogo_tecchio -4680 1230
+punto luogo_soccavo -4179 -485
+punto luogo_pianura -5990 -3055
+punto luogo_scampia -809 -7024
+punto luogo_secondigliano 1265 -6032
+punto luogo_mann 200 -1960
+punto luogo_cavour 459 -2121
+punto luogo_sanita 26 -2630
+punto luogo_fontanelle -766 -2480
+punto luogo_san_gennaro -104 -3246
+punto luogo_capodimonte 160 -3440
+punto luogo_orto 1177 -2890
+punto luogo_carlo_iii 1500 -2980
+punto luogo_albergo 1350 -2960
+punto luogo_capuana 1440 -2070
+punto luogo_garibaldi 1835 -1855
+punto luogo_nazionale 2123 -2489
+punto luogo_direzionale 2771 -2649
+punto luogo_mercato 1447 -1270
+punto luogo_carmine 1600 -1190
+punto luogo_ponticelli 6993 -2075
+punto luogo_barra 5900 -440
+punto luogo_san_giovanni 4919 212
+punto luogo_pietrarsa 6100 1530
+punto luogo_scampia_m1 -742 -6340
+punto luogo_chiaiano -2116 -6090
+punto luogo_frullone -1485 -4925
+punto luogo_colli_aminei -1728 -3703
+punto luogo_policlinico -2290 -3250
+punto luogo_rione_alto -2276 -2805
+punto luogo_montedonzelli -2010 -2163
+punto luogo_quattro_giornate -1972 -1120
+punto luogo_salvator_rosa -968 -1726
+punto luogo_materdei -449 -2204
+punto luogo_toledo_metro 32 -728
+punto luogo_universita 608 -888
+punto luogo_duomo_metro 1108 -1308
+punto luogo_augusto -4235 1081
+punto luogo_lala -3709 1005
+punto luogo_mergellina_metro -2640 600
+punto luogo_arco_mirelli -1859 405
+punto luogo_san_pasquale -1172 250
+punto luogo_chiaia_metro -307 27
+punto luogo_mostra_metro -4583 1243
+negozio atlas_shop_duomo_2 872 -1859 tutti
+casa atlas_home_duomo_0 962 -1859 0
+casa atlas_home_duomo_1 917 -1781 0
+casa atlas_home_duomo_3 827 -1781 0
+casa atlas_home_duomo_4 782 -1859 0
+casa atlas_home_duomo_5 827 -1937 0
+casa atlas_home_duomo_6 917 -1937 0
+negozio atlas_shop_vanvitelli_2 -1423 -902 tutti
+casa atlas_home_vanvitelli_0 -1333 -902 0
+casa atlas_home_vanvitelli_1 -1378 -824 0
+casa atlas_home_vanvitelli_3 -1468 -824 0
+casa atlas_home_vanvitelli_4 -1513 -902 0
+casa atlas_home_vanvitelli_5 -1468 -980 0
+casa atlas_home_vanvitelli_6 -1378 -980 0
+negozio atlas_shop_artisti_2 -1690 -1338 tutti
+casa atlas_home_artisti_0 -1600 -1338 0
+casa atlas_home_artisti_1 -1645 -1260 0
+casa atlas_home_artisti_3 -1735 -1260 0
+casa atlas_home_artisti_4 -1780 -1338 0
+casa atlas_home_artisti_5 -1735 -1416 0
+casa atlas_home_artisti_6 -1645 -1416 0
+negozio atlas_shop_amedeo_2 -1249 -130 tutti
+casa atlas_home_amedeo_0 -1159 -130 0
+casa atlas_home_amedeo_1 -1204 -52 0
+casa atlas_home_amedeo_3 -1294 -52 0
+casa atlas_home_amedeo_4 -1339 -130 0
+casa atlas_home_amedeo_5 -1294 -208 0
+casa atlas_home_amedeo_6 -1204 -208 0
+negozio atlas_shop_donnanna_2 -2850 1500 tutti
+casa atlas_home_donnanna_0 -2760 1500 0
+casa atlas_home_donnanna_1 -2805 1578 0
+casa atlas_home_donnanna_3 -2895 1578 0
+casa atlas_home_donnanna_4 -2940 1500 0
+casa atlas_home_donnanna_5 -2895 1422 0
+casa atlas_home_donnanna_6 -2805 1422 0
+negozio atlas_shop_nisida_2 -6500 2600 tutti
+casa atlas_home_nisida_0 -6410 2600 0
+casa atlas_home_nisida_1 -6455 2678 0
+casa atlas_home_nisida_3 -6545 2678 0
+casa atlas_home_nisida_4 -6590 2600 0
+casa atlas_home_nisida_5 -6545 2522 0
+casa atlas_home_nisida_6 -6455 2522 0
+negozio atlas_shop_mostra_2 -4400 1300 tutti
+casa atlas_home_mostra_0 -4310 1300 0
+casa atlas_home_mostra_1 -4355 1378 0
+casa atlas_home_mostra_3 -4445 1378 0
+casa atlas_home_mostra_4 -4490 1300 0
+casa atlas_home_mostra_5 -4445 1222 0
+casa atlas_home_mostra_6 -4355 1222 0
+negozio atlas_shop_soccavo_2 -4179 -485 tutti
+casa atlas_home_soccavo_0 -4089 -485 0
+casa atlas_home_soccavo_1 -4134 -407 0
+casa atlas_home_soccavo_3 -4224 -407 0
+casa atlas_home_soccavo_4 -4269 -485 0
+casa atlas_home_soccavo_5 -4224 -563 0
+casa atlas_home_soccavo_6 -4134 -563 0
+negozio atlas_shop_pianura_2 -5990 -3055 tutti
+casa atlas_home_pianura_0 -5900 -2850 0
+casa atlas_home_pianura_1 -5900 -2850 0
+casa atlas_home_pianura_3 -5900 -2850 0
+casa atlas_home_pianura_4 -5900 -2850 0
+casa atlas_home_pianura_5 -6310 -2530 1
+casa atlas_home_pianura_6 -6310 -2530 1
+negozio atlas_shop_scampia_2 -700 -6500 tutti
+casa atlas_home_scampia_0 -600 -6300 0
+casa atlas_home_scampia_1 -600 -6300 0
+casa atlas_home_scampia_3 -600 -6300 0
+casa atlas_home_scampia_4 -600 -6300 0
+casa atlas_home_scampia_5 -600 -6300 0
+casa atlas_home_scampia_6 -600 -6300 0
+negozio atlas_shop_secondigliano_2 1265 -6032 tutti
+casa atlas_home_secondigliano_0 1355 -6032 0
+casa atlas_home_secondigliano_1 1310 -5954 0
+casa atlas_home_secondigliano_3 1220 -5954 0
+casa atlas_home_secondigliano_4 1175 -6032 0
+casa atlas_home_secondigliano_5 1220 -6110 0
+casa atlas_home_secondigliano_6 1310 -6110 0
+negozio atlas_shop_mann_2 200 -1960 tutti
+casa atlas_home_mann_0 290 -1960 0
+casa atlas_home_mann_1 245 -1882 0
+casa atlas_home_mann_3 155 -1882 0
+casa atlas_home_mann_4 110 -1960 0
+casa atlas_home_mann_5 155 -2038 0
+casa atlas_home_mann_6 245 -2038 0
+negozio atlas_shop_san_gennaro_2 200 -2900 tutti
+casa atlas_home_san_gennaro_0 290 -2900 0
+casa atlas_home_san_gennaro_1 245 -2822 0
+casa atlas_home_san_gennaro_3 155 -2822 0
+casa atlas_home_san_gennaro_4 110 -2900 0
+casa atlas_home_san_gennaro_5 155 -2978 0
+casa atlas_home_san_gennaro_6 245 -2978 0
+negozio atlas_shop_garibaldi_2 1835 -1855 tutti
+casa atlas_home_garibaldi_0 1925 -1855 0
+casa atlas_home_garibaldi_1 1880 -1777 0
+casa atlas_home_garibaldi_3 1790 -1777 0
+casa atlas_home_garibaldi_4 1745 -1855 0
+casa atlas_home_garibaldi_5 1790 -1933 0
+casa atlas_home_garibaldi_6 1880 -1933 0
+negozio atlas_shop_direzionale_2 2500 -2300 tutti
+casa atlas_home_direzionale_0 2590 -2300 0
+casa atlas_home_direzionale_1 2545 -2222 0
+casa atlas_home_direzionale_3 2455 -2222 0
+casa atlas_home_direzionale_4 2410 -2300 0
+casa atlas_home_direzionale_5 2455 -2378 0
+casa atlas_home_direzionale_6 2545 -2378 0
+negozio atlas_shop_mercato_2 1447 -1270 tutti
+casa atlas_home_mercato_0 1537 -1270 0
+casa atlas_home_mercato_1 1492 -1192 0
+casa atlas_home_mercato_3 1402 -1192 0
+casa atlas_home_mercato_4 1357 -1270 0
+casa atlas_home_mercato_5 1402 -1348 0
+casa atlas_home_mercato_6 1492 -1348 0
+negozio atlas_shop_ponticelli_2 6850 -1900 tutti
+casa atlas_home_ponticelli_0 6940 -1900 0
+casa atlas_home_ponticelli_1 6895 -1822 0
+casa atlas_home_ponticelli_3 6805 -1822 0
+casa atlas_home_ponticelli_4 6760 -1900 0
+casa atlas_home_ponticelli_5 6805 -1978 0
+casa atlas_home_ponticelli_6 6895 -1978 0
+negozio atlas_shop_barra_2 5900 -440 tutti
+casa atlas_home_barra_0 5990 -440 0
+casa atlas_home_barra_1 5945 -362 0
+casa atlas_home_barra_3 5855 -362 0
+casa atlas_home_barra_4 5810 -440 0
+casa atlas_home_barra_5 5855 -518 0
+casa atlas_home_barra_6 5945 -518 0
+negozio atlas_shop_san_giovanni_2 4919 212 tutti
+casa atlas_home_san_giovanni_0 5009 212 0
+casa atlas_home_san_giovanni_1 4964 290 0
+casa atlas_home_san_giovanni_3 4874 290 0
+casa atlas_home_san_giovanni_4 4829 212 0
+casa atlas_home_san_giovanni_5 4874 134 0
+casa atlas_home_san_giovanni_6 4964 134 0
+casa public_0 -150 -560 0
+casa public_1 -250 -480 0
+casa public_2 -100 -420 0
+casa public_3 -300 -580 0
+casa public_4 -200 -680 0
+casa public_5 -60 -560 0
+casa public_6 -320 -650 0
+casa public_7 450 -1300 0
+casa public_8 620 -1420 0
+casa public_9 720 -1750 0
+casa public_10 850 -1650 0
+casa public_11 950 -1500 0
+casa public_12 0 -2550 0
+casa public_13 80 -2700 0
+casa public_14 -100 -2500 0
+casa public_15 150 -2500 0
+casa public_16 1400 -1350 0
+casa public_17 1250 -1200 0
+casa public_18 1550 -1500 0
+casa public_19 1100 -1500 0
+casa public_20 1200 -1800 0
+casa public_21 1700 -1700 0
+casa public_22 300 -1450 0
+casa public_23 200 -1650 0
+casa public_24 -150 -1150 0
+casa public_25 -250 -1250 0
+casa public_26 -50 -1200 0
+casa public_27 100 -1150 0

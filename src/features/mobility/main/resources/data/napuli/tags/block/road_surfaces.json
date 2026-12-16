@@ -7,6 +7,14 @@
     "minecraft:smooth_stone",
     "minecraft:stone_bricks",
     "minecraft:stone_brick_stairs",
-    "minecraft:calcite"
+    "minecraft:calcite",
+    "napuli:asfalto",
+    "napuli:asfalto_mezzo",
+    "napuli:striscia_stradale",
+    "napuli:striscia_stradale_mezzo",
+    "napuli:basolato",
+    "napuli:basolato_mezzo",
+    "napuli:cubetti_di_porfido",
+    "napuli:cubetti_di_porfido_mezzo"
   ]
 }

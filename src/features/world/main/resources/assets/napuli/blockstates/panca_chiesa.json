@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/panca_chiesa"},"facing=east":{"model":"napuli:block/panca_chiesa","y":90},"facing=south":{"model":"napuli:block/panca_chiesa","y":180},"facing=west":{"model":"napuli:block/panca_chiesa","y":270}}}

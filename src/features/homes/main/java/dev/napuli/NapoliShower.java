@@ -16,6 +16,8 @@ final class NapoliShower {
     private static final Block COLUMN = fixture("shower_column");
 
     private NapoliShower() {}
+    static net.minecraft.world.level.block.state.BlockState tray() { return TRAY.defaultBlockState(); }
+    static net.minecraft.world.level.block.state.BlockState column() { return COLUMN.defaultBlockState(); }
 
     private static final java.util.Map<ServerLevel, java.util.Map<BlockPos, Long>> RUNNING = new java.util.WeakHashMap<>();
 
@@ -76,25 +78,8 @@ final class NapoliShower {
         return level.getBlockState(pos).is(COLUMN);
     }
 
-    static void upgrade(ServerLevel level) {
-        for (var house : NapoliMergellina.PROPERTIES) {
-            BlockPos pos = NapoliHygiene.shower(house);
-            if (!level.getBlockState(pos).is(Blocks.CAULDRON)
-                    || !level.getBlockState(pos.above(2)).is(Blocks.END_ROD)
-                    || !level.getBlockState(pos.above()).isAir()) continue;
-            place(level, pos);
-            replace(level, pos.above(2), Blocks.END_ROD, Blocks.AIR);
-            replace(level, pos.south(), Blocks.QUARTZ_STAIRS, Blocks.AIR);
-            replace(level, pos.east(), Blocks.GLASS_PANE, Blocks.AIR);
-        }
-    }
-
     static void place(ServerLevel level, BlockPos pos) {
         level.setBlock(pos, TRAY.defaultBlockState(), Block.UPDATE_CLIENTS);
         level.setBlock(pos.above(), COLUMN.defaultBlockState(), Block.UPDATE_CLIENTS);
-    }
-
-    private static void replace(ServerLevel level, BlockPos pos, Block old, Block replacement) {
-        if (level.getBlockState(pos).is(old)) level.setBlock(pos, replacement.defaultBlockState(), Block.UPDATE_CLIENTS);
     }
 }

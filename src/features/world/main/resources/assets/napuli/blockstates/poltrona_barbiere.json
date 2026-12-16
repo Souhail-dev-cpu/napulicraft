@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/poltrona_barbiere"},"facing=east":{"model":"napuli:block/poltrona_barbiere","y":90},"facing=south":{"model":"napuli:block/poltrona_barbiere","y":180},"facing=west":{"model":"napuli:block/poltrona_barbiere","y":270}}}

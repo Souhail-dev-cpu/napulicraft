@@ -49,10 +49,10 @@ final class VirtualPopulation {
             };
             var marker=CityVenues.nearest(city,viewer,type,radius);
             if(marker!=null)result.add(new Site(marker,i));
-            var entrance=c.site().offset(8,0,13);
+            var entrance=c.street();
             if(entrance.distSqr(viewer)<radius*radius)result.add(new Site(entrance,i));
         }
-        for(var pos:List.of(NapoliInteriors.PIZZERIA,NapoliMap.CAFE))
+        for(var pos:List.of(NapoliCast.PIZZERIA,NapoliMap.CAFE))
             if(pos.distSqr(viewer)<radius*radius)result.add(new Site(pos,SECTORS.indexOf(CityProfessions.Category.FOOD)));
         result.sort(Comparator.comparingDouble(site->site.pos().distSqr(viewer)));
         return result;
@@ -220,15 +220,8 @@ final class VirtualPopulation {
         return time>=13500?"discoteca":"mercato";
     }
 
-    private static final Set<net.minecraft.world.level.block.Block> PAVING=Set.of(
-            net.minecraft.world.level.block.Blocks.STONE, net.minecraft.world.level.block.Blocks.SMOOTH_STONE,
-            net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE, net.minecraft.world.level.block.Blocks.ANDESITE,
-            net.minecraft.world.level.block.Blocks.STONE_BRICKS, net.minecraft.world.level.block.Blocks.POLISHED_DIORITE,
-            net.minecraft.world.level.block.Blocks.POLISHED_DEEPSLATE, net.minecraft.world.level.block.Blocks.DEEPSLATE_TILES,
-            net.minecraft.world.level.block.Blocks.COBBLESTONE, net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS);
-
     static boolean street(ServerLevel city,BlockPos at){
-        return city.hasChunkAt(at) && PAVING.contains(city.getBlockState(at.below()).getBlock())
+        return city.hasChunkAt(at) && CityStreets.paved(at.getX(),at.getZ()) && RealMap.get().surface(at.getX(),at.getZ())!=RealMap.ROAD && Math.abs(CityStreets.walkingHeight(at.getX(),at.getZ())+1-at.getY())<=1
                 && NapoliResidentHomes.walkable(city,at) && city.canSeeSky(at);
     }
 

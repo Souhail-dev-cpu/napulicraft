@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/cestino"
+    },
+    "facing=east": {
+      "model": "napuli:block/cestino",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/cestino",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/cestino",
+      "y": 270
+    }
+  }
+}

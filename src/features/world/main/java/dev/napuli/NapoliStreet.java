@@ -43,50 +43,13 @@ public final class NapoliStreet {
     private static final AttachmentType<UUID> ALLY_OWNER = AttachmentRegistry.create(Napuli.id("ally_owner"));
     private static final AttachmentType<Long> ALLY_LIFE = saved("ally_life", Codec.LONG);
     private static final AttachmentType<Long> CREW = saved("crew_expires", Codec.LONG);
-    private static final BlockPos DOCK = new BlockPos(13, 64, 52);
+    private static final BlockPos DOCK = NapoliCast.DOCK;
 
-    private record Spot(NapoliResident.Role role, BlockPos pos, float yaw) {}
     private record Session(NapoliResident npc, String token, long expires, List<Action> allowed) {}
     private record Offer(ItemStack stack, int cost) {}
     private enum Action { PIZZA, BREAD, COFFEE, SWORD, COAT, CHARM, DELIVERY, TURN_IN, LEFT, MIDDLE, RIGHT, HELP_SUPPLY, HELP_CLASH, CONTACT, REPORT, ABANDON, LEVY, CACHE, COLLECT, TAKE_LEDGER, KNUCKLES, KNIFE, PISTOL, BATON, SOCKS, CHEESE, HELMET, SCOOTER, MINE_JOB, SURVEY_JOB, BOMBA_CARTA, REVOLVER, CARBINE, CROWBAR, AMMO }
 
-    private static final List<Spot> SPOTS = List.of(
-        new Spot(NapoliResident.Role.PEPPE_FETISH, PeppeFetish.STALL, 0),
-        new Spot(NapoliResident.Role.VENDOR, NapoliDistrict.PUTECA, 0),        // his own shop in the Galleria
-        new Spot(NapoliResident.Role.TAILOR, NapoliDistrict.SARTORIA, 0),
-        new Spot(NapoliResident.Role.BUSKER, NapoliDistrict.BUSKER_SPOT, 180),
-        new Spot(NapoliResident.Role.PORTER, DOCK, 180),
-        new Spot(NapoliResident.Role.PASSERBY, new BlockPos(-21, 64, -37), 0),
-        new Spot(NapoliResident.Role.PASSERBY, new BlockPos(-27, 64, 30), 0),
-        new Spot(NapoliResident.Role.PASSERBY, new BlockPos(20, 64, 51), 180),
-        new Spot(NapoliResident.Role.PASSERBY, new BlockPos(118, 64, -60), 0),
-        new Spot(NapoliResident.Role.PASSERBY, new BlockPos(31, 64, -7), 90),
-        new Spot(NapoliResident.Role.ADA, new BlockPos(-33, 64, -3), 0),
-        new Spot(NapoliResident.Role.MICHELE, new BlockPos(-48, 64, -6), 0),
-        new Spot(NapoliResident.Role.SALVATORE, new BlockPos(26, 64, 75), 180),
-        new Spot(NapoliResident.Role.ROSA, new BlockPos(32, 64, 75), 180));
-
     private NapoliStreet() {}
-
-    /** the original spots plus the people of the centro storico and the extra Neapolitans around town (v8) */
-    private static final List<Spot> ALL_SPOTS = new java.util.ArrayList<>(SPOTS);
-    static {
-        for (Object[] o : NapoliCentro.SPOTS) ALL_SPOTS.add(new Spot((NapoliResident.Role) o[0], (BlockPos) o[1], (Float) o[2]));
-        // Pairs are spaced along opposite approaches to the square, promenade and market.
-        for (int x : new int[]{-38, -14, 33, 65})
-            ALL_SPOTS.add(new Spot(NapoliResident.Role.PASSERBY, new BlockPos(x, 64, 53), 90));
-        for (int x : new int[]{-40, -13, 27, 49})
-            ALL_SPOTS.add(new Spot(NapoliResident.Role.PASSERBY, new BlockPos(x, 64, NapoliCentro.SPACCA_Z), 0));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.MOTOR_DEALER, NapoliMunicipio.GARAGE, 0));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.ARMORER, NapoliMunicipio.ARMORY, 180));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.CARABINIERE, new BlockPos(208, 64, 7), 180));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.CARABINIERE, new BlockPos(216, 64, 40), 0));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.CARABINIERE, new BlockPos(245, 64, 72), 90));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.PORTER, new BlockPos(236, 64, 70), 180));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.PASSERBY, new BlockPos(202, 64, 0), 90));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.PASSERBY, new BlockPos(213, 64, 27), 0));
-        ALL_SPOTS.add(new Spot(NapoliResident.Role.PASSERBY, new BlockPos(270, 64, -26), 90));
-    }
 
     private static <T> AttachmentType<T> saved(String id, Codec<T> codec) {
         return AttachmentRegistry.<T>builder().persistent(codec).copyOnDeath().buildAndRegister(Napuli.id(id));
@@ -101,8 +64,8 @@ public final class NapoliStreet {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 2400 != 0) return;
             var city = server.getLevel(NapoliMap.LEVEL);
-            if (city != null && city.players().stream().anyMatch(player -> player.blockPosition().distSqr(NapoliMunicipio.MINE) < 64 * 64))
-                NapoliMunicipio.refill(city);
+            if (city != null && city.players().stream().anyMatch(player -> player.blockPosition().distSqr(RealGrounds.MINE) < 64 * 64))
+                RealGrounds.refill(city);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((victim, source, base, dealt, blocked) -> {
             if (dealt <= 0 || !(victim instanceof ServerPlayer player) || player.level().dimension() != NapoliMap.LEVEL
@@ -158,7 +121,7 @@ public final class NapoliStreet {
         for (var ally : level.getEntitiesOfClass(NapoliResident.class, player.getBoundingBox().inflate(35),
                 npc -> npc.getAttachedOrElse(ALLY_LIFE, Long.MAX_VALUE) <= now)) ally.discard();
         var staff=new java.util.HashMap<>(level.getAttachedOrElse(STAFF,java.util.Map.of()));
-        for (Spot spot : ALL_SPOTS) {
+        for (var spot : NapoliCast.SPOTS) {
             if (spot.pos().distSqr(player.blockPosition()) > 35 * 35 || !level.hasChunkAt(spot.pos())) continue;
             String key=spot.role().id()+":"+spot.pos().asLong();
             if(staff.containsKey(key))continue;
@@ -191,8 +154,8 @@ public final class NapoliStreet {
         player.setAttached(NEXT_CLASH, now + 20L * 70);
         message(player, "clash");
         Music.play(player, Music.Situation.LITE);
-        var nico = NapoliResident.create(level, NapoliResident.Role.NICO, new BlockPos(14, 64, 47), 0);
-        var antonio = NapoliResident.create(level, NapoliResident.Role.ANTONIO, new BlockPos(16, 64, 51), 180);
+        var nico = NapoliResident.create(level, NapoliResident.Role.NICO, DOCK.north(3), 0);
+        var antonio = NapoliResident.create(level, NapoliResident.Role.ANTONIO, DOCK.south(2), 180);
         nico.setAttached(CREW, now + 20 * 65);
         antonio.setAttached(CREW, now + 20 * 65);
         level.addFreshEntity(nico);

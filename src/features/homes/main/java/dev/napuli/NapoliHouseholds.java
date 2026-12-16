@@ -19,43 +19,26 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 public final class NapoliHouseholds {
     public enum Activity { REST, COOK, MATCH, PLAY, WASH, EAT, SLEEP, WORK, SCHOOL, STUDY, SHOP, SOCIAL, CELEBRATE, CARE,
         FETCH, PREPARE, SET_TABLE, CLEAN, WAIT, COMMUTE, FRIDGE, DISHES, WAIT_TRANSIT }
-    private static final List<BlockPos> HOUSES = List.of(new BlockPos(-173, 64, 12), new BlockPos(-201, 64, 28));
+    private static final List<NapoliMergellina.House> HOUSES = List.of(NapoliMergellina.residence("sole"), NapoliMergellina.residence("pergola"));
     private static final List<NapoliResident.Role> ROLES = List.of(NapoliResident.Role.FAMILY_MOTHER,
             NapoliResident.Role.FAMILY_FATHER, NapoliResident.Role.FAMILY_CHILD, NapoliResident.Role.FAMILY_CHILD_TWO);
     private NapoliHouseholds() {}
 
-    static void build(ServerLevel level) {
-        for (BlockPos house : HOUSES) {
-            BlockPos stove = house.offset(8, 0, 3);
-            put(level, stove, Blocks.SMOKER);
-            put(level, house.offset(7, 0, 2), Blocks.CRAFTING_TABLE);
-            put(level, house.offset(6, 0, 2), Blocks.BARREL);
-            put(level, house.offset(2, 0, 8), Blocks.SPRUCE_PLANKS);
-            for (int dx = -1; dx <= 1; dx++) put(level, tv(house).east(dx), block("black_concrete"));
-            put(level, house.offset(2, 0, 5), Blocks.SPRUCE_STAIRS);
-            put(level, house.offset(3, 0, 5), Blocks.SPRUCE_STAIRS);
-            put(level, house.offset(6, 0, 6), Blocks.OAK_FENCE);
-            put(level, house.offset(6, 1, 6), block("blue_carpet"));
-            put(level, house.offset(8, 0, 9), Blocks.QUARTZ_BLOCK);
-            level.setBlock(house.offset(8, 1, 9), Blocks.WATER_CAULDRON.defaultBlockState()
-                    .setValue(BlockStateProperties.LEVEL_CAULDRON, 3), Block.UPDATE_CLIENTS);
-            put(level, house.offset(3, 0, 3), Blocks.BOOKSHELF);
-            put(level, house.offset(7, 2, 8), Blocks.LANTERN);
-            for (int i = 0; i < ROLES.size(); i++) {
-                var npc = NapoliResident.spawn(level, ROLES.get(i), house.offset(4 + i, 0, 9), 180);
-                npc.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            }
-        }
+    /** the free lane across the living room, one cell per member */
+    private static BlockPos post(NapoliMergellina.House house, int member) { return house.unit().at(1 + member, 2); }
+    static List<NapoliCast.Spot> spots() {
+        var all = new java.util.ArrayList<NapoliCast.Spot>();
+        for (var house : HOUSES) for (int i = 0; i < ROLES.size(); i++) all.add(new NapoliCast.Spot(ROLES.get(i), post(house, i), 180));
+        return all;
     }
-
     static boolean family(NapoliResident.Role role) { return ROLES.contains(role); }
 
     static void tick(NapoliResident npc, ServerLevel level) {
         BlockPos post = npc.getHomePosition();
         if (post == null) return;
         int member = ROLES.indexOf(npc.role());
-        BlockPos house = post.offset(-4 - member, 0, -9);
-        if(!HousingCapacity.canEnter(level,house.offset(4,0,9),npc.getUUID())) {npc.getNavigation().stop();return;}
+        var house = HOUSES.stream().min(java.util.Comparator.comparingDouble(h -> h.inside().distSqr(post))).orElseThrow();
+        if(!HousingCapacity.canEnter(level,house.inside(),npc.getUUID())) {npc.getNavigation().stop();return;}
         long time = Math.floorMod(level.getOverworldClockTime(), 24000);
         boolean sportsChannel = member == 1 && NapoliBroadcast.channel(level, tv(house)) == NapoliBroadcast.Channel.SPORT;
         Activity routine = activity(member, time);
@@ -74,7 +57,7 @@ public final class NapoliHouseholds {
             npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(item));
         }
         if ((npc.tickCount + npc.getId()) % 20 != 0) return;
-        BlockPos bed = house.offset(new int[]{3, 4, 6, 7}[member], 4, 4);
+        BlockPos bed = CityLivingHomes.bed(house, member < 2 ? CityLivingHomes.Room.DOUBLE_BEDROOM : CityLivingHomes.Room.CHILD_BEDROOM).east(member % 2);
         if (activity != Activity.SLEEP && npc.isSleeping()) npc.stopSleeping();
         if (activity == Activity.SLEEP) {
             npc.getNavigation().stop();
@@ -84,11 +67,11 @@ public final class NapoliHouseholds {
             return;
         }
         BlockPos spot = switch (activity) {
-            case COOK -> house.offset(7, 0, 3);
-            case MATCH -> house.offset(2, 0, 6);
-            case PLAY -> house.offset(4 + member % 2, 0, 6 + (int) (level.getGameTime() / 80 % 3));
-            case WASH -> house.offset(7, 0, 9);
-            case EAT -> house.offset(5 + member % 2, 0, 5 + member / 2 * 2);
+            case COOK -> CityLivingHomes.use(house, CityLivingHomes.Furniture.STOVE).stand();
+            case MATCH -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SOFA).stand();
+            case PLAY -> house.unit().at(1 + member % 2 + (int) (level.getGameTime() / 80 % 3), 2);
+            case WASH -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SINK).stand();
+            case EAT -> { var seat = RealRooms.table(house.unit()).stand(); yield member == 0 ? seat : member == 1 ? seat.east() : member == 2 ? seat.north() : seat.south(); }
             default -> post;
         };
         if (spot.distToCenterSqr(npc.position()) > 1.25) {
@@ -98,10 +81,10 @@ public final class NapoliHouseholds {
         } else {
             npc.getNavigation().stop();
             BlockPos focus = switch (activity) {
-                case COOK -> house.offset(8, 1, 3);
+                case COOK -> CityLivingHomes.use(house, CityLivingHomes.Furniture.STOVE).block().above();
                 case MATCH -> tv(house);
-                case WASH -> house.offset(8, 1, 9);
-                case EAT -> house.offset(6, 1, 6);
+                case WASH -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SINK).block().above();
+                case EAT -> RealRooms.table(house.unit()).block();
                 default -> spot.south();
             };
             npc.getLookControl().setLookAt(focus.getX() + .5, focus.getY() + .5, focus.getZ() + .5, 35, 35);
@@ -116,11 +99,6 @@ public final class NapoliHouseholds {
     }
 
     static BlockPos findTelevision(BlockPos clicked) {
-        for (BlockPos house : HOUSES) {
-            BlockPos center = tv(house);
-            if (clicked.getY() == center.getY() && clicked.getZ() == center.getZ()
-                    && Math.abs(clicked.getX() - center.getX()) <= 1) return center;
-        }
         for(var house:CityLivingHomes.all()) {
             var center=CityLivingHomes.use(house,CityLivingHomes.Furniture.TV).block();
             if(clicked.getY()==center.getY()&&clicked.getZ()==center.getZ()&&Math.abs(clicked.getX()-center.getX())<=1)return center;
@@ -158,7 +136,7 @@ public final class NapoliHouseholds {
         };
     }
 
-    private static BlockPos tv(BlockPos house) { return house.offset(2, 1, 8); }
+    private static BlockPos tv(NapoliMergellina.House house) { return CityLivingHomes.use(house, CityLivingHomes.Furniture.TV).block(); }
     private static Block block(String name) { return CityBlocks.vanilla(name); }
     private static void put(ServerLevel level, BlockPos pos, Block block) {
         level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);

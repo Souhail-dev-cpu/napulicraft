@@ -201,7 +201,7 @@ final class PoliceTest {
 			case 1990 -> server.execute(() -> {
 				var v = city(server).getEntities(Napuli.RESIDENT, r -> r.role() == Role.VENDOR);
 				if (vendorStart != null && !v.isEmpty()) log("E vendor moved {} blocks in 12 s, now {} from his shop", String.format("%.1f", v.getFirst().position().distanceTo(vendorStart)),
-						String.format("%.1f", Math.sqrt(v.getFirst().blockPosition().distSqr(dev.napuli.NapoliDistrict.PUTECA))));
+						String.format("%.1f", v.getFirst().position().distanceTo(vendorStart)));
 			});
 			// ---- weapons in hand: pistol first person (barrel forward), baton held by a carabiniere
 			case 2000 -> server.execute(() -> { tpNow(server, 106, 64, 3, 0, 0); player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Napuli.PISTOL)); });

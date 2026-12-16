@@ -24,11 +24,10 @@
       "dev.napuli.CityBehaviorGameTest",
       "dev.napuli.CityContinuityGameTest",
       "dev.napuli.CityVividGameTest",
-      "dev.napuli.NapoliAtlasGameTest",
+      "dev.napuli.RealCityGameTest",
+      "dev.napuli.RealSlopeGameTest",
       "dev.napuli.DistrictGameTest",
       "dev.napuli.SpeechGameTest",
-      "dev.napuli.EntranceGameTest",
-      "dev.napuli.StreetGameTest",
       "dev.napuli.WorkEcosystemGameTest",
       "dev.napuli.FootballRatingsGameTest",
       "dev.napuli.CompanionGameTest",
@@ -58,7 +57,8 @@
       "dev.napuli.WeaponGameTest",
       "dev.napuli.CityExpansionGameTest",
       "dev.napuli.RegisteredCityGameTest",
-      "dev.napuli.CityTradesGameTest"
+      "dev.napuli.CityTradesGameTest",
+      "dev.napuli.RealNaplesGameTest"
     ]
   },
   "depends": {

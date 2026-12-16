@@ -60,7 +60,8 @@ def inspect(path):
 
 
 if __name__ == "__main__":
-    files = sorted(ROOTS[0].glob("*/*.json")) + sorted(ROOTS[1].glob("block/*.json"))
+    files = sorted(ROOTS[0].glob("*/*.json"))
+    files += sorted(p for p in FEATURES.glob("*/main/resources/assets/napuli/models/block/*.json") if p.parent.parent != ROOTS[0])
     errors = [f"{path.name}: {issue}" for path in files for issue in inspect(path)]
     print(f"{len(files)} model files, {len(errors)} issues")
     if errors:

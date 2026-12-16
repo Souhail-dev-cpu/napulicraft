@@ -37,7 +37,7 @@ final class CityDialogue {
     static String place(BlockPos pos){
         var home=CityLivingHomes.at(pos);if(home!=null)return "vicino a "+home.name();
         var service=Arrays.stream(CityProfessions.Category.values()).filter(c->c.site().offset(8,0,7).distSqr(pos)<30*30).findFirst().orElse(null);if(service!=null)return "presso "+CityProfessions.name(service);
-        return NapoliAtlas.ORIGINAL.contains(pos.getX(),pos.getZ())?(pos.getX()<-315?"nel Rione Partenope":"in centro"):"nel quartiere "+NapoliAtlas.nearest(pos.getX(),pos.getZ()).district();
+        return "nel quartiere "+NapoliAtlas.nearest(pos.getX(),pos.getZ()).district();
     }
     static String whereNamed(ServerLevel city,UUID speaker,String name){
         String wanted=CityConversation.normalize(name);var known=new ArrayList<UUID>();

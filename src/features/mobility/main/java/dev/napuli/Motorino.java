@@ -304,12 +304,19 @@ public class Motorino extends Mob {
 		return (float)(Math.abs(speed - .32) < .0001 ? .41 : speed) * mechanics.speedFactor();
 	}
 
+	/** how the scooter lies on the slope of the street: it climbs nose up, and is held upright sideways */
+	public RealSlope.Lean lean(net.minecraft.world.phys.Vec3 at, float yaw) {
+		var l = RealSlope.lean(level(), at, yaw, .05, .62);
+		return l == RealSlope.Lean.LEVEL ? l : new RealSlope.Lean(l.pitch(), 0, l.lift());
+	}
+	@Override public net.minecraft.core.BlockPos blockPosition() { return RealSlope.feet(this, super.blockPosition()); }
+
 	@Override
 	protected void positionRider(Entity passenger, Entity.MoveFunction move) {
 		int i = this.getPassengers().indexOf(passenger);
 		double alongSeat = 0.125 - Math.max(0, i) * 0.52;
         var seat = boarding.at(this,passenger,new net.minecraft.world.phys.Vec3(0,.38,alongSeat));
-        var at = VehicleCabin.world(position(),getYRot(),seat);
+        var at = VehicleCabin.world(position(),getYRot(),lean(position(),getYRot()).apply(seat));
         move.accept(passenger,at.x,at.y,at.z);
 	}
 

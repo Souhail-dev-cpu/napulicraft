@@ -54,7 +54,7 @@ public final class VehicleMechanics {
         if(previousMotion.horizontalDistance()>.24&&motion.horizontalDistance()<previousMotion.horizontalDistance()*.35){
             Vec3 probe=previousMotion.multiply(1,0,1).normalize().scale(.09);
             var box=vehicle.getBoundingBox().move(probe).deflate(.015,.03,.015);
-            if(city.getBlockCollisions(vehicle,box).iterator().hasNext())impact(previousMotion.horizontalDistance());
+            if(RealSlope.blocked(city,vehicle,box))impact(previousMotion.horizontalDistance());
             else for(var other:city.getEntities(vehicle,box,e->supported(e)&&!e.isPassengerOfSameVehicle(vehicle)&&e.isAlive())){impact(previousMotion.horizontalDistance());var m=of(other);if(m!=null)m.impact(previousMotion.horizontalDistance()*.8);break;}
         }
         previousMotion=motion;

@@ -1,0 +1,211 @@
+package dev.napuli;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.zip.GZIPInputStream;
+
+/**
+ * The real plan of Naples, one cell per metre: ground material, height above the sea, building, façade role.
+ * Built by tools/real-map from OpenStreetMap (c) OpenStreetMap contributors, ODbL 1.0, and the laser survey of the
+ * Citta Metropolitana di Napoli, CC BY-SA 4.0. Origin: Piazza del Plebiscito. Tiles of 1024 m are read when first needed.
+ */
+final class RealMap {
+    static final int PLAZA = 0, SEA = 1, ROAD = 2, SIDEWALK = 3, BASOLI = 4, STEPS = 5, GRASS = 6, PARK_PATH = 7, TRAM = 8,
+            CROSSING = 9, LINE = 10, QUAY = 11, ROCK = 12, SAND = 13, BALLAST = 14, PITCH = 15, TRACK = 16, POOL = 17;
+    /** façade roles of an outline cell */
+    static final int PIER = 1, WINDOW = 2, CORNER = 3, DOOR = 4, SHOP = 5;
+    /** uses of a building */
+    static final int HOME = 0, OFFICE = 1, SCHOOL = 2, HOSPITAL = 3, HOTEL = 4, CHURCH = 5, WAREHOUSE = 6, MUSEUM = 7, STATION = 8, GARAGE = 9, STORE = 10;
+    /**
+     * way up: none; a six metre stair well whose north-west corner is (stairX, stairZ); LADDER + 0..3 = a ladder on the wall to
+     * the north, east, south, west. Churches: ALTAR + 0..3 = the altar is at (stairX, stairZ) and the entrance lies on that side.
+     */
+    static final int NO_STAIR = 0, STAIR = 1, LADDER = 2, ALTAR = 6;
+
+    record Building(int base, int height, int levels, int colour, int kind, String style, String name, int use, int stairX, int stairZ, int way) {
+        boolean ladder() { return way >= LADDER && way < ALTAR; }
+    }
+    record Item(String kind, int x, int z, int facing, String text) {}
+
+    private static final int SIZE = 1024, CELLS = SIZE * SIZE, KEEP = 14;
+    final int x0, z0, width, depth;
+    private final int columns;
+    private final Tile[] grid;
+    private final Set<String> present = new HashSet<>();
+    private final Building[] buildings;
+    private int clock;
+
+    private static final class Tile {
+        static final Tile SEA_ONLY = new Tile();
+        byte[] surface, low, high, idLow, idHigh, wall, inner, roof;
+        int[] palette;
+        final Int2ObjectOpenHashMap<List<Item>> items = new Int2ObjectOpenHashMap<>(), shops = new Int2ObjectOpenHashMap<>();
+        RealFacades.Lines lines;
+        int used;
+    }
+
+    private static final class Holder { static final RealMap MAP = new RealMap(); }
+    static RealMap get() { return Holder.MAP; }
+
+    private RealMap() {
+        try (var json = new InputStreamReader(new GZIPInputStream(open("city.gz")), StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(json).getAsJsonObject();
+            var area = root.getAsJsonArray("area");
+            x0 = n(area, 0); z0 = n(area, 1); width = n(area, 2); depth = n(area, 3);
+            columns = width / SIZE;
+            grid = new Tile[columns * (depth / SIZE)];
+            for (var t : root.getAsJsonArray("tiles")) present.add(t.getAsString());
+            var list = root.getAsJsonArray("buildings");
+            buildings = new Building[list.size() + 1];
+            for (int i = 0; i < list.size(); i++) {
+                JsonArray b = list.get(i).getAsJsonArray();
+                buildings[i + 1] = new Building(n(b, 0), n(b, 1), n(b, 2), n(b, 3), n(b, 4), b.get(5).getAsString().intern(), b.get(6).getAsString(), n(b, 7), n(b, 8), n(b, 9), n(b, 10));
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read the real map of Naples", e);
+        }
+    }
+
+    private static int n(JsonArray a, int i) { return a.get(i).getAsInt(); }
+
+    private static java.io.InputStream open(String name) {
+        var in = RealMap.class.getResourceAsStream("/data/napuli/real_map/" + name);
+        if (in == null) throw new IllegalStateException("Missing real map file " + name);
+        return in;
+    }
+
+    private Tile tile(int x, int z) {
+        int i = (z - z0 >> 10) * columns + (x - x0 >> 10);
+        var t = grid[i];
+        return t != null ? t : load(i);
+    }
+
+    /** decoding takes a moment; the tile opened longest ago is dropped, readers keep their own reference to it */
+    private synchronized Tile load(int i) {
+        if (grid[i] != null) return grid[i];
+        int tx = (x0 >> 10) + i % columns, tz = (z0 >> 10) + i / columns;
+        if (!present.contains(tx + "_" + tz)) return grid[i] = Tile.SEA_ONLY;
+        var t = new Tile();
+        try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(open("t_" + tx + "_" + tz + ".gz"), 1 << 16), 1 << 16))) {
+            if (in.readInt() != 0x4e415033) throw new IllegalStateException("Unknown real map format");
+            var json = JsonParser.parseString(new String(in.readNBytes(in.readInt()), StandardCharsets.UTF_8)).getAsJsonObject();
+            for (var e : json.getAsJsonArray("furniture")) add(t.items, e.getAsJsonArray());
+            for (var e : json.getAsJsonArray("shops")) add(t.shops, e.getAsJsonArray());
+            t.palette = new int[in.readInt()];
+            for (int k = 0; k < t.palette.length; k++) t.palette[k] = in.readInt();
+            for (int k = in.readInt(); k > 0; k--) {
+                int x = (tx << 10) + in.readUnsignedShort(), z = (tz << 10) + in.readUnsignedShort();
+                put(t.items, new Item("chioma", x, z, in.readUnsignedByte(), ""));
+            }
+            t.surface = in.readNBytes(CELLS); t.low = in.readNBytes(CELLS); t.high = in.readNBytes(CELLS); t.idLow = in.readNBytes(CELLS);
+            t.idHigh = in.readNBytes(CELLS); t.wall = in.readNBytes(CELLS); t.inner = in.readNBytes(CELLS); t.roof = in.readNBytes(CELLS);
+            t.lines = new RealFacades.Lines(in, tx << 10, tz << 10, t.palette, (x, z) -> { int c = at(x, z); return (t.wall[c] & 15) == 0 ? 0 : t.palette[t.idLow[c] & 255 | (t.idHigh[c] & 255) << 8]; });
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+        if (RealGrounds.plots(tx << 10, tz << 10, (tx << 10) + 1023, (tz << 10) + 1023)) level(t, tx << 10, tz << 10);
+        int loaded = 0, oldest = -1;
+        for (int k = 0; k < grid.length; k++) if (grid[k] != null && grid[k] != Tile.SEA_ONLY) {
+            loaded++;
+            if (oldest < 0 || grid[k].used < grid[oldest].used) oldest = k;
+        }
+        if (loaded >= KEEP) grid[oldest] = null;
+        t.used = ++clock;
+        return grid[i] = t;
+    }
+
+    /** clears the plots of the grounds built by hand: buildings that stood there go entirely */
+    private static void level(Tile t, int ox, int oz) {
+        var gone = new HashSet<Integer>();
+        int empty = -1;
+        for (int k = 0; k < t.palette.length; k++) if (t.palette[k] == 0) empty = k;
+        for (int x = ox; x < ox + SIZE; x++) for (int z = oz; z < oz + SIZE; z++) if (RealGrounds.plot(x, z)) {
+            int i = at(x, z), id = t.palette[t.idLow[i] & 255 | (t.idHigh[i] & 255) << 8], ground = RealGrounds.level(x, z, 0);
+            if (id != 0) gone.add(id);
+            t.low[i] = (byte) ground; t.high[i] = (byte) (ground >> 8);
+            if (t.surface[i] == SEA || t.surface[i] == POOL || t.surface[i] == STEPS) t.surface[i] = SIDEWALK;
+        }
+        if (!gone.isEmpty() && empty >= 0) for (int i = 0; i < CELLS; i++) if (gone.contains(t.palette[t.idLow[i] & 255 | (t.idHigh[i] & 255) << 8])) {
+            t.idLow[i] = (byte) empty; t.idHigh[i] = (byte) (empty >> 8);
+            t.wall[i] = t.inner[i] = t.roof[i] = 0;
+            t.surface[i] = SIDEWALK;
+            t.lines.drop(i);
+        }
+        for (var all : List.of(t.items, t.shops)) for (var list : all.values()) list.removeIf(item -> RealGrounds.plot(item.x, item.z));
+    }
+
+    private static void add(Int2ObjectOpenHashMap<List<Item>> to, JsonArray f) { put(to, new Item(f.get(0).getAsString(), n(f, 1), n(f, 2), n(f, 3), f.get(4).getAsString())); }
+    private static void put(Int2ObjectOpenHashMap<List<Item>> to, Item item) { to.computeIfAbsent((item.z >> 4 & 63) << 6 | item.x >> 4 & 63, k -> new ArrayList<>()).add(item); }
+
+    boolean inside(int x, int z) { return x >= x0 && z >= z0 && x < x0 + width && z < z0 + depth; }
+    static int at(int x, int z) { return (z & 1023) << 10 | x & 1023; }
+
+    int surface(int x, int z) {
+        if (!inside(x, z)) return SEA;
+        int added = RealGrounds.access(x, z);
+        if (added >= 0) return added;
+        var t = tile(x, z);
+        return t.surface == null ? SEA : t.surface[at(x, z)];
+    }
+    int ground(int x, int z) {
+        if (!inside(x, z)) return 0;
+        var t = tile(x, z);
+        if (t.surface == null) return 0;
+        int i = at(x, z);
+        return t.low[i] & 255 | (t.high[i] & 255) << 8;
+    }
+    int buildingId(int x, int z) {
+        if (!inside(x, z)) return 0;
+        var t = tile(x, z);
+        if (t.surface == null) return 0;
+        int i = at(x, z);
+        return t.palette[t.idLow[i] & 255 | (t.idHigh[i] & 255) << 8];
+    }
+    Building building(int x, int z) { return buildings[buildingId(x, z)]; }
+    Building byId(int id) { return buildings[id]; }
+    private int wallByte(int x, int z) {
+        if (!inside(x, z)) return 0;
+        var t = tile(x, z);
+        return t.surface == null ? 0 : t.wall[at(x, z)] & 255;
+    }
+    int wall(int x, int z) { return wallByte(x, z) & 15; }
+    int facing(int x, int z) { return wallByte(x, z) >> 4; }
+    /** part of the way from the front door to the stairs, kept clear on the ground floor */
+    boolean hall(int x, int z) { return wallByte(x, z) == 16; }
+    /** cells from the nearest outer wall, 1 on the wall itself, 15 at most */
+    int inner(int x, int z) {
+        if (!inside(x, z)) return 0;
+        var t = tile(x, z);
+        return t.surface == null ? 0 : t.inner[at(x, z)];
+    }
+    /** laser-measured roof in metres above the base of the building; 0 where the building has one flat height */
+    int roof(int x, int z) {
+        if (!inside(x, z)) return 0;
+        var t = tile(x, z);
+        return t.surface == null ? 0 : t.roof[at(x, z)] & 255;
+    }
+    /** metres above the sea of whatever stands here: a measured roof, or the street */
+    int castleTop(int x, int z) { int r = roof(x, z); return r == 0 ? ground(x, z) : building(x, z).base() + r; }
+
+    List<Item> items(int chunkX, int chunkZ) { return list(chunkX, chunkZ, false); }
+    /** real shops, by the paving cell in front of their door: kind = category, text = name on the sign */
+    List<Item> shops(int chunkX, int chunkZ) { return list(chunkX, chunkZ, true); }
+    private List<Item> list(int cx, int cz, boolean shops) {
+        if (!inside(cx << 4, cz << 4)) return List.of();
+        var t = tile(cx << 4, cz << 4);
+        return (shops ? t.shops : t.items).getOrDefault((cz & 63) << 6 | cx & 63, List.of());
+    }
+    /** the façade lines of the tile around this point; null at sea */
+    RealFacades.Lines lines(int x, int z) { return inside(x, z) ? tile(x, z).lines : null; }
+    int buildingCount() { return buildings.length - 1; }
+}

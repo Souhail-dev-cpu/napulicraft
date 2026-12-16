@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/banco_scuola"},"facing=east":{"model":"napuli:block/banco_scuola","y":90},"facing=south":{"model":"napuli:block/banco_scuola","y":180},"facing=west":{"model":"napuli:block/banco_scuola","y":270}}}

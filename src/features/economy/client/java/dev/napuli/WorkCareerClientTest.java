@@ -130,7 +130,7 @@ public final class WorkCareerClientTest {
             }
         }catch(Throwable e){failed=true;Napuli.LOGGER.error("[WORKTEST] FAILED",e);}
     });}
-    private static void yard(ServerPlayer p){for(int x=-37;x<=-34;x++)for(int z=-2;z<=5;z++){var chunk=p.level().getChunk(x,z);NapoliExpansion.generate(p.level(),chunk);CityRailway.fit(p.level(),chunk);WorkResources.fit(p.level(),chunk);}}
+    private static void yard(ServerPlayer p){for(var at:java.util.stream.Stream.concat(WorkResources.trees().stream(),java.util.stream.Stream.of(WorkResources.farm(),WorkResources.bench())).toList())for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)p.level().getChunk((at.getX()>>4)+x,(at.getZ()>>4)+z);}
     private static void move(ServerPlayer p,BlockPos at,float yaw,float pitch){p.teleportTo(p.level(),at.getX()+.5,at.getY(),at.getZ()+.5,Set.of(),yaw,pitch,true);}
     private static void server(Minecraft mc,Consumer<ServerPlayer> action){if(checking)return;checking=true;var server=mc.getSingleplayerServer();server.execute(()->{try{action.accept(server.getPlayerList().getPlayers().getFirst());}catch(Throwable e){failed=true;Napuli.LOGGER.error("[WORKTEST] FAILED on server",e);}finally{checking=false;}});}
     private static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}

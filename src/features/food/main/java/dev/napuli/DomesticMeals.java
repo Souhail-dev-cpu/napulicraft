@@ -72,14 +72,14 @@ final class DomesticMeals {
         if (meal.step() < 0 || meal.step() >= Step.values().length) return false;
 
         Step step = Step.values()[meal.step()];
-        BlockPos table = new BlockPos(house.x() + 4, 65, house.z() + 7);
+        BlockPos table = RealRooms.table(house.unit()).block();
         var fixture = switch (step) {
             case FRIDGE -> CityLivingHomes.use(house, CityLivingHomes.Furniture.FRIDGE);
             case COOK -> CityLivingHomes.use(house, CityLivingHomes.Furniture.STOVE);
             case DISHES -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SINK);
             case TABLE, EAT -> null;
         };
-        BlockPos target = fixture == null ? table.below().north() : fixture.stand();
+        BlockPos target = fixture == null ? RealRooms.table(house.unit()).stand() : fixture.stand();
         BlockPos focus = fixture == null ? table : fixture.block();
         if (!city.hasChunkAt(target) || !city.getBlockState(target).getCollisionShape(city, target).isEmpty()) return false;
         if (step == Step.COOK && meal.performed() < 0 && !city.getEntitiesOfClass(NapoliResident.class,

@@ -117,30 +117,6 @@ public final class CityLifeGameTest {
     }
 
 
-    @GameTest public void cryptMigrationClosesTheOldStairsAndOpensTheAqueductPassage(GameTestHelper helper) {
-        var world = helper.getLevel();
-        var altar = new BlockPos(-53, 58, -36);
-        var stairs = new BlockPos(-52, 63, -16);
-        var facade = stairs.above().west(2);
-        world.setBlockAndUpdate(altar, Blocks.CHISELED_TUFF_BRICKS.defaultBlockState());
-        world.removeBlock(stairs, false);
-        world.setBlockAndUpdate(facade, Blocks.TERRACOTTA.defaultBlockState());
-
-        NapoliMap.relocateCrypt(world);
-
-        helper.assertTrue(world.getBlockState(stairs).is(Blocks.STONE_BRICKS),
-                "The old entrance is paved over");
-        helper.assertTrue(world.getBlockState(facade).is(Blocks.TERRACOTTA),
-                "The neighboring facade survives the migration");
-        helper.assertTrue(NapoliMap.inClosedCrypt(world, altar.above()), "Players in the old crypt can be relocated");
-        for (int x = 5; x <= NapoliMap.CRYPT.getX(); x++) {
-            var step = new BlockPos(x, 42, -119);
-            helper.assertTrue(world.getBlockState(step).isAir() && world.getBlockState(step.above()).isAir()
-                    && world.getBlockState(step.below()).is(Blocks.TUFF_BRICKS),
-                    "A walkable passage connects the aqueduct and the crypt");
-        }
-        helper.succeed();
-    }
 
     @GameTest public void censusPopulationAndNeedsSurviveSerialization(GameTestHelper helper) {
         var level=helper.getLevel();var previous=level.removeAttached(NapoliCivicLife.CENSUS);
@@ -175,7 +151,7 @@ public final class CityLifeGameTest {
             var points=CityLivingHomes.points(h);
             helper.assertTrue(points.stream().map(CityLivingHomes.UsePoint::room).distinct().count()>=7,"Kitchen, bathroom, living room, bedrooms, study and laundry: "+h.id());
             for(var p:points) helper.assertTrue(h.contains(p.block())&&h.contains(p.stand()),"Furniture and use points stay inside "+h.id());
-            for(var other:houses)if(h!=other)helper.assertTrue(h.x()+h.width()<=other.x()||other.x()+other.width()<=h.x()
+            for(var other:houses)if(h!=other)helper.assertTrue(Math.abs(h.ground()-other.ground())>=4||h.x()+h.width()<=other.x()||other.x()+other.width()<=h.x()
                     ||h.z()+h.depth()<=other.z()||other.z()+other.depth()<=h.z(),"Property boundaries cannot overlap");
         }
         helper.succeed();

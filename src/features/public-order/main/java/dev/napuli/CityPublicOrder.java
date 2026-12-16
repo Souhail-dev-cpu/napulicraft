@@ -27,7 +27,7 @@ final class CityPublicOrder {
         var existing = saved.get(id.toString());
         if (existing != null && (existing.release() != 0 || existing.wantedUntil() > city.getGameTime())) return;
         var cases = new HashMap<>(saved);
-        var cells = NapoliPrison.cells(city);
+        var cells = NapoliPrison.CELLS;
         cases.put(id.toString(),new Incident(offence.name(),city.getGameTime()+1200,0,cells.get(Math.floorMod(id.hashCode(),cells.size()))));
         city.setAttached(INCIDENTS,Map.copyOf(cases));
         var l=CitySimulation.life(city,id);CitySimulation.put(city,id,l.career(l.health(),Math.max(0,l.reputation()-20),l.experience(),l.rank(),l.absences(),CitySimulation.memory(l,"Segnalazione: "+offence.name())));
@@ -47,7 +47,7 @@ final class CityPublicOrder {
                 }
             }else if(incident.release()<=now){
                 if(PrisonResidentWalk.leave(city,npc,incident.cell()))updateCustody(city,npc.getUUID(),null);
-            }else if(NapoliPrison.installed(city)&&!NapoliPrison.inCell(incident.cell(),npc.blockPosition())){
+            }else if(!NapoliPrison.inCell(incident.cell(),npc.blockPosition())){
                 PrisonResidentWalk.enter(city,npc,incident.cell());
             }else npc.getNavigation().stop();
             return true;
@@ -76,7 +76,7 @@ final class CityPublicOrder {
             npc.getNavigation().moveTo(suspect,1.3);
             if(PoliceTactics.canGrab(npc,suspect)){
                 if (!ParadeCustody.requestArrest(city, suspect, state.offence())) {
-                    if (city.dimension() == NapoliMap.LEVEL && NapoliPrison.installed(city)) return true;
+                    if (city.dimension() == NapoliMap.LEVEL) return true;
                     detain(city,suspect,state.offence(),state.cell());
                 }
                 npc.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT);

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/palma_in_vaso"},"facing=east":{"model":"napuli:block/palma_in_vaso","y":90},"facing=south":{"model":"napuli:block/palma_in_vaso","y":180},"facing=west":{"model":"napuli:block/palma_in_vaso","y":270}}}

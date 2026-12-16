@@ -13,9 +13,10 @@ public final class DistrictGameTest {
         for(var d:DistrictLife.districts()){
             h.assertTrue(!DistrictLife.square(d).id().equals("nisida"),"Daily social routines stay on the accessible mainland");
             h.assertTrue(ids.add(d.id())&&d.homes().size()==6,"Every district has a stable identity and six distinct residential lots");
-            for(var home:java.util.stream.Stream.concat(d.homes().stream(),java.util.stream.Stream.of(d.business())).toList()){
-                h.assertTrue(sites.add(new BlockPos(home.x(),0,home.z()))&&NapoliExpansion.houseAllowed(home.x(),home.z()),"No overlapping or unbuildable assigned lot: "+home.id());
-                h.assertTrue(home.entrance().getY()==home.ground(),"Addresses follow the local hillside elevation");
+            h.assertTrue(d.business()!=null&&CityStreets.open(d.business().street().getX(),d.business().street().getZ()),"The neighbourhood shop opens on a real street: "+d.id());
+            for(var home:d.homes()){
+                h.assertTrue(sites.add(new BlockPos(home.x(),home.ground(),home.z())),"No overlapping assigned lot: "+home.id());
+                h.assertTrue(CityStreets.open(home.street().getX(),home.street().getZ()),"Addresses stand on a real street: "+home.id());
             }
         }h.succeed();
     }
@@ -29,13 +30,7 @@ public final class DistrictGameTest {
             for(var c:NapoliCivicLife.census(city).people())h.assertTrue(CityLivingHomes.find(c.property())!=null&&DistrictLife.work(c)!=null,"Seeded adults have an actual home and workplace");
         }finally{CityLifeConfig.settings.maximumPopulation=max;CityLifeConfig.settings.districtPopulation=target;restore(city,NapoliCivicLife.CENSUS,census);restore(city,DistrictLife.SETTLED,settled);restore(city,NapoliProperties.OWNERS,owners);restore(city,CitySimulation.LIFE,lives);restore(city,CityJourneys.JOURNEYS,journeys);}h.succeed();
     }
-    @GameTest public void newHomesHaveUsableFurnitureAtTheirActualElevation(GameTestHelper h){
-        var city=h.getLevel();for(var d:DistrictLife.districts())for(var home:d.homes()){
-            for(int x=home.x()>>4;x<=(home.x()+21)>>4;x++)for(int z=home.z()>>4;z<=(home.z()+23)>>4;z++){var chunk=city.getChunk(x,z);NapoliExpansion.generate(city,chunk);DistrictLife.fit(city,chunk);}
-            var bed=CityLivingHomes.use(home,CityLivingHomes.Furniture.BED).block();h.assertTrue(city.getBlockState(bed).getBlock() instanceof BedBlock&&city.getBlockState(bed.east()).getBlock() instanceof BedBlock,"Both adult partners have a bed: "+home.id());
-            var fridge=CityLivingHomes.use(home,CityLivingHomes.Furniture.FRIDGE).block();h.assertTrue(city.getBlockEntity(fridge) instanceof net.minecraft.world.Container,"The household refrigerator is actual storage in "+home.id()+" at "+fridge+": "+city.getBlockState(fridge));
-        }h.succeed();
-    }
+
     @GameTest public void resourceCatalogHasPhysicalDepartmentsAndFiniteStocks(GameTestHelper h) {
         var catalog=CityResourceMarket.catalog();
         h.assertTrue(catalog.size()>1000 && !catalog.containsKey("command_block"),"Vanilla survival catalogue excludes technical stock");
@@ -121,7 +116,7 @@ public final class DistrictGameTest {
         for(var district:DistrictLife.districts()){var stop=CityNetwork.nearest(district.landmark().arrival());h.assertTrue(!CityNetwork.itinerary("dante",stop.id()).isEmpty()||stop.id().equals("dante"),"Every inhabited district joins the shared transit network: "+district.name());}h.succeed();
     }
     @GameTest public void boardingChoosesTheCorrectDirection(GameTestHelper h){
-        var line=CityNetwork.line("M6");int forward=0,reverse=0;for(var frame:CityNetwork.plan(line).frames())if(frame.stop().equals("lala")){if(CityNetwork.towards(line,frame.start()+1,"lala","sannazaro"))forward++;else reverse++;}
+        var line=CityNetwork.line("M1");int forward=0,reverse=0;for(var frame:CityNetwork.plan(line).frames())if(frame.stop().equals("dante")){if(CityNetwork.towards(line,frame.start()+1,"dante","garibaldi"))forward++;else reverse++;}
         h.assertTrue(forward==1&&reverse==1,"A passenger going east boards the eastbound train only");h.succeed();
     }
     @GameTest public void persistedTicketsRetainTransfersAndPayment(GameTestHelper h){
@@ -147,12 +142,7 @@ public final class DistrictGameTest {
         } finally {npc.discard();}
         h.succeed();
     }
-    @GameTest public void metroTrackClearanceIncludesBothDirectionsAndStationExits(GameTestHelper h){
-        var city=h.getLevel();var line=CityNetwork.line("M6");var fitted=new HashSet<Long>();
-        for(int tick=0;tick<650;tick+=3){var at=CityNetwork.sample(line,0,tick).point();for(int x=((int)Math.floor(at.x)-3)>>4;x<=((int)Math.floor(at.x)+3)>>4;x++)for(int z=((int)Math.floor(at.z)-3)>>4;z<=((int)Math.floor(at.z)+3)>>4;z++)if(fitted.add(net.minecraft.world.level.ChunkPos.pack(x,z))){var c=city.getChunk(x,z);NapoliExpansion.generate(city,c);CityRailway.fit(city,c);}
-            for(int x=(int)Math.floor(at.x-1.1);x<=(int)Math.floor(at.x+1.1);x++)for(int z=(int)Math.floor(at.z-1.1);z<=(int)Math.floor(at.z+1.1);z++)for(int y=11;y<=12;y++){var p=new BlockPos(x,y,z);h.assertTrue(city.getBlockState(p).getCollisionShape(city,p).isEmpty(),"Train clearance, phase="+tick+", position="+at+", obstacle="+p+" "+city.getBlockState(p));}
-        }h.succeed();
-    }
+
     @GameTest public void invitedGuestsHaveAdditionalPlacesInNewDistrictHomes(GameTestHelper h){
         var city=h.getLevel();var owners=city.removeAttached(NapoliProperties.OWNERS);var invitations=city.removeAttached(HouseGuests.INVITATIONS);var home=DistrictLife.homes().getFirst();var host=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,h.absolutePos(new BlockPos(1,2,1)),0);
         try{city.setAttached(NapoliProperties.OWNERS,Map.of(home.id(),host.getUUID()));HousingCapacityGameTest.withPlayers(h,1,players->{var guest=players.getFirst();h.assertTrue(HouseGuests.grant(city,home.id(),host.getUUID(),guest)&&HouseGuests.capacityExempt(city,home.id(),guest.getUUID()),"An invited friend has a guest place beyond the five ordinary places in a new home");});}

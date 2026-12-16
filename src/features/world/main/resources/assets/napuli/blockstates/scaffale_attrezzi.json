@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/scaffale_attrezzi"},"facing=east":{"model":"napuli:block/scaffale_attrezzi","y":90},"facing=south":{"model":"napuli:block/scaffale_attrezzi","y":180},"facing=west":{"model":"napuli:block/scaffale_attrezzi","y":270}}}

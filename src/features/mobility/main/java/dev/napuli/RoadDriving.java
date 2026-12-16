@@ -206,7 +206,7 @@ final class RoadDriving {
 
     private static boolean clear(ServerLevel city, Entity vehicle, AABB box) {
         return city.hasChunksAt(Mth.floor(box.minX),Mth.floor(box.minZ),Mth.floor(box.maxX),Mth.floor(box.maxZ))
-                && !city.getBlockCollisions(vehicle, box).iterator().hasNext();
+                && !RealSlope.blocked(city, vehicle, box);
     }
 
     private static boolean wheelsOnRoad(ServerLevel city, Vec3 position, double width) {
@@ -222,6 +222,16 @@ final class RoadDriving {
         var state = vehicle.getAttachedOrCreate(STEERING, Steering::new);
         var position = vehicle.position();
         long now = city.getGameTime();
+        if (state.yielding == null && destination.distToCenterSqr(position) > 7 * 7) {
+            var lane = LaneDriving.advance(vehicle, city, destination, speed);
+            if (lane != null) {
+                state.target = null;
+                state.route = List.of();
+                if (lane == Result.WAITING) return waiting(vehicle, state, now);
+                state.stoppedSince = -1;
+                return lane;
+            }
+        }
         if (state.yielding == null && reachedDestination(city, vehicle, position, destination, tolerance)) {
             vehicle.setDeltaMovement(Vec3.ZERO);
             state.stoppedSince = -1;
@@ -506,7 +516,7 @@ final class RoadDriving {
             boolean loaded = loadedTow(vehicle);
             var traffic = city.getEntities(vehicle, vehicle.getBoundingBox().inflate(64, 3, 64),
                     actor -> RoadTraffic.vehicle(actor) && RoadTraffic.obstacle(actor));
-            return CityRoutes.between(from, to, (a, b) -> {
+            return CityRoutes.drive(from, to, (a, b) -> {
                 int extra = b.equals(avoided) ? 160 : 0;
                 if (a.distToCenterSqr(vehicle.position()) > 72 * 72 && b.distToCenterSqr(vehicle.position()) > 72 * 72) return extra;
                 var start = Vec3.atBottomCenterOf(a);
@@ -543,7 +553,7 @@ final class RoadDriving {
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, vehicle)).getType() == HitResult.Type.MISS;
     }
 
-    private static double trafficGap(ServerLevel city, Entity vehicle, Vec3 direction, double lookAhead) {
+    static double trafficGap(ServerLevel city, Entity vehicle, Vec3 direction, double lookAhead) {
         double gap = Double.POSITIVE_INFINITY;
         var ahead = vehicle.getBoundingBox().expandTowards(direction.scale(lookAhead)).inflate(.14, .2, .14);
         double halfWidth = RoadTraffic.halfWidth(vehicle);

@@ -104,6 +104,8 @@ public final class NapoliResident extends PathfinderMob {
         setPersistenceRequired();
     }
 
+    @Override public net.minecraft.core.BlockPos blockPosition() { return RealSlope.feet(this, super.blockPosition()); }
+
     public static AttributeSupplier.Builder attributes() {
         return createMobAttributes().add(Attributes.MAX_HEALTH, 20).add(Attributes.MOVEMENT_SPEED, 0.29).add(Attributes.ATTACK_DAMAGE, 3)
                 .add(Attributes.FOLLOW_RANGE, 48).add(Attributes.STEP_HEIGHT, 1);
@@ -405,7 +407,10 @@ public final class NapoliResident extends PathfinderMob {
         if (hand == InteractionHand.MAIN_HAND && PhoneServices.interact(this, player)) return InteractionResult.SUCCESS;
         if (hand == InteractionHand.MAIN_HAND && CityThieves.interact(this, player)) return InteractionResult.SUCCESS;
         if (hand == InteractionHand.MAIN_HAND && (role() == Role.CERTOSA_GUIDE || role() == Role.CERTOSA_RESTORER)) {
-            if (player instanceof ServerPlayer visitor) NapoliCertosa.talk(visitor, this);
+            if (player instanceof ServerPlayer visitor) {
+                getLookControl().setLookAt(visitor, 30, 30);
+                NpcSpeech.say(visitor, this, Component.translatable(role() == Role.CERTOSA_GUIDE ? "napuli.certosa.guide" : "napuli.certosa.restorer"));
+            }
             return InteractionResult.SUCCESS;
         }
         if (hand == InteractionHand.MAIN_HAND && FootballPractice.interact(this, player)) return InteractionResult.SUCCESS;

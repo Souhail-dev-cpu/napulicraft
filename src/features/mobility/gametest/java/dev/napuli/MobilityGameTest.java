@@ -25,20 +25,22 @@ public final class MobilityGameTest {
         h.assertTrue(CityMobility.Ride.CODEC.parse(JsonOps.INSTANCE,CityMobility.Ride.CODEC.encodeStart(JsonOps.INSTANCE,ride).getOrThrow()).getOrThrow().equals(ride),"Route, mode, progress and final destination survive saving");
         UUID id=UUID.randomUUID();h.assertTrue(CityMobility.identity(id).equals(CityMobility.identity(id))&&!CityMobility.identity(id).equals(id),"A resident has one stable vehicle identity, distinct from the resident");h.succeed();
     }
-    @GameTest public void privateRoutesUseTheAvenueAndDoNotCutThroughTheOldCenter(GameTestHelper h){
-        var road=CityMobility.streets(new BlockPos(-372,64,130),new BlockPos(-417,64,-30));h.assertTrue(road.size()==2&&road.stream().allMatch(p->p.getX()==-339),"The original neighborhood uses its actual broad avenue");
-        var boundNorth = CityMobility.route(road, road.getFirst()).get(1);
-        var reversed = road.reversed();
-        var boundSouth = CityMobility.route(reversed, reversed.getFirst()).get(1);
+    @GameTest public void privateRoutesFollowRealStreetsAndDoNotCutThroughTheOldCenter(GameTestHelper h){
+        var from=NapoliAtlas.find("garibaldi").arrival();var to=NapoliAtlas.find("municipio").arrival();
+        var road=CityMobility.streets(from,to);h.assertTrue(road.size()>=3&&road.stream().allMatch(p->CityStreets.open(p.getX(),p.getZ())),"A drive follows streets that exist, never a straight line through buildings");
+        var straight=List.of(new BlockPos(0,64,100),new BlockPos(0,64,0));
+        var boundNorth = CityMobility.route(straight, straight.getFirst()).get(1);
+        var boundSouth = CityMobility.route(straight.reversed(), straight.getLast()).get(1);
         h.assertTrue(boundNorth.getX() - boundSouth.getX() == 4, "Opposing lanes leave enough room for both cars and a bus");
-        h.assertTrue(CityMobility.streets(new BlockPos(-340,64,130),new BlockPos(100,64,-30)).isEmpty(),"A private route does not drive straight through old-city houses");h.succeed();
+        h.assertTrue(CityMobility.streets(new BlockPos(1500,62,3500),to).isEmpty(),"Nobody drives out of the sea");h.succeed();
     }
     @GameTest public void mountingChargesOnceAndTheDriverCannotCloneAVehicle(GameTestHelper h){
-        isolated(h,city->{var at=new BlockPos(-335,64,102);floor(city,at,10);var npc=actor(city,new UUID(0,3),at);var c=person(city,npc.getUUID(),30);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of(c)));
-            try{h.assertTrue(CityMobility.commute(npc,city,c,new BlockPos(-335,64,-80))&&npc.getVehicle() instanceof CityVehicle,"A car owner walks to the curb and mounts its own car");
-                h.assertTrue(NapoliCivicLife.profile(city,c.id()).balance()==98,"Fuel is charged only after mounting succeeds");var vehicle=npc.getVehicle();CityMobility.commute(npc,city,NapoliCivicLife.profile(city,c.id()),new BlockPos(-335,64,-80));
+        isolated(h,city->{var goal=NapoliAtlas.find("municipio").arrival();var at=curbside(city,goal);var npc=actor(city,new UUID(0,3),at);var c=person(city,npc.getUUID(),30);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of(c)));
+            try{CityMobility.commute(npc,city,c,goal);var parked=city.getAttachedOrElse(CityMobility.OWNED,Map.of()).get(c.id().toString());h.assertTrue(parked!=null,"The resident has a car parked by the street");npc.snapTo(Vec3.atBottomCenterOf(parked.parked()));
+                h.assertTrue(CityMobility.commute(npc,city,NapoliCivicLife.profile(city,c.id()),goal)&&npc.getVehicle() instanceof CityVehicle,"A car owner walks to the curb and mounts its own car");
+                h.assertTrue(NapoliCivicLife.profile(city,c.id()).balance()==98,"Fuel is charged only after mounting succeeds");var vehicle=npc.getVehicle();CityMobility.commute(npc,city,NapoliCivicLife.profile(city,c.id()),goal);
                 h.assertTrue(npc.getVehicle()==vehicle&&NapoliCivicLife.profile(city,c.id()).balance()==98,"Repeated AI updates neither create another vehicle nor charge again");
-                npc.stopRiding();h.assertTrue(!CityMobility.commute(npc,city,NapoliCivicLife.profile(city,c.id()),new BlockPos(-335,64,-80))&&!CityMobility.inTransit(city,c.id()),"An interrupted ride releases the resident instead of freezing its routine");vehicle.discard();
+                npc.stopRiding();h.assertTrue(!CityMobility.commute(npc,city,NapoliCivicLife.profile(city,c.id()),goal)&&!CityMobility.inTransit(city,c.id()),"An interrupted ride releases the resident instead of freezing its routine");vehicle.discard();
             }finally{var v=npc.getVehicle();npc.stopRiding();npc.discard();if(v!=null)v.discard();}
         });h.succeed();
     }
@@ -146,7 +148,7 @@ public final class MobilityGameTest {
         isolated(h,city->{
             var center=h.absolutePos(new BlockPos(7,3,7));
             floor(city,center,8);
-            var pedestrian=NapoliResident.spawn(city,NapoliResident.Role.PASSERBY,center.east(3),0);
+            var pedestrian=NapoliResident.spawn(city,NapoliResident.Role.PASSERBY,center.offset(2,0,-2),0);
             pedestrian.setOnGround(true);
             var tram=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
             tram.configureNetwork("T1/0",2);
@@ -450,6 +452,14 @@ public final class MobilityGameTest {
         for(var t:TYPES)restore(city,t,saved.get(t));}}
     private static NapoliResident actor(ServerLevel city,UUID id,BlockPos at){var npc=NapoliResident.create(city,NapoliResident.Role.CIVIC_MAN,at,0);npc.setUUID(id);npc.setNoAi(true);city.addFreshEntity(npc);return npc;}
     static NapoliCivicLife.Citizen person(ServerLevel city,UUID id,int age){return new NapoliCivicLife.Citizen(id,"Residente in viaggio",false,NapoliBroadcast.day(city)-(long)age*CityLifeConfig.settings.daysPerYear,100,-1,"","public_0","",true);}
+    /** a place by a real street from which a car can leave */
+    private static BlockPos curbside(ServerLevel city,BlockPos goal){
+        for(var name:List.of("garibaldi","medaglie","tecchio","vittoria","dante","cavour")){
+            var roads=CityMobility.streets(NapoliAtlas.find(name).arrival(),goal);if(roads.isEmpty())continue;
+            var at=roads.getFirst();RealCityFixture.draw(city,at,24);
+            for(int dx=-4;dx<=4;dx++)for(int dz=-4;dz<=4;dz++){int x=at.getX()+dx,z=at.getZ()+dz;var feet=new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z);if(RoadDriving.departure(city,feet,roads.getLast())!=null)return at;}
+        }throw new IllegalStateException("No street where a car can leave");
+    }
     private static void floor(ServerLevel city,BlockPos at,int radius){for(var p:BlockPos.betweenClosed(at.offset(-radius,-1,-radius),at.offset(radius,3,radius))){var be=city.getBlockEntity(p);FLOOR.putIfAbsent(p.immutable(),new FixtureBlock(city.getBlockState(p),be==null?null:be.saveWithFullMetadata(city.registryAccess())));city.setBlock(p,p.getY()==at.getY()-1?Blocks.POLISHED_DEEPSLATE.defaultBlockState():Blocks.AIR.defaultBlockState(),18);}}
     private static void setClock(ServerLevel city,long time){city.getServer().getCommands().performPrefixedCommand(city.getServer().createCommandSourceStack(),"time set "+time);}
     @SuppressWarnings({"rawtypes","unchecked"}) private static void restore(ServerLevel city,AttachmentType type,Object value){if(value==null)city.removeAttached(type);else city.setAttached(type,value);}

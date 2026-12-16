@@ -67,7 +67,7 @@ public final class Spawner {
 		if (g == null) return false;
 		g.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
 		g.setPrey(p);
-		if (!level.noCollision(g) || !level.addFreshEntity(g)) return false;
+		if (!RealSlope.room(level,g) || !level.addFreshEntity(g)) return false;
 		// the warning: a song starts, from nowhere
 		if (p instanceof ServerPlayer sp) Music.play(sp, Music.Situation.GIGANTE);
 		return true;

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/campana"
+    },
+    "facing=east": {
+      "model": "napuli:block/campana",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/campana",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/campana",
+      "y": 270
+    }
+  }
+}

@@ -152,11 +152,11 @@ final class CityHomeUse {
         return true;
     }
     private static boolean bathOccupied(NapoliResident npc,ServerLevel city,NapoliMergellina.House h) {
-        var bounds=new AABB(h.x()+6.25,h.ground(),h.z()+1,h.x()+10,h.ground()+2.5,h.z()+10.75);
+        var bounds=RealRooms.bathroom(h.unit());
         return !city.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,bounds,e->e!=npc&&e.isAlive()&&!e.isSpectator()&&!CityMovement.isSeat(e)).isEmpty();
     }
     private static void closeBathroom(NapoliResident npc,ServerLevel city,NapoliMergellina.House home) {
-        for(int z:new int[]{4,7}){var p=new BlockPos(home.x()+6,home.ground(),home.z()+z);if(!city.hasChunkAt(p))continue;var state=city.getBlockState(p);
+        for(var p:RealRooms.bathroomDoors(home.unit())){if(!city.hasChunkAt(p))continue;var state=city.getBlockState(p);
             if(state.getBlock() instanceof DoorBlock door&&state.getValue(DoorBlock.OPEN))door.setOpen(npc,city,state,p,false);}
     }
     private static void move(NapoliResident npc,ServerLevel city,NapoliMergellina.House home,BlockPos goal) {

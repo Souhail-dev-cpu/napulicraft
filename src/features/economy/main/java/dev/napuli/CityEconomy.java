@@ -33,7 +33,7 @@ final class CityEconomy {
     }
     static final AttachmentType<Map<String,Stock>> STOCKS=AttachmentRegistry.<Map<String,Stock>>builder().persistent(Codec.unboundedMap(Codec.STRING,Stock.CODEC)).buildAndRegister(Napuli.id("business_stocks"));
     static final AttachmentType<Delivery> DELIVERY=AttachmentRegistry.<Delivery>builder().persistent(Delivery.CODEC).buildAndRegister(Napuli.id("supply_delivery"));
-    static final BlockPos DEPOT=new BlockPos(-328,64,45);
+    static final BlockPos DEPOT=RealPlaces.point("deposito");
     static final List<String> SHOPS=List.of("forno","mercato");
     static boolean merchant(NapoliCivicLife.Citizen c){return c.profession()!=null&&(c.profession().category==CityProfessions.Category.FOOD||c.profession().category==CityProfessions.Category.TRADE);}
     static String business(NapoliCivicLife.Citizen c){if(DistrictLife.resident(c))return DistrictShops.key(c);return c.profession()!=null&&c.profession().category==CityProfessions.Category.FOOD?"forno":"mercato";}

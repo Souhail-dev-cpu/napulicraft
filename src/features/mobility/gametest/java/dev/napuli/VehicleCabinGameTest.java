@@ -82,33 +82,8 @@ public final class VehicleCabinGameTest {
             }finally{ps.forEach(p->{p.setLastClientInput(Input.EMPTY);p.stopRiding();});car.discard();}
         });h.succeed();
     }
-    @GameTest public void metroJunctionClearanceFitsRotatingCoachesAndPreservesPlayerBlocks(GameTestHelper h){
-        var city=h.getLevel();var line=CityNetwork.line("M6");
-        var corner=CityNetwork.plan(line).frames().stream().filter(f->f.from().distanceTo(f.to())>30&&CityNetwork.stops().stream().allMatch(s->Math.hypot(f.to().x-s.street().getX(),f.to().z-s.street().getZ())>20)).findFirst().orElseThrow().to();
-        var at=BlockPos.containing(corner);for(int x=(at.getX()-10)>>4;x<=(at.getX()+10)>>4;x++)for(int z=(at.getZ()-10)>>4;z<=(at.getZ()+10)>>4;z++)CityRailway.fit(city,city.getChunk(x,z));
-        var car=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);car.configureNetwork("",3);car.setPos(corner);
-        for(float yaw:new float[]{0,45,90,135}){car.setYRot(yaw);h.assertTrue(!city.getBlockCollisions(car,car.getBoundingBox()).iterator().hasNext(),"The full coach fits the actual excavated junction at "+yaw+" degrees");}
-        var protectedAt=at.above();var shaft=at.above(5);var chunk=city.getChunkAt(protectedAt);var old=city.getBlockState(protectedAt);var oldShaft=city.getBlockState(shaft);boolean marked=CityProperty.playerPlaced(city,protectedAt);
-        try{city.setBlock(protectedAt,net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState(),2);CityProperty.placed(city,protectedAt);city.setBlock(shaft,net.minecraft.world.level.block.Blocks.LADDER.defaultBlockState(),2);chunk.removeAttached(CityRailway.COACH_CLEARANCE);CityRailway.repairCoachClearance(city,chunk);h.assertTrue(city.getBlockState(protectedAt).is(net.minecraft.world.level.block.Blocks.STONE_BRICKS),"Fitting larger rolling stock cannot erase player construction");h.assertTrue(city.getBlockState(shaft).is(net.minecraft.world.level.block.Blocks.LADDER),"Clearance repairs must preserve existing station shaft exits through the ceiling");}
-        finally{city.setBlock(protectedAt,old,2);city.setBlock(shaft,oldShaft,2);if(!marked)CityProperty.forget(city,protectedAt);}
-        h.succeed();
-    }
-    @GameTest public void savedSannazaroPlatformAllowsTheCoachToChangeTracks(GameTestHelper h){
-        var city=h.getLevel();var stop=CityNetwork.stop("sannazaro").street();
-        var center=new BlockPos(stop.getX(),CityNetwork.line("M6").level(),stop.getZ());
-        var wall=center.offset(0,2,7);var lift=center.offset(4,2,5);
-        var chunk=city.getChunkAt(wall);CityRailway.fit(city,chunk);
-        var oldLift=city.getBlockState(lift);
-        city.setBlock(wall,net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState(),2);
-        city.setBlock(lift,net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState(),2);
-        try{
-            chunk.removeAttached(CityRailway.PLATFORM_HEADROOM);
-            CityRailway.fit(city,chunk);
-            h.assertTrue(city.getBlockState(wall).isAir(),"Old platform wall clears the coach overhang");
-            h.assertTrue(city.getBlockState(lift).is(net.minecraft.world.level.block.Blocks.GLASS),"The lift stays intact");
-        }finally{city.setBlock(lift,oldLift,2);}
-        h.succeed();
-    }
+
+
     @GameTest public void metroDimensionsAndKindSurviveActualEntitySerialization(GameTestHelper h){
         var city=h.getLevel();var car=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);car.configureNetwork("",3);
         var out=TagValueOutput.createWithContext(ProblemReporter.DISCARDING,city.registryAccess());car.saveWithoutId(out);var restored=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);restored.load(TagValueInput.create(ProblemReporter.DISCARDING,city.registryAccess(),out.buildResult()));

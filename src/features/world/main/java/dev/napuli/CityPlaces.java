@@ -83,7 +83,7 @@ final class CityPlaces {
     }
 
     private static Place builtInClub() {
-        BlockPos at=NapoliDistrict.GALLERIA;
+        BlockPos at=NapoliMap.GALLERY;
         return new Place(DEFAULT_CLUB,Type.DISCOTECA,"Serata alla Galleria Umberto I",at,at.offset(-9,0,-9),at.offset(9,7,9));
     }
 
@@ -93,12 +93,13 @@ final class CityPlaces {
         var sectors=CityMarket.Sector.values();int index=0;
         for(var district:DistrictLife.districts()){
             var sector=sectors[index++%(sectors.length-1)];
-            var house=district.business();var entrance=house.approach(1);
+            var shop=district.business();var entrance=shop.entrance();
+            var box=net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(List.of(entrance,shop.inside(),shop.counter())).orElseThrow();
             String category=sector.name().toLowerCase(Locale.ROOT);
             String id="banco_"+sector.ordinal()+"_"+district.id();
             defaults.put(id,new Place(id,Type.NEGOZIO,category.substring(0,1).toUpperCase(Locale.ROOT)+category.substring(1)+" · "+district.name(),
-                    entrance,new BlockPos(house.x()-1,house.ground()-1,house.z()-1),
-                    new BlockPos(house.x()+house.width()+2,house.ground()+4,house.z()+house.depth()+2)));
+                    entrance,new BlockPos(box.minX()-2,box.minY()-1,box.minZ()-2),
+                    new BlockPos(box.maxX()+2,box.maxY()+4,box.maxZ()+2)));
         }
         return Map.copyOf(defaults);
     }

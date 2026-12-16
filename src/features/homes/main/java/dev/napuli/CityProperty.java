@@ -67,10 +67,9 @@ public final class CityProperty {
         return sleepAllowed(player.level(),player.getUUID(),bed,player.hasAttached(NapoliEmployment.WORK));
     }
     static boolean sleepAllowed(ServerLevel city,java.util.UUID player,BlockPos bed,boolean employed){
+        if(NapoliMergellina.WORKER_HOME.contains(bed))return employed;
         for(var home:CityLivingHomes.all())if(home.contains(bed))
             return HomePermissions.allows(city,home,player,HomePermissions.Capability.APPLIANCES);
-        // Legacy houses are not all in the ownership catalogue, but are still private homes.
-        if(NapoliWestQuarter.WORKER_HOME.contains(bed))return employed;
         return !home(city,bed);
     }
 
@@ -157,25 +156,9 @@ public final class CityProperty {
     }
     static List<Home> classicHomes(ChunkPos chunk){return CLASSIC_CHUNKS.getOrDefault(chunk.pack(), List.of());}
 
-    private static void classic(List<Home> homes, int x, int z, int index) {
-        homes.add(new Home(new BlockPos(x, 63, z), new BlockPos(x + 10, 64 + 12 + Math.floorMod(index, 4) * 3, z + 11)));
+    /** the rooms with their floor and ceiling */
+    static Home bounds(NapoliMergellina.House h) {
+        return new Home(new BlockPos(h.x(), h.ground() - 1, h.z()), new BlockPos(h.x() + h.width() - 1, h.ground() + 2, h.z() + h.depth() - 1));
     }
-    private static List<Home> catalogue() {
-        var homes = new ArrayList<Home>();
-        for (int[] h : NapoliInteriors.homes()) classic(homes, h[0], h[1], h[2]);
-        for (int[] h : new int[][] {{150,-30,3},{163,-30,6},{150,-60,9},{163,-60,2},{156,12,5},{156,30,7}}) classic(homes,h[0],h[1],h[2]);
-        for (int x = 204; x <= 257; x += 17) { classic(homes,x,-50,x); classic(homes,x,-22,x+1); }
-        int i = 0;
-        for (int x = -18; x <= 66; x += 8) {
-            if (x + 7 >= -7 && x <= 7) continue;
-            homes.add(new Home(new BlockPos(x,63,-122), new BlockPos(x+7,64+(4+(i%3==0?1:0))*4,-112))); i++;
-        }
-        for (int x = -56; x <= 66; x += 8) {
-            if (x + 7 >= -7 && x <= 7 || x + 7 >= NapoliCentro.SGA_X-9 && x <= NapoliCentro.SGA_X+9) continue;
-            homes.add(new Home(new BlockPos(x,63,-138), new BlockPos(x+7,64+(4+(i%4==1?1:0))*4,-128))); i++;
-        }
-        i = 40;
-        for (int x = 10; x <= 62; x += 8) { homes.add(new Home(new BlockPos(x,63,-111),new BlockPos(x+7,64+(3+i%2)*4,-101))); i++; }
-        return List.copyOf(homes);
-    }
+    private static List<Home> catalogue() { return CityLivingHomes.all().stream().map(CityProperty::bounds).toList(); }
 }

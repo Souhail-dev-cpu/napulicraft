@@ -16,20 +16,11 @@ final class CityBeds {
     }
     static BlockPos choose(NapoliResident npc,ServerLevel city,NapoliMergellina.House house,BlockPos preferred){
         var candidates=new LinkedHashSet<BlockPos>();candidates.add(preferred);
-        if(house.id().startsWith("atlas_")&&preferred.getY()>house.ground()){
-            if(preferred.getZ()==house.z()+5){candidates.add(new BlockPos(house.x()+13,preferred.getY(),house.z()+5));candidates.add(new BlockPos(house.x()+15,preferred.getY(),house.z()+5));}
-            else for(int floor=1;floor<house.floors();floor++)candidates.add(new BlockPos(house.x()+18,house.ground()+floor*5,house.z()+8));
-        }
         var beds=CityLivingHomes.points(house).stream().filter(p->p.furniture()==CityLivingHomes.Furniture.BED).toList();
         for(var point:beds)if(point.block().equals(preferred)||point.block().east().equals(preferred)){candidates.add(point.block());candidates.add(point.block().east());}
         for(var point:beds){candidates.add(point.block());candidates.add(point.block().east());}
-        if(house.id().startsWith("atlas_"))for(int floor=1;floor<house.floors();floor++){
-            candidates.add(new BlockPos(house.x()+13,house.ground()+floor*5,house.z()+5));
-            candidates.add(new BlockPos(house.x()+15,house.ground()+floor*5,house.z()+5));
-            candidates.add(new BlockPos(house.x()+18,house.ground()+floor*5,house.z()+8));
-        }
         var occupied=new HashSet<BlockPos>();
-        var bounds=new AABB(house.x(),house.ground()-3,house.z(),house.x()+house.width(),house.ground()+house.floors()*5+15,house.z()+house.depth());
+        var bounds=new AABB(house.x(),house.ground()-1,house.z(),house.x()+house.width(),house.ground()+3,house.z()+house.depth());
         for(var sleeper:city.getEntitiesOfClass(LivingEntity.class,bounds,e->e.isAlive()&&e.isSleeping()&&e!=npc))
             sleeper.getSleepingPos().ifPresent(position->occupied.add(foot(city,position)));
         for(var player:city.players())if(player.isSleeping())player.getSleepingPos().filter(house::contains).ifPresent(position->occupied.add(foot(city,position)));

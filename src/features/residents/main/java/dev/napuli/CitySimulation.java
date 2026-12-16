@@ -338,7 +338,7 @@ final class CitySimulation {
         else if(action==NapoliHouseholds.Activity.CARE)target=CityProfessions.Category.HEALTH.site().offset(8,0,7);
         else if(action==NapoliHouseholds.Activity.SCHOOL)target=CityServices.waiting(c,"school");
         else if(action==NapoliHouseholds.Activity.SHOP)target=CityProfessions.Category.TRADE.site().offset(8,0,7);
-        else if(action==NapoliHouseholds.Activity.CELEBRATE)target=house==null?home.south(5):house.entrance().south(2);
+        else if(action==NapoliHouseholds.Activity.CELEBRATE)target=house==null?home.south(5):house.street();
         else if(house!=null) {
             if(!HousingCapacity.canEnter(city,house.inside(),npc.getUUID())) { CityArrivals.waitOutside(npc,city,house);return; }
             var furniture=switch(action) {case COOK,EAT->CityLivingHomes.Furniture.STOVE;case WASH->CityLivingHomes.Furniture.SHOWER;case CLEAN,DISHES->CityLivingHomes.Furniture.SINK;
@@ -364,7 +364,6 @@ final class CitySimulation {
         if(action!=NapoliHouseholds.Activity.SLEEP&&npc.isSleeping())npc.stopSleeping();
         var escort=CityNeighborhood.schoolEscort(npc,city,c);
         if(escort!=null)target=escort;
-        else if((action==NapoliHouseholds.Activity.WORK||action==NapoliHouseholds.Activity.SCHOOL)&&CityRoutines.commute(npc,city,target))return;
         if(action==NapoliHouseholds.Activity.SHOP&&target.distToCenterSqr(npc.position())<36)CityEconomy.shopResident(city,c);
         if(action==NapoliHouseholds.Activity.SOCIAL&&visit==null)target=CityCharacter.leisure(city,c);
         if((action==NapoliHouseholds.Activity.WORK||action==NapoliHouseholds.Activity.SCHOOL)&&target.distToCenterSqr(npc.position())>64)npc.setActivity(NapoliHouseholds.Activity.COMMUTE);

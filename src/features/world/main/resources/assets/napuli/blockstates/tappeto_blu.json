@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/tappeto_blu"},"facing=east":{"model":"napuli:block/tappeto_blu","y":90},"facing=south":{"model":"napuli:block/tappeto_blu","y":180},"facing=west":{"model":"napuli:block/tappeto_blu","y":270}}}

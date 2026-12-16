@@ -27,7 +27,7 @@ final class CityCharacter {
             var d = usualShop(c);
             var baker = NapoliCivicLife.profile(city,DistrictLife.identity(d,0));
             if (!tastes.quiet() && baker != null && CityHabits.working(baker,NapoliBroadcast.time(city),NapoliBroadcast.day(city)))
-                return d.business().approach(3);
+                return d.business().entrance();
             if(tastes.quiet()){var own=CityLivingHomes.find(c.property());return own==null?home:own.approach(4);}
             return meetingPoint(city,c,DistrictLife.square(d).arrival());
         }

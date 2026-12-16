@@ -37,28 +37,27 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 public final class NapoliEmployment {
-    private static final BlockPos OLD_DESK = new BlockPos(-119, 65, 33);
-    static final BlockPos CLERK_POST = new BlockPos(-118, 64, 31);
+    static final BlockPos CLERK_POST = RealPlaces.unit("impiego").at(9, 9);
     private static final String CLERK = "napuli_employment_clerk";
     enum Contract {
-        BAKER(NapoliCivicLife.Job.BAKER, -151, 44, -146, 44, Items.BREAD, 10),
-        PORTER(NapoliCivicLife.Job.PORTER, -224, 59, -223, 67, null, 9),
-        MERCHANT(NapoliCivicLife.Job.MERCHANT, -186, 48, -181, 48, Items.WHEAT, 9),
-        CLEANER(NapoliCivicLife.Job.CLEANER, -166, 53, -172, 53, null, 8),
-        GARDENER(NapoliCivicLife.Job.GARDENER, -219, 51, -215, 51, Items.OAK_SAPLING, 9),
-        FISHER(NapoliCivicLife.Job.FISHER, -303, 59, -303, 72, Items.COD, 11),
-        COURIER(NapoliCivicLife.Job.COURIER, -261, 51, -277, 47, null, 10),
-        CARPENTER(NapoliCivicLife.Job.CARPENTER, -313, 53, -310, 57, Items.OAK_PLANKS, 12);
+        BAKER(NapoliCivicLife.Job.BAKER, "fornaio", Items.BREAD, 10),
+        PORTER(NapoliCivicLife.Job.PORTER, "facchino", null, 9),
+        MERCHANT(NapoliCivicLife.Job.MERCHANT, "mercante", Items.WHEAT, 9),
+        CLEANER(NapoliCivicLife.Job.CLEANER, "pulizie", null, 8),
+        GARDENER(NapoliCivicLife.Job.GARDENER, "giardiniere", Items.OAK_SAPLING, 9),
+        FISHER(NapoliCivicLife.Job.FISHER, "pescatore", Items.COD, 11),
+        COURIER(NapoliCivicLife.Job.COURIER, "corriere", null, 10),
+        CARPENTER(NapoliCivicLife.Job.CARPENTER, "falegname", Items.OAK_PLANKS, 12);
 
         final NapoliCivicLife.Job job;
         final BlockPos clock, task;
         final Item supplies;
         final int hourlyPay;
 
-        Contract(NapoliCivicLife.Job job, int x, int z, int tx, int tz, Item supplies, int hourlyPay) {
+        Contract(NapoliCivicLife.Job job, String place, Item supplies, int hourlyPay) {
             this.job = job;
-            clock = new BlockPos(x, 64, z);
-            task = new BlockPos(tx, 64, tz);
+            clock = RealPlaces.point(place + "_turno");
+            task = job.site;
             this.supplies = supplies;
             this.hourlyPay = hourlyPay;
         }
@@ -122,7 +121,7 @@ public final class NapoliEmployment {
             var city = server.getLevel(NapoliMap.LEVEL);
             if (city == null) return;
             for (ServerPlayer p : city.players()) updateHours(p, city);
-            if (server.getTickCount() % 20 == 0 && NapoliInteriors.upgradedWorkplaces(city)) maintainStaff(city);
+            if (server.getTickCount() % 20 == 0) maintainStaff(city);
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, context, kind) -> dispatcher.register(
                 Commands.literal("lavoro").executes(c -> status(c.getSource().getPlayerOrException()))
@@ -329,17 +328,6 @@ public final class NapoliEmployment {
                         : staffTarget(player.level(), contract.clock, SUPERVISOR + contract.id()));
     }
 
-    static void buildWorkplaces(ServerLevel city) {
-        clearBoard(city, OLD_DESK, "SPORTELLO");
-        if (city.getBlockState(OLD_DESK.below()).is(Blocks.LECTERN))
-            city.setBlock(OLD_DESK.below(), Blocks.SPRUCE_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
-        for (Contract contract : Contract.values()) {
-            clearBoard(city, contract.clock, "TIMBRATURA");
-            clearBoard(city, contract.task, "MANSIONE");
-        }
-        maintainStaff(city);
-    }
-
     private static void maintainStaff(ServerLevel city) {
         checkPost(city, CLERK_POST, CLERK, NapoliResident.Role.EMPLOYMENT_CLERK, "napuli.work.clerk");
         for (Contract contract : Contract.values()) {
@@ -354,12 +342,6 @@ public final class NapoliEmployment {
         var actors = staff(city, anchor, tag);
         if (actors.size() == 1 && actors.getFirst().role() == role) return;
         putWorker(city, anchor, tag, role, name, actors);
-    }
-
-    private static void clearBoard(ServerLevel city, BlockPos pos, String title) {
-        if (city.getBlockEntity(pos) instanceof SignBlockEntity sign
-                && sign.getText(SignTextSlot.FRONT).getMessages(false).getFirst().getString().equals(title))
-            city.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
     }
 
     private static List<NapoliResident> staff(ServerLevel city, BlockPos anchor, String tag) {

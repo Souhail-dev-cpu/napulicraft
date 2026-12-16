@@ -100,7 +100,7 @@ final class PlayerNavigator {
         return Math.max(horizontal,vertical)*10+vertical*3;
     }
     static List<BlockPos> macro(BlockPos from,BlockPos goal){
-        if(from.distSqr(goal)<96*96||NapoliAtlas.ORIGINAL.contains(from.getX(),from.getZ())&&NapoliAtlas.ORIGINAL.contains(goal.getX(),goal.getZ()))return List.of(goal);
+        if(from.distSqr(goal)<96*96)return List.of(goal);
         return CityRoutes.walk(from,goal);
     }
     static Instruction guide(ServerPlayer p,BlockPos goal){

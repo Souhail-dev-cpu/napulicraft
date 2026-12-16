@@ -279,6 +279,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
             body.zScale=.83f+.065f*((shape/9)%7);
         }
         joints.animate(this, state, browRight, browLeft, lidRight, lidLeft, ponytail, braid, bag);
+        SlopeFeet.settle(this, state);
 	}
 
     @Override

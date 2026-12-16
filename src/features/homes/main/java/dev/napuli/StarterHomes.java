@@ -13,8 +13,7 @@ final class StarterHomes {
             .persistent(Codec.BOOL).copyOnDeath().buildAndRegister(Napuli.id("waiting_for_family_home"));
     private record Hold(String house, long until) {}
     private static final Map<ServerLevel,Map<UUID,Hold>> PENDING = new WeakHashMap<>();
-    private static final List<NapoliMergellina.House> CANDIDATES = NapoliMergellina.allHouses().stream()
-            .filter(h -> h.style() < 0).toList();
+    private static final List<NapoliMergellina.House> CANDIDATES = NapoliMergellina.FAMILY;
     static void register() {}
 
     private static Map<UUID,Hold> holds(ServerLevel city) {

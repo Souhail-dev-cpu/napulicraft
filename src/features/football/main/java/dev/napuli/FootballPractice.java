@@ -45,7 +45,7 @@ public final class FootballPractice {
     private static final int KICKOFF_SLOT = 4, MATCH_TICKS = 20 * 150;
     static final String ACTOR = "napuli_practice_actor";
     private static final String BALL = "napuli_practice_ball";
-    private static final AABB ARENA = new AABB(358, 62, 2, FootballGround.MAX_X + 6, 79, FootballGround.MAX_Z + 6);
+    private static final AABB ARENA = AABB.encapsulatingFullBlocks(FootballGround.at(358, 62, 2), FootballGround.at(464, 78, 62));
     private static final WeakHashMap<ServerLevel, Game> GAMES = new WeakHashMap<>();
     private static final AttachmentType<Career> CAREER = AttachmentRegistry.<Career>builder()
             .persistent(Career.CODEC).copyOnDeath().buildAndRegister(Napuli.id("football_career"));
@@ -210,10 +210,11 @@ public final class FootballPractice {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             var city = server.getLevel(NapoliMap.LEVEL);
             Game game = city == null ? null : GAMES.get(city);
+            if (city != null && server.getTickCount() % 100 == 0) FootballFacilities.tend(city);
             if (game != null && !game.tick(city)) GAMES.remove(city);
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 boolean inMatch = city != null && player.level() == city && game != null && GAMES.get(city) == game
-                        && game.controls(player) && game.inside(player.position());
+                        && game.controls(player) && game.inside(game.where(player));
                 updateMovement(player, inMatch ? game : null);
                 FootballGym.tick(player);
             }
@@ -224,7 +225,7 @@ public final class FootballPractice {
             BlockPos pos = hit.getBlockPos();
             if (!(player instanceof ServerPlayer server) || !player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
             Game game = GAMES.get(server.level());
-            return game != null && pos.getY() == game.venue.y - 1 && game.inside(Vec3.atCenterOf(pos))
+            return game != null && pos.getY() == game.venue.y - 1 && game.inside(game.venue.field(Vec3.atCenterOf(pos)))
                     && game.playerKick(server, player.isShiftKeyDown() ? Kick.DRIVE : Kick.PASS)
                     ? InteractionResult.SUCCESS : InteractionResult.PASS;
         });
@@ -273,7 +274,7 @@ public final class FootballPractice {
 
     private static boolean atGround(Vec3 pos) {
         return Venue.stadiumBounds().contains(pos)
-                || pos.x >= 348 && pos.x <= FootballGround.MAX_X + 6 && pos.z >= -4 && pos.z <= FootballGround.MAX_Z + 6;
+                || pos.x >= FootballGround.MIN_X - 15 && pos.x <= FootballGround.MAX_X + 6 && pos.z >= FootballGround.MIN_Z - 13 && pos.z <= FootballGround.MAX_Z + 6;
     }
 
     private static int returnToEntry(ServerPlayer p) {
@@ -316,7 +317,7 @@ public final class FootballPractice {
 
     private static int offBall(ServerPlayer player, boolean intercept) {
         Game game = GAMES.get(player.level());
-        if (game == null || !game.controls(player) || !game.inside(player.position()) || Carabinieri.isJailed(player)) {
+        if (game == null || !game.controls(player) || !game.inside(game.where(player)) || Carabinieri.isJailed(player)) {
             say(player, "not_playing");
             return 0;
         }
@@ -556,51 +557,60 @@ public final class FootballPractice {
     }
 
     record Venue(int minX, int maxX, int minZ, int maxZ, int y, AABB arena, BlockPos stand,
-                 double goalHeight, double goalHalfWidth) {
+                 double goalHeight, double goalHalfWidth, double turn) {
         private static final Venue PRACTICE = new Venue(FootballGround.MIN_X, FootballGround.MAX_X,
-                FootballGround.MIN_Z, FootballGround.MAX_Z, 64, ARENA, FootballGround.STAND, 2.55, 2.65);
+                FootballGround.MIN_Z, FootballGround.MAX_Z, FootballGround.Y, ARENA, FootballGround.STAND, 2.55, 2.65, 0);
 
         int midX() { return (minX + maxX) / 2; }
         int midZ() { return (minZ + maxZ) / 2; }
-        boolean inside(Vec3 pos) {
-            return pos.x >= minX + .5 && pos.x <= maxX + .5 && pos.z >= minZ + .5 && pos.z <= maxZ + .5;
+        boolean inside(Vec3 field) {
+            return field.x >= minX + .5 && field.x <= maxX + .5 && field.z >= minZ + .5 && field.z <= maxZ + .5;
         }
+
+        // The match is played in coordinates of its own, goals at the two ends of x. A pitch that lies askew in the
+        // city, like the one of the Maradona, is turned about its centre by an angle.
+        private static Vec3 turned(Vec3 v, double angle) {
+            double cos = Math.cos(angle), sin = Math.sin(angle);
+            return angle == 0 ? v : new Vec3(v.x * cos - v.z * sin, v.y, v.x * sin + v.z * cos);
+        }
+        private Vec3 middle() { return new Vec3(midX() + .5, 0, midZ() + .5); }
+        Vec3 field(Vec3 world) { return turn == 0 ? world : turned(world.subtract(middle()), -turn).add(middle()); }
+        Vec3 world(Vec3 field) { return turn == 0 ? field : turned(field.subtract(middle()), turn).add(middle()); }
+        Vec3 fieldWay(Vec3 world) { return turned(world, -turn); }
+        Vec3 worldWay(Vec3 field) { return turned(field, turn); }
 
         static AABB stadiumBounds() {
             var center = stadiumCenter();
-            return new AABB(Vec3.atLowerCornerOf(center.offset(-77, -3, -77)), Vec3.atLowerCornerOf(center.offset(78, 36, 78)));
+            return new AABB(Vec3.atLowerCornerOf(center.offset(-110, -3, -135)), Vec3.atLowerCornerOf(center.offset(111, 40, 136)));
         }
 
-        static BlockPos stadiumCenter() {
-            return NapoliCentraleMaradonaScienza.maradona().offset(76, 1, 76);
-        }
+        static BlockPos stadiumCenter() { return RealLandmarks.STADIUM; }
 
+        /** the real pitch of the stadium: long side almost north to south */
         static Venue maradona(ServerLevel city) {
             var center = stadiumCenter();
-            NapoliAtlasLandmarks.generate(city, center.offset(-43, -1, -69), 86, 99);
-            if (!city.getBlockState(center.below()).is(net.minecraft.world.level.block.Blocks.CALCITE)) return null;
-            BlockPos stand = null;
-            for (int dz : new int[]{-57, -59, -61, -63, -65, -67, -35}) {
-                for (int height = 13; height >= 0; height--) {
-                    var feet = center.offset(0, height, dz);
+            var pitch = new Venue(center.getX() - RealLandmarks.PITCH_LENGTH, center.getX() + RealLandmarks.PITCH_LENGTH,
+                    center.getZ() - RealLandmarks.PITCH_WIDTH, center.getZ() + RealLandmarks.PITCH_WIDTH,
+                    center.getY(), stadiumBounds(), center, 4, 3.5, RealLandmarks.PITCH_TURN);
+            if (!city.getBlockState(center.below()).isSolidRender()) return null;
+            for (int away = -56; away >= -86; away--) for (int along = -6; along <= 6; along++) {
+                var spot = BlockPos.containing(pitch.world(new Vec3(pitch.midX() + .5 + along, center.getY(), pitch.midZ() + .5 + away)));
+                for (int height = 18; height >= 3; height--) {
+                    var feet = spot.above(height);
                     if (city.getBlockState(feet).isAir() && city.getBlockState(feet.above()).isAir()
-                            && city.getBlockState(feet.below()).isSolidRender() && hasView(city, feet, center)) {
-                        stand = feet;
-                        break;
-                    }
+                            && city.getBlockState(feet.below()).isSolidRender() && pitch.seenFrom(city, feet))
+                        return new Venue(pitch.minX, pitch.maxX, pitch.minZ, pitch.maxZ, pitch.y, pitch.arena, feet,
+                                pitch.goalHeight, pitch.goalHalfWidth, pitch.turn);
                 }
-                if (stand != null) break;
             }
-            if (stand == null) return null;
-            return new Venue(center.getX() - 42, center.getX() + 42, center.getZ() - 28, center.getZ() + 28,
-                    center.getY(), stadiumBounds(), stand, 4, 3.5);
+            return null;
         }
-        boolean hasView(ServerLevel city) { return hasView(city, stand, stadiumCenter()); }
+        boolean hasView(ServerLevel city) { return seenFrom(city, stand); }
 
-        private static boolean hasView(ServerLevel city, BlockPos stand, BlockPos center) {
-            var eye = Vec3.atBottomCenterOf(stand).add(0, 1.62, 0);
+        private boolean seenFrom(ServerLevel city, BlockPos from) {
+            var eye = Vec3.atBottomCenterOf(from).add(0, 1.62, 0);
             for (int x : new int[]{-32, 0, 32}) {
-                var target = Vec3.atBottomCenterOf(center.offset(x, 1, 0));
+                var target = world(new Vec3(midX() + .5 + x, y + 1, midZ() + .5));
                 int steps = (int) Math.ceil(eye.distanceTo(target) * 2);
                 for (int n = 1; n < steps; n++)
                     if (!city.getBlockState(BlockPos.containing(eye.lerp(target, n / (double) steps))).isAir())
@@ -610,12 +620,14 @@ public final class FootballPractice {
         }
 
         void watchFromStand(ServerPlayer p) {
-            float pitch = this == PRACTICE ? 0 : (float) Math.toDegrees(
-                    Math.atan2(stand.getY() + 1.62 - y - 1, midZ() - stand.getZ()));
-            p.teleportTo(p.level(), stand.getX() + .5, stand.getY(), stand.getZ() + .5, Set.of(), 0, pitch, true);
+            var towards = new Vec3(midX() + .5, y + 1, midZ() + .5).subtract(Vec3.atBottomCenterOf(stand).add(0, 1.62, 0));
+            float pitch = this == PRACTICE ? 0 : (float) Math.toDegrees(Math.atan2(-towards.y, towards.horizontalDistance()));
+            p.teleportTo(p.level(), stand.getX() + .5, stand.getY(), stand.getZ() + .5, Set.of(), yaw(towards), pitch, true);
         }
 
     }
+
+    private static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
 
     static final class Seat {
         final ServerPlayer player;
@@ -632,8 +644,7 @@ public final class FootballPractice {
             stamina = capacity(player);
         }
 
-        void tick() {
-            Vec3 current = player.position();
+        void tick(Vec3 current) {
             movement = previous == null ? Vec3.ZERO : flat(current.subtract(previous));
             previous = current;
             if (player.isSprinting()) stamina = Math.max(0, stamina - FootballRatings.staminaDrain(pace(player), staminaRating(player)));
@@ -663,8 +674,9 @@ public final class FootballPractice {
         Game(ServerLevel city, Venue venue) {
             this.venue = venue;
             ball = spot(KICKOFF_SLOT).add(.55, 0, 0);
-            for (int x = (venue.minX - 6) >> 4; x <= (venue.maxX + 6) >> 4; x++)
-                for (int z = (venue.minZ - 6) >> 4; z <= (venue.maxZ + 6) >> 4; z++)
+            int reach = venue.turn == 0 ? 6 : 6 + (venue.maxX - venue.minX) / 2;
+            for (int x = (venue.minX - (venue.turn == 0 ? 6 : 0)) >> 4; x <= (venue.maxX + (venue.turn == 0 ? 6 : 0)) >> 4; x++)
+                for (int z = (venue.minZ - reach) >> 4; z <= (venue.maxZ + reach) >> 4; z++)
                     city.getChunk(x, z);
             for (var npc : city.getEntitiesOfClass(NapoliResident.class, venue.arena, n -> n.entityTags().contains(ACTOR))) npc.discard();
             for (var item : city.getEntitiesOfClass(ItemEntity.class, venue.arena, n -> n.entityTags().contains(BALL))) item.discard();
@@ -680,7 +692,7 @@ public final class FootballPractice {
             marker.setWidth(1);
             marker.setHeight(1);
             marker.setShadowRadius(.23f);
-            marker.setPos(ball.x, ball.y + .33, ball.z);
+            showBall();
             marker.addTag(BALL);
             marker.setNoGravity(true);
             marker.setPermanentlyInvulnerable(true);
@@ -735,7 +747,7 @@ public final class FootballPractice {
 
         private void spawn(ServerLevel city, int slot) {
             if (npcStats[slot] == null) npcStats[slot] = new NpcMatchStats();
-            var npc = NapoliResident.spawn(city, NapoliResident.Role.FOOTBALL_PLAYER, BlockPos.containing(spot(slot)), slot < XI ? -90 : 90);
+            var npc = NapoliResident.spawn(city, NapoliResident.Role.FOOTBALL_PLAYER, BlockPos.containing(venue.world(spot(slot))), faceGoal(slot));
             npc.addTag(ACTOR);
             npc.setEmploymentAppearance(NapoliResident.Role.FOOTBALL_PLAYER, FootballCardBook.variant(leagueClub(slot), slot % XI));
             npc.setNoAi(true);
@@ -784,7 +796,7 @@ public final class FootballPractice {
             if (kicker == slot) kicker = -1;
             if (team[slot] != null) team[slot].discard();
             team[slot] = null;
-            teleport(p, BlockPos.containing(at), slot < XI ? -90 : 90);
+            teleport(p, BlockPos.containing(venue.world(at)), faceGoal(slot));
             if (owner == slot) held = 0;
             return true;
         }
@@ -801,8 +813,16 @@ public final class FootballPractice {
         }
 
         private Vec3 position(int index) {
-            if (players[index] != null) return players[index].player.position();
-            return team[index] == null ? spot(index) : team[index].position();
+            if (players[index] != null) return where(players[index].player);
+            return team[index] == null ? spot(index) : where(team[index]);
+        }
+
+        Vec3 where(net.minecraft.world.entity.Entity actor) { return venue.field(actor.position()); }
+        private Vec3 look(ServerPlayer p) { return venue.fieldWay(flat(p.getLookAngle())).normalize(); }
+        private float faceGoal(int slot) { return yaw(venue.worldWay(new Vec3(slot < XI ? 1 : -1, 0, 0))); }
+        private void showBall() {
+            var at = venue.world(ball);
+            marker.setPos(at.x, at.y + .33, at.z);
         }
 
         private Vec3 movement(int index) {
@@ -821,7 +841,7 @@ public final class FootballPractice {
 
         int skill(ServerPlayer p, FootballAction.Move move) {
             int slot = slotOf(p);
-            if (slot < 0 || owner != slot || !inside(p.position())) return 0;
+            if (slot < 0 || owner != slot || !inside(where(p))) return 0;
             Seat seat = players[slot];
             int staminaCost = switch (move) {
                 case ROULETTE -> 20;
@@ -853,10 +873,10 @@ public final class FootballPractice {
             if (owner >= 0 && players[owner] != null && !playerDuel(players[owner], slot)) return 0;
             seat.nextInterception = ticks + 16;
             seat.stamina -= 8;
-            Vec3 toBall = flat(ball.subtract(player.position()));
+            Vec3 toBall = flat(ball.subtract(where(player)));
             double range = FootballRatings.interceptionRange(defending(player));
             if (toBall.lengthSqr() > range * range || Math.abs(player.getY() - ball.y) > 1.3
-                    || toBall.lengthSqr() > .16 && flat(player.getLookAngle()).normalize().dot(toBall.normalize()) < FootballRatings.minimumFacing(defending(player))) {
+                    || toBall.lengthSqr() > .16 && look(player).dot(toBall.normalize()) < FootballRatings.minimumFacing(defending(player))) {
                 say(player, "intercept_missed");
                 return 0;
             }
@@ -868,9 +888,9 @@ public final class FootballPractice {
 
         boolean playerKick(ServerPlayer p, Kick shot) {
             int slot = slotOf(p);
-            if (slot < 0 || owner != slot || !inside(p.position())) return false;
+            if (slot < 0 || owner != slot || !inside(where(p))) return false;
             Seat seat = players[slot];
-            Vec3 facing = flat(p.getLookAngle()).normalize();
+            Vec3 facing = look(p);
             if (facing.lengthSqr() < .01) return false;
             FootballAction.play(p, FootballAction.Move.valueOf(shot.name()), false);
             contactSound(p, shot == Kick.PASS);
@@ -885,7 +905,7 @@ public final class FootballPractice {
                 switch (shot) {
                     case DRIVE -> kick(facing, 1.08 + fitnessBoost);
                     case CURL -> {
-                        double bend = p.getZ() > venue.midZ() ? 1 : -1;
+                        double bend = where(p).z > venue.midZ() ? 1 : -1;
                         kick(facing.yRot((float) (-bend * .13)), .92 + fitnessBoost);
                         curve = bend * .036;
                     }
@@ -934,7 +954,7 @@ public final class FootballPractice {
                 if (city.getServer().getPlayerList().getPlayer(p.getUUID()) != p || p.level() != city || !p.isAlive()
                         || !venue.arena.contains(p.position()) || Carabinieri.isJailed(p) || p.isSpectator()) {
                     restoreNpc(city, p);
-                } else {seat.tick();seat.leagueTicks++;}
+                } else {seat.tick(where(p));seat.leagueTicks++;}
             }
             boolean audience = false;
             for (ServerPlayer p : city.players()) if (venue.arena.contains(p.position())) { audience = true; break; }
@@ -955,12 +975,12 @@ public final class FootballPractice {
             driveTeams();
             playBall();
             if (pickupDelay > 0) pickupDelay--;
-            marker.setPos(ball.x, ball.y + .33, ball.z);
+            showBall();
             if (ticks % 20 == 0) hud(city);
             if (ticks % 5 == 0) {
                 for (int slot = 0; slot < players.length; slot++) {
                     Seat seat = players[slot];
-                    if (seat == null || !inside(seat.player.position())
+                    if (seat == null || !inside(where(seat.player))
                             || !net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(seat.player, FootballControls.TYPE)) continue;
                     boolean homeSide = slot < XI;
                     int situation = owner < 0 ? (kicker >= 0 && (kicker < XI) == homeSide ? FootballControls.TEAM_PASS : FootballControls.FREE)
@@ -1013,7 +1033,7 @@ public final class FootballPractice {
                 int role = slot % XI, direction = slot < XI ? 1 : -1;
                 var keeper = keeper(slot);
                 boolean inPossession = owner >= 0 && (owner < XI) == (slot < XI);
-                Vec3 base = spot(slot), pos = npc.position(), target;
+                Vec3 base = spot(slot), pos = where(npc), target;
                 double speed = .17;
                 if (slot == owner) {
                     // Carry into the available lane before looking to pass or shoot.
@@ -1055,10 +1075,10 @@ public final class FootballPractice {
                 Vec3 desired = delta.normalize().scale(Math.min(speed, delta.horizontalDistance() * .22));
                 Vec3 movement = motion[slot].lerp(desired, keeper == null ? .24 : .24 + (keeper.reflexes() - 75) * .003);
                 motion[slot] = movement;
-                npc.move(net.minecraft.world.entity.MoverType.SELF, movement);
+                npc.move(net.minecraft.world.entity.MoverType.SELF, venue.worldWay(movement));
                 Vec3 facing = movement.horizontalDistanceSqr() > .0025 ? movement : flat(ball.subtract(pos));
                 if (facing.lengthSqr() > .01) {
-                    float angle = (float) Math.toDegrees(Math.atan2(-facing.x, facing.z));
+                    float angle = yaw(venue.worldWay(facing));
                     float turn = Math.clamp(net.minecraft.util.Mth.wrapDegrees(angle - npc.getYRot()), -12f, 12f);
                     npc.setYRot(npc.getYRot() + turn);
                     npc.setYBodyRot(npc.getYRot());
@@ -1124,7 +1144,7 @@ public final class FootballPractice {
                 Vec3 pos = position(owner);
                 int direction = owner < XI ? 1 : -1;
                 Seat carrier = players[owner];
-                Vec3 travel = carrier != null ? flat(carrier.player.getLookAngle()) : motion[owner];
+                Vec3 travel = carrier != null ? look(carrier.player) : motion[owner];
                 if (travel.lengthSqr() < .0025) travel = new Vec3(direction, 0, 0);
                 if (carrier != null && ticks < carrier.dribbleEnds) {
                     float phase = (float) (ticks - carrier.dribbleStarted) / (carrier.dribbleEnds - carrier.dribbleStarted);
@@ -1236,9 +1256,9 @@ public final class FootballPractice {
         private boolean playerDuel(Seat carrier, int opponent) {
             if (ticks < carrier.protectedUntil) return false;
             ServerPlayer p = carrier.player;
-            Vec3 delta = flat(position(opponent).subtract(p.position()));
+            Vec3 delta = flat(position(opponent).subtract(where(p)));
             if (delta.lengthSqr() > 1.1 * 1.1) return false;
-            Vec3 facing = flat(p.getLookAngle()).normalize();
+            Vec3 facing = look(p);
             double angle = facing.dot(delta.normalize());
             if (angle < -.20 && ticks >= carrier.nextFoul && movement(opponent).dot(delta) < -.04) {
                 carrier.protectedUntil = ticks + 38;
@@ -1300,7 +1320,8 @@ public final class FootballPractice {
 
         private void contactSound(net.minecraft.world.entity.LivingEntity actor, boolean pass) {
             if (actor == null || !(actor.level() instanceof ServerLevel city)) return;
-            CityEffects.particles(city,net.minecraft.core.particles.ParticleTypes.POOF, ball.x, ball.y + .12, ball.z,
+            var spot = venue.world(ball);
+            CityEffects.particles(city,net.minecraft.core.particles.ParticleTypes.POOF, spot.x, spot.y + .12, spot.z,
                     pass ? 1 : 3, .09, .03, .09, .015);
             CityEffects.sound(city,null, actor.blockPosition(), net.minecraft.sounds.SoundEvents.WOOL.hitSound().orElseThrow().value(),
                     net.minecraft.sounds.SoundSource.PLAYERS, pass ? .42f : .75f, pass ? 1.15f : .78f);

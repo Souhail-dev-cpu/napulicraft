@@ -39,13 +39,6 @@ final class CityServices {
     static boolean needsVisit(ServerLevel city,NapoliCivicLife.Citizen c){var v=visit(city,c.id());return v!=null&&v.kind().equals("doctor")&&!v.state().equals("completed")&&city.getGameTime()>=v.due()-1200;}
     static boolean work(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c){if(c.profession()!=NapoliCivicLife.Job.TEACHER&&c.profession()!=NapoliCivicLife.Job.SOCIAL_WORKER&&c.profession()!=NapoliCivicLife.Job.POSTAL_CLERK)return false;
         var goal=place("school");if(goal.distToCenterSqr(npc.position())>9){npc.setActivity(NapoliHouseholds.Activity.COMMUTE);CityDomestic.move(npc,CityRoutines.localGoal(city,npc,goal));}else{npc.setActivity(NapoliHouseholds.Activity.WORK);npc.getNavigation().stop();npc.animate(c.profession()==NapoliCivicLife.Job.TEACHER?CityGestures.Gesture.TEACH:CityGestures.Gesture.WRITE,50);}return true;}
-    static void fixtures(ServerLevel city){
-        var hospital=CityProfessions.Category.HEALTH.site();var bed=hospital.offset(10,0,4);if(city.isEmptyBlock(bed)&&city.isEmptyBlock(bed.north())&&!CityProperty.playerPlaced(city,bed)&&!CityProperty.playerPlaced(city,bed.north())){
-            var state=CityBlocks.vanilla("white_bed").defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING,net.minecraft.core.Direction.NORTH);
-            city.setBlock(bed,state.setValue(net.minecraft.world.level.block.BedBlock.PART,net.minecraft.world.level.block.state.properties.BedPart.FOOT),2);city.setBlock(bed.north(),state.setValue(net.minecraft.world.level.block.BedBlock.PART,net.minecraft.world.level.block.state.properties.BedPart.HEAD),2);
-        }
-        for(int i=0;i<4;i++){var desk=CityProfessions.Category.PUBLIC.site().offset(3+i*3,0,4);if(city.isEmptyBlock(desk)&&!CityProperty.playerPlaced(city,desk))city.setBlock(desk,Blocks.OAK_SLAB.defaultBlockState(),2);}
-    }
     static BlockPos waiting(NapoliCivicLife.Citizen c,String kind){if(kind.equals("school")){int desk=Math.floorMod(c.id().hashCode(),24);return place(kind).offset((desk%6)*2-5,0,(desk/6)*2-2);}return place(kind).offset(Math.floorMod(c.id().hashCode(),3)*2-2,0,2);}
     static boolean tick(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity wanted){
         String kind=wanted==NapoliHouseholds.Activity.CARE?"doctor":wanted==NapoliHouseholds.Activity.SCHOOL&&c.age(NapoliBroadcast.day(city))<18?"school":"";if(kind.isEmpty())return false;

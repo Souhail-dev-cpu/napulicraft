@@ -1,0 +1,33 @@
+package dev.napuli;
+
+import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.sprite.Material;
+
+/** Puts the free-form models in place of the plain cubes of the 1:1 map. */
+public final class RealModels {
+    private RealModels() {}
+
+    public static void register() {
+        ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) -> {
+            var block = context.state().getBlock();
+            if (block == RealFacadeBlock.BLOCK) {
+                for (var t : RealPen.T.values()) t.sprite = sprite(context.baker(), t.file());
+                return new RealFacadeModel(model);
+            }
+            if (block == StreetFurniture.BLOCKS.get("targa_via")) return new RealPlateModel(model, false);
+            if (block == StreetFurniture.BLOCKS.get("insegna_negozio")) return new RealPlateModel(model, true);
+            if (block == RealGround.DOME || block == RealGround.GLASSROOF || block == RealGround.COLUMN) {
+                for (var t : RealPen.T.values()) t.sprite = sprite(context.baker(), t.file());
+                return new RealMonumentModel(model, block == RealGround.COLUMN);
+            }
+            var cover = RealGround.COVERS.get(block);
+            if (cover == null) return RealSettledModel.stands(context.state()) ? new RealSettledModel(model) : model;
+            var top = block == RealGround.LAWN.getBlock() ? vanilla(context.baker(), cover.texture()) : sprite(context.baker(), cover.texture());
+            return new RealGroundModel(model, top, cover.metres(), cover.tint()).with(vanilla(context.baker(), "block/dirt"), sprite(context.baker(), "block/facciata/pietra"));
+        }));
+    }
+    private static TextureAtlasSprite vanilla(ModelBaker baker, String file) { return baker.materials().get(new Material(net.minecraft.resources.Identifier.withDefaultNamespace(file)), () -> "Napoli 1:1").sprite(); }
+    private static TextureAtlasSprite sprite(ModelBaker baker, String file) { return baker.materials().get(new Material(Napuli.id(file)), () -> "Napoli 1:1").sprite(); }
+}

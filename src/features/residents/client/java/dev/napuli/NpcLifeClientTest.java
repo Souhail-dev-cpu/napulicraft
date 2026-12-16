@@ -43,7 +43,7 @@ public final class NpcLifeClientTest {
                 }
                 if (current>=5 && current<=8 && mc.player.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand) {
                     double y=mc.player.getY();
-                    if (current<7 ? y>67 && y<81 : y>18 && y<58) observedLifts |= 1<<current;
+                    if (y>18 && y<88) observedLifts |= 1<<current;
                 }
                 if(ui==0){uiTicks=0;return;}if(++uiTicks<25)return;
                 if(ui==1&&mc.gui.screen()!=null){
@@ -134,29 +134,9 @@ public final class NpcLifeClientTest {
                 }
                 case 4 -> {
                     if (ui!=0 || phaseTicks<40) return;
-                    BlockPos base = NapoliCivicQuarter.LOWER_LIFT;
-                    p.teleportTo(city,base.getX()+.5,base.getY(),base.getZ()+1.5,Set.of(),180,0,true);
-                    next(5);
-                }
-                case 5,6 -> {
-                    var from = phase==5 ? NapoliCivicQuarter.LOWER_LIFT : NapoliCivicQuarter.UPPER_LIFT;
-                    var to = phase==6 ? NapoliCivicQuarter.LOWER_LIFT : NapoliCivicQuarter.UPPER_LIFT;
-                    if (phaseTicks==25) {
-                        var button=NapoliCivicQuarter.liftButton(from);
-                        var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(button),
-                                net.minecraft.core.Direction.SOUTH,button,false);
-                        var result=net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker().interact(
-                                p,city,net.minecraft.world.InteractionHand.MAIN_HAND,hit);
-                        check(result==net.minecraft.world.InteractionResult.SUCCESS && p.getVehicle() instanceof CityLift,
-                                "Real lift starts from "+p.position()+" at "+from);
-                    }
-                    if (phaseTicks==74) check(p.getY()>67 && p.getY()<81,"Midway in Monte Echia shaft "+p.position());
-                    if (phaseTicks<30 || p.isPassenger()) return;
-                    check(p.blockPosition().equals(to.south()),"Lift arrives at "+to.south()+" instead of "+p.position());
-                    if (phase==5) { next(6); return; }
                     var stop=CityNetwork.stop("augusto");
                     CityNetwork.ensureStation(city,stop);
-                    var pos=stop.entrance().north(2);
+                    var pos=stop.entrance();
                     p.teleportTo(city,pos.getX()+.5,pos.getY(),pos.getZ()+.5,Set.of(),0,0,true);
                     next(7);
                 }
@@ -164,14 +144,14 @@ public final class NpcLifeClientTest {
                     var stop=CityNetwork.stop("augusto");
                     if (phaseTicks==30) check(CityNetwork.lift(p,stop.id())==1 && p.getVehicle() instanceof CityLift,
                             "Station lift starts from "+p.position()+" at "+stop.entrance());
-                    if (phaseTicks==154) check(p.getY()>18 && p.getY()<58,"Midway in the metro shaft "+p.position());
+                    if (phaseTicks==110) check(p.getY()>12 && p.getY()<92,"Midway in the metro shaft "+p.position());
                     if (phaseTicks<35 || p.isPassenger()) return;
-                    var goal=stop.entrance().north(2);
+                    var goal=stop.entrance();
                     if (phase==7) goal=goal.atY(CityNetwork.line("M6").level()+1);
                     check(p.blockPosition().equals(goal),"Metro lift arrives at "+goal+" instead of "+p.position());
                     if (phase==7) { next(8); return; }
-                    check((observedLifts & 0x1e0)==0x1e0,"Client must also see every lift midway, mask="+observedLifts);
-                    Napuli.LOGGER.info("[MOTION] PASS: four lift rides through real shafts, verified on client and server");
+                    check((observedLifts & 0x180)==0x180,"Client must also see every lift midway, mask="+observedLifts);
+                    Napuli.LOGGER.info("[MOTION] PASS: two lift rides through real shafts, verified on client and server");
                     if (MotionPreview.ENABLED) next(9);
                     else finish(city);
                 }

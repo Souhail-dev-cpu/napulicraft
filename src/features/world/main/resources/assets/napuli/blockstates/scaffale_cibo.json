@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/scaffale_cibo"},"facing=east":{"model":"napuli:block/scaffale_cibo","y":90},"facing=south":{"model":"napuli:block/scaffale_cibo","y":180},"facing=west":{"model":"napuli:block/scaffale_cibo","y":270}}}

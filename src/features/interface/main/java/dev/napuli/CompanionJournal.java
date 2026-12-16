@@ -31,7 +31,7 @@ final class CompanionJournal {
         var receipts=p.getAttachedOrElse(CityLeague.RECEIPTS,Set.of());var fixtures=new HashMap<>(p.level().getAttachedOrElse(CityLeague.ARCHIVE,Map.of()));var season=p.level().getAttached(CityLeague.SEASON);
         if(season!=null)for(var f:season.fixtures())fixtures.put(f.id(),f);
         int reward=0;for(var f:fixtures.values()){var played=f.players().get(p.getUUID().toString());if(!f.state().equals("played")||played==null||played.ticks()<600||receipts.contains(f.id()))continue;int a=played.side()==0?f.homeGoals():f.awayGoals(),b=played.side()==0?f.awayGoals():f.homeGoals();reward+=a>b?12:a==b?6:3;}
-        if(reward>0)all.add(new Activity("premi",t("journal.prizes"),t("journal.prize_amount",reward),new BlockPos((FootballGround.MIN_X+FootballGround.MAX_X)/2,64,(FootballGround.MIN_Z+FootballGround.MAX_Z)/2),"calcio premi"));
+        if(reward>0)all.add(new Activity("premi",t("journal.prizes"),t("journal.prize_amount",reward),FootballGround.CENTRE,"calcio premi"));
         return List.copyOf(all);
     }
     static Activity selected(ServerPlayer p){String id=p.getAttachedOrElse(SELECTED,"");return activities(p).stream().filter(a->a.id().equals(id)).findFirst().orElse(null);}

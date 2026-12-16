@@ -1,141 +1,221 @@
 package dev.napuli;
 
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.*;
 import java.util.function.ToIntBiFunction;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.zip.GZIPInputStream;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.ChunkPos;
 
-/** Pure street graph: no world or chunk reads. Surface routes avoid monuments, houses and the old core. */
+/** The real street graph of Naples (OpenStreetMap): no world or chunk reads. One network for people on foot, one for cars. */
 final class CityRoutes {
-    private static final int GRID_STEP=40, MIN_X=-2038, MAX_X=2002, MIN_Z=-798, MAX_Z=522;
-    record Node(int x,int z){BlockPos position(){return new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z);}}
-    private record Route(Node from,Node to){}
-    private static final class Graph {
-        static final Long2ObjectOpenHashMap<Node> NODES=nodes();
-        static final Map<Node,List<Node>> EDGES=edges();
-        static final Set<Node> MAIN=main();
-    }
-    private static Set<Node> main(){var remaining=new HashSet<>(Graph.NODES.values());Set<Node> best=Set.of();while(!remaining.isEmpty()){var component=new HashSet<Node>();var todo=new ArrayDeque<Node>();todo.add(remaining.iterator().next());while(!todo.isEmpty()){var n=todo.remove();if(!remaining.remove(n))continue;component.add(n);todo.addAll(Graph.EDGES.getOrDefault(n,List.of()));}if(component.size()>best.size())best=component;}return Set.copyOf(best);}
-    private static Long2ObjectOpenHashMap<Node> nodes(){
-        var all=new Long2ObjectOpenHashMap<Node>();
-        for(int x=MIN_X;x<=MAX_X;x+=GRID_STEP)for(int z=MIN_Z;z<=MAX_Z;z+=GRID_STEP)
-            if(clear(x,z))all.put(ChunkPos.pack(x,z),new Node(x,z));
-        return all;
-    }
-    static boolean clear(int x,int z){
-        return NapoliExpansion.writable(x,z)&&!NapoliExpansion.water(x,z)&&!NapoliExpansion.nearPlace(x,z,7);
-    }
-    private static boolean edge(Node a,Node b){for(int i=1;i<10;i++){int x=a.x()+(b.x()-a.x())*i/10,z=a.z()+(b.z()-a.z())*i/10;if(!clear(x,z))return false;}return true;}
-    private static Map<Node,List<Node>> edges(){
-        var all=new HashMap<Node,List<Node>>();
-        int[][] directions={{GRID_STEP,0},{-GRID_STEP,0},{0,GRID_STEP},{0,-GRID_STEP}};
-        for(var node:Graph.NODES.values()){
-            var neighbors=new ArrayList<Node>();
-            for(var offset:directions){
-                var next=Graph.NODES.get(ChunkPos.pack(node.x()+offset[0],node.z()+offset[1]));
-                if(next!=null&&edge(node,next))neighbors.add(next);
-            }
-            all.put(node,List.copyOf(neighbors));
-        }
-        return Map.copyOf(all);
+    private static final int CAR = 1, WIDE = 2, STEPS = 4, CELL = 64;
+    record Node(int id, int x, int z) {
+        BlockPos position() { return CityRoutes.position(id); }
+        /** metres from here to the nearest wall, lamp post or step */
+        double clear() { return (Graph.CLEAR[id] & 255) / 4d; }
     }
 
-    static Node nearest(BlockPos p){
-        int centerX=nearestGrid(p.getX(),MIN_X,MAX_X);
-        int centerZ=nearestGrid(p.getZ(),MIN_Z,MAX_Z);
-        double closest=Double.POSITIVE_INFINITY;
-        Node best=null;
-        for(int radius=0;;radius+=GRID_STEP){
-            int west=centerX-radius,east=centerX+radius,north=centerZ-radius,south=centerZ+radius;
-            for(int x=Math.max(MIN_X,west);x<=Math.min(MAX_X,east);x+=GRID_STEP){
-                for(int z=Math.max(MIN_Z,north);z<=Math.min(MAX_Z,south);z+=GRID_STEP){
-                    if(x!=west&&x!=east&&z!=north&&z!=south)continue;
-                    var node=Graph.NODES.get(ChunkPos.pack(x,z));
-                    if(node==null||!Graph.MAIN.contains(node))continue;
-                    double distance=squared(x,p.getX())+squared(z,p.getZ());
-                    if(distance>closest||distance==closest&&(x>best.x()||x==best.x()&&z>=best.z()))continue;
-                    best=node;
-                    closest=distance;
+    /** where the feet are in the street at this point */
+    static BlockPos street(int x, int z) { return new BlockPos(x, RealNaplesGenerator.street(RealMap.get(), x, z) + 1, z); }
+
+    private static final class Graph {
+        static final short[] X, Z;
+        /** edges of node n: first[n] .. first[n + 1] in to / flags / length */
+        static final int[] FIRST, TO;
+        static final byte[] FLAGS;
+        /** height of the paving and free space around, measured beforehand by tools/real-map/quote.mjs */
+        static final short[] HEIGHT;
+        static final byte[] CLEAR;
+        static final Network WALK, DRIVE;
+        static {
+            try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Objects.requireNonNull(CityRoutes.class.getResourceAsStream("/data/napuli/real_map/strade.gz")))))) {
+                if (in.readInt() != 0x53545231) throw new IOException("Unknown street table");
+                int nodes = in.readInt(), edges = in.readInt();
+                X = new short[nodes]; Z = new short[nodes];
+                for (int i = 0; i < nodes; i++) { X[i] = in.readShort(); Z[i] = in.readShort(); }
+                int[] a = new int[edges], b = new int[edges];
+                var flags = new byte[edges];
+                FIRST = new int[nodes + 1];
+                for (int i = 0; i < edges; i++) { a[i] = in.readInt(); b[i] = in.readInt(); flags[i] = in.readByte(); FIRST[a[i] + 1]++; FIRST[b[i] + 1]++; }
+                for (int i = 0; i < nodes; i++) FIRST[i + 1] += FIRST[i];
+                TO = new int[edges * 2]; FLAGS = new byte[edges * 2];
+                int[] at = Arrays.copyOf(FIRST, nodes);
+                for (int i = 0; i < edges; i++) {
+                    TO[at[a[i]]] = b[i]; FLAGS[at[a[i]]++] = flags[i];
+                    TO[at[b[i]]] = a[i]; FLAGS[at[b[i]]++] = flags[i];
+                }
+            } catch (IOException e) { throw new UncheckedIOException(e); }
+            try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Objects.requireNonNull(CityRoutes.class.getResourceAsStream("/data/napuli/real_map/quote.gz")))))) {
+                if (in.readInt() != 0x51554f54 || in.readInt() != X.length) throw new IOException("The heights do not belong to these streets");
+                HEIGHT = new short[X.length];
+                for (int i = 0; i < HEIGHT.length; i++) HEIGHT[i] = (short) RealGrounds.level(X[i], Z[i], in.readShort());
+                CLEAR = in.readNBytes(X.length);
+            } catch (IOException e) { throw new UncheckedIOException(e); }
+            WALK = new Network(0);
+            DRIVE = new Network(CAR);
+        }
+    }
+
+    /** the largest connected part of the streets that have the wanted quality */
+    private static final class Network {
+        final int wanted;
+        final BitSet main = new BitSet();
+        final Long2ObjectOpenHashMap<IntArrayList> cells = new Long2ObjectOpenHashMap<>();
+        /** for each destination the next node from every node already on a known route */
+        final LinkedHashMap<Integer, Int2IntOpenHashMap> known = new LinkedHashMap<>(128, .75f, true);
+        Network(int wanted) {
+            this.wanted = wanted;
+            var seen = new BitSet();
+            var best = new IntArrayList();
+            for (int s = 0; s < Graph.X.length; s++) {
+                if (seen.get(s)) continue;
+                seen.set(s);
+                var part = new IntArrayList();
+                part.add(s);
+                for (int i = 0; i < part.size(); i++) {
+                    int n = part.getInt(i);
+                    for (int e = Graph.FIRST[n]; e < Graph.FIRST[n + 1]; e++)
+                        if (open(e) && !seen.get(Graph.TO[e])) { seen.set(Graph.TO[e]); part.add(Graph.TO[e]); }
+                }
+                if (part.size() > best.size()) best = part;
+            }
+            for (int n : best) {
+                main.set(n);
+                cells.computeIfAbsent(cell(Math.floorDiv(Graph.X[n], CELL), Math.floorDiv(Graph.Z[n], CELL)), k -> new IntArrayList()).add(n);
+            }
+        }
+        boolean open(int edge) { return (Graph.FLAGS[edge] & wanted) == wanted; }
+
+        int nearest(int x, int z) {
+            x = Math.clamp(x, -8192, 7168); z = Math.clamp(z, -8192, 5120);        // from outside the map one enters at its edge
+            int cx = Math.floorDiv(x, CELL), cz = Math.floorDiv(z, CELL), best = -1;
+            long near = Long.MAX_VALUE;
+            for (int r = 0; r < 400; r++) {
+                // everything beyond ring r is at least r - 1 cells away
+                if (best >= 0 && near <= (long) (r - 1) * CELL * (r - 1) * CELL && r > 0) break;
+                for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j += Math.abs(i) == r || r == 0 ? 1 : 2 * r) {
+                    var list = cells.get(cell(cx + i, cz + j));
+                    if (list == null) continue;
+                    for (int k = 0; k < list.size(); k++) {
+                        int n = list.getInt(k);
+                        long dx = Graph.X[n] - x, dz = Graph.Z[n] - z, d = dx * dx + dz * dz;
+                        if (d < near || d == near && n < best) { near = d; best = n; }
+                    }
                 }
             }
-            double outside=Double.POSITIVE_INFINITY;
-            if(west>MIN_X)outside=Math.min(outside,squared(west-GRID_STEP,p.getX()));
-            if(east<MAX_X)outside=Math.min(outside,squared(east+GRID_STEP,p.getX()));
-            if(north>MIN_Z)outside=Math.min(outside,squared(north-GRID_STEP,p.getZ()));
-            if(south<MAX_Z)outside=Math.min(outside,squared(south+GRID_STEP,p.getZ()));
-            if(closest<outside||Double.isInfinite(outside))return Objects.requireNonNull(best);
+            return best;
         }
-    }
-    private static int nearestGrid(int coordinate,int min,int max){
-        if(coordinate<=min)return min;
-        if(coordinate>=max)return max;
-        return min+Math.floorDiv(coordinate-min+GRID_STEP/2,GRID_STEP)*GRID_STEP;
-    }
-    private static double squared(int a,int b){
-        double distance=(double)a-b;
-        return distance*distance;
-    }
 
-    private static final LinkedHashMap<Route,List<BlockPos>> CACHE=new LinkedHashMap<>(128,.75f,true);
-    static List<BlockPos> between(BlockPos from,BlockPos to){
-        var start=nearest(from);var end=nearest(to);
-        var key=new Route(start,end);
-        synchronized(CACHE){
-            var cached=CACHE.get(key);
-            if(cached!=null)return cached;
-        }
-        var result=search(start,end,(a,b)->0);
-        synchronized(CACHE){
-            CACHE.put(key,result);
-            if(CACHE.size()>512)CACHE.pollFirstEntry();
-        }
-        return result;
-    }
-
-    static List<BlockPos> between(BlockPos from, BlockPos to, ToIntBiFunction<BlockPos, BlockPos> delay) {
-        Map<Node, BlockPos> positions = new HashMap<>();
-        return search(nearest(from), nearest(to), (a, b) ->
-                delay.applyAsInt(positions.computeIfAbsent(a, Node::position), positions.computeIfAbsent(b, Node::position)));
-    }
-
-    private static List<BlockPos> search(Node start, Node end, ToIntBiFunction<Node, Node> delay) {
-        record Cost(Node node, int time, int estimate) {}
-        var open=new PriorityQueue<Cost>(Comparator.comparingInt(Cost::estimate));
-        var distance=new HashMap<Node,Integer>();
-        var previous=new HashMap<Node,Node>();
-        distance.put(start,0);
-        open.add(new Cost(start,0,0));
-        while(!open.isEmpty()){
-            var cost=open.remove();
-            var at=cost.node();
-            if(cost.time()!=distance.get(at))continue;
-            if(at.equals(end))break;
-            for(var next:Graph.EDGES.getOrDefault(at,List.of())){
-                int time=cost.time()+40+delay.applyAsInt(at,next);
-                if(time>=distance.getOrDefault(next,Integer.MAX_VALUE))continue;
-                distance.put(next,time);
-                previous.put(next,at);
-                open.add(new Cost(next,time,time+Math.abs(next.x()-end.x())+Math.abs(next.z()-end.z())));
+        int[] route(int start, int end, ToIntBiFunction<BlockPos, BlockPos> delay) {
+            if (delay != null) return search(start, end, delay);
+            synchronized (known) {
+                var next = known.computeIfAbsent(end, k -> { var m = new Int2IntOpenHashMap(); m.defaultReturnValue(-1); return m; });
+                if (known.size() > 512) known.pollFirstEntry();
+                if (start != end && !next.containsKey(start)) {
+                    var found = search(start, end, null);
+                    for (int i = 0; i + 1 < found.length; i++) next.put(found[i], found[i + 1]);
+                    if (found.length == 0) return found;
+                }
+                var all = new IntArrayList();
+                for (int n = start; n >= 0 && all.size() < 20000; n = n == end ? -1 : next.get(n)) all.add(n);
+                return all.toIntArray();
             }
         }
-        if(!distance.containsKey(end))return List.of();
-        var reversed=new ArrayList<BlockPos>();
-        for(Node at=end;at!=null;at=previous.get(at))reversed.add(at.position());
-        Collections.reverse(reversed);
-        return List.copyOf(reversed);
+
+        private int[] search(int start, int end, ToIntBiFunction<BlockPos, BlockPos> delay) {
+            record Cost(int node, float time, float estimate) {}
+            var open = new PriorityQueue<Cost>((a, b) -> Float.compare(a.estimate, b.estimate));
+            var times = new it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap();
+            times.defaultReturnValue(Float.MAX_VALUE);
+            var previous = new Int2IntOpenHashMap();
+            previous.defaultReturnValue(-1);
+            times.put(start, 0);
+            open.add(new Cost(start, 0, 0));
+            while (!open.isEmpty()) {
+                var cost = open.remove();
+                int at = cost.node;
+                if (cost.time != times.get(at)) continue;
+                if (at == end) break;
+                for (int e = Graph.FIRST[at]; e < Graph.FIRST[at + 1]; e++) {
+                    if (!open(e)) continue;
+                    int next = Graph.TO[e];
+                    float time = cost.time + length(at, next) * (wanted == 0 ? (Graph.FLAGS[e] & STEPS) != 0 ? 1.3f : 1 : narrow(next));
+                    if (delay != null) time += delay.applyAsInt(position(at), position(next));
+                    if (time >= times.get(next)) continue;
+                    times.put(next, time);
+                    previous.put(next, at);
+                    open.add(new Cost(next, time, time + length(next, end)));
+                }
+            }
+            if (!times.containsKey(end)) return new int[0];
+            var reversed = new IntArrayList();
+            for (int n = end; n >= 0; n = previous.get(n)) reversed.add(n);
+            var result = reversed.toIntArray();
+            for (int i = 0, j = result.length - 1; i < j; i++, j--) { int t = result[i]; result[i] = result[j]; result[j] = t; }
+            return result;
+        }
     }
-    static List<BlockPos> walk(BlockPos from,BlockPos to){
-        if(from.distSqr(to)<24*24)return List.of(from,to);
-        var points=new ArrayList<BlockPos>();
-        var origin=CityLivingHomes.at(from);
-        var destination=CityLivingHomes.at(to);
-        points.add(from);
-        if(origin!=null&&origin.id().startsWith("atlas_home_")&&!origin.contains(to))points.add(origin.approach(1));
-        points.addAll(between(from,to));
-        if(destination!=null&&destination.id().startsWith("atlas_home_")&&!destination.contains(from))points.add(destination.approach(1));
-        points.add(to);
-        return List.copyOf(points);
+
+    private static long cell(int x, int z) { return (long) x << 32 | z & 0xffffffffL; }
+    private static float length(int a, int b) { return (float) Math.hypot(Graph.X[a] - Graph.X[b], Graph.Z[a] - Graph.Z[b]); }
+    /** cars would rather not squeeze through an alley */
+    private static float narrow(int n) { int c = Graph.CLEAR[n] & 255; return c < 7 ? 4 : c < 11 ? 1.8f : 1; }
+    private static BlockPos position(int n) { return new BlockPos(Graph.X[n], RealNaplesGenerator.SEA + Graph.HEIGHT[n] + 1, Graph.Z[n]); }
+    private static Node node(int n) { return new Node(n, Graph.X[n], Graph.Z[n]); }
+    private static List<BlockPos> positions(int[] nodes) {
+        var all = new BlockPos[nodes.length];
+        for (int i = 0; i < nodes.length; i++) all[i] = position(nodes[i]);
+        return List.of(all);
     }
-    private CityRoutes(){}
+
+    static Node nearest(BlockPos p) { return node(Graph.WALK.nearest(p.getX(), p.getZ())); }
+    /** the nearest point of a street open to cars */
+    static Node nearestRoad(BlockPos p) { return node(Graph.DRIVE.nearest(p.getX(), p.getZ())); }
+    /** the nearby points of the streets open to cars */
+    static List<Node> roads(BlockPos p, int radius) {
+        var found = new ArrayList<Node>();
+        int r = radius / CELL + 1, cx = Math.floorDiv(p.getX(), CELL), cz = Math.floorDiv(p.getZ(), CELL);
+        for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
+            var list = Graph.DRIVE.cells.get(cell(cx + i, cz + j));
+            if (list != null) for (int n : list) if (Math.hypot(Graph.X[n] - p.getX(), Graph.Z[n] - p.getZ()) <= radius) found.add(node(n));
+        }
+        return found;
+    }
+    static List<Node> neighbours(Node at) {
+        var all = new ArrayList<Node>();
+        for (int e = Graph.FIRST[at.id()]; e < Graph.FIRST[at.id() + 1]; e++) if (Graph.DRIVE.open(e)) all.add(node(Graph.TO[e]));
+        return all;
+    }
+    /** two lanes or more */
+    static boolean wide(Node a, Node b) {
+        for (int e = Graph.FIRST[a.id()]; e < Graph.FIRST[a.id() + 1]; e++) if (Graph.TO[e] == b.id()) return (Graph.FLAGS[e] & WIDE) != 0;
+        return false;
+    }
+
+    /** along the streets on foot */
+    static List<BlockPos> between(BlockPos from, BlockPos to) {
+        return positions(Graph.WALK.route(nearest(from).id(), nearest(to).id(), null));
+    }
+    static List<Node> driveNodes(BlockPos from, BlockPos to) {
+        var nodes = Graph.DRIVE.route(nearestRoad(from).id(), nearestRoad(to).id(), null);
+        var all = new Node[nodes.length];
+        for (int i = 0; i < nodes.length; i++) all[i] = node(nodes[i]);
+        return List.of(all);
+    }
+    /** along the streets open to cars */
+    static List<BlockPos> drive(BlockPos from, BlockPos to) {
+        return positions(Graph.DRIVE.route(nearestRoad(from).id(), nearestRoad(to).id(), null));
+    }
+    static List<BlockPos> drive(BlockPos from, BlockPos to, ToIntBiFunction<BlockPos, BlockPos> delay) {
+        return positions(Graph.DRIVE.route(nearestRoad(from).id(), nearestRoad(to).id(), delay));
+    }
+    /** door to door, stairs included */
+    static List<BlockPos> walk(BlockPos from, BlockPos to) { return RealWay.whole(from, to); }
+    private CityRoutes() {}
 }

@@ -30,7 +30,7 @@ final class NapoliBroadcast {
     static final int FINAL = 15000;
     private static final int FESTA_END = 16300;
     private static final long DAY_LENGTH = 24000;
-    private static final BlockPos PIAZZA = new BlockPos(-11, 64, 26);
+    private static final BlockPos PIAZZA = RealPlaces.point("piazza");
 
     private static final AttachmentType<Map<Long, Integer>> CHANNELS = AttachmentRegistry.<Map<Long, Integer>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING.xmap(Long::parseLong, Object::toString), Codec.INT))

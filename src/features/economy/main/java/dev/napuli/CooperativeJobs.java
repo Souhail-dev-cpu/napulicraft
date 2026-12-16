@@ -56,7 +56,7 @@ final class CooperativeJobs {
         var projects=city.getAttachedOrElse(PROJECTS,Map.of());if(projects.values().stream().anyMatch(j->j.group().equals(g.id())&&j.state().equals("active"))||projects.values().stream().filter(j->j.state().equals("active")).count()>=32)return CityCompanion.fail(p,t("coop.active"));
         BlockPos at;int required,reward;
         switch(kind){case "supply"->{target="forno";at=CityEconomy.site(target);required=16;reward=24;}
-            case "courier"->{target="garage";at=NapoliMunicipio.GARAGE;required=g.members().size();reward=required*8;}
+            case "courier"->{target="garage";at=NapoliCast.GARAGE;required=g.members().size();reward=required*8;}
             case "maintenance"->{var issue=CityWorkIncidents.get(city,target);if(issue==null||reserved(city,target))return CityCompanion.fail(p,t("coop.unavailable"));at=issue.position();required=2;reward=20;}
             default->{return 0;}}
         if(WorkEconomy.fund(city)<reward)return CityCompanion.fail(p,t("coop.fund"));

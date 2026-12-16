@@ -67,11 +67,10 @@ final class PrisonEscort {
         long now = city.getGameTime();
         var walk = p.getAttachedOrCreate(WALK, () -> new Walk(now));
         var cell = p.getAttachedOrCreate(CELL, () -> Carabinieri.assignCell(city, p));
-        boolean secured = NapoliPrison.installed(city);
         var door = front(cell);
         if (p.isPassenger()) p.stopRiding();
         if (p.level() != city || p.blockPosition().distSqr(Carabinieri.RELEASE) > 48 * 48
-                || secured && walk.checkpoint == 0 && p.blockPosition().getZ() > NapoliPrison.LOBBY.getZ()) {
+                || walk.checkpoint == 0 && p.blockPosition().getZ() > NapoliPrison.LOBBY.getZ()) {
             city.getChunkAt(Carabinieri.RELEASE);
             if (!place(city, p, Vec3.atBottomCenterOf(Carabinieri.RELEASE), p.getYRot())) return;
             PrisonSecurity.endTransfer(city, p);
@@ -81,7 +80,7 @@ final class PrisonEscort {
         }
 
         if (now == walk.lastMove && walk.path.isEmpty()) city.getChunkAt(door);
-        if (secured && walk.checkpoint < 3) {
+        if (walk.checkpoint < 3) {
             if (now - walk.started >= WALK_LIMIT_TICKS) {
                 Carabinieri.finishCustody(city, p, cell);
                 return;
@@ -119,7 +118,7 @@ final class PrisonEscort {
             if (now - walk.atDoor >= INTAKE_TICKS) Carabinieri.finishCustody(city, p, cell);
             return;
         }
-        int limit = secured ? WALK_LIMIT_TICKS + 220 : WALK_LIMIT_TICKS;
+        int limit = WALK_LIMIT_TICKS + 220;
         if (walk.atDoor >= 0 || now - walk.lastMove >= NO_PROGRESS_TICKS || now - walk.started >= limit) {
             // Obstructions or a modified prison must not leave the player in custody indefinitely.
             if (PlayerNavigator.free(city, door) && place(city, p, atDoor, facing)) {
@@ -140,6 +139,11 @@ final class PrisonEscort {
             walk.path = route.path();
             walk.next = 1;
             if (walk.next >= walk.path.size()) return;
+        }
+        // on the turns of the stairs the officer can be left behind: he catches up on the step just climbed
+        if (npc != null && npc.distanceToSqr(p) > 3 * 3) {
+            var behind = Vec3.atBottomCenterOf(walk.path.get(walk.next - 1));
+            npc.setPos(behind.x, behind.y, behind.z);
         }
         var next = Vec3.atBottomCenterOf(walk.path.get(walk.next));
         var lead = Vec3.atBottomCenterOf(walk.path.get(Math.min(walk.next + 1, walk.path.size() - 1)));
@@ -185,7 +189,14 @@ final class PrisonEscort {
         double length = offset.length();
         if (length < .01) return Vec3.ZERO;
         var step = offset.scale(Math.min(speed / length, 1));
-        return city.getBlockCollisions(entity, entity.getBoundingBox().move(step)).iterator().hasNext() ? Vec3.ZERO : step;
+        if (free(city, entity, step)) return step;
+        // the landing at the top of a ladder: first up to its level, then across; on the way down the other way round
+        var first = offset.y > .02 ? new Vec3(0, Math.min(speed, offset.y), 0) : offset.y < -.02 ? new Vec3(step.x, 0, step.z) : Vec3.ZERO;
+        return first.lengthSqr() > .0001 && free(city, entity, first) ? first : Vec3.ZERO;
+    }
+
+    private static boolean free(ServerLevel city, Entity entity, Vec3 step) {
+        return !RealSlope.blocked(city, entity, entity.getBoundingBox().move(step));
     }
 
     static float heading(Vec3 movement, float defaultYaw) {

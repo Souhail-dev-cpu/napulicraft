@@ -22,12 +22,12 @@ import net.minecraft.world.phys.BlockHitResult;
 
 public final class PublicGym {
     enum Machine {
-        BIKE("cyclette", new BlockPos(355, 64, 8), 8, 10, 4, true),
-        ROWER("vogatore", new BlockPos(355, 64, 11), 6, 14, 4, true),
-        PRESS("panca_pesi", new BlockPos(351, 64, 11), 5, 16, 2, true),
-        STEP("stepper", new BlockPos(350, 64, 7), 7, 10, 3, false),
-        CHEST("chest_press", new BlockPos(351, 64, 8), 5, 16, 2, true),
-        SHOULDER("shoulder_press", new BlockPos(354, 64, 7), 5, 16, 2, true);
+        BIKE("cyclette", FootballGround.at(355, 64, 8), 8, 10, 4, true),
+        ROWER("vogatore", FootballGround.at(355, 64, 11), 6, 14, 4, true),
+        PRESS("panca_pesi", FootballGround.at(351, 64, 11), 5, 16, 2, true),
+        STEP("stepper", FootballGround.at(350, 64, 7), 7, 10, 3, false),
+        CHEST("chest_press", FootballGround.at(351, 64, 8), 5, 16, 2, true),
+        SHOULDER("shoulder_press", FootballGround.at(354, 64, 7), 5, 16, 2, true);
 
         final String id;
         final BlockPos station;
@@ -108,7 +108,7 @@ public final class PublicGym {
     private static int arrive(ServerPlayer p) {
         if (p.level().dimension() != NapoliMap.LEVEL || p.isSpectator() || p.isPassenger()
                 || FootballPractice.isPlaying(p) || Carabinieri.isJailed(p)) return 0;
-        CityCompanion.pin(p, new CityCompanion.Goal("Palestra", new BlockPos(354, 64, 13)));
+        CityCompanion.pin(p, new CityCompanion.Goal("Palestra", FootballGround.at(354, 64, 13)));
         NapoliNotice.show(p, Component.translatable("napuli.public_gym.profile", sessions(p)));
         return 1;
     }

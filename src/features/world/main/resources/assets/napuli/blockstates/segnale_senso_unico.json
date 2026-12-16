@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/segnale_senso_unico"
+    },
+    "facing=east": {
+      "model": "napuli:block/segnale_senso_unico",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/segnale_senso_unico",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/segnale_senso_unico",
+      "y": 270
+    }
+  }
+}

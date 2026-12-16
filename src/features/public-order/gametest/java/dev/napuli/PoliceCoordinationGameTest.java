@@ -20,7 +20,7 @@ public final class PoliceCoordinationGameTest {
         for(var zone:PolicePatrols.zones())for(int slot=0;slot<2;slot++)
             h.assertTrue(ids.add(PolicePatrols.identity(zone,slot)),"Patrol slots cannot overlap across districts");
         for(var place:NapoliAtlas.PLACES)h.assertTrue(PolicePatrols.zones().stream().anyMatch(z->PolicePatrols.horizontal(z.center(),place.arrival())<=72*72),"Every landmark has a nearby patrol post: "+place.id());
-        for(var district:DistrictLife.districts())h.assertTrue(PolicePatrols.zones().stream().anyMatch(z->PolicePatrols.horizontal(z.center(),district.business().approach(3))<=72*72),"Residential districts also have street coverage: "+district.id());
+        for(var district:DistrictLife.districts())h.assertTrue(PolicePatrols.zones().stream().anyMatch(z->PolicePatrols.horizontal(z.center(),district.business().street())<=72*72),"Residential districts also have street coverage: "+district.id());
         h.assertTrue(PolicePatrols.nearby(List.of()).isEmpty(),"Empty areas do not activate patrols");h.succeed();
     }
     @GameTest public void radioDispatchSharesOfficersAcrossSuspectsAndKeepsSurplusOnPatrol(GameTestHelper h){
@@ -35,38 +35,34 @@ public final class PoliceCoordinationGameTest {
         var far=new PoliceDispatch.Officer(UUID.randomUUID(),new BlockPos(500,64,0));
         h.assertTrue(PoliceDispatch.assign(List.of(far),List.of(a)).isEmpty(),"A report does not draw distant officers across the entire city");h.succeed();
     }
-    @GameTest(structure="napuli:police_arena") public void repeatedMaintenanceKeepsPairsAndThePopulationLimit(GameTestHelper h){
-        floor(h,0,15);HousingCapacityGameTest.withPlayers(h,1,players->{var p=players.getFirst();var city=h.getLevel();var at=h.absolutePos(new BlockPos(4,1,4));p.snapTo(at.getX()+.5,at.getY(),at.getZ()-24.5,180,0);
+    /** a real square of the city, drawn and ready for officers on patrol */
+    private static void square(GameTestHelper h,String name,java.util.function.Consumer<BlockPos> body){
+        var city=h.getLevel();var place=NapoliAtlas.find(name).arrival();var at=new BlockPos(place.getX(),CityStreets.walkingHeight(place.getX(),place.getZ())+1,place.getZ());
+        RealCityFixture.draw(city,at,56);RealCityFixture.keep(h,city,at.offset(-56,0,-56),at.offset(56,0,56));
+        h.startSequence().thenWaitUntil(()->h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(ChunkPos.containing(at.north(24)))&&city.areEntitiesActuallyLoadedAndTicking(ChunkPos.containing(at))&&city.areEntitiesActuallyLoadedAndTicking(ChunkPos.containing(at.offset(12,0,12))),"The square is loaded"))
+                .thenExecute(()->body.accept(at));
+    }
+    @GameTest(maxTicks=240) public void repeatedMaintenanceKeepsPairsAndThePopulationLimit(GameTestHelper h){
+        square(h,"dante",at->{HousingCapacityGameTest.withPlayers(h,1,players->{var p=players.getFirst();var city=h.getLevel();p.snapTo(at.getX()+.5,at.getY(),at.getZ()-24.5,180,0);
             var zones=List.of(new PolicePatrols.Zone("pair-a",at),new PolicePatrols.Zone("pair-b",at.east(6)),new PolicePatrols.Zone("pair-c",at.south(6)));
             int previous=CityLifeConfig.settings.policePatrolLimit;int initial=city.getEntities(Napuli.RESIDENT,PolicePatrols::managed).size();CityLifeConfig.settings.policePatrolLimit=initial+4;
             try{
                 PolicePatrols.maintain(city,zones);var first=owned(city,zones);
-                h.assertTrue(first.size()==4,"Street patrols fill two pairs while respecting the configured limit");
+                h.assertTrue(first.size()==4,"Street patrols fill two pairs while respecting the configured limit: "+first.size());
                 h.assertTrue(first.stream().noneMatch(NapoliResident::shouldBeSaved),"Patrol actors cannot leave duplicate residents in saved chunks");
                 PolicePatrols.maintain(city,zones);h.assertTrue(owned(city,zones).size()==4,"Repeated updates do not duplicate occupied slots");
                 h.assertTrue(city.getEntities(Napuli.RESIDENT,PolicePatrols::managed).size()<=initial+4,"The active patrol budget is bounded");
             }finally{owned(city,zones).forEach(NapoliResident::discard);CityLifeConfig.settings.policePatrolLimit=previous;}
-        });h.succeed();
+        });h.succeed();});
     }
     @GameTest public void anUnloadedPostNeverForcesItsChunkToLoad(GameTestHelper h){
         var city=h.getLevel();var remote=new BlockPos(29000000,100,29000000);h.assertTrue(!city.hasChunkAt(remote),"The remote chunk starts unloaded");
         PolicePatrols.maintain(city,List.of(new PolicePatrols.Zone("unloaded",remote)));
         h.assertTrue(!city.hasChunkAt(remote),"Maintaining patrols does not generate or load remote neighbourhoods");h.succeed();
     }
-    @GameTest(maxTicks=240) public void managedOfficersPhysicallyWalkTheirStreetPatrol(GameTestHelper h){
-        var city=h.getLevel();var fixture=h.absolutePos(new BlockPos(-512,0,512));var at=new BlockPos(fixture.getX(),115,fixture.getZ());
-        var chunks=ChunkPos.rangeClosed(ChunkPos.containing(at.offset(-18,0,-18)),
-                ChunkPos.containing(at.offset(18,0,29))).toList();
-        var forced=chunks.stream().filter(chunk->city.setChunkForced(chunk.x(),chunk.z(),true)).toList();
-        h.runBeforeTestEnd(()->forced.forEach(chunk->city.setChunkForced(chunk.x(),chunk.z(),false)));
-        for(int x=-18;x<=18;x++)for(int z=-18;z<=29;z++){
-            city.setBlockAndUpdate(at.offset(x,-1,z),Blocks.STONE.defaultBlockState());
-            for(int y=0;y<3;y++)city.setBlockAndUpdate(at.offset(x,y,z),Blocks.AIR.defaultBlockState());
-        }
-        var p=player(h);p.teleportTo(city,at.getX()+.5,at.getY(),at.getZ()+24.5,Set.of(),0,0,true);
-        h.startSequence().thenWaitUntil(()->{
-            for(var chunk:chunks)h.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),"The isolated patrol area is loaded");
-        }).thenExecute(()->{
+    @GameTest(maxTicks=400) public void managedOfficersPhysicallyWalkTheirStreetPatrol(GameTestHelper h){
+        square(h,"plebiscito",at->{
+            var city=h.getLevel();var p=player(h);p.teleportTo(city,at.getX()+.5,at.getY(),at.getZ()+24.5,Set.of(),0,0,true);
             var zone=new PolicePatrols.Zone("walking",at);
             PolicePatrols.maintain(city,List.of(zone));
             var patrol=owned(city,List.of(zone));

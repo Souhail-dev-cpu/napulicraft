@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/dissuasore"
+    },
+    "facing=east": {
+      "model": "napuli:block/dissuasore",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/dissuasore",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/dissuasore",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "napuli:napoli_reale",
+  "generator": {
+    "type": "napuli:napoli_reale",
+    "biome": "minecraft:the_void"
+  }
+}

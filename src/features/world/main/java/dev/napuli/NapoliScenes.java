@@ -50,18 +50,11 @@ public final class NapoliScenes {
             if (!player.isAlive() || player.isSpectator()) continue;
             NapoliStreet.tick(level, player, now);
             BlockPos pos = player.blockPosition();
-            if (NapoliMap.inClosedCrypt(level, pos)) {
-                BlockPos entry = NapoliLocalMap.TUNNEL_START;
-                player.teleportTo(level, entry.getX() + 0.5, entry.getY(), entry.getZ() + 0.5,
-                        java.util.Set.of(), player.getYRot(), player.getXRot(), true);
-                continue;
-            }
             Visits visits = player.getAttachedOrCreate(VISITS, Visits::new);
-            if (now >= NEXT_MOTORINO.getOrDefault(level, 0L) && pos.getY() >= NapoliMap.STREET
-                    && Math.abs(pos.getX()) < 17 && pos.getZ() >= -51 && pos.getZ() < 39) {
+            if (now >= NEXT_MOTORINO.getOrDefault(level, 0L) && level.canSeeSky(pos)) {
                 motorino(player);
             }
-            boolean inCrypt = pos.getY() < 63 && pos.distSqr(NapoliMap.CRYPT) < 100;
+            boolean inCrypt = RealGrounds.underground(pos) && pos.distSqr(NapoliMap.CRYPT) < 100;
             if (!inCrypt) visits.cryptWarning = 0;
             else if (now >= visits.crypt) {
                 if (visits.cryptWarning == 0) {
@@ -103,17 +96,36 @@ public final class NapoliScenes {
         }
     }
 
+    private record Lane(BlockPos start, float yaw) {}
+    /** a street near the player that runs past him */
+    private static Lane lane(BlockPos player) {
+        Lane best = null;
+        double nearest = 12;
+        for (var node : CityRoutes.roads(player, 34)) {
+            var start = node.position();
+            double away = Math.sqrt(start.distSqr(player));
+            if (away < 11 || Math.abs(start.getY() - player.getY()) > 5) continue;
+            for (var next : CityRoutes.neighbours(node)) {
+                double dx = next.x() - node.x(), dz = next.z() - node.z(), length = Math.hypot(dx, dz);
+                double along = ((player.getX() - node.x()) * dx + (player.getZ() - node.z()) * dz) / length;
+                double aside = Math.abs((player.getX() - node.x()) * dz - (player.getZ() - node.z()) * dx) / length;
+                if (along < 6 || aside >= nearest) continue;
+                nearest = aside;
+                best = new Lane(start, (float) Math.toDegrees(Math.atan2(-dx, dz)));
+            }
+        }
+        return best;
+    }
+
     public static int motorino(ServerPlayer observer) {
         ServerLevel level = observer.level();
         if (level.dimension() != NapoliMap.LEVEL || observer.isSpectator()) return 0;
         long now = level.getGameTime();
         if (now < NEXT_MOTORINO.getOrDefault(level, 0L) || ParadeCustody.busy(level)) return 0;
-        BlockPos start = new BlockPos(3, 64, Math.clamp(observer.getBlockZ() + 13, -34, 40));
-        float yaw = 180;
-        if (observer.getBlockZ() > 22) {
-            start = new BlockPos(3, 64, observer.getBlockZ() - 13);
-            yaw = 0;
-        }
+        var lane = lane(observer.blockPosition());
+        if (lane == null) return 0;
+        BlockPos start = lane.start();
+        float yaw = lane.yaw();
         level.getChunkAt(start);
         Motorino bike = Napuli.MOTORINO.create(level, EntitySpawnReason.EVENT);
         if (bike == null) return 0;
@@ -154,8 +166,8 @@ public final class NapoliScenes {
         BlockPos point;
         switch (role) {
             case ANIMA -> point = NapoliMap.CRYPT;
-            case PARTENOPE -> point = new BlockPos(4, 64, 63);
-            case MBRIANA -> point = NapoliDistrict.GALLERIA.offset(4, 0, -4);
+            case PARTENOPE -> point = NapoliMap.WATERFRONT;
+            case MBRIANA -> point = NapoliMap.GALLERY.offset(4, 0, -4);
             default -> throw new IllegalArgumentException(role.toString());
         }
         level.getChunkAt(point);

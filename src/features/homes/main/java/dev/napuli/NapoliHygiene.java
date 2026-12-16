@@ -17,7 +17,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
 final class NapoliHygiene {
-    static final BlockPos PUBLIC_SINK = new BlockPos(-116, 64, 36);
+    static final BlockPos PUBLIC_SINK = RealPlaces.unit("impiego").at(16, 7);
     private static final AttachmentType<Integer> CLEAN = AttachmentRegistry.<Integer>builder()
             .persistent(Codec.INT).copyOnDeath().buildAndRegister(Napuli.id("hygiene"));
     private static final AttachmentType<Long> WET_UNTIL = AttachmentRegistry.<Long>builder()
@@ -38,7 +38,7 @@ final class NapoliHygiene {
     static int value(ServerPlayer p) { return p.getAttachedOrElse(CLEAN, 100); }
 
     static BlockPos shower(NapoliMergellina.House house) {
-        return new BlockPos(house.x() + 8, 64, house.z() + 9);
+        return CityLivingHomes.use(house, CityLivingHomes.Furniture.SHOWER).block();
     }
 
     static void register() {

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/busto"},"facing=east":{"model":"napuli:block/busto","y":90},"facing=south":{"model":"napuli:block/busto","y":180},"facing=west":{"model":"napuli:block/busto","y":270}}}

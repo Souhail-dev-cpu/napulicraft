@@ -27,7 +27,7 @@ final class CityLift extends ArmorStand {
         top = to;
         end = exit;
         enter = Math.max(6,(int)Math.ceil(start.distanceTo(from)*9));
-        ride = Math.max(16,(int)Math.ceil(from.distanceTo(to)*4));
+        ride = Math.clamp((int)Math.ceil(from.distanceTo(to)*4),16,200);
         leave = Math.max(6,(int)Math.ceil(exit.distanceTo(to)*9));
         setInvisible(true);
         setNoGravity(true);

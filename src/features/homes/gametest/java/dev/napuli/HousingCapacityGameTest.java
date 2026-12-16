@@ -83,7 +83,7 @@ public final class HousingCapacityGameTest {
                 var inside = house.inside();
                 for (var player : players) player.snapTo(inside.getX() + .5, inside.getY(), inside.getZ() + .5, 0, 0);
                 helper.assertTrue(HousingCapacity.reservedOccupants(city, house, family) == 6, "Four residents plus two guests reserve six places, even with one resident materialized");
-                players.getLast().snapTo(house.entrance().getX() + .5, 64, house.entrance().getZ() + 1.5, 0, 0);
+                players.getLast().snapTo(house.entrance().getX() + .5, house.ground(), house.entrance().getZ() + .5, 0, 0);
                 helper.assertTrue(HousingCapacity.reservedOccupants(city, house, family) == HousingCapacity.MAX_OCCUPANTS, "Four residents and one guest leave no room for another birth");
             } finally { npc.discard(); }
         });
@@ -92,9 +92,10 @@ public final class HousingCapacityGameTest {
 
     @GameTest(maxTicks = 1200) public void legacyLodgingAndBorgoHomesAlsoRejectTheSixthNpc(GameTestHelper helper) {
         var city = helper.getLevel();
-        var positions = List.of(NapoliWestQuarter.WORKER_HOME.inside(), new BlockPos(22, 68, 87));
+        var positions = List.of(NapoliMergellina.WORKER_HOME.inside(), CityLivingHomes.find("corte").inside());
         var forced = new ArrayList<net.minecraft.world.level.ChunkPos>();
         for (var inside : positions) {
+            RealCityFixture.draw(city, inside, 20);
             var chunk = new net.minecraft.world.level.ChunkPos(Math.floorDiv(inside.getX(), 16), Math.floorDiv(inside.getZ(), 16));
             if (city.setChunkForced(chunk.x(), chunk.z(), true)) forced.add(chunk);
             HousingTestChunks.loadNeighborhood(city, chunk);

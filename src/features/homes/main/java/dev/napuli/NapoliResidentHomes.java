@@ -12,9 +12,9 @@ final class NapoliResidentHomes {
     private static final List<BlockPos> ANCHORS = anchors();
 
     private static List<BlockPos> anchors() {
-        var homes = new ArrayList<>(NapoliMergellina.homes());
-        for (int[] house : NapoliInteriors.homes()) homes.add(new BlockPos(house[0] + 5, 64, house[1] + 7));
-        for (int x : new int[]{21, 28, 35, 42}) homes.add(new BlockPos(x + 1, 64, 87));
+        var homes = new ArrayList<BlockPos>();
+        for (var house : NapoliMergellina.FAMILY) homes.add(house.inside());
+        for (var house : CityLivingHomes.PUBLIC_HOMES) homes.add(house.inside());
         return List.copyOf(homes);
     }
 

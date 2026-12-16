@@ -172,11 +172,8 @@ public class Napuli implements ModInitializer {
 		ProximityChat.register();
 		NpcSpeech.register();
         CityVerification.register();
-		CityRailway.register();
-		CityStreets.register();
-        NapoliHomeDecor.register();
-        CityArchitecture.register();
-        NapoliFootballLink.register();
+		LaneDriving.register();
+		OldCityMove.register();
 		MUNACIELLO_EGG = item("munaciello_spawn_egg", net.minecraft.world.item.SpawnEggItem::new, new Item.Properties().spawns(MUNACIELLO));
 		GIGANTE_EGG = item("munaciello_gigante_spawn_egg", net.minecraft.world.item.SpawnEggItem::new, new Item.Properties().spawns(GIGANTE));
 		NAPULETANO_EGG = item("napuletano_spawn_egg", net.minecraft.world.item.SpawnEggItem::new, new Item.Properties().spawns(RESIDENT));
@@ -194,6 +191,7 @@ public class Napuli implements ModInitializer {
 					out.accept(Phones.CHARGER);
 					out.accept(NapoliFurniture.WORKTOP);
 					CityMaterials.ALL.forEach(out::accept);
+					StreetFurniture.BLOCKS.values().forEach(out::accept);
 					FootballKits.addCreativeItems(out);
 					for (var machine : PublicGym.Machine.values()) out.accept(machine.block);
 					out.accept(NapoliFurniture.SINK);
@@ -255,7 +253,6 @@ public class Napuli implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(Situazioni::tick);
 		Situazioni.register();
 		NapoliMap.registerSpawn();
-		NapoliExpansion.register();
 		DistrictLife.register();
 		DistrictShops.register();
 		CityEntities.register();
@@ -266,6 +263,7 @@ public class Napuli implements ModInitializer {
         VehicleMechanics.register();
         CityResidentSafety.register();
 		NapoliAtlasGuide.register();
+		RealNaples.register();
 		NapoliStreet.register();
 		NapoliLocalJobs.register();
 		// Detect illegal use of beds before the property access handler rejects the interaction.
@@ -324,7 +322,6 @@ public class Napuli implements ModInitializer {
 		CertosaNativityBlock.register();
 		PublicGym.register();
 		NapoliHygiene.register();
-		CityLivingHomes.register();
 		CityEvents.register();
 		NeighbourScenes.register();
 		NeighbourAmbience.register();
@@ -333,7 +330,6 @@ public class Napuli implements ModInitializer {
 		CityResidentShop.register();
 		CityHousingFinance.register();
 		FabricDefaultAttributeRegistry.register(RESIDENT, NapoliResident.attributes());
-		NapoliCivicQuarter.register();
 		ServerTickEvents.END_SERVER_TICK.register(NapoliScenes::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Carabinieri::tick);
 		Carabinieri.register();
@@ -352,7 +348,6 @@ public class Napuli implements ModInitializer {
         WorkResources.register();
         WorkCareer.register();
         CityOnboarding.register();
-        DistrictCharacter.register();
         CityCharacter.register();
         CityPerformance.register();
         LOGGER.info("Napulicraft: jamme ja!");

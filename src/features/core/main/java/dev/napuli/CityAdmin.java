@@ -97,7 +97,7 @@ final class CityAdmin {
         for(var cursor:BlockPos.spiralAround(at,8,net.minecraft.core.Direction.EAST,net.minecraft.core.Direction.SOUTH)){
             var pos=cursor.immutable();if(pos.equals(at)||!CityAccessibility.walkable(city,pos))continue;
             var npc=NapoliResident.create(city,role,pos,0);
-            if(!city.noCollision(npc)||!city.addFreshEntity(npc))continue;
+            if(!RealSlope.room(city,npc)||!city.addFreshEntity(npc))continue;
             ids.add(npc.getUUID());if(++added==budget)break;
         }
         if(added==0)return CityPlaces.fail(source,"Nessuno spazio percorribile e libero nei chunk caricati.");

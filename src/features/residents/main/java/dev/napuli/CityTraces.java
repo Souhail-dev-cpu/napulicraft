@@ -28,10 +28,6 @@ final class CityTraces {
     static final AttachmentType<Map<String,Cargo>> CARGO=AttachmentRegistry.<Map<String,Cargo>>builder().persistent(Codec.unboundedMap(Codec.STRING,Cargo.CODEC)).buildAndRegister(Napuli.id("shopping_cargo"));
     static final AttachmentType<Map<String,Integer>> PANTRIES=AttachmentRegistry.<Map<String,Integer>>builder().persistent(Codec.unboundedMap(Codec.STRING,Codec.intRange(0,128))).buildAndRegister(Napuli.id("household_pantry"));
     static final AttachmentType<Map<String,Issue>> ISSUES=AttachmentRegistry.<Map<String,Issue>>builder().persistent(Codec.unboundedMap(Codec.STRING,Issue.CODEC)).buildAndRegister(Napuli.id("neighborhood_repairs"));
-    static void fixtures(ServerLevel city){
-        for(var category:List.of(CityProfessions.Category.FOOD,CityProfessions.Category.TRADE))for(int x=3;x<=5;x++)for(int z=2;z<=3;z++){var pos=category.site().offset(x,0,z);if(city.isEmptyBlock(pos)&&!CityProperty.playerPlaced(city,pos))city.setBlock(pos,Blocks.OAK_PLANKS.defaultBlockState(),2);}
-        for(var h:CityLivingHomes.all())if(!h.id().startsWith("atlas_"))for(int i=-1;i<=1;i++){var p=h.entrance().east(i).above(4);if(city.isEmptyBlock(p)&&!CityProperty.playerPlaced(city,p))city.setBlock(p,CityBlocks.vanilla("iron_chain").defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS,net.minecraft.core.Direction.Axis.X),2);}
-    }
     static Home home(ServerLevel city,String id){return city.getAttachedOrElse(HOMES,Map.of()).getOrDefault(id,Home.fresh());}
     static void put(ServerLevel city,String id,Home h){var all=new HashMap<>(city.getAttachedOrElse(HOMES,Map.of()));all.put(id,h);city.setAttached(HOMES,Map.copyOf(all));}
     static Cargo cargo(ServerLevel city,UUID id){return city.getAttachedOrElse(CARGO,Map.of()).get(id.toString());}
@@ -57,7 +53,7 @@ final class CityTraces {
     static void line(ServerLevel city,String house,boolean outside){var h=home(city,house);boolean wet=!outside&&h.outside()&&city.isRaining();put(city,house,new Home(h.dishes(),outside||wet?h.laundry():0,outside,outside?city.getGameTime()+1800:wet?city.getGameTime()+2400:0,outside?city.getGameTime():h.washed(),h.generated(),h.cleaned()));}
     static boolean brokenAt(ServerLevel city,BlockPos position){var issue=city.getAttachedOrElse(ISSUES,Map.of()).get(position.asLong()+"");return issue!=null&&!issue.fixed();}
     static boolean repair(ServerLevel city,BlockPos position){var all=new HashMap<>(city.getAttachedOrElse(ISSUES,Map.of()));var issue=all.get(position.asLong()+"");if(issue==null||issue.fixed())return false;all.put(position.asLong()+"",new Issue(issue.position(),issue.home(),issue.opened(),true));city.setAttached(ISSUES,Map.copyOf(all));return true;}
-    static BlockPos repairTarget(ServerLevel city){return city.getAttachedOrElse(ISSUES,Map.of()).values().stream().filter(i->!i.fixed()).min(Comparator.comparingLong(Issue::opened)).map(i->{var h=CityLivingHomes.find(i.home());return h==null?i.position().below(3):h.entrance().south();}).orElse(CityProfessions.Category.SERVICES.site().offset(8,0,7));}
+    static BlockPos repairTarget(ServerLevel city){return city.getAttachedOrElse(ISSUES,Map.of()).values().stream().filter(i->!i.fixed()).min(Comparator.comparingLong(Issue::opened)).map(i->{var h=CityLivingHomes.find(i.home());return h==null?i.position().below(3):h.landing();}).orElse(CityProfessions.Category.SERVICES.site().offset(8,0,7));}
     static Issue issueNear(ServerLevel city,BlockPos actor){return city.getAttachedOrElse(ISSUES,Map.of()).values().stream().filter(i->!i.fixed()&&CityLivingHomes.find(i.home())!=null&&CityLivingHomes.find(i.home()).entrance().distSqr(actor)<25).findFirst().orElse(null);}
     static boolean carry(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c){var carried=cargo(city,c.id());if(carried==null)return false;var h=CityLivingHomes.find(carried.home());if(h==null)return false;
         npc.setDropChance(EquipmentSlot.OFFHAND,0);npc.setItemSlot(EquipmentSlot.OFFHAND,new ItemStack(Items.BUNDLE));npc.animate(CityGestures.Gesture.CARRY,50);CityMovement.stand(npc);npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
@@ -68,7 +64,7 @@ final class CityTraces {
     static boolean chores(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity wanted){
         var h=CityLivingHomes.find(c.property());if(h==null)return false;var trace=home(city,h.id());var agreement=CityRelationships.agreement(city,c);if(agreement==null||!agreement.washer().equals(c.id().toString()))return false;
         boolean collect=trace.outside()&&(city.isRaining()||city.getGameTime()>=trace.dryAt())||!trace.outside()&&trace.laundry()>0&&trace.dryAt()>0&&city.getGameTime()>=trace.dryAt();if(wanted!=NapoliHouseholds.Activity.CLEAN&&!(collect&&h.contains(npc.blockPosition())&&!CityHabits.working(c,NapoliBroadcast.time(city),NapoliBroadcast.day(city))))return false;
-        var target=collect?h.entrance().south(2):CityLivingHomes.use(h,trace.dishes()>0?CityLivingHomes.Furniture.SINK:CityLivingHomes.Furniture.WASHER).stand();
+        var target=collect?h.street():CityLivingHomes.use(h,trace.dishes()>0?CityLivingHomes.Furniture.SINK:CityLivingHomes.Furniture.WASHER).stand();
         npc.setActivity(NapoliHouseholds.Activity.CLEAN);CityMovement.stand(npc);if(target.distToCenterSqr(npc.position())>3){CityDomestic.move(npc,CityRoutines.localGoal(city,npc,target));return true;}
         npc.animate(collect?CityGestures.Gesture.CARRY:CityGestures.Gesture.WASH,50);if(city.getGameTime()-trace.cleaned()<160)return true;
         if(collect)line(city,h.id(),false);else if(trace.dishes()>0)clean(city,h.id());else if(trace.laundry()>0&&!trace.outside()&&!city.isRaining()){line(city,h.id(),true);put(city,h.id(),new Home(trace.dishes(),trace.laundry(),true,city.getGameTime()+1800,city.getGameTime(),trace.generated(),city.getGameTime()));}
@@ -77,8 +73,8 @@ final class CityTraces {
     static Map<String,Visual> visuals(ServerLevel city){var all=new HashMap<String,Visual>();
         city.getAttachedOrElse(CityOccupations.LITTER,Map.of()).forEach((id,l)->{if(l.units()>0)all.put("litter/"+id,new Visual(l.position(),Items.PAPER,"",true));});
         city.getAttachedOrElse(CityOccupations.PARCELS,Map.of()).forEach((id,p)->{if(!p.collected()){var c=NapoliCivicLife.profile(city,p.recipient());all.put("parcel/"+id,new Visual(p.position(),Items.CHEST,"Consegna per "+(c==null?"un vicino":c.name()),false));}});
-        city.getAttachedOrElse(HOMES,Map.of()).forEach((id,state)->{var h=CityLivingHomes.find(id);if(h==null)return;if(state.dishes()>0)all.put("dishes/"+id,new Visual(new BlockPos(h.x()+4,h.ground()+1,h.z()+7),Items.BOWL,"",false));if(state.outside()||state.laundry()>0&&state.dryAt()>city.getGameTime())for(int i=0;i<(state.outside()?3:1);i++)all.put("laundry/"+id+"/"+i,new Visual(state.outside()?h.entrance().east(i-1).above(3):CityLivingHomes.use(h,CityLivingHomes.Furniture.WASHER).block().above(2),Items.LEATHER_CHESTPLATE,"",false));});
-        for(String shop:CityEconomy.SHOPS){int loaves=Math.min(6,(CityEconomy.stock(city,shop).bread()+15)/16);for(int i=0;i<loaves;i++)all.put("shelf/"+shop+"/"+i,new Visual(CityEconomy.site(shop).offset(-5+i%3,1,-5+i/3),Items.BREAD,"",false));}
+        city.getAttachedOrElse(HOMES,Map.of()).forEach((id,state)->{var h=CityLivingHomes.find(id);if(h==null)return;if(state.dishes()>0)all.put("dishes/"+id,new Visual(RealRooms.table(h.unit()).block(),Items.BOWL,"",false));if(state.outside()||state.laundry()>0&&state.dryAt()>city.getGameTime())all.put("laundry/"+id,new Visual(CityLivingHomes.use(h,CityLivingHomes.Furniture.WASHER).block().above(2),Items.LEATHER_CHESTPLATE,"",false));});
+        for(String shop:CityEconomy.SHOPS){int loaves=Math.min(6,(CityEconomy.stock(city,shop).bread()+15)/16);for(int i=0;i<loaves;i++)all.put("shelf/"+shop+"/"+i,new Visual(CityEconomy.site(shop).offset(i<3?-8+i:-4+i,1,-2),Items.BREAD,"",false));}
         return all;
     }
     static void sync(ServerLevel city){
@@ -91,7 +87,7 @@ final class CityTraces {
     }
     static void background(ServerLevel city){var census=NapoliCivicLife.census(city);if(census==null)return;long day=NapoliBroadcast.day(city),now=city.getGameTime();
         for(var home:census.people().stream().map(NapoliCivicLife.Citizen::property).filter(s->!s.isEmpty()).distinct().toList()){
-            var h=CityLivingHomes.find(home);if(h==null)continue;var state=home(city,home);if(state.generated()<day){CityOccupations.litter(city,h.entrance().south(2),1);put(city,home,new Home(state.dishes(),state.laundry(),state.outside(),state.dryAt(),state.washed(),day,state.cleaned()));
+            var h=CityLivingHomes.find(home);if(h==null)continue;var state=home(city,home);if(state.generated()<day){CityOccupations.litter(city,h.street(),1);put(city,home,new Home(state.dishes(),state.laundry(),state.outside(),state.dryAt(),state.washed(),day,state.cleaned()));
                 if(Math.floorMod(home.hashCode()+day,19)==0&&!CityProperty.playerPlaced(city,CityAtmosphere.lamp(h))){var issues=new HashMap<>(city.getAttachedOrElse(ISSUES,Map.of()));issues.putIfAbsent(CityAtmosphere.lamp(h).asLong()+"",new Issue(CityAtmosphere.lamp(h),home,day,false));city.setAttached(ISSUES,Map.copyOf(issues));}
             }flush(city,h);
         }

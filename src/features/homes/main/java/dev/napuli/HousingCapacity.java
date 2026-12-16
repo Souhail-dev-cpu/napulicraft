@@ -14,7 +14,6 @@ import net.minecraft.world.phys.Vec3;
 final class HousingCapacity {
     static final int MAX_OCCUPANTS = 5;
     private static final Map<ServerLevel, State> STATES = new WeakHashMap<>();
-    private static final List<NapoliMergellina.House> AUTHORED = authored();
 
     private record Home(CityProperty.Home bounds, BlockPos entrance, String property) {}
     private static final class State {
@@ -23,14 +22,6 @@ final class HousingCapacity {
         final Map<Home, List<UUID>> admitted = new HashMap<>();
         final Map<UUID, Vec3> outside = new HashMap<>();
         final Map<UUID, Long> notified = new HashMap<>();
-    }
-
-    private static List<NapoliMergellina.House> authored() {
-        var houses = new LinkedHashMap<String, NapoliMergellina.House>();
-        for (var house : CityLivingHomes.all()) houses.put(house.id(), house);
-        for (var house : NapoliMergellina.allHouses()) houses.put(house.id(), house);
-        houses.put(NapoliWestQuarter.WORKER_HOME.id(), NapoliWestQuarter.WORKER_HOME);
-        return List.copyOf(houses.values());
     }
 
     static void register() {
@@ -46,8 +37,7 @@ final class HousingCapacity {
     }
 
     private static CityProperty.Home bounds(NapoliMergellina.House h) {
-        return new CityProperty.Home(new BlockPos(h.x(), h.ground() - 3, h.z()),
-                new BlockPos(h.x() + h.width() - 1, h.ground() + Math.max(14, h.floors() * 5), h.z() + h.depth() - 1));
+        return CityProperty.bounds(h);
     }
 
     private static State state(ServerLevel city) {
@@ -55,19 +45,10 @@ final class HousingCapacity {
         var layout = CityProperty.homes(city);
         if (layout == state.layout) return state;
         var homes = new ArrayList<Home>();
-        for (var h : AUTHORED) homes.add(new Home(bounds(h), h.entrance().south(), h.id()));
-        // The four inhabited Borgo Marinari buildings predate the property registry.
-        for (int i = 0; i < 4; i++) {
-            int x = 19 + i * 7;
-            int floors = i % 2 == 0 ? 3 : 4;
-            homes.add(new Home(new CityProperty.Home(new BlockPos(x, 63, 82),
-                    new BlockPos(x + 6, 64 + floors * 4, 91)), new BlockPos(x + 3, 64, 80), ""));
-        }
+        for (var h : CityLivingHomes.all()) homes.add(new Home(bounds(h), h.landing(), h.id()));
         // Include older homes and houses registered with the city's property system.
         for (var bounds : layout) {
-            if (DistrictLife.districts().stream().anyMatch(d->d.business().x()==bounds.min().getX()&&d.business().z()==bounds.min().getZ())) continue;
-            if (homes.stream().anyMatch(h -> h.bounds().min().getX() == bounds.min().getX()
-                    && h.bounds().min().getZ() == bounds.min().getZ())) continue;
+            if (homes.stream().anyMatch(h -> h.bounds().equals(bounds))) continue;
             homes.add(new Home(bounds, new BlockPos((bounds.min().getX() + bounds.max().getX()) / 2,
                     bounds.min().getY() + 1, bounds.max().getZ() + 2), ""));
         }
@@ -163,13 +144,14 @@ final class HousingCapacity {
         if (previous != null && at(state, BlockPos.containing(previous)) == null
                 && NapoliResidentHomes.walkable(city, BlockPos.containing(previous))) return previous;
         var entrance = home.entrance();
+        city.getChunkAt(entrance);
         for (int radius = 0; radius <= 8; radius++) {
             for (var pos : BlockPos.betweenClosed(entrance.offset(-radius, 0, -radius), entrance.offset(radius, 0, radius))) {
                 if (at(state, pos) == null && NapoliResidentHomes.walkable(city, pos)) return Vec3.atBottomCenterOf(pos);
             }
         }
         // A completely barricaded exit must not trap an extra occupant inside the house.
-        var gate = new BlockPos(0, 64, -37);
+        var gate = NapoliMap.ENTRANCE;
         city.getChunkAt(gate);
         while (!NapoliResidentHomes.walkable(city, gate) && gate.getY() < city.getMaxY() - 2) gate = gate.above();
         return Vec3.atBottomCenterOf(gate);

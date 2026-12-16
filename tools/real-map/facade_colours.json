@@ -1,0 +1,1482 @@
+{
+ "note": "Facade colours read by eye from Wikimedia Commons photographs. 0 ochre 1 pompeian red 2 rose 3 cream 4 grey-white 5 orange 6 tuff 7 white 8 piperno 9 brick",
+ "buildings": {
+  "1191653": {
+   "name": "Palazzo Troise",
+   "colour": 6,
+   "photo": "Palazzo Troise - retro.jpg",
+   "by": "CityClass",
+   "licence": "CC BY-SA 3.0"
+  },
+  "1191665": {
+   "name": "Convento di Santa Maria la Nova",
+   "colour": 7,
+   "photo": "Chiesa di Santa Maria la Nova (Napoli) - Chiosto piccolo 002.JPG",
+   "by": "Mentnafunangann",
+   "licence": "CC BY-SA 4.0"
+  },
+  "1191820": {
+   "name": "Palazzo della Banca Nazionale del Lavoro",
+   "colour": 7,
+   "photo": "Napoli - palazzo della Banca Nazionale del Lavoro.jpg",
+   "by": "Arbalete",
+   "licence": "CC BY-SA 4.0"
+  },
+  "2440709": {
+   "name": "Caserma Nino Bixio",
+   "colour": 1,
+   "photo": "Reparto Mobile Na cortile.jpg",
+   "by": "CityClass",
+   "licence": "CC BY-SA 3.0"
+  },
+  "2446014": {
+   "name": "Palazzo Salerno",
+   "colour": 2,
+   "photo": "Palazzo Salerno.JPG",
+   "by": "Pinotto992",
+   "licence": "Public domain"
+  },
+  "2790106": {
+   "name": "Palazzo Carafa di Santa Severina",
+   "colour": 1,
+   "photo": "Palazzo Carafa di Santa Severina.jpg",
+   "by": "CityClass",
+   "licence": "Public domain"
+  },
+  "3342141": {
+   "name": "Palazzo Carafa di Nocera",
+   "colour": 0,
+   "photo": "Palazzo Carafa di Nocera, Via Medina, Naples 20230622.jpg",
+   "by": "Argo Navis",
+   "licence": "CC BY-SA 4.0"
+  },
+  "3342276": {
+   "name": "Palazzo dei Telefoni",
+   "colour": 4,
+   "photo": "Palazzo dei Telefoni Depretis.jpg",
+   "by": "Pinotto992",
+   "licence": "CC BY-SA 3.0 it"
+  },
+  "3344995": {
+   "name": "Palazzo Motta Bagnara",
+   "colour": 5,
+   "photo": "Palazzo Ulloa di Lauria Facciata.jpg",
+   "by": "Deca16894",
+   "licence": "CC0"
+  },
+  "3345079": {
+   "name": "Palazzo Tocco di Montemiletto",
+   "colour": 3,
+   "photo": "Napoli - Palazzo Tocco di Montemiletto.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "3345231": {
+   "name": "Palazzo della Questura",
+   "colour": 7,
+   "photo": "Napoli - Palazzo della Questura.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "3345235": {
+   "name": "Palazzo d'Aquino di Caramanico",
+   "colour": 1,
+   "photo": "Palazzo in Via Medina1b.jpg",
+   "by": "Pinotto992",
+   "licence": "CC0"
+  },
+  "3346537": {
+   "name": "Palazzo del Banco di Napoli",
+   "colour": 4,
+   "photo": "Via Roma (Via Toledo), Naples - Palazzo Banco di Napoli.jpg",
+   "by": "Elliott Brown",
+   "licence": "CC BY 2.0"
+  },
+  "3346542": {
+   "name": "Palazzo San Giacomo",
+   "colour": 3,
+   "photo": "Fontana del Nettuno, Piazza Municipio (cropped).jpg",
+   "by": "Simon Burchell",
+   "licence": "CC BY 4.0"
+  },
+  "3346676": {
+   "name": "Palazzo Capone",
+   "colour": 3,
+   "photo": "Palazzo Capone Naples5.jpg",
+   "by": "IlSistemone",
+   "licence": "CC BY-SA 3.0"
+  },
+  "3346682": {
+   "name": "Palazzo di Domenico Barbaja",
+   "colour": 2,
+   "photo": "Palazzo Barbaja.jpg",
+   "by": "Pinotto992",
+   "licence": "Public domain"
+  },
+  "3346689": {
+   "name": "Palazzo Zevallos Colonna di Stigliano",
+   "colour": 4,
+   "photo": "Napoli - Palazzo Colonna di Stigliano.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "3348080": {
+   "name": "Palazzo dell'INA",
+   "colour": 5,
+   "photo": "Palazzo INA, Marcello Canino.jpg",
+   "by": "Pinotto992",
+   "licence": "CC BY-SA 3.0 it"
+  },
+  "3348236": {
+   "name": "Palazzo dell'Intendenza di Finanza",
+   "colour": 9,
+   "photo": "Ingresso Intendenza di Finanza.jpg",
+   "by": "Pinotto992",
+   "licence": "CC BY-SA 3.0 it"
+  },
+  "3348237": {
+   "name": "Palazzo Matteotti",
+   "colour": 7,
+   "photo": "Napoli - Palazzo della Provincia.jpg",
+   "by": "Armando Mancini",
+   "licence": "Public domain"
+  },
+  "3360038": {
+   "name": "Palazzo delle Poste e dei Telegrafi",
+   "colour": 4,
+   "photo": "Palazzo dell Poste, Piazza Matteotti.jpg",
+   "by": "Pinotto992",
+   "licence": "CC BY-SA 3.0 it"
+  },
+  "3507733": {
+   "name": "Palazzo della Borsa",
+   "colour": 3,
+   "photo": "Palazzo della Borsa (Napoli).jpg",
+   "by": "IlSistemone",
+   "licence": "CC BY-SA 3.0"
+  },
+  "3614783": {
+   "name": "Palazzo Monaco di Lapio",
+   "colour": 4,
+   "photo": "Napoli - Palazzo Monaco di Lapio.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "3614787": {
+   "name": "Palazzo Lieto",
+   "colour": 1,
+   "photo": "Napoli - Palazzo Lieto.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "3614800": {
+   "name": "Palazzo De Sinno",
+   "colour": 5,
+   "photo": "Palazzo De Sinno.jpg",
+   "by": "Deca16894",
+   "licence": "CC BY-SA 4.0"
+  },
+  "3614827": {
+   "name": "Palazzo Cavalcanti",
+   "colour": 3,
+   "photo": "Napoli - Palazzo Cavalcanti.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "3614830": {
+   "name": "Palazzo del Nunzio Apostolico",
+   "colour": 7,
+   "photo": "PalazzoApostolicoNaples2.jpg",
+   "by": "IlSistemone",
+   "licence": "CC BY-SA 3.0"
+  },
+  "4742975": {
+   "name": "Palazzo Galli",
+   "colour": 3,
+   "photo": "Palazzo Galli – Napoli.jpg",
+   "by": "Antoine Pitrou",
+   "licence": "FAL"
+  },
+  "4869916": {
+   "name": "Palazzo Medici di Ottajano",
+   "colour": 0,
+   "photo": "Napoli - palazzo Medici di Ottaviano.jpg",
+   "by": "Deca16894",
+   "licence": "CC BY-SA 4.0"
+  },
+  "4869957": {
+   "name": "Palazzo Cellammare",
+   "colour": 2,
+   "photo": "Palazzo Cellammare.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  "4873137": {
+   "name": "Palazzo Caravita Sanchez de Leon",
+   "colour": 7,
+   "photo": "Palazzo Sant'Arpino.jpg",
+   "by": "Pinotto992",
+   "licence": "Public domain"
+  },
+  "4873333": {
+   "name": "Palazzo Nunziante",
+   "colour": 3,
+   "photo": "Palazzo Nunziante.jpg",
+   "by": "Deca16894",
+   "licence": "CC BY-SA 4.0"
+  },
+  "5340003": {
+   "name": "Palazzo Ciccarelli di Cesavolpe",
+   "colour": 0,
+   "photo": "Palazzo Ciccarelli di Cesavolpe.jpg",
+   "by": "Pinotto992",
+   "licence": "Public domain"
+  },
+  "5340245": {
+   "name": "Palazzo Carafa di Noja",
+   "colour": 6,
+   "photo": "Palazzo Carafa di Noja.jpg",
+   "by": "Deca16894",
+   "licence": "CC BY-SA 4.0"
+  },
+  "5340246": {
+   "name": "Palazzo Serra di Cassano",
+   "colour": 0,
+   "photo": "Napoli - Palazzo Serra di Cassano (ingresso).jpg",
+   "by": "Armando Mancini from Napoli, Italia",
+   "licence": "CC BY-SA 2.0"
+  },
+  "5340248": {
+   "name": "Palazzo Barracco",
+   "colour": 1,
+   "photo": "Palazzo Barracco.jpg",
+   "by": "Deca16894",
+   "licence": "CC BY-SA 4.0"
+  },
+  "5340250": {
+   "name": "Palazzo Capracotta",
+   "colour": 5,
+   "photo": "Palazzo Capracotta.jpg",
+   "by": "Deca16894",
+   "licence": "CC BY-SA 4.0"
+  },
+  "5340770": {
+   "name": "Scuola Militare Nunziatella",
+   "colour": 1,
+   "photo": "Nunziatella da Chiaia.jpg",
+   "by": "Ferdinando Scala",
+   "licence": "CC BY-SA 4.0"
+  },
+  "5340771": {
+   "name": "Chiesa della Nunziatella",
+   "colour": 2,
+   "photo": "ChiesaNunziatellaNaples.jpg",
+   "by": "IlSistemone",
+   "licence": "CC BY-SA 3.0"
+  },
+  "6439206": {
+   "name": "Palazzo della Prefettura",
+   "colour": 2,
+   "photo": "Prefettura Napoli.JPG",
+   "by": "IlSistemone",
+   "licence": "CC BY-SA 3.0"
+  },
+  "7772942": {
+   "name": "Palazzo Berio",
+   "colour": 8,
+   "photo": "Napoli - Palazzo Berio.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "8515958": {
+   "name": "Hotel NH Ambassador",
+   "colour": 4,
+   "photo": "Ambassador's Palace Hotel, seen from Castel Nuovo, Naples, 2010.jpg",
+   "by": "DimiTalen",
+   "licence": "CC0"
+  },
+  "12351556": {
+   "name": "Teatro Mercadante",
+   "colour": 3,
+   "photo": "Napoli - Teatro Mercadante.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "13159059": {
+   "name": "Stazione Marittima",
+   "colour": 6,
+   "photo": "Stazione marittima di Napoli - facciata.jpg",
+   "by": "Francesco Belletta",
+   "licence": "Attribution"
+  },
+  "19691378": {
+   "name": "Palazzo Fernandez",
+   "colour": 9,
+   "photo": "Palazzo Fernandez - Napoli.jpg",
+   "by": "CityClass",
+   "licence": "CC BY-SA 3.0"
+  },
+  "113735503": {
+   "name": "Chiesa di Santa Caterina da Siena",
+   "colour": 5,
+   "photo": "Facciata CaterinaSiena.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "183334568": {
+   "name": "Chiesa di Santa Brigida",
+   "colour": 0,
+   "photo": "SantaBrigidaNapoli2.jpg",
+   "by": "IlSistemone",
+   "licence": "CC BY-SA 3.0"
+  },
+  "183334570": {
+   "name": "Chiesa di Santa Maria degli Angeli a Pizzofalcone",
+   "colour": 0,
+   "photo": "Napoli - Chiesa di Santa Maria degli Angeli a Pizzofalcone4.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "183334572": {
+   "name": "Chiesa di Santa Maria della Mercede presso Sant'Orsola a Chiaia",
+   "colour": 3,
+   "photo": "Napoli - chiesa di Sant'Orsola a Chiaia - facciata - 01.jpg",
+   "by": "Deca16894",
+   "licence": "CC0"
+  },
+  "183334583": {
+   "name": "Santa Maria della Carità",
+   "colour": 0,
+   "photo": "Smarcarita.JPG",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "183710784": {
+   "name": "Chiesa di Santa Maria Egiziaca a Pizzofalcone",
+   "colour": 0,
+   "photo": "EgiziacaPizzo2.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "183744544": {
+   "name": "Chiesa di Santa Maria dell'Aiuto",
+   "colour": 3,
+   "photo": "Facciata Aiuto.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "183944425": {
+   "name": "Santa Maria della Concezione a Montecalvario",
+   "colour": 4,
+   "photo": "EsternoConcezioneMont.jpg",
+   "by": "Carlo Raso",
+   "licence": "CC BY-SA 2.0"
+  },
+  "183944426": {
+   "name": "Santa Maria della Mercede a Montecalvario",
+   "colour": 3,
+   "photo": "Chiesa Montecalvario2.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "183944787": {
+   "name": "Chiesa della Pietà dei Turchini",
+   "colour": 4,
+   "photo": "Facciata Turchini.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "183944788": {
+   "name": "Chiesa di Santa Maria delle Grazie a Toledo",
+   "colour": 4,
+   "photo": "Toledo facciata.JPG",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "183944789": {
+   "name": "Chiesa di San Giorgio dei Genovesi",
+   "colour": 3,
+   "photo": "Genovesi2.JPG",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  "183944791": {
+   "name": "Chiesa di Santa Maria Incoronata",
+   "colour": 6,
+   "photo": "Napoli - s M d Incoronata 1030685.JPG",
+   "by": "Lalupa",
+   "licence": "Public domain"
+  },
+  "184410157": {
+   "name": "Chiesa di Sant'Onofrio dei Vecchi",
+   "colour": 7,
+   "photo": "Onofrio facc.JPG",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  "207516423": {
+   "name": "Chiesa di Santa Maria delle Grazie",
+   "colour": 7,
+   "photo": "Facciata Grazie1.jpg",
+   "by": "",
+   "licence": "CC BY-SA 4.0"
+  },
+  "211548135": {
+   "name": "Palazzo della Banca di Roma",
+   "colour": 3,
+   "photo": "Palazzo della Banca di Roma Napoli 1.jpeg",
+   "by": "Deca16894",
+   "licence": "CC0"
+  },
+  "212083634": {
+   "name": "Palazzo della Banca d'Italia",
+   "colour": 5,
+   "photo": "Palazzo Banca d'italia Napoli.jpg",
+   "by": "Pinotto992",
+   "licence": "CC BY-SA 3.0 it"
+  },
+  "240831874": {
+   "name": "Chiesa di Santa Maria di Monserrato",
+   "colour": 4,
+   "photo": "Maria Monserrato Napoli.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "248002023": {
+   "name": "Palazzo Fondi",
+   "colour": 4,
+   "photo": "Palazzo Fondi2.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "248003432": {
+   "name": "Chiesa di San Diego all'Ospedaletto",
+   "colour": 3,
+   "photo": "Diego3.JPG",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  "248008104": {
+   "name": "Santa Maria della Graziella",
+   "colour": 0,
+   "photo": "Facciata Bartolomeo.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "248008315": {
+   "name": "Chiesa di San Bartolomeo",
+   "colour": 3,
+   "photo": "Chiesa di San Bartolomeo Na.JPG",
+   "by": "CityClass",
+   "licence": "CC BY-SA 3.0"
+  },
+  "248011362": {
+   "name": "Chiesa di Santa Barbara dei Marinai",
+   "colour": 3,
+   "photo": "Barbara Marinai.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "248011864": {
+   "name": "Chiesa di San Giacomo degli Italiani",
+   "colour": 4,
+   "photo": "Giacomo Italiani.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "248321665": {
+   "name": "Chiesa dei Santi Pietro e Paolo dei Greci",
+   "colour": 0,
+   "photo": "Facciata pietro.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "248340639": {
+   "name": "Casa del Mutilato",
+   "colour": 4,
+   "photo": "Palazzo della Casa del Mutilato, Naples 20230622.jpg",
+   "by": "Argo Navis",
+   "licence": "CC BY-SA 4.0"
+  },
+  "248343578": {
+   "name": "Palazzo Giordano",
+   "colour": 8,
+   "photo": "PalazzoCaraccioloForino.jpg",
+   "by": "IlSistemone",
+   "licence": "CC BY-SA 3.0"
+  },
+  "248515230": {
+   "name": "Chiesa di San Ferdinando",
+   "colour": 8,
+   "photo": "Napoli s Ferdinando 1040518.JPG",
+   "by": "Lalupa",
+   "licence": "CC BY-SA 4.0"
+  },
+  "248678863": {
+   "name": "Palazzo Buono",
+   "colour": 4,
+   "photo": "Napoli - Palazzo Buono.jpg",
+   "by": "Armando Mancini",
+   "licence": "CC BY-SA 2.0"
+  },
+  "248688357": {
+   "name": "Chiesa di Sant'Anna dei Lombardi",
+   "colour": 8,
+   "photo": "AnnaL.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  "248722052": {
+   "name": "Chiesa di Santa Maria di Portosalvo",
+   "colour": 0,
+   "photo": "Portosalvo - esterno post restauro 2022 - 20220401 091331.jpg",
+   "by": "Retaggio",
+   "licence": "CC BY-SA 4.0"
+  },
+  "261260459": {
+   "name": "Basilica di Santa Maria la Nova",
+   "colour": 6,
+   "photo": "Chiesa di Santa Maria la Nova (Napoli) - Facciata 004.JPG",
+   "by": "Mentnafunangann",
+   "licence": "CC BY-SA 4.0"
+  },
+  "261264758": {
+   "name": "Chiesa dei Santi Alberto e Teresa",
+   "colour": 5,
+   "photo": "Chiesa dei Santi Alberto e Teresa (Napoli) 002.JPG",
+   "by": "Mentnafunangann",
+   "licence": "CC BY-SA 4.0"
+  },
+  "261266552": {
+   "name": "Palazzo Penne",
+   "colour": 8,
+   "photo": "Nápoles Penne 01.JPG",
+   "by": "Miguel Hermoso Cuesta",
+   "licence": "CC BY-SA 4.0"
+  },
+  "270122492": {
+   "name": "Chiesa di Santa Teresella degli Spagnoli",
+   "colour": 3,
+   "photo": "Teresella Spagnoli.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "270248378": {
+   "name": "Palazzo Cirella",
+   "colour": 5,
+   "photo": "Cirella2.JPG",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  "270252378": {
+   "name": "Chiesa di Sant'Anna in Rosario di Palazzo",
+   "colour": 7,
+   "photo": "Napoli - s Anna di Palazzo facciata 1060630.JPG",
+   "by": "Lalupa",
+   "licence": "CC BY-SA 4.0"
+  },
+  "270252592": {
+   "name": "Chiesa di Santa Maria Maddalena delle Convertite Spagnole",
+   "colour": 0,
+   "photo": "Maddalenella degli Spagnoli.jpg",
+   "by": "Pinotto992",
+   "licence": "Public domain"
+  },
+  "270252908": {
+   "name": "Chiesa della Santissima Trinità degli Spagnoli",
+   "colour": 0,
+   "photo": "Facciata Trinità.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "270253246": {
+   "name": "Chiesa di Santa Rita alla Speranzella",
+   "colour": 4,
+   "photo": "Chiesa Speranza.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "292550756": {
+   "name": "Chiesa di Santa Maria della Concordia",
+   "colour": 0,
+   "photo": "Facciata Concordia.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "308703263": {
+   "name": "Complesso di Santa Lucia Vergine al Monte",
+   "colour": 4,
+   "photo": "Santluciamonte.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "308703447": {
+   "name": "Chiesa del Santo Sepolcro di Gerusalemme",
+   "colour": 4,
+   "photo": "Santo Sepolcro2.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "334996953": {
+   "name": "Basilica di Santa Lucia a Mare",
+   "colour": 2,
+   "photo": "Napoli s Lucia 1050252.JPG",
+   "by": "Lalupa",
+   "licence": "CC BY-SA 3.0"
+  },
+  "334997090": {
+   "name": "Villino Berlingieri",
+   "colour": 3,
+   "photo": "Villino Berlingieri.jpg",
+   "by": "CityClass",
+   "licence": "CC BY-SA 3.0"
+  },
+  "339405624": {
+   "name": "Chiesa di Santa Maria della Catena",
+   "colour": 0,
+   "photo": "Santa Maria della Catena.jpg",
+   "by": "Original uploader was User:Albertistvan at hu.wikipedia",
+   "licence": "Public domain"
+  },
+  "343499850": {
+   "name": "Chiesa di Palazzo Nunziante",
+   "colour": 1,
+   "photo": "Cappella Nuova.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "358671593": {
+   "name": "Chiesa dell'Immacolatella a Pizzofalcone",
+   "colour": 4,
+   "photo": "Chiesa dell'Immacolatella a Pizzofalcone 001.JPG",
+   "by": "Mentnafunangann",
+   "licence": "CC BY-SA 4.0"
+  },
+  "358702495": {
+   "name": "Villa Ebe",
+   "colour": 6,
+   "photo": "Villa Ebe-1.jpg",
+   "by": "Villa_Ebe.jpg: CityClass\nderivative work: Hic et nunc (talk)",
+   "licence": "CC BY-SA 3.0"
+  },
+  "362619341": {
+   "name": "Chiesa della Concezione al Chiatamone",
+   "colour": 3,
+   "photo": "Crocelle02.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "400565328": {
+   "name": "Teatro Augusteo",
+   "colour": 0,
+   "photo": "TeatroAugusteoNaples1.jpg",
+   "by": "IlSistemone",
+   "licence": "CC BY-SA 3.0"
+  },
+  "411724979": {
+   "name": "Chiesa di San Pantaleone",
+   "colour": 4,
+   "photo": "San Pantaleone.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "425366187": {
+   "name": "Palazzo del Cardinale Zapata",
+   "colour": 0,
+   "photo": "Cardinale Zapata.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "1328788020": {
+   "name": "Chiesa Santa Maria ad Ognibene",
+   "colour": 4,
+   "photo": "Ognibene.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  "1331321434": {
+   "name": "Chiesa di Santa Maria Francesca delle Cinque Piaghe",
+   "colour": 3,
+   "photo": "Casa Francesca.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  "1335004893": {
+   "name": "Chiesa dell'Arciconfraternita dei Santi Apostoli Pietro e Paolo Basacoena",
+   "colour": 3,
+   "photo": "Chiesa ApostoliPietro.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  },
+  "1448693558": {
+   "name": "Chiesa dell'Ecce Homo al Cerriglio",
+   "colour": 3,
+   "photo": "Ecce Homo2.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 3.0"
+  }
+ },
+ "streets": [
+  {
+   "x": -237,
+   "z": -973,
+   "colours": [
+    2,
+    3
+   ],
+   "photo": "Quartieri Spagnoli, Naples 20230622 02.jpg",
+   "by": "Argo Navis",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -287,
+   "z": -809,
+   "colours": [
+    3,
+    6
+   ],
+   "photo": "Two houses of Giacomo Leopardi in Naples, Via Nuova Santa Maria Ognibene n° 52 2nd floor, between January 1834 to May 1834 (blue arrow); 1st floor, between May 1834 to May 1835 (red arrow) (23143626569).jpg",
+   "by": "Carlo Raso from Naples, Italy",
+   "licence": "Public domain"
+  },
+  {
+   "x": -239,
+   "z": -794,
+   "colours": [
+    0,
+    3
+   ],
+   "photo": "Public adoration of Maradona (Napoli, Italia 2025).jpg",
+   "by": "paularps",
+   "licence": "CC BY 2.0"
+  },
+  {
+   "x": -300,
+   "z": -693,
+   "colours": [
+    6,
+    3,
+    2
+   ],
+   "photo": "Quartieri Spagnoli, Naples 20230622 06.jpg",
+   "by": "Argo Navis",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -140,
+   "z": -798,
+   "colours": [
+    5
+   ],
+   "photo": "House where died in June 5, 1816 the composer Giovanni Paisiello (Taranto 1740-Naples 1816) at Via Concezione a Montecalvario n. 48 in Naples (28277467320).jpg",
+   "by": "Carlo Raso from Naples, Italy",
+   "licence": "Public domain"
+  },
+  {
+   "x": 27,
+   "z": -876,
+   "colours": [
+    4,
+    8,
+    3
+   ],
+   "photo": "Via Roma (Via Toledo), Naples - City Sightseeing Napoli (7617076090).jpg",
+   "by": "Elliott Brown from Birmingham, United Kingdom",
+   "licence": "CC BY 2.0"
+  },
+  {
+   "x": 5,
+   "z": -927,
+   "colours": [
+    0,
+    2,
+    3
+   ],
+   "photo": "Via Roma (Via Toledo), Naples - Piazza Carita - Pizzeria Ristorante (7617603314).jpg",
+   "by": "Elliott Brown from Birmingham, United Kingdom",
+   "licence": "CC BY 2.0"
+  },
+  {
+   "x": 73,
+   "z": -938,
+   "colours": [
+    4,
+    9
+   ],
+   "photo": "Via Roma (Via Toledo), Naples - Palazzo Istituto Nazionale delle Assicurazioni (7617378990).jpg",
+   "by": "Elliott Brown from Birmingham, United Kingdom",
+   "licence": "CC BY 2.0"
+  },
+  {
+   "x": 40,
+   "z": -731,
+   "colours": [
+    4,
+    9
+   ],
+   "photo": "Via Armando Diaz - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": 43,
+   "z": -1002,
+   "colours": [
+    0,
+    3,
+    4
+   ],
+   "photo": "Via Toledo - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -62,
+   "z": -642,
+   "colours": [
+    2,
+    3,
+    0
+   ],
+   "photo": "Via Portacarrese a Montecalvario, Naples, Campania, Italy, South Europe.jpg",
+   "by": "Mstyslav Chernov",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "x": 119,
+   "z": -817,
+   "colours": [
+    9
+   ],
+   "photo": "Portal - \"Palazzo degli Uffici Finanziari\" (1933-1937; brick and travertine) - Via Diaz n° 11 in Naples - Architect Marcello Canino (Naples 1895-Naples 1970) (26291732565).jpg",
+   "by": "Carlo Raso from Naples, Italy",
+   "licence": "Public domain"
+  },
+  {
+   "x": 297,
+   "z": -883,
+   "colours": [
+    8
+   ],
+   "photo": "Palazzo Orsini di Gravina, Naples 20230622.jpg",
+   "by": "Argo Navis",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": 248,
+   "z": -960,
+   "colours": [
+    0,
+    3
+   ],
+   "photo": "Via Monteoliveto, Naples 20230622 (1).jpg",
+   "by": "Argo Navis",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": 329,
+   "z": -835,
+   "colours": [
+    0,
+    4
+   ],
+   "photo": "Via Monteoliveto, Naples 20230622.jpg",
+   "by": "Argo Navis",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": 314,
+   "z": -800,
+   "colours": [
+    5,
+    3,
+    9
+   ],
+   "photo": "Via Armando Diaz (Naples).jpg",
+   "by": "Bernard Gagnon",
+   "licence": "CC BY 4.0"
+  },
+  {
+   "x": 359,
+   "z": -873,
+   "colours": [
+    5,
+    6,
+    3
+   ],
+   "photo": "Via Medina X Via Armando Diaz, Naples 20230622.jpg",
+   "by": "Argo Navis",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": 561,
+   "z": -867,
+   "colours": [
+    4,
+    6,
+    3
+   ],
+   "photo": "Napoli -mix- 2019 by-RaBoe 133.jpg",
+   "by": "© Ra Boe / Wikipedia",
+   "licence": "CC BY-SA 3.0 de"
+  },
+  {
+   "x": 549,
+   "z": -809,
+   "colours": [
+    3,
+    4,
+    6
+   ],
+   "photo": "Piazza Giovanni Bovio - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": 501,
+   "z": -855,
+   "colours": [
+    6,
+    3
+   ],
+   "photo": "Napoli -mix- 2019 by-RaBoe 134.jpg",
+   "by": "© Ra Boe / Wikipedia",
+   "licence": "CC BY-SA 3.0 de"
+  },
+  {
+   "x": 736,
+   "z": -822,
+   "colours": [
+    4,
+    9
+   ],
+   "photo": "PalazzoISVEIMER.jpg",
+   "by": "Cpaolo79",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": 721,
+   "z": -988,
+   "colours": [
+    8
+   ],
+   "photo": "Università degli Studi di Napoli Federico II - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -295,
+   "z": -626,
+   "colours": [
+    3,
+    6
+   ],
+   "photo": "Napoli - Murales Maradona a Montecalvario.jpeg",
+   "by": "Nadia Alessandra Sassi",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -48,
+   "z": -543,
+   "colours": [
+    4
+   ],
+   "photo": "House of Giacomo Leopardi in Naples, Via Speranzella n° 22, from October 2 to November 10, 1833 (23678819895).jpg",
+   "by": "Carlo Raso from Naples, Italy",
+   "licence": "Public domain"
+  },
+  {
+   "x": -16,
+   "z": -505,
+   "colours": [
+    6,
+    3
+   ],
+   "photo": "Quartieri spagnoli - panoramio.jpg",
+   "by": "mararie",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "x": -21,
+   "z": -430,
+   "colours": [
+    6,
+    3
+   ],
+   "photo": "Via Trinità degli Spagnoli.jpg",
+   "by": "Panek",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": 8,
+   "z": -429,
+   "colours": [
+    0,
+    5,
+    3
+   ],
+   "photo": "Via Santa Brigida (Naples) - Italian flags - Euro 2012.jpg",
+   "by": "Elliott Brown",
+   "licence": "CC BY 2.0"
+  },
+  {
+   "x": -47,
+   "z": -322,
+   "colours": [
+    5,
+    8
+   ],
+   "photo": "Scalette del Vico conte di Mola - Naples (5914178407).jpg",
+   "by": "Dave &amp; Margie Hill / Kleerup from Centennial, CO, USA",
+   "licence": "CC BY-SA 2.0"
+  },
+  {
+   "x": 303,
+   "z": -473,
+   "colours": [
+    0,
+    6,
+    3
+   ],
+   "photo": "Napoli 2019 -Via Medina - by-RaBoe 182.jpg",
+   "by": "© Ra Boe / Wikipedia",
+   "licence": "CC BY-SA 3.0 de"
+  },
+  {
+   "x": 246,
+   "z": -428,
+   "colours": [
+    3,
+    2
+   ],
+   "photo": "Palazzo in piazza del Municipio 4 - Napoli.jpg",
+   "by": "Ruthven",
+   "licence": "CC0"
+  },
+  {
+   "x": 154,
+   "z": -388,
+   "colours": [
+    2
+   ],
+   "photo": "Palazzo in via Verdi – Napoli.jpg",
+   "by": "Ruthven",
+   "licence": "CC0"
+  },
+  {
+   "x": 145,
+   "z": -366,
+   "colours": [
+    5,
+    0
+   ],
+   "photo": "Via Santa Brigida - Napoli - BW 2013-05-16.jpg",
+   "by": "Berthold Werner",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "x": 436,
+   "z": -472,
+   "colours": [
+    0
+   ],
+   "photo": "Via Agostino Depretis - panoramio (2).jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": 332,
+   "z": -455,
+   "colours": [
+    3,
+    5,
+    2
+   ],
+   "photo": "San Ferdinando, Napoli, Italy - panoramio (1).jpg",
+   "by": "Francis Cook",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "x": 260,
+   "z": -306,
+   "colours": [
+    4,
+    8
+   ],
+   "photo": "Via San Carlo - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": 117,
+   "z": -262,
+   "colours": [
+    3,
+    8
+   ],
+   "photo": "Napoli -mix- 2019 by-RaBoe 177.jpg",
+   "by": "© Ra Boe / Wikipedia",
+   "licence": "CC BY-SA 3.0 de"
+  },
+  {
+   "x": 648,
+   "z": -539,
+   "colours": [
+    3,
+    8,
+    4
+   ],
+   "photo": "Via Cristoforo Colombo - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": 486,
+   "z": -581,
+   "colours": [
+    0
+   ],
+   "photo": "Via Agostino Depretis - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": 490,
+   "z": -604,
+   "colours": [
+    0
+   ],
+   "photo": "Via Agostino Depretis - panoramio (3).jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": 664,
+   "z": -512,
+   "colours": [
+    4,
+    3
+   ],
+   "photo": "Napoli - panoramio - Colin W.jpg",
+   "by": "Colin W",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "x": 528,
+   "z": -399,
+   "colours": [
+    9,
+    4
+   ],
+   "photo": "Banco di Napoli - panoramio.jpg",
+   "by": "Bohao Zhao",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -395,
+   "z": 11,
+   "colours": [
+    0,
+    3
+   ],
+   "photo": "Neapol via chiaia na zachód od wiaduktu.jpg",
+   "by": "Panek",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -464,
+   "z": 26,
+   "colours": [
+    0
+   ],
+   "photo": "Via Chiaia - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -289,
+   "z": -8,
+   "colours": [
+    2,
+    4,
+    3
+   ],
+   "photo": "Gradoni di Chiaia via Chiaia.jpg",
+   "by": "Panek",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -140,
+   "z": -138,
+   "colours": [
+    4,
+    3
+   ],
+   "photo": "Neapol via nardone.jpg",
+   "by": "Panek",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -82,
+   "z": -183,
+   "colours": [
+    3,
+    4,
+    1
+   ],
+   "photo": "Napoli 1967, Via Carlo de Cesare 14.jpg",
+   "by": "Renehaas",
+   "licence": "CC0"
+  },
+  {
+   "x": -4,
+   "z": -158,
+   "colours": [
+    5
+   ],
+   "photo": "Palazzo Cirella, visto da piazza San Ferdinando.jpg",
+   "by": "Ruthven",
+   "licence": "CC0"
+  },
+  {
+   "x": 4,
+   "z": -91,
+   "colours": [
+    1,
+    3
+   ],
+   "photo": "Palazzo della Prefettura din Napoli1.jpg",
+   "by": "Cezar Suceveanu",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -207,
+   "z": -52,
+   "colours": [
+    0,
+    3
+   ],
+   "photo": "Neapol via chiaia przy numerze 56.jpg",
+   "by": "Panek",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -570,
+   "z": 216,
+   "colours": [
+    0
+   ],
+   "photo": "Palazzo4.JPG",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -499,
+   "z": 260,
+   "colours": [
+    2
+   ],
+   "photo": "Mansion end 19th century at Via Morelli in Naples (24794901405).jpg",
+   "by": "Carlo Raso from Naples, Italy",
+   "licence": "Public domain"
+  },
+  {
+   "x": -570,
+   "z": 55,
+   "colours": [
+    1,
+    0
+   ],
+   "photo": "Via Filangieri.jpg",
+   "by": "Baku",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": -264,
+   "z": 155,
+   "colours": [
+    5,
+    0
+   ],
+   "photo": "Serra di Cassano Palace in Naples - Architect Ferdinando Sanfelice (Naples 1675-Naples 1748) (31709717684).jpg",
+   "by": "Carlo Raso from Naples, Italy",
+   "licence": "Public domain"
+  },
+  {
+   "x": -615,
+   "z": 239,
+   "colours": [
+    0
+   ],
+   "photo": "Piazza dei Martiri - panoramio (2).jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -113,
+   "z": 70,
+   "colours": [
+    5,
+    0
+   ],
+   "photo": "San Francesco di Paola, Naples.jpg",
+   "by": "Bernard Gagnon",
+   "licence": "CC BY 4.0"
+  },
+  {
+   "x": 125,
+   "z": 71,
+   "colours": [
+    2
+   ],
+   "photo": "Street vendor, Via Cesario Console, Naples, Italy (PPL1-Corrected) julesvernex2.jpg",
+   "by": "Jules Verne Times Two",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": 188,
+   "z": 182,
+   "colours": [
+    4
+   ],
+   "photo": "Palazzo dell'Associazione Nazionale Marinai d'Italia - Gruppo di Napoli.jpg",
+   "by": "pietro scerrato",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": 144,
+   "z": 245,
+   "colours": [
+    4,
+    2,
+    8
+   ],
+   "photo": "Via Santa Lucia - Naples, Italy - panoramio.jpg",
+   "by": "Sergey Ashmarin",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "x": 264,
+   "z": 348,
+   "colours": [
+    3,
+    5
+   ],
+   "photo": "Via Nazario Sauro - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -483,
+   "z": 515,
+   "colours": [
+    1,
+    5
+   ],
+   "photo": "Via Partenope - panoramio (2).jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -440,
+   "z": 524,
+   "colours": [
+    1,
+    4,
+    3
+   ],
+   "photo": "Via Partenope - panoramio (3).jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -609,
+   "z": 339,
+   "colours": [
+    7,
+    3
+   ],
+   "photo": "Piazza Vittoria - Via Calabritto - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -619,
+   "z": 350,
+   "colours": [
+    3
+   ],
+   "photo": "Via Vannella Gaetani - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -315,
+   "z": 656,
+   "colours": [
+    3,
+    2,
+    4
+   ],
+   "photo": "Via Partenope - panoramio.jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -131,
+   "z": 374,
+   "colours": [
+    0,
+    5
+   ],
+   "photo": "Man walking in Naples - Flickr - Franck Michel.jpg",
+   "by": "Franck Michel from Antibes, France",
+   "licence": "CC BY 4.0"
+  },
+  {
+   "x": 103,
+   "z": 657,
+   "colours": [
+    2,
+    7
+   ],
+   "photo": "Mansions (end 19th century) at sea front of Via Partenope in Naples (30449821355).jpg",
+   "by": "Carlo Raso from Naples, Italy",
+   "licence": "Public domain"
+  },
+  {
+   "x": 184,
+   "z": 528,
+   "colours": [
+    3,
+    0
+   ],
+   "photo": "Via nazario sauro przy via palepoli.jpg",
+   "by": "Panek",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "x": 177,
+   "z": 556,
+   "colours": [
+    3,
+    4
+   ],
+   "photo": "Via Nazario Sauro - panoramio (2).jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  },
+  {
+   "x": -273,
+   "z": 674,
+   "colours": [
+    7,
+    3,
+    5
+   ],
+   "photo": "Via Partenope - panoramio (1).jpg",
+   "by": "Mister No",
+   "licence": "CC BY 3.0"
+  }
+ ]
+}

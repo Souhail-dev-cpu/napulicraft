@@ -39,7 +39,7 @@ final class CarItem extends Item {
         car.snapTo(at.getX()+.5, at.getY(), at.getZ()+.5, yaw, 0);
         car.setYBodyRot(yaw);
         car.setYHeadRot(yaw);
-        if (!city.noCollision(car) || !city.getEntities(car, car.getBoundingBox(), RoadTraffic::obstacle).isEmpty()
+        if (!RealSlope.room(city,car) || !city.getEntities(car, car.getBoundingBox(), RoadTraffic::obstacle).isEmpty()
                 || !city.addFreshEntity(car)) {
             player.sendOverlayMessage(t("car.clear_space"));
             return InteractionResult.FAIL;

@@ -24,7 +24,16 @@ import net.minecraft.world.phys.Vec3;
 /** Shared scheduled public transport for players and census citizens. Empty distant vehicles are virtual. */
 final class CityNetwork {
     enum Mode { BUS, TRAM, METRO }
-    record Stop(String id,String name,BlockPos street){BlockPos boarding(Line line){return line.mode()==Mode.METRO?new BlockPos(street.getX()+5,line.level()+1,street.getZ()-2):new BlockPos(street.getX()+5,CityStreets.walkingHeight(street.getX()+5,street.getZ())+1,street.getZ());}BlockPos sign(){return new BlockPos(street.getX()+6,CityStreets.walkingHeight(street.getX()+6,street.getZ()+5)+2,street.getZ()+5); }BlockPos entrance(){return new BlockPos(street.getX()+5,CityStreets.walkingHeight(street.getX()+5,street.getZ()+5)+1,street.getZ()+5);}}
+    /** street = the carriageway, curb = where one waits for a bus, post = its sign, lift = the metro shaft at street level, or null */
+    record Stop(String id,String name,BlockPos street,BlockPos curb,BlockPos post,BlockPos lift){
+        boolean metro(){return lift!=null;}
+        /** middle of the station hall, whatever its level */
+        BlockPos centre(){return lift.offset(-CityRailway.LIFT,0,-CityRailway.LIFT);}
+        BlockPos boarding(Line line){return line.mode()==Mode.METRO?lift.north(3).atY(line.level()+1):curb;}
+        BlockPos entrance(){return metro()?lift.north(2):curb;}
+        BlockPos sign(){return metro()?lift.offset(2,1,-2):post.above();}
+        double away(net.minecraft.world.entity.Entity e){double d=Double.MAX_VALUE;for(var p:metro()?List.of(curb,street,entrance()):List.of(curb,street))d=Math.min(d,Math.hypot(p.getX()+.5-e.getX(),p.getZ()+.5-e.getZ()));return d;}
+    }
     record Line(String id,String name,Mode mode,List<String> stops,double speed,int capacity,int level,boolean night){}
     record Leg(String line,String from,String to){static final Codec<Leg> CODEC=RecordCodecBuilder.create(i->i.group(Codec.STRING.fieldOf("line").forGetter(Leg::line),Codec.STRING.fieldOf("from").forGetter(Leg::from),Codec.STRING.fieldOf("to").forGetter(Leg::to)).apply(i,Leg::new));}
     record Ticket(List<Leg> legs,String state,String vehicle,long created,long due,long delay,boolean paid){static final Codec<Ticket> CODEC=RecordCodecBuilder.create(i->i.group(Leg.CODEC.listOf().fieldOf("legs").forGetter(Ticket::legs),Codec.STRING.fieldOf("state").forGetter(Ticket::state),Codec.STRING.fieldOf("vehicle").forGetter(Ticket::vehicle),Codec.LONG.fieldOf("created").forGetter(Ticket::created),Codec.LONG.fieldOf("due").forGetter(Ticket::due),Codec.LONG.fieldOf("delay").forGetter(Ticket::delay),Codec.BOOL.fieldOf("paid").forGetter(Ticket::paid)).apply(i,Ticket::new));}
@@ -54,16 +63,25 @@ final class CityNetwork {
         static final List<Stop> ACTIVE_STOPS=stops().stream().filter(s->EDGES.containsKey(s.id())).toList();
     }
     static Collection<Stop> stops(){return Data.STOPS.values();}static List<Line> lines(){return Data.LINES;}static Stop stop(String id){return Data.STOPS.get(id);}static Line line(String id){return id==null?null:Connections.BY_ID.get(id);}static Plan plan(Line line){return Data.PLANS.get(line.id());}
-    private static Stop create(String id,String name,BlockPos around){return new Stop(id,name,CityRoutes.nearest(around).position());}
-    private static Map<String,Stop> makeStops(){var all=new LinkedHashMap<String,Stop>();for(var p:NapoliAtlas.PLACES)if(!p.id().equals("nisida"))all.put(p.id(),create(p.id(),p.name(),new BlockPos(p.x(),64,p.z())));
-        all.put("sannazaro",create("sannazaro","Mergellina / Piazza Sannazaro",NapoliAtlas.find("sannazaro").arrival()));
-        all.put("augusto",create("augusto","Augusto",new BlockPos(-1280,64,-50)));all.put("lala",create("lala","Lala",new BlockPos(-1110,64,40)));all.put("arco_mirelli",create("arco_mirelli","Arco Mirelli - Repubblica",new BlockPos(-870,64,100)));all.put("san_pasquale",create("san_pasquale","San Pasquale",new BlockPos(-730,64,100)));all.put("chiaia_metro",create("chiaia_metro","Chiaia - Monte di Dio",new BlockPos(-550,64,20)));all.put("duomo_metro",create("duomo_metro","Duomo - Piazza Nicola Amore",new BlockPos(500,64,-40)));
+    private static final Map<String,String> METRO_NAMES=Map.ofEntries(Map.entry("scampia_m1","Piscinola - Scampia"),Map.entry("chiaiano","Chiaiano"),Map.entry("frullone","Frullone - San Rocco"),Map.entry("colli_aminei","Colli Aminei"),
+        Map.entry("policlinico","Policlinico"),Map.entry("rione_alto","Rione Alto"),Map.entry("montedonzelli","Montedonzelli"),Map.entry("quattro_giornate","Quattro Giornate"),Map.entry("salvator_rosa","Salvator Rosa"),Map.entry("materdei","Materdei"),
+        Map.entry("toledo_metro","Toledo"),Map.entry("universita","Università"),Map.entry("duomo_metro","Duomo"),Map.entry("mostra_metro","Mostra"),Map.entry("augusto","Augusto"),Map.entry("lala","Lala"),Map.entry("mergellina_metro","Mergellina"),
+        Map.entry("arco_mirelli","Arco Mirelli"),Map.entry("san_pasquale","San Pasquale"),Map.entry("chiaia_metro","Chiaia - Monte di Dio"));
+    /** worked out on the real map by tools/real-map/fermate.mjs */
+    private static Map<String,Stop> makeStops(){var all=new LinkedHashMap<String,Stop>();
+        try(var in=new java.io.InputStreamReader(Objects.requireNonNull(CityNetwork.class.getResourceAsStream("/data/napuli/real_map/fermate.json")),StandardCharsets.UTF_8)){
+            for(var e:com.google.gson.JsonParser.parseReader(in).getAsJsonObject().entrySet()){
+                if(e.getKey().equals("nisida"))continue;var place=NapoliAtlas.find(e.getKey());var s=e.getValue().getAsJsonObject();
+                all.put(e.getKey(),new Stop(e.getKey(),place==null?METRO_NAMES.getOrDefault(e.getKey(),e.getKey()):place.name(),spot(s,"strada"),spot(s,"marciapiede"),spot(s,"palina"),s.has("ascensore")?spot(s,"ascensore"):null));
+            }
+        }catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
         return Collections.unmodifiableMap(all);
     }
+    private static BlockPos spot(com.google.gson.JsonObject stop,String name){var a=stop.getAsJsonArray(name);return new BlockPos(a.get(0).getAsInt(),a.get(1).getAsInt(),a.get(2).getAsInt());}
     private static Line route(String id,String name,Mode mode,int level,String... stops){return new Line(id,name,mode,List.of(stops),mode==Mode.BUS?.51:mode==Mode.TRAM?.62:1.15,mode==Mode.BUS?8:mode==Mode.TRAM?12:16,level,id.equals("N7"));}
     private static List<Line> makeLines(){return List.of(
-        route("M1","Metro M1 · fermate principali",Mode.METRO,18,"scampia","medaglie","vanvitelli","mann","dante","municipio","duomo_metro","garibaldi","direzionale"),
-        route("M6","Metro M6 · Mostra–Municipio",Mode.METRO,10,"mostra","augusto","lala","sannazaro","arco_mirelli","san_pasquale","chiaia_metro","municipio"),
+        route("M1","Metro M1 · Scampia–Direzionale",Mode.METRO,18,"scampia_m1","chiaiano","frullone","colli_aminei","policlinico","rione_alto","montedonzelli","medaglie","vanvitelli","quattro_giornate","salvator_rosa","materdei","mann","dante","toledo_metro","municipio","universita","duomo_metro","garibaldi","direzionale"),
+        route("M6","Metro M6 · Mostra–Municipio",Mode.METRO,10,"mostra_metro","augusto","lala","mergellina_metro","arco_mirelli","san_pasquale","chiaia_metro","municipio"),
         route("B1","Bus B1 · Pianura, Soccavo e stadio",Mode.BUS,0,"dante","medaglie","soccavo","pianura","maradona","mostra"),
         route("B2","Bus B2 · Posillipo e Bagnoli",Mode.BUS,0,"mostra","sannazaro","donnanna","marechiaro","virgiliano","pausilypon","scienza","pontile"),
         route("B3","Bus B3 · Sanità e Capodimonte",Mode.BUS,0,"dante","sanita","fontanelle","san_gennaro","capodimonte","secondigliano","scampia"),
@@ -76,8 +94,7 @@ final class CityNetwork {
     static List<BlockPos> walkRoute(BlockPos from,BlockPos to){return CityRoutes.walk(from,to);}
     private static Map<String,Plan> makePlans(){var all=new HashMap<String,Plan>();for(var l:lines()){
         var frames=new ArrayList<Frame>();int clock=0;Vec3 cursor=null;var visits=new ArrayList<String>(l.stops());for(int i=l.stops().size()-2;i>=0;i--)visits.add(l.stops().get(i));
-        for(int i=0;i<visits.size()-1;i++){var a=stop(visits.get(i));var b=stop(visits.get(i+1));List<BlockPos> points=l.mode()==Mode.METRO?List.of(new BlockPos(a.street().getX(),l.level()+1,a.street().getZ()),new BlockPos(b.street().getX(),l.level()+1,a.street().getZ()),new BlockPos(b.street().getX(),l.level()+1,b.street().getZ())):CityRoutes.between(a.street(),b.street());if(points.isEmpty())throw new IllegalStateException("Disconnected route "+l.id()+": "+a.id()+" -> "+b.id());
-            var lane = lanes(l.mode(), points);
+        for(int i=0;i<visits.size()-1;i++){var a=stop(visits.get(i));var b=stop(visits.get(i+1));var lane=l.mode()==Mode.METRO?tunnel(a,b,l.level()):lanes(l.mode()==Mode.BUS?2:1.35,1.6,CityRoutes.driveNodes(a.street(),b.street()));if(lane.isEmpty())throw new IllegalStateException("Disconnected route "+l.id()+": "+a.id()+" -> "+b.id());
             if(cursor==null)cursor=lane.getFirst();if(cursor.distanceTo(lane.getFirst())>.01){int ticks=Math.max(1,(int)Math.ceil(cursor.distanceTo(lane.getFirst())/l.speed()));frames.add(new Frame(cursor,lane.getFirst(),clock,clock+ticks,""));clock+=ticks;cursor=lane.getFirst();}
             frames.add(new Frame(cursor,cursor,clock,clock+80,a.id()));clock+=80;
             for(var next:lane){if(next.distanceTo(cursor)<.01)continue;int ticks=Math.max(1,(int)Math.ceil(cursor.distanceTo(next)/l.speed()));frames.add(new Frame(cursor,next,clock,clock+ticks,""));clock+=ticks;cursor=next;}
@@ -87,22 +104,28 @@ final class CityNetwork {
         all.put(l.id(),new Plan(List.copyOf(frames),clock,Math.clamp((clock+399)/400,2,32)));
     }return Map.copyOf(all);}
 
-    static List<Vec3> lanes(Mode mode, List<BlockPos> points) {
-        double offset = mode == Mode.BUS ? 2 : 1.35;
+    /** to the right of the street line, as far as the street is free */
+    static List<Vec3> lanes(double offset, double margin, List<CityRoutes.Node> nodes) {
+        return shift(nodes.stream().map(CityRoutes.Node::position).toList(), i -> Math.clamp(nodes.get(i).clear() - margin, 0, offset));
+    }
+    private static List<Vec3> tunnel(Stop a, Stop b, int level) {
+        BlockPos from = a.centre().atY(level + 1), to = b.centre().atY(level + 1);
+        return shift(List.of(from, new BlockPos(to.getX(), level + 1, from.getZ()), to), i -> 1.35);
+    }
+    private static List<Vec3> shift(List<BlockPos> points, java.util.function.IntToDoubleFunction offset) {
         var lane = new ArrayList<Vec3>(points.size());
         for (int j = 0; j < points.size(); j++) {
             var point = points.get(j);
             var before = points.get(Math.max(0, j - 1));
             var after = points.get(Math.min(points.size() - 1, j + 1));
             double dx = after.getX() - before.getX(), dz = after.getZ() - before.getZ();
-            double length = Math.max(1, Math.hypot(dx, dz));
-            lane.add(new Vec3(point.getX() + .5 - dz / length * offset, point.getY(),
-                    point.getZ() + .5 + dx / length * offset));
+            double length = Math.max(1, Math.hypot(dx, dz)), aside = offset.applyAsDouble(j);
+            lane.add(new Vec3(point.getX() + .5 - dz / length * aside, point.getY(), point.getZ() + .5 + dx / length * aside));
         }
         return lane;
     }
     static Frame frameAt(Plan plan,int phase){int low=0,high=plan.frames().size()-1;while(low<=high){int mid=(low+high)>>>1;var f=plan.frames().get(mid);if(phase<f.start())high=mid-1;else if(phase>=f.end())low=mid+1;else return f;}throw new IllegalStateException("Incomplete transport clock");}
-    static Position sample(Line l,int slot,long time){var p=plan(l);int phase=(int)Math.floorMod(time+(long)slot*p.cycle()/p.fleet(),p.cycle());var f=frameAt(p,phase);double t=(double)(phase-f.start())/Math.max(1,f.end()-f.start());var v=f.from().lerp(f.to(),t);if(l.mode()!=Mode.METRO){int x=(int)Math.floor(v.x),z=(int)Math.floor(v.z);double fx=v.x-x,fz=v.z-z;double h=(1-fx)*(1-fz)*CityStreets.walkingHeight(x,z)+fx*(1-fz)*CityStreets.walkingHeight(x+1,z)+(1-fx)*fz*CityStreets.walkingHeight(x,z+1)+fx*fz*CityStreets.walkingHeight(x+1,z+1);v=new Vec3(v.x,h+1,v.z);}return new Position(v,f.stop(),phase);}
+    static Position sample(Line l,int slot,long time){var p=plan(l);int phase=(int)Math.floorMod(time+(long)slot*p.cycle()/p.fleet(),p.cycle());var f=frameAt(p,phase);double t=(double)(phase-f.start())/Math.max(1,f.end()-f.start());var v=f.from().lerp(f.to(),t);return new Position(v,f.stop(),phase);}
     static String vehicleKey(Line l,int slot){return l.id()+"/"+slot;}static UUID vehicleId(String key){return UUID.nameUUIDFromBytes(("napuli:network:"+key).getBytes(StandardCharsets.UTF_8));}
     static long epoch(ServerLevel city){return city.getAttachedOrSet(EPOCH,city.getGameTime());}static Map<String,Long> delays(ServerLevel city){return LIVE_DELAYS.computeIfAbsent(city,k->new HashMap<>(city.getAttachedOrElse(DELAYS,Map.of())));}static long delay(ServerLevel city,String key){return delays(city).getOrDefault(key,0L);}static void delay(ServerLevel city,String key,long amount){delays(city).merge(key,amount,Long::sum);}
     static Position position(ServerLevel city,Line l,int slot){String key=vehicleKey(l,slot);long clock=city.getGameTime()-epoch(city)-delay(city,key);var cache=POSITIONS.computeIfAbsent(city,k->new HashMap<>());var old=cache.get(key);if(old!=null&&old.clock()==clock)return old.position();var result=sample(l,slot,clock);cache.put(key,new CachedPosition(clock,result));return result;}
@@ -201,7 +224,11 @@ final class CityNetwork {
     static boolean commute(NapoliResident npc,ServerLevel city,BlockPos goal){var ticket=city.getAttachedOrElse(NPC,Map.of()).get(npc.getUUID().toString());long now=city.getGameTime();if(ticket!=null){if(ticket.state().equals("riding")||ticket.state().equals("exit")){npc.setActivity(NapoliHouseholds.Activity.COMMUTE);return true;}if(ticket.legs().isEmpty()||line(ticket.legs().getFirst().line())==null){npcTicket(city,npc.getUUID(),null);return false;}var leg=ticket.legs().getFirst();var l=line(leg.line());
             if(!open(city,l)||!nearest(goal).id().equals(ticket.legs().getLast().to())){npcTicket(city,npc.getUUID(),null);return false;}
             long patience=Math.max(1200,Math.min(2400,eta(city,l,leg.from())+400));if(now-ticket.created()>patience){npcTicket(city,npc.getUUID(),null);WALK_UNTIL.put(npc.getUUID(),now+2400);return false;}
-            var origin=stop(leg.from());var target=origin.boarding(l);npc.setActivity(NapoliHouseholds.Activity.WAIT);CityDomestic.move(npc,CityRoutines.localGoal(city,npc,target));return true;}
+            var origin=stop(leg.from());var target=origin.boarding(l);npc.setActivity(NapoliHouseholds.Activity.WAIT);
+            if(l.mode()==Mode.METRO&&npc.getY()<target.getY()+5)CityDomestic.move(npc,target);
+            else if(l.mode()==Mode.METRO&&origin.entrance().distToCenterSqr(npc.position())<3*3)ride(npc,target);
+            else CityDomestic.move(npc,CityRoutines.localGoal(city,npc,l.mode()==Mode.METRO?origin.entrance():target));
+            return true;}
         if(goal.distToCenterSqr(npc.position())<96*96||WALK_UNTIL.getOrDefault(npc.getUUID(),0L)>now)return false;var citizen=NapoliCivicLife.profile(city,npc.getUUID());if(citizen==null||citizen.balance()<2&&!hasPass(city,npc.getUUID()))return false;
         var from=nearest(npc.blockPosition());var to=nearest(goal);if(from.street().distToCenterSqr(npc.position())>180*180||to.street().distSqr(goal)>180*180)return false;var route=itinerary(city,from.id(),to.id());if(route.isEmpty()||!open(city,line(route.getFirst().line())))return false;npcTicket(city,npc.getUUID(),new Ticket(route,"waiting","",now,0,0,false));return true;
     }
@@ -241,7 +268,9 @@ final class CityNetwork {
     }
     private static void remote(ServerLevel city,CityVehicle v){v.discardServiceDrivers();for(var p:List.copyOf(v.getPassengers()))if(p instanceof NapoliResident npc)virtualize(npc,city);v.discard();}
     static CityVehicle vehicle(ServerLevel city,String key){return city.getEntity(vehicleId(key)) instanceof CityVehicle v?v:null;}
-    static void ensureStation(ServerLevel city,Stop s){for(int x=(s.street().getX()-8)>>4;x<=(s.street().getX()+8)>>4;x++)for(int z=(s.street().getZ()-8)>>4;z<=(s.street().getZ()+8)>>4;z++){var chunk=city.getChunk(x,z);NapoliExpansion.generate(city,chunk);DistrictLife.fit(city,chunk);CityRailway.fit(city,chunk);}}
+    static void ensureStation(ServerLevel city,Stop s){for(var p:s.metro()?List.of(s.curb(),s.lift(),s.centre()):List.of(s.curb()))for(int x=(p.getX()-10)>>4;x<=(p.getX()+10)>>4;x++)for(int z=(p.getZ()-10)>>4;z<=(p.getZ()+10)>>4;z++)city.getChunk(x,z);}
+    /** the timetable knows the streets only at their corners: between them the height comes from the paving itself */
+    private static Vec3 grounded(ServerLevel city,Line line,Vec3 p,double y){if(line.mode()==Mode.METRO)return p;double ground=LaneDriving.surface(city,p.x,p.z,y);return new Vec3(p.x,Double.isNaN(ground)?y:ground,p.z);}
     private static CityVehicle spawn(ServerLevel city,Line l,int slot,boolean passenger){
         String key=vehicleKey(l,slot);
         var existing=vehicle(city,key);
@@ -253,6 +282,7 @@ final class CityNetwork {
         var pos=position.point();
         if(passenger)city.getChunkAt(BlockPos.containing(pos));
         if(!city.hasChunkAt(BlockPos.containing(pos)))return null;
+        if(l.mode()!=Mode.METRO)pos=new Vec3(pos.x,CityStreets.walkingHeight((int)Math.floor(pos.x),(int)Math.floor(pos.z))+1,pos.z);
         int kind=l.mode()==Mode.METRO?3:l.mode()==Mode.TRAM?2:1;
         float yaw=coachHeading(l,position.phase());
         var body=CityVehicle.roadBox(pos,yaw,kind);
@@ -278,14 +308,11 @@ final class CityNetwork {
     }
 
     static void drive(CityVehicle v,ServerLevel city){var pieces=v.networkKey().split("/");var l=line(pieces[0]);if(l==null){remote(city,v);return;}int slot=Integer.parseInt(pieces[1]);long elapsed=city.getGameTime()-v.networkTick;if(elapsed>1)delay(city,v.networkKey(),elapsed-1);v.networkTick=city.getGameTime();if(CityWorkIncidents.stopped(city,l.id())){v.networkBlockedSince=-1;delay(city,v.networkKey(),1);return;}var sample=position(city,l,slot);var target=sample.point();boolean playerAboard=human(v);if(!playerAboard&&city.players().stream().noneMatch(p->p.distanceToSqr(v)<112*112)){remote(city,v);return;}
-        var at=BlockPos.containing(target);if(playerAboard){var c=city.getChunkAt(at);NapoliExpansion.generate(city,c);DistrictLife.fit(city,c);CityRailway.fit(city,c);}
+        var at=BlockPos.containing(target);if(playerAboard)city.getChunkAt(at);
         if(!city.hasChunkAt(at)){if(!playerAboard)remote(city,v);else delay(city,v.networkKey(),1);return;}
-        // Fit the track under the entire coach before its nose reaches an adjacent chunk.
-        int reach=(int)Math.ceil(VehicleCabin.layout(v.kind()).length()/2+1);
-        for(int x=(at.getX()-reach)>>4;x<=(at.getX()+reach)>>4;x++)for(int z=(at.getZ()-reach)>>4;z<=(at.getZ()+reach)>>4;z++){var chunk=city.getChunkSource().getChunkNow(x,z);if(chunk==null&&playerAboard)chunk=city.getChunk(x,z);if(chunk!=null)CityRailway.fit(city,chunk);}
         if(!open(city,l)&&v.passengerCount()==0){remote(city,v);return;}
         if(!v.ensureRouteDriver(city)){RoadDriving.stop(v);delay(city,v.networkKey(),1);return;}
-        var motion=target.subtract(v.position());if(motion.length()>3){alignClock(city,v,l,sample.phase());return;}
+        var motion=target.subtract(v.position());if(motion.horizontalDistance()>3){alignClock(city,v,l,sample.phase());return;}
         if (motion.horizontalDistanceSqr() > .0001) {
             var direction = motion.multiply(1, 0, 1).normalize();
             RoadTraffic.signal(v, direction, city.getGameTime());
@@ -295,18 +322,18 @@ final class CityNetwork {
             float yaw = l.mode() != Mode.METRO || frame.from().distanceTo(frame.to()) > 8
                     ? (float)Math.toDegrees(Math.atan2(-motion.x,motion.z)) : v.getYRot();
             var rotated = CityVehicle.roadBox(v.position(), yaw, v.kind());
+            var ground = grounded(city,l,target,v.getY());
+            motion = new Vec3(motion.x, Math.clamp(ground.y - v.getY(), -.4, .4), motion.z);
+            boolean walled = l.mode() != Mode.METRO && !LaneDriving.bodyFits(city, v, v.position().add(motion), direction, Math.max(ground.y, v.getY()));
             boolean pedestriansAhead = pedestrians.gap() < .75 + motion.horizontalDistance() * 2;
             var crossing = pedestriansAhead ? RoadTraffic.Crossing.CLEAR : RoadTraffic.crossing(city, v, direction);
-            if (pedestriansAhead || crossing != RoadTraffic.Crossing.CLEAR
+            if (walled || pedestriansAhead || crossing != RoadTraffic.Crossing.CLEAR
                     || !RoadTraffic.clearStep(city, v, v.getBoundingBox(), rotated.move(motion), .07)) {
                 waitForClearance(city,v);
                 return;
             }
-            v.setYRot(yaw);v.setYBodyRot(yaw);v.setYHeadRot(yaw);
-        }
-        v.setOnGround(true);
-        v.move(MoverType.SELF,motion);
-        v.setDeltaMovement(Vec3.ZERO);
+            LaneDriving.glide(v, motion, yaw);
+        } else v.setDeltaMovement(Vec3.ZERO);
         if(v.position().subtract(target).horizontalDistanceSqr()>.35*.35)waitForClearance(city,v);
         else v.networkBlockedSince=-1;
     }
@@ -333,7 +360,7 @@ final class CityNetwork {
             if(t.state().equals("exit")){
                 var exit=destination.entrance();
                 if(npc.getY()>=exit.getY()-.2&&exit.distToCenterSqr(npc.position())<=4||now-t.created()>1200)return null;
-                if(l.mode()==Mode.METRO)climbStation(npc,l,exit);
+                if(npc.getY()<exit.getY()-5){var foot=exit.atY(npc.getBlockY());if(foot.distToCenterSqr(npc.position())<3*3||now-t.created()>160)ride(npc,exit);else CityDomestic.move(npc,foot);}
                 else CityDomestic.move(npc,CityRoutines.localGoal(city,npc,exit));
                 return t;
             }
@@ -384,7 +411,7 @@ final class CityNetwork {
                     || p.getY()<origin.entrance().getY()-5 && t.paid())) {
                 if (!t.state().equals("lift") || now%20==0) {
                     if (!stationLift(p,origin,board.getY())) {
-                        var entry = origin.entrance().atY(p.getBlockY()).north();
+                        var entry = origin.entrance().atY(p.getBlockY());
                         CityCompanion.pin(p,new CityCompanion.Goal("Ascensore · "+origin.name(),entry));
                     }
                 }
@@ -403,16 +430,11 @@ final class CityNetwork {
         }return t;
     }
 
-    private static void climbStation(NapoliResident npc,Line line,BlockPos exit){
-        if(!(npc.getNavigation() instanceof ResidentNavigation navigation)||!npc.level().hasChunkAt(exit))return;
-        int bottom=line.level()+1;
-        var shaft=exit.atY(bottom);
-        var position=npc.blockPosition();
-        if(position.getX()==shaft.getX()&&position.getZ()==shaft.getZ()){
-            int nextLanding=bottom+12*(Math.floorDiv(Math.max(0,position.getY()-bottom),12)+1);
-            shaft=shaft.atY(Math.min(exit.getY()+1,nextLanding));
-        }
-        navigation.moveSmart(shaft,CityGestures.pace(npc));
+    /** residents step into the lift and out of it at the other end */
+    private static void ride(NapoliResident npc,BlockPos to){
+        if(!npc.level().hasChunkAt(to))return;
+        npc.getNavigation().stop();npc.teleportTo(to.getX()+.5,to.getY(),to.getZ()+.5);
+        npc.level().playSound(null,to,net.minecraft.sounds.SoundEvents.IRON_DOOR_OPEN,net.minecraft.sounds.SoundSource.BLOCKS,.3f,1);
     }
     private static void tick(ServerLevel city){long now=city.getGameTime();epoch(city);
         if(now%20==0)for(var l:lines())if(open(city,l))for(int slot=0;slot<plan(l).fleet();slot++){var pos=position(city,l,slot).point();if(city.players().stream().anyMatch(p->p.distanceToSqr(pos)<96*96))spawn(city,l,slot,false);}
@@ -447,19 +469,20 @@ final class CityNetwork {
         if(first>0)buttons.add(CitySocial.button(t("previous"),"/trasporti pagina "+id+" "+(page-1)));if(first+8<destinations.size())buttons.add(CitySocial.button(t("next"),"/trasporti pagina "+id+" "+(page+1)));
         p.openDialog(Holder.direct(new MultiActionDialog(new CommonDialogData(Component.literal(s.name()),Optional.empty(),true,false,DialogAction.CLOSE,body,List.of()),buttons,Optional.empty(),1)));return 1;}
     static int lift(ServerPlayer p,String id){
-        var s=stop(id);if(s==null||p.level().dimension()!=NapoliMap.LEVEL||!p.isAlive()||p.isSpectator()||Carabinieri.isJailed(p)||p.isPassenger()||Math.hypot(p.getX()-s.street().getX(),p.getZ()-s.street().getZ())>12)return 0;
+        var s=stop(id);if(s==null||p.level().dimension()!=NapoliMap.LEVEL||!p.isAlive()||p.isSpectator()||Carabinieri.isJailed(p)||p.isPassenger()||s.away(p)>16)return 0;
         var metro=lines().stream().filter(l->l.mode()==Mode.METRO&&l.stops().contains(id)).findFirst();
         if (metro.isEmpty()) return 0;
         ensureStation(p.level(),s);
         int target = p.getY()<s.entrance().getY()-5 ? s.entrance().getY() : s.boarding(metro.get()).getY();
         if (stationLift(p,s,target)) return 1;
-        CityCompanion.pin(p,new CityCompanion.Goal("Ascensore · "+s.name(),s.entrance().atY(p.getBlockY()).north()));
+        CityCompanion.pin(p,new CityCompanion.Goal("Ascensore · "+s.name(),s.entrance().atY(p.getBlockY())));
         p.sendOverlayMessage(Component.literal("Avvicinati all’ingresso dell’ascensore e riprova."));
         return 0;
     }
 
     private static boolean stationLift(ServerPlayer player, Stop station, int destinationY) {
-        BlockPos shaft = station.entrance();
+        if (!station.metro()) return false;
+        BlockPos shaft = station.lift();
         int street = shaft.getY();
         int originY = Math.abs(player.getY()-street)<1.1 ? street : Integer.MIN_VALUE;
         boolean destinationValid = destinationY==street;
@@ -478,7 +501,7 @@ final class CityNetwork {
     static int book(ServerPlayer p,String destination,String preferred){
         if(p.level().dimension()!=NapoliMap.LEVEL||p.isSpectator()||!p.isAlive()||Carabinieri.isJailed(p))return CityCompanion.fail(p,t("travel.not_allowed"));
         var origin=nearest(p.blockPosition());
-        if(Math.hypot(origin.street().getX()-p.getX(),origin.street().getZ()-p.getZ())>12)return CityCompanion.fail(p,t("travel.at_stop"));
+        if(origin.away(p)>16)return CityCompanion.fail(p,t("travel.at_stop"));
         if(stop(destination)==null)return CityCompanion.fail(p,t("travel.unknown"));
         if(origin.id().equals(destination))return CityCompanion.fail(p,t("atlas.same_stop"));
         if(p.getAttached(TICKET)!=null)return CityCompanion.fail(p,t("travel.already"));
@@ -500,8 +523,16 @@ final class CityNetwork {
             ABOARD.clear();
         });ServerLifecycleEvents.SERVER_STOPPED.register(s->{LIVE_DELAYS.clear();WALK_UNTIL.clear();});
         ServerPlayConnectionEvents.DISCONNECT.register((handler,s)->ABOARD.remove(handler.player.getUUID()));
-        UseBlockCallback.EVENT.register((p,level,hand,hit)->{if(!(p instanceof ServerPlayer player)||hand!=InteractionHand.MAIN_HAND||level.dimension()!=NapoliMap.LEVEL)return InteractionResult.PASS;for(var s:stops())if((hit.getBlockPos().equals(s.entrance().above())||hit.getBlockPos().equals(s.sign())||lines().stream().filter(l->l.mode()==Mode.METRO&&l.stops().contains(s.id())).anyMatch(l->hit.getBlockPos().equals(new BlockPos(s.street().getX()+5,l.level()+1,s.street().getZ()-4))))){stopMenu(player,s.id());return InteractionResult.SUCCESS;}return InteractionResult.PASS;});
-        CommandRegistrationCallback.EVENT.register((d,r,e)->{var root=Commands.literal("trasporti").executes(c->menu(c.getSource().getPlayerOrException()));for(var action:List.of("linea","fermata","cerca","viaggia","ascensore"))root.then(Commands.literal(action).then(Commands.argument("id",StringArgument.word()).executes(c->{var p=c.getSource().getPlayerOrException();String id=StringArgument.getString(c,"id");return switch(action){case "linea"->lineMenu(p,id);case "fermata"->stopMenu(p,id);case "viaggia"->book(p,id);case "ascensore"->lift(p,id);default->{if(stop(id)==null)yield 0;p.removeAttached(NapoliAtlasGuide.TARGET);p.removeAttached(CityCompanion.GOAL);p.setAttached(CityCompanion.TRACK,"meta");p.setAttached(WAYPOINT,id);yield 1;}};})));root.then(Commands.literal("corsa").then(Commands.argument("linea",StringArgument.word()).then(Commands.argument("destinazione",StringArgument.word()).executes(c->book(c.getSource().getPlayerOrException(),StringArgument.getString(c,"destinazione"),StringArgument.getString(c,"linea"))))));root.then(Commands.literal("pagina").then(Commands.argument("fermata",StringArgument.word()).then(Commands.argument("numero",net.minecraft.commands.arguments.IntegerArgument.integer(0)).executes(c->stopMenu(c.getSource().getPlayerOrException(),StringArgument.getString(c,"fermata"),net.minecraft.commands.arguments.IntegerArgument.getInteger(c,"numero"))))));root.then(Commands.literal("annulla").executes(c->{var p=c.getSource().getPlayerOrException();p.removeAttached(TICKET);p.removeAttached(WAYPOINT);ABOARD.remove(p.getUUID());p.stopRiding();return 1;}));root.then(Commands.literal("partenope").executes(c->CityTransit.legacyMenu(c.getSource().getPlayerOrException())));d.register(root);});
+        UseBlockCallback.EVENT.register((p,level,hand,hit)->{if(!(p instanceof ServerPlayer player)||hand!=InteractionHand.MAIN_HAND||level.dimension()!=NapoliMap.LEVEL)return InteractionResult.PASS;for(var s:stops())if(touched(s,hit.getBlockPos())){stopMenu(player,s.id());return InteractionResult.SUCCESS;}return InteractionResult.PASS;});
+        CommandRegistrationCallback.EVENT.register((d,r,e)->{var root=Commands.literal("trasporti").executes(c->menu(c.getSource().getPlayerOrException()));for(var action:List.of("linea","fermata","cerca","viaggia","ascensore"))root.then(Commands.literal(action).then(Commands.argument("id",StringArgument.word()).executes(c->{var p=c.getSource().getPlayerOrException();String id=StringArgument.getString(c,"id");return switch(action){case "linea"->lineMenu(p,id);case "fermata"->stopMenu(p,id);case "viaggia"->book(p,id);case "ascensore"->lift(p,id);default->{if(stop(id)==null)yield 0;p.removeAttached(NapoliAtlasGuide.TARGET);p.removeAttached(CityCompanion.GOAL);p.setAttached(CityCompanion.TRACK,"meta");p.setAttached(WAYPOINT,id);yield 1;}};})));root.then(Commands.literal("corsa").then(Commands.argument("linea",StringArgument.word()).then(Commands.argument("destinazione",StringArgument.word()).executes(c->book(c.getSource().getPlayerOrException(),StringArgument.getString(c,"destinazione"),StringArgument.getString(c,"linea"))))));root.then(Commands.literal("pagina").then(Commands.argument("fermata",StringArgument.word()).then(Commands.argument("numero",net.minecraft.commands.arguments.IntegerArgument.integer(0)).executes(c->stopMenu(c.getSource().getPlayerOrException(),StringArgument.getString(c,"fermata"),net.minecraft.commands.arguments.IntegerArgument.getInteger(c,"numero"))))));root.then(Commands.literal("annulla").executes(c->{var p=c.getSource().getPlayerOrException();p.removeAttached(TICKET);p.removeAttached(WAYPOINT);ABOARD.remove(p.getUUID());p.stopRiding();return 1;}));d.register(root);});
+    }
+    /** the signs of a stop: at the kerb, by the lift and on each platform */
+    private static boolean touched(Stop s,BlockPos at){
+        if(at.equals(s.post())||at.equals(s.post().above()))return true;
+        if(!s.metro())return false;
+        if(at.equals(s.sign())||at.equals(s.sign().below()))return true;
+        if(at.getX()!=s.lift().getX()-3||at.getZ()!=s.lift().getZ())return false;
+        return lines().stream().anyMatch(l->l.mode()==Mode.METRO&&l.stops().contains(s.id())&&(at.getY()==l.level()+1||at.getY()==l.level()+2));
     }
     private CityNetwork(){}
 }

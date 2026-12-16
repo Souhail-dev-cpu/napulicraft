@@ -20,14 +20,16 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 /** A nearby renewable work yard. Only authored trunks regrow; player construction is never erased. */
 final class WorkResources {
-    static final AttachmentType<Boolean> FITTED=AttachmentRegistry.<Boolean>builder().persistent(Codec.BOOL).buildAndRegister(Napuli.id("work_yard_v1"));
     static final AttachmentType<Map<String,Long>> CUT=AttachmentRegistry.<Map<String,Long>>builder().persistent(Codec.unboundedMap(Codec.STRING,Codec.LONG)).buildAndRegister(Napuli.id("work_trees_cut"));
     static final AttachmentType<Map<String,Long>> PARCELS=AttachmentRegistry.<Map<String,Long>>builder().persistent(Codec.unboundedMap(Codec.STRING,Codec.LONG)).buildAndRegister(Napuli.id("employment_parcels_issued"));
     static final BlockPos DEPOT=CityEconomy.DEPOT;
-    static boolean reserved(int x,int z){return x>=-567&&x<=-545&&z>=-12&&z<=68;}
-    static List<BlockPos> trees(){var all=new ArrayList<BlockPos>();for(int x:new int[]{-565,-549})for(int z:new int[]{15,27,55})all.add(new BlockPos(x,NapoliExpansion.height(x,z)+1,z));return List.copyOf(all);}
-    static BlockPos farm(){return new BlockPos(-550,NapoliExpansion.height(-550,-7)+1,-7);}
-    static BlockPos bench(){return new BlockPos(-564,NapoliExpansion.height(-564,54)+1,54);}
+    /** the work yard on the hill of Posillipo: trees, field and saw bench are drawn by RealGrounds.yard */
+    static boolean reserved(int x,int z){for(var p:YARD)if(Math.abs(p.getX()-x)<=12&&Math.abs(p.getZ()-z)<=12)return true;return false;}
+    private static final List<BlockPos> TREES=java.util.stream.IntStream.rangeClosed(1,6).mapToObj(i->RealPlaces.point("albero_"+i)).toList();
+    static List<BlockPos> trees(){return TREES;}
+    static BlockPos farm(){return RealPlaces.point("orto");}
+    static BlockPos bench(){return RealPlaces.point("segheria");}
+    private static final List<BlockPos> YARD=java.util.stream.Stream.concat(TREES.stream(),java.util.stream.Stream.of(farm(),bench())).toList();
     static int count(ServerPlayer p,Item item){int n=0;for(int i=0;i<p.getInventory().getContainerSize();i++)if(p.getInventory().getItem(i).is(item))n+=p.getInventory().getItem(i).getCount();return n;}
     static BlockPos target(ServerPlayer p,NapoliEmployment.Contract c){
         if(c==NapoliEmployment.Contract.CARPENTER&&count(p,Items.OAK_PLANKS)<c.quantity()){
@@ -61,22 +63,6 @@ final class WorkResources {
         else return 0;
         if(!transform(p,input,quantity,new ItemStack(output,produced)))return 0;
         NapoliEmployment.recordActivity(p);return 1;
-    }
-    static void fit(ServerLevel city,LevelChunk chunk){
-        if(chunk.getAttachedOrElse(FITTED,false)||NapoliExpansion.revision(chunk)<1)return;
-        for(var base:trees())if(ChunkPos.containing(base).equals(chunk.getPos())&&!grow(city,base)){var pending=new HashMap<>(city.getAttachedOrElse(CUT,Map.of()));pending.putIfAbsent(base.asLong()+"",-1L);city.setAttached(CUT,Map.copyOf(pending));}
-        var farm=farm();for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++){
-            var p=farm.offset(dx,0,dz);if(!ChunkPos.containing(p).equals(chunk.getPos())||CityProperty.playerPlaced(city,p)||CityProperty.playerPlaced(city,p.below())||chunk.getBlockEntity(p)!=null)continue;
-            int oldGround=NapoliExpansion.height(p.getX(),p.getZ());boolean safe=true;
-            for(int y=Math.min(p.getY()-1,oldGround);y<=Math.max(p.getY()+2,oldGround+2);y++){var at=new BlockPos(p.getX(),y,p.getZ());var s=chunk.getBlockState(at);if(CityProperty.playerPlaced(city,at)||chunk.getBlockEntity(at)!=null||!(s.isAir()||s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.TUFF)||s.is(Blocks.SANDSTONE)||s.is(Blocks.STONE)||s.is(Blocks.FARMLAND)||s.is(Blocks.WHEAT)||s.is(Blocks.WATER))){safe=false;break;}}
-            if(!safe)continue;
-            for(int y=63;y<p.getY()-1;y++)city.setBlock(new BlockPos(p.getX(),y,p.getZ()),Blocks.DIRT.defaultBlockState(),2);
-            for(int y=p.getY();y<=Math.max(p.getY()+2,oldGround+2);y++)city.setBlock(new BlockPos(p.getX(),y,p.getZ()),Blocks.AIR.defaultBlockState(),2);
-            if(dx==0&&dz==0)city.setBlock(p.below(),Blocks.WATER.defaultBlockState(),2);
-            else{city.setBlock(p.below(),Blocks.FARMLAND.defaultBlockState().setValue(BlockStateProperties.MOISTURE,7),2);city.setBlock(p,Blocks.WHEAT.defaultBlockState().setValue(BlockStateProperties.AGE_7,7),2);}
-        }
-        var table=bench();if(ChunkPos.containing(table).equals(chunk.getPos())&&!CityProperty.playerPlaced(city,table)&&chunk.getBlockState(table).isAir())city.setBlock(table,Blocks.CRAFTING_TABLE.defaultBlockState(),2);
-        chunk.setAttached(FITTED,true);
     }
     static boolean grow(ServerLevel city,BlockPos base){
         var players=city.players().stream().map(p->p.getBoundingBox()).toList();

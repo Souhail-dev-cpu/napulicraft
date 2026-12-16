@@ -111,8 +111,8 @@ final class NapoliLocalJobs {
             if (server.getTickCount() % 10 != 0) return;
             var city = server.getLevel(NapoliMap.LEVEL);
             if (city != null) for (ServerPlayer player : city.players()) {
-                visit(player, Job.BUCATO, NapoliLocalMap.ROOF_MARK);
-                visit(player, Job.TUNNEL, NapoliLocalMap.CISTERN);
+                visit(player, Job.BUCATO, NapoliCast.ROOF_MARK);
+                visit(player, Job.TUNNEL, NapoliCast.CISTERN);
             }
         });
     }
@@ -127,17 +127,17 @@ final class NapoliLocalJobs {
     static List<Job> active(ServerPlayer player) { return java.util.Arrays.stream(Job.values()).filter(j -> has(player, ACCEPTED, j) && !has(player, COMPLETED, j)).toList(); }
 
     static BlockPos journalTarget(ServerPlayer player, Job job) {
-        if(job==Job.BUCATO)return has(player,VISITED,job)?NapoliLocalMap.ROOF:NapoliLocalMap.ROOF_MARK;
-        if(job==Job.TUNNEL)return has(player,VISITED,job)?NapoliLocalMap.TUNNEL_START:NapoliLocalMap.CISTERN;
+        if(job==Job.BUCATO)return has(player,VISITED,job)?NapoliCast.ROOF:NapoliCast.ROOF_MARK;
+        if(job==Job.TUNNEL)return has(player,VISITED,job)?NapoliCast.TUNNEL_START:NapoliCast.CISTERN;
         for(var npc:CityEntities.residents(player.level()))if(npc.role()==job.role)return npc.blockPosition();
         return switch(job) {
-            case PIZZA -> new BlockPos(-12,64,-131);
-            case TOURIST -> new BlockPos(118,64,-19);
-            case FISH -> new BlockPos(9,64,52);
-            case CARDS -> new BlockPos(-37,64,-125);
-            case MARKET -> new BlockPos(72,64,-125);
-            case MUSIC -> new BlockPos(123,64,-10);
-            case NATIVITY -> new BlockPos(30,64,-142);
+            case PIZZA -> NapoliCast.TOTONNO;
+            case TOURIST -> RealPlaces.point("turista");
+            case FISH -> RealPlaces.point("pescatore");
+            case CARDS -> RealPlaces.point("cartomante");
+            case MARKET -> RealPlaces.point("mercatante");
+            case MUSIC -> RealPlaces.point("musicista");
+            case NATIVITY -> RealPlaces.point("presepe");
             default -> null;
         };
     }
@@ -147,8 +147,8 @@ final class NapoliLocalJobs {
             if (!has(player, ACCEPTED, job) || has(player, COMPLETED, job)) continue;
             boolean visited = has(player, VISITED, job);
             BlockPos target = switch (job) {
-                case BUCATO -> visited ? NapoliLocalMap.ROOF : NapoliLocalMap.ROOF_MARK;
-                case TUNNEL -> visited ? NapoliLocalMap.TUNNEL_START : NapoliLocalMap.CISTERN;
+                case BUCATO -> visited ? NapoliCast.ROOF : NapoliCast.ROOF_MARK;
+                case TUNNEL -> visited ? NapoliCast.TUNNEL_START : NapoliCast.CISTERN;
                 default -> null;
             };
             return new NapoliFactions.Objective(visited ? "napuli.local.return" : job.key() + ".task", target);
@@ -222,8 +222,8 @@ final class NapoliLocalJobs {
                 if (player.level().dimension() != NapoliMap.LEVEL) return 0;
                 if (job == Job.BUCATO) {
                     if (!has(player, ACCEPTED, job)) { reply(player,s.npc(), "accept_first"); return 0; }
-                    travel(player, s.npc().getY() > 80 ? NapoliLocalMap.LAUNDRY : NapoliLocalMap.ROOF);
-                } else travel(player, s.npc().getY() < 50 ? NapoliLocalMap.TUNNEL_ENTRY : NapoliLocalMap.TUNNEL_START);
+                    travel(player, s.npc().blockPosition().distSqr(NapoliCast.ROOF) < s.npc().blockPosition().distSqr(NapoliCast.LAUNDRY) ? NapoliCast.LAUNDRY : NapoliCast.ROOF);
+                } else travel(player, RealGrounds.underground(s.npc().blockPosition()) ? NapoliCast.TUNNEL_ENTRY : NapoliCast.TUNNEL_START);
             }
             case "gallery" -> {
                 if (has(player, ACCEPTED, job) && !has(player, COMPLETED, job)) {

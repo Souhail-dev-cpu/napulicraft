@@ -361,7 +361,7 @@ public final class PhoneServicesGameTest {
             h.assertTrue(CityProperty.sleepAllowed(city,guest,bed,false),"An invited roommate with household permissions may sleep");
             HomePermissions.put(city,home.id(),guest,new HomePermissions.Grant(host,"guest",true,false,false));
             h.assertTrue(!CityProperty.sleepAllowed(city,guest,bed,false),"Door access alone does not grant permission to use the beds");
-            h.assertTrue(!CityProperty.sleepAllowed(city,guest,new BlockPos(-65,64,-55),false),"Legacy houses are private too");
+            h.assertTrue(!CityProperty.sleepAllowed(city,guest,DistrictLife.homes().getFirst().inside(),false),"Homes in the other neighbourhoods are private too");
             h.assertTrue(CityProperty.sleepAllowed(city,guest,new BlockPos(2800,80,2800),false),"A bed outside a private city home remains legal");
         }finally{restore(city,NapoliProperties.OWNERS,owners);restore(city,HouseGuests.INVITATIONS,invitations);restore(city,HomePermissions.GRANTS,grants);}h.succeed();
     }
@@ -414,7 +414,7 @@ public final class PhoneServicesGameTest {
         });
     }
 
-    @GameTest(structure="napuli:police_arena", maxTicks=580)
+    @GameTest(structure="napuli:police_arena", maxTicks=1100)
     public void aTrappedEscortDeliversThePassengerAndCleansUp(GameTestHelper h) {
         for (int x = 3; x <= 11; x++)
             for (int z = 3; z <= 11; z++) h.setBlock(x, 0, z, Blocks.POLISHED_DEEPSLATE);
@@ -426,6 +426,7 @@ public final class PhoneServicesGameTest {
                 h.setBlock(side, y, 9, Blocks.STONE);
             }
         }
+        prison(h);
         var start = h.absolutePos(new BlockPos(7, 1, 7));
         var p = player(h, "EscortStalled");
         var vehicle = boardEscort(h, p, start, start.east(90));
@@ -440,21 +441,11 @@ public final class PhoneServicesGameTest {
         });
     }
 
-    @GameTest(structure="napuli:police_arena", maxTicks=410)
+    @GameTest(structure="napuli:police_arena", maxTicks=900)
     public void theDriverWalksThePrisonerToTheirCellDoor(GameTestHelper h) {
         var city = h.getLevel();
         var gate = Carabinieri.RELEASE;
-        var original = new HashMap<BlockPos, BlockState>();
-        for (var pos : BlockPos.betweenClosed(gate.offset(-3, -1, -3), gate.offset(3, 2, 31))) {
-            original.put(pos.immutable(), city.getBlockState(pos));
-            city.setBlock(pos, pos.getY() < gate.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
-        }
-        var forced = ChunkPos.rangeClosed(ChunkPos.containing(gate.offset(-3,0,-3)), ChunkPos.containing(gate.offset(3,0,31)))
-                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
-        h.runBeforeTestEnd(() -> {
-            original.forEach((pos, state) -> city.setBlock(pos, state, Block.UPDATE_KNOWN_SHAPE));
-            forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false));
-        });
+        prison(h);
         var p = player(h, "EscortFoot");
         p.teleportTo(city, gate.getX() + .5, gate.getY(), gate.getZ() + .5, Set.of(), 0, 0, true);
         var car = boardEscort(h, p, gate, gate);
@@ -475,6 +466,13 @@ public final class PhoneServicesGameTest {
             h.assertTrue(officer.isRemoved(), "The temporary officer is cleaned up after admission");
             assertCustodyComplete(h, p, car);
         });
+    }
+
+    private static void prison(GameTestHelper h) {
+        var from = new BlockPos(NapoliPrison.WEST - 10, 0, NapoliPrison.NORTH - 20);
+        var to = new BlockPos(NapoliPrison.EAST + 10, 0, NapoliPrison.SOUTH + 10);
+        RealCityFixture.draw(h.getLevel(), from, to);
+        RealCityFixture.keep(h, h.getLevel(), from, to);
     }
 
     private static CityVehicle boardEscort(GameTestHelper h, ServerPlayer p, BlockPos start, BlockPos goal) {

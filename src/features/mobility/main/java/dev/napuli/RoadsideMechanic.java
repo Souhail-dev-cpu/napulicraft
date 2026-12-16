@@ -41,7 +41,7 @@ final class RoadsideMechanic {
     private static final double EMPTY_SPEED = RoadDriving.TOW_EMPTY_SPEED, LOADED_SPEED = RoadDriving.TOW_LOADED_SPEED;
     private static final float WORKSHOP_CONDITION = .20f;
     private static final int RAMP_REACH = 6;
-    static final BlockPos WORKSHOP = NapoliMunicipio.GARAGE.west(2).south(2);
+    static final BlockPos WORKSHOP = NapoliCast.GARAGE.west(2).south(2);
     private static final Direction EXIT = Direction.SOUTH;
 
     record Request(UUID vehicle, long expires) {
@@ -475,14 +475,14 @@ final class RoadsideMechanic {
             if (progress == 0 && !city.getBlockState(BlockPos.containing(at).below()).isSolid()) return false;
             var box = cargo instanceof CityVehicle car ? CityVehicle.roadBox(at, rotation, car.cabin())
                     : cargo.getBoundingBox().move(at.subtract(cargo.position()));
-            if (city.getBlockCollisions(cargo, box.deflate(.01)).iterator().hasNext()) return false;
+            if (RealSlope.blocked(city, cargo, box.deflate(.01))) return false;
             if (truck != null && !city.getEntities(cargo, box, other -> other != truck && RoadTraffic.obstacle(other)).isEmpty()) return false;
         }
         return true;
     }
 
     private static boolean clear(ServerLevel city, Entity actor, AABB volume, Entity ignored) {
-        if (city.getBlockCollisions(actor, volume.deflate(.01)).iterator().hasNext()) return false;
+        if (RealSlope.blocked(city, actor, volume.deflate(.01))) return false;
         return city.getEntities(actor, volume, other -> other != ignored && RoadTraffic.obstacle(other)).isEmpty();
     }
 

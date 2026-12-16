@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/sedile_stadio"},"facing=east":{"model":"napuli:block/sedile_stadio","y":90},"facing=south":{"model":"napuli:block/sedile_stadio","y":180},"facing=west":{"model":"napuli:block/sedile_stadio","y":270}}}

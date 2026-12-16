@@ -38,7 +38,7 @@ final class PrisonSecurity {
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) ->
                 !(level instanceof ServerLevel city && player instanceof ServerPlayer p && blocksConstruction(city, p, pos)));
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            if (!(level instanceof ServerLevel city) || !(player instanceof ServerPlayer p) || !NapoliPrison.installed(city))
+            if (!(level instanceof ServerLevel city) || !(player instanceof ServerPlayer p))
                 return InteractionResult.PASS;
             var pos = hit.getBlockPos();
             if (blocksConstruction(city, p, pos) || blocksConstruction(city, p, pos.relative(hit.getDirection()))) {
@@ -60,7 +60,7 @@ final class PrisonSecurity {
     }
 
     static boolean blocksConstruction(ServerLevel city, ServerPlayer player, BlockPos pos) {
-        return NapoliPrison.grounds(pos) && NapoliPrison.installed(city)
+        return NapoliPrison.grounds(pos)
                 && (Carabinieri.isJailed(player) || Carabinieri.restrained(player) || !staff(player));
     }
 
@@ -138,7 +138,6 @@ final class PrisonSecurity {
     }
 
     static void tick(ServerLevel city) {
-        if (!NapoliPrison.installed(city)) return;
         var control = city.getAttachedOrCreate(CONTROL, Control::new);
         long now = city.getGameTime();
         if (now % 40 == 0) staffPosts(city);
@@ -154,7 +153,7 @@ final class PrisonSecurity {
         for (var p : city.players()) {
             if (!p.isAlive() || staff(p) || Carabinieri.isJailed(p) || !NapoliPrison.restricted(p.blockPosition())
                     || p.getUUID().equals(control.escort) || PrisonEscort.inWing(p)) continue;
-            var exit = NapoliDistrict.PRISON_GATE;
+            var exit = NapoliPrison.GATE;
             p.stopRiding();
             if (!p.teleportTo(city, exit.getX() + .5, exit.getY(), exit.getZ() + .5, Set.of(), 180, 0, true))
                 continue;

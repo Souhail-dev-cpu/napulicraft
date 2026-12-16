@@ -22,7 +22,7 @@ public class MotorinoItem extends Item {
 			m.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0);
 			m.setYBodyRot(yaw);
 			m.setYHeadRot(yaw);
-			if (!level.noCollision(m) || !level.addFreshEntity(m)) return InteractionResult.FAIL;
+			if (!RealSlope.room(level,m) || !level.addFreshEntity(m)) return InteractionResult.FAIL;
 			ScooterGarage.placed(p,m);
 			if (!p.getAbilities().instabuild || ScooterGarage.marked(ctx.getItemInHand())) ctx.getItemInHand().shrink(1);
 		}

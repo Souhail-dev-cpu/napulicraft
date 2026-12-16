@@ -59,8 +59,7 @@ public final class PhoneClientFixture {
     public static void preparePartenopeDelivery(ServerPlayer p) {
         p.setGameMode(GameType.SURVIVAL);
         prepareServices(p);
-        check(PizzaDelivery.nearest(p).equals(PartenopePizzeria.ENTRANCE),
-                "The road network in Rione Partenope has its own registered pizzeria");
+        check(PizzaDelivery.nearest(p)!=null,"A pizzeria of the neighbourhood takes the order");
         Phones.open(p, PhoneModel.ONEPLUS_16);
     }
     public static void awaitPizza(ServerPlayer p){

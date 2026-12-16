@@ -59,22 +59,16 @@ final class CityMobility {
         updated.put(key, value);
         city.setAttached(OWNED, Map.copyOf(updated));
     }
-    static boolean western(BlockPos p){return p.getX()>=-550&&p.getX()<=-325&&p.getZ()>=-200&&p.getZ()<=208&&Math.abs(p.getY()-64)<=12;}
     static List<BlockPos> streets(BlockPos from,BlockPos to){
-        return streets(from, to, CityRoutes::between);
+        return streets(from, to, CityRoutes::drive);
     }
     static List<BlockPos> streets(BlockPos from, BlockPos to, java.util.function.BiFunction<BlockPos, BlockPos, List<BlockPos>> routing){
-        if(western(from)&&western(to)){
-            int start=Math.clamp(from.getZ(),-180,190),end=Math.clamp(to.getZ(),-180,190);
-            return Math.abs(start-end)<48?List.of():List.of(new BlockPos(-339,64,start),new BlockPos(-339,64,end));
-        }
-        if(NapoliAtlas.ORIGINAL.contains(from.getX(),from.getZ())||NapoliAtlas.ORIGINAL.contains(to.getX(),to.getZ()))return List.of();
         var route=routing.apply(from,to);
         return route.size()<2||route.getFirst().distSqr(from)>96*96||route.getLast().distSqr(to)>96*96?List.of():route;
     }
     private static BlockPos curb(BlockPos road,BlockPos other){
         int dx=Integer.compare(other.getX(),road.getX()),dz=Integer.compare(other.getZ(),road.getZ());
-        int offset=western(road)?3:1;
+        int offset=2;
         int x=road.getX()-dz*offset,z=road.getZ()+dx*offset;
         return new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z);
     }
@@ -83,7 +77,7 @@ final class CityMobility {
         for(int i=0;i<streets.size();i++){
             var at=streets.get(i);var a=streets.get(Math.max(0,i-1));var b=streets.get(Math.min(streets.size()-1,i+1));
             double dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ(),length=Math.max(1,Math.hypot(dx,dz));
-            double laneOffset = western(at) ? 2 : 1.35;
+            double laneOffset = 1.6;
             int x=at.getX()-(int)Math.round(dz/length*laneOffset),z=at.getZ()+(int)Math.round(dx/length*laneOffset);
             if (i == 0) {
                 x += (int)Math.round(dx / length * 5);
@@ -161,7 +155,7 @@ final class CityMobility {
         if(entity instanceof Motorino bike)bike.configureResident();else if(entity instanceof CityVehicle car){car.configureResident();car.setNoAi(true);}
         entity.setCustomName(Component.literal((kind.equals("scooter")?"Motorino di ":"Auto di ")+c.name()));
         VehicleMechanics.restore(entity);
-        if(city.getBlockCollisions(entity,entity.getBoundingBox()).iterator().hasNext()||!city.getEntities(entity,entity.getBoundingBox(),e->e.isAlive()&&!e.isSpectator()&&!e.getUUID().equals(c.id())).isEmpty())return null;
+        if(RealSlope.blocked(city,entity,entity.getBoundingBox())||!city.getEntities(entity,entity.getBoundingBox(),e->e.isAlive()&&!e.isSpectator()&&!e.getUUID().equals(c.id())).isEmpty())return null;
         return city.addFreshEntity(entity)?entity:null;
     }
     static boolean drive(Entity vehicle, ServerLevel city) {
@@ -196,7 +190,7 @@ final class CityMobility {
             RoadDriving.stop(vehicle);
         } else {
             var result = RoadDriving.advance(vehicle, city, point, speed(r.kind()) * VehicleMechanics.of(vehicle).speedFactor(),
-                    western(point) ? .65 : 1.15);
+                    1.15);
             if (result == RoadDriving.Result.ARRIVED) {
                 putRide(city, id, new Ride(r.kind(), r.road(), r.next() + 1, r.goal()));
                 return true;

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/pensilina"
+    },
+    "facing=east": {
+      "model": "napuli:block/pensilina",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/pensilina",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/pensilina",
+      "y": 270
+    }
+  }
+}

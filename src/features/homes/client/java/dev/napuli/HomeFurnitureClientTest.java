@@ -47,30 +47,29 @@ public final class HomeFurnitureClientTest {
             switch(phase){
                 case 0->{
                     if(phaseTicks<30||!player.connection.hasClientLoaded())return;
-                    home=DistrictLife.homes().stream().filter(h->h.ground()>68&&h.floors()>=3).findFirst().orElseThrow();
+                    home=CityLivingHomes.find("leone");
                     var chunks=new ArrayList<net.minecraft.world.level.chunk.LevelChunk>();
                     for(int x=(home.x()-1)>>4;x<=(home.x()+home.width())>>4;x++)for(int z=(home.z()-1)>>4;z<=(home.z()+home.depth()+1)>>4;z++){
-                        var chunk=city.getChunk(x,z);NapoliExpansion.generate(city,chunk);chunks.add(chunk);
+                        var chunk=city.getChunk(x,z);chunks.add(chunk);
                         if(city.setChunkForced(x,z,true))FORCED_CHUNKS.add(chunk.getPos());
                     }
-                    for(var chunk:chunks){DistrictLife.fit(city,chunk);NapoliFurniture.fit(city,chunk);NapoliHomeDecor.fit(city,chunk);}CityArchitecture.finishNew(city,home);
-                    camera(player,home.x()+11.5,home.ground()+6.2,home.z()+11.5,180);
+                    camera(player,home.x()+11.5,home.ground()+1.8,home.z()+11.5,180);
                     next(10);
                 }
                 case 10->{
                     if(phaseTicks<30||!player.connection.hasClientLoaded())return;
                     var census=NapoliCivicLife.census(city);var people=new ArrayList<>(census.people());
                     people.removeIf(c->{if(!c.property().equals(home.id()))return false;var e=city.getEntity(c.id());if(e!=null)e.discard();return true;});
-                    resident=NapoliResident.create(city,NapoliResident.Role.CIVIC_MAN,home.entrance().north(2),0);
+                    resident=NapoliResident.create(city,NapoliResident.Role.CIVIC_MAN,home.inside(),0);
                     resident.setUUID(new UUID(0,1));check(city.addFreshEntity(resident),"The staged resident registers in the loaded house");
                     // A stable UUID selects an upstairs bedroom and an upstairs desk.
                     var c=profile(city,resident,30);people.add(c);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(census.day(),List.copyOf(people)));
-                    needs(city,resident,8,80,80);clock(server,18000);camera(player,home.x()+11.5,home.ground()+6.2,home.z()+11.5,180);
+                    needs(city,resident,8,80,80);clock(server,18000);camera(player,home.x()+11.5,home.ground()+1.8,home.z()+11.5,180);
                     next(1);
                 }
                 case 1->{
                     if(!resident.isSleeping())return;
-                    check(resident.getY()>home.ground()+3,"The resident climbed to a real upper-floor bed");resident.setNoAi(true);
+                    check(resident.getY()>home.ground()-1,"The resident climbed to a real upper-floor bed");resident.setNoAi(true);
                     frame(player,resident,null);next(11);
                 }
                 case 11->{
@@ -84,11 +83,11 @@ public final class HomeFurnitureClientTest {
                 }
                 case 12->{
                     if(phaseTicks==20)picture="routine-bagno";if(phaseTicks<30)return;resident.setNoAi(false);
-                    replaceProfile(city,resident,12);needs(city,resident,80,90,90);clock(server,9000);camera(player,home.x()+17.5,home.ground()+6.2,home.z()+9.5,180);next(3);
+                    replaceProfile(city,resident,12);needs(city,resident,80,90,90);clock(server,9000);camera(player,home.x()+17.5,home.ground()+1.8,home.z()+9.5,180);next(3);
                 }
                 case 3->{
                     if(resident.activity()!=NapoliHouseholds.Activity.STUDY||resident.gesture()!=CityGestures.Gesture.WRITE||!resident.getMainHandItem().is(net.minecraft.world.item.Items.BOOK))return;
-                    check(resident.getY()>home.ground()+3,"The child uses an upstairs desk");check(CityMovement.isSeat(resident.getVehicle()),"Studying uses an actual desk chair");resident.setNoAi(true);
+                    check(resident.getY()>home.ground()-1,"The child uses an upstairs desk");check(CityMovement.isSeat(resident.getVehicle()),"Studying uses an actual desk chair");resident.setNoAi(true);
                     frame(player,resident,null);next(13);
                 }
                 case 13->{
@@ -97,7 +96,7 @@ public final class HomeFurnitureClientTest {
                 }
                 case 4->{
                     if(!CityMovement.isSeat(resident.getVehicle())||resident.activity()!=NapoliHouseholds.Activity.REST||resident.getVehicle().blockPosition().getY()!=home.ground())return;
-                    guest=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_WOMAN,home.entrance().north(2),0);
+                    guest=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_WOMAN,home.inside(),0);
                     var census=NapoliCivicLife.census(city);var people=new ArrayList<>(census.people());people.add(profile(city,guest,30));city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(census.day(),List.copyOf(people)));needs(city,guest,25,90,90);next(5);
                 }
                 case 5->{

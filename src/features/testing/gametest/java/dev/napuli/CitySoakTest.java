@@ -44,7 +44,7 @@ public final class CitySoakTest implements ModInitializer {
     }
     private void start(MinecraftServer s)throws Exception{
         server=s;city=Objects.requireNonNull(s.getLevel(NapoliMap.LEVEL),"Napoli dimension must load in a real dedicated server");
-        if(!read&&!route&&!shoppingDebug){check(!Files.exists(CHECKPOINT),"Use a fresh -PsoakRun for write phase");NapoliMap.ensureBuilt(city);}
+        if(!read&&!route&&!shoppingDebug){check(!Files.exists(CHECKPOINT),"Use a fresh -PsoakRun for write phase");}
         for(int i=0;i<4;i++)connect(i);
         started=city.getGameTime();
         if(read){checkpoint=JsonParser.parseString(Files.readString(CHECKPOINT)).getAsJsonObject();verifySaved();}

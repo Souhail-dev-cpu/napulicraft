@@ -21,8 +21,8 @@ import static dev.napuli.CityText.t;
 final class PizzaDelivery {
     private enum Phase { OUTBOUND, UNPACK, HANDOVER, REBOARD, RETURN }
 
-    private static final BlockPos TOTONNO = new BlockPos(-12, 64, NapoliCentro.SPACCA_Z - 1);
-    private static final BlockPos MEGARIDE = new BlockPos(36, 64, 81);
+    private static final BlockPos TOTONNO = RealPlaces.shop("totonno").street();
+    private static final BlockPos MEGARIDE = RealPlaces.shop("megaride").street();
     private static final AttachmentType<Run> RUN = AttachmentRegistry.create(Napuli.id("pizza_scooter_trip"));
     private static final AttachmentType<UUID> BIKE = AttachmentRegistry.create(Napuli.id("pizza_courier_scooter"));
     private static final AttachmentType<Long> RETRY = AttachmentRegistry.create(Napuli.id("pizza_dispatch_retry"));
@@ -48,13 +48,13 @@ final class PizzaDelivery {
     static BlockPos nearest(ServerPlayer player) {
         var city = player.level();
         var at = player.blockPosition();
-        var best = NapoliInteriors.PIZZERIA;
+        var best = RealPlaces.shop("pizzeria").street();
         if (TOTONNO.distSqr(at) < best.distSqr(at)) best = TOTONNO;
         if (MEGARIDE.distSqr(at) < best.distSqr(at)) best = MEGARIDE;
         var registered = CityVenues.nearest(city, at, "pizzeria", 8192);
         if (registered != null && registered.distSqr(at) < best.distSqr(at)) best = registered;
         for (var district : DistrictLife.districts()) {
-            var entrance = district.business().approach(2);
+            var entrance = district.business().entrance();
             if (entrance.distSqr(at) < best.distSqr(at)) best = entrance;
         }
         return best;

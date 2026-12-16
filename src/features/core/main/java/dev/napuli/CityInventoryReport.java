@@ -14,7 +14,7 @@ final class CityInventoryReport {
         for(var id:BuiltInRegistries.ITEM.keySet())if(id.getNamespace().equals("napuli"))lines.add("oggetto\t"+id);
         for(var role:NapoliResident.Role.values())lines.add("npc\t"+role.id()+"\t"+role.variants()+" aspetti");
         for(var p:NapoliAtlas.PLACES)lines.add("luogo\t"+p.id()+"\t"+p.name()+"\t"+p.district()+"\t"+p.x()+"\t"+p.z());
-        for(var d:DistrictLife.districts())lines.add("bottega\t"+d.id()+"\t"+d.business().x()+"\t"+d.business().z());
+        for(var d:DistrictLife.districts())lines.add("bottega\t"+d.id()+"\t"+d.business().entrance().getX()+"\t"+d.business().entrance().getZ());
         for(var p:CityResourceMarket.catalog().values())lines.add("merce\t"+p.id()+"\t"+p.department().label+"\t"+p.base());
         for(int i=0;i<CityJobCatalogue.size();i++){
             var job=CityJobCatalogue.at(i);

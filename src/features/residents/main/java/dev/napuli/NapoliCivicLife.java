@@ -20,12 +20,11 @@ import net.minecraft.server.level.ServerPlayer;
 final class NapoliCivicLife {
     static final int ADULT_AGE = 18;
     private static final int DAILY_COST = 3, CHILD_RESERVE = 24;
-    private static final int HOME_X = -148, HOME_Z = 12;
 
     enum Job {
-        PORTER(10, -222, 62), BAKER(12, -151, 45), MERCHANT(11, -186, 50),
-        CLEANER(9, -166, 53), GARDENER(10, -219, 51),
-        FISHER(11, -302, 69), COURIER(10, -265, 47), CARPENTER(13, -309, 54),
+        PORTER(10, "facchino_lavoro"), BAKER(12, "fornaio_lavoro"), MERCHANT(11, "mercante_lavoro"),
+        CLEANER(9, "pulizie_lavoro"), GARDENER(10, "aiuole"),
+        FISHER(11, "molo_pesca"), COURIER(10, "corriere_lavoro"), CARPENTER(13, "falegname_lavoro"),
         PIZZA_MAKER(12, CityProfessions.Category.FOOD),
         COOK(13, CityProfessions.Category.FOOD),
         WAITER(14, CityProfessions.Category.FOOD),
@@ -107,10 +106,10 @@ final class NapoliCivicLife {
         final int wage;
         final BlockPos site;
 
-        Job(int wage, int x, int z) {
+        Job(int wage, String place) {
             this.category = switch(name()) {case "BAKER","FISHER" -> CityProfessions.Category.FOOD;case "MERCHANT" -> CityProfessions.Category.TRADE;case "PORTER","COURIER" -> CityProfessions.Category.TRANSPORT;case "CARPENTER" -> CityProfessions.Category.BUILDING;default -> CityProfessions.Category.SERVICES;};
             this.wage = wage;
-            this.site = new BlockPos(x, 64, z);
+            this.site = RealPlaces.point(place);
         }
 
         Job(int wage, CityProfessions.Category category) { this.wage=wage; this.category=category; this.site=category.site().offset(8,0,7); }
@@ -177,7 +176,8 @@ final class NapoliCivicLife {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 20 != 0) return;
             var city = server.getLevel(NapoliMap.LEVEL);
-            if (city == null || city.getAttached(CENSUS) == null) return;
+            if (city == null) return;
+            if (city.getAttached(CENSUS) == null) populate(city);
             CityCalendar.sync(city);
             advance(city, NapoliBroadcast.day(city));
             CitySimulation.update(city);
@@ -393,10 +393,8 @@ final class NapoliCivicLife {
         var registered=CityLivingHomes.find(citizen.property());
         if(registered!=null)return registered.inside();
         for (var house : NapoliMergellina.PROPERTIES) if (house.id().equals(citizen.property())) return house.inside();
-        int index = Math.floorMod(citizen.id().hashCode(), 3) - 1;
-        if (citizen.profession() != null && citizen.profession().site.getX() < -247)
-            return new BlockPos(-273 + index, 64, 17);
-        return new BlockPos(HOME_X + index, 64, HOME_Z);
+        var lodgings = CityLivingHomes.PUBLIC_HOMES;
+        return lodgings.get(Math.floorMod(citizen.id().hashCode(), lodgings.size())).inside();
     }
 
     private static final Map<ServerLevel,Integer> ARRIVAL_CURSOR=new java.util.WeakHashMap<>();

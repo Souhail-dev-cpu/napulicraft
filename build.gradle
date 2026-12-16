@@ -41,13 +41,6 @@ loom {
 			vmArg "-Dnapuli.livingcitytest=true"
 			runDir "run-autotest"
 		}
-        cityQualityTest {
-            client()
-            name 'Napoli homes and materials quality verification'
-            vmArg '-Dnapuli.cityqualitytest=true'
-            runDir '.gradle/city-quality-client'
-            programArgs '--width', '1280', '--height', '800'
-        }
         homeFurnitureTest {
             client()
             vmArg '-Dnapuli.homefurnituretest=true'
@@ -236,34 +229,21 @@ loom {
 			vmArg "-Dnapuli.maptest=true"
 			runDir "run-autotest"
 		}
-		districtTest {
-			client()
-			name "Napoli districts and transit client test"
-			vmArg "-Dnapuli.districttest=true"
-			runDir "run-autotest"
-		}
 		speechTest {
 			client()
 			name "Napoli NPC speech bubble client test"
 			vmArg "-Dnapuli.speechtest=true"
 			runDir "run-autotest"
 		}
-		entranceTest {
+		realNaplesTest {
 			client()
-			name "Napoli doorway and existing-save test"
-			vmArg "-Dnapuli.entrancetest=true"
-			runDir "run-autotest"
-		}
-		streetTest {
-			client()
-			name "Napoli continuous streets and saved terrain test"
-			vmArg "-Dnapuli.streettest=true"
-			runDir "run-autotest"
-		}
-		atlasTest {
-			client()
-			vmArg "-Dnapuli.atlastest=true"
-			runDir "run-autotest"
+			name 'Napoli 1:1 photo tour'
+			vmArg '-Dnapuli.realtest=true'
+			if (project.hasProperty('planner')) vmArg '-Dnapuli.planner=true'
+			if (project.hasProperty('view')) vmArg "-Dnapuli.realtest.only=${project.property('view')}"
+			vmArg '-Xmx4G'
+			runDir '.gradle/real-naples-client'
+			programArgs '--width', '1280', '--height', '720'
 		}
 		spawntest {
 			client()
@@ -513,22 +493,6 @@ tasks.named('runLivingCityTest') {
 	}
 }
 
-tasks.register('prepareCityQualityTest') {
-    def directory = layout.projectDirectory.dir('.gradle/city-quality-client').asFile
-    doLast {
-        directory.mkdirs()
-        new File(directory,'options.txt').text = 'onboardAccessibility:false\ntutorialStep:none\nrenderDistance:5\nsimulationDistance:5\nguiScale:2\nmaxFps:60\npauseOnLostFocus:false\nlang:it_it\n'
-    }
-}
-tasks.named('runCityQualityTest') {
-    dependsOn 'prepareCityQualityTest'
-    mustRunAfter 'runGameTest', 'runLivingCityTest'
-    def log = layout.projectDirectory.file('.gradle/city-quality-client/logs/latest.log').asFile
-    jvmArgs '-Dorg.lwjgl.system.SharedLibraryExtractPath=' + layout.projectDirectory.dir('.gradle/city-quality-natives').asFile.absolutePath
-    doLast {
-        if (!log.exists() || !log.text.contains('[CITYQUALITY] ALL PASSED')) throw new GradleException('City quality verification failed; see .gradle/city-quality-client/logs/latest.log')
-    }
-}
 
 tasks.register('prepareHomeFurnitureTest') {
     def directory = layout.projectDirectory.dir('.gradle/home-furniture-client').asFile
@@ -676,18 +640,7 @@ tasks.named('runHomeFurnitureTest') {
     def log = layout.projectDirectory.file('.gradle/home-furniture-client/logs/latest.log').asFile
     doLast { if (!log.exists() || !log.text.contains('[HOMEFURNITURE] ALL PASSED')) throw new GradleException('Domestic furniture test failed; see .gradle/home-furniture-client/logs/latest.log') }
 }
-tasks.named('runAtlasTest') {
-	mustRunAfter 'runLivingCityTest', 'runFootballTest'
-	doLast {
-		if (!taxTestLog.asFile.exists() || !taxTestLog.asFile.text.contains('[ATLASTEST] ALL PASSED')) throw new GradleException('Napoli atlas client tour failed; see run-autotest/logs/latest.log')
-	}
-}
 
-tasks.named('runDistrictTest') {
-	doLast {
-		if (!taxTestLog.asFile.exists() || !taxTestLog.asFile.text.contains('[DISTRICTTEST] ALL PASSED')) throw new GradleException('District client test failed; see run-autotest/logs/latest.log')
-	}
-}
 
 tasks.named('runSpeechTest') {
 	doLast {
@@ -695,17 +648,7 @@ tasks.named('runSpeechTest') {
 	}
 }
 
-tasks.named('runEntranceTest') {
-	doLast {
-		if (!taxTestLog.asFile.exists() || !taxTestLog.asFile.text.contains('[ENTRANCETEST] ALL PASSED')) throw new GradleException('Doorway upgrade test failed; see run-autotest/logs/latest.log')
-	}
-}
 
-tasks.named('runStreetTest') {
-	doLast {
-		if (!taxTestLog.asFile.exists() || !taxTestLog.asFile.text.contains('[STREETTEST] ALL PASSED')) throw new GradleException('Street grading test failed; see run-autotest/logs/latest.log')
-	}
-}
 tasks.named('runFootballTest') {
 	mustRunAfter 'runLivingCityTest'
 	doLast {

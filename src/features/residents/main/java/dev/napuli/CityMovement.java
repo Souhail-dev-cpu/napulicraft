@@ -58,11 +58,13 @@ final class CityMovement {
     }
     static boolean beforeMove(NapoliResident npc,BlockPos goal){
         var city=(ServerLevel)npc.level();if(npc.isPassenger())return true;
-        // A pedestrian already on the road has priority. Others wait on the pavement.
-        boolean pavement=npc.getX()<-343||npc.getX()>-335;
-        if(pavement&&npc.getX()>-349&&npc.getX()<-329&&Math.abs(goal.getX()-npc.getX())>2){
-            var crossing=new AABB(-344,npc.getY(),npc.getZ()-5,-334,npc.getY()+3,npc.getZ()+5);
-            if(!city.getEntitiesOfClass(CityVehicle.class,crossing,v->v.isAlive()&&approaching(v.position(),new Vec3(v.getX()-v.xo,0,v.getZ()-v.zo),npc.position())).isEmpty()){npc.setActivity(NapoliHouseholds.Activity.WAIT);npc.getNavigation().stop();return false;}
+        // Someone already on the road has priority. Others wait on the pavement while a car is coming.
+        int road=RealMap.ROAD;var at=npc.blockPosition();
+        if(RealMap.get().surface(at.getX(),at.getZ())!=road){
+            var way=Vec3.atBottomCenterOf(goal).subtract(npc.position()).multiply(1,0,1).normalize();
+            var next=BlockPos.containing(npc.position().add(way.scale(1.6)));
+            if(RealMap.get().surface(next.getX(),next.getZ())==road&&!city.getEntitiesOfClass(CityVehicle.class,new AABB(npc.position().add(way.scale(4)),npc.position().add(way.scale(4))).inflate(7,3,7),
+                    v->v.isAlive()&&approaching(v.position(),new Vec3(v.getX()-v.xo,0,v.getZ()-v.zo),npc.position())).isEmpty()){npc.setActivity(NapoliHouseholds.Activity.WAIT);npc.getNavigation().stop();return false;}
         }
         BlockPos nextDoor=null;double closest=Double.MAX_VALUE;var direction=Vec3.atBottomCenterOf(goal).subtract(npc.position()).multiply(1,0,1).normalize();
         for(var p:BlockPos.betweenClosed(npc.blockPosition().offset(-1,0,-1),npc.blockPosition().offset(1,1,1))){

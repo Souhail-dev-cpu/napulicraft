@@ -70,6 +70,6 @@ final class CompanionHousing {
         int result=switch(q.action()){case "compra"->NapoliProperties.buy(p,h.id());case "affitta","mutuo"->CityHousingFinance.acquire(p,h.id(),q.action().equals("affitta"));case "paga"->CityHousingFinance.pay(p,h);case "lascia"->CityHousingFinance.leave(p,h.id());case "vendi"->CityHousingFinance.sell(p,h.id());default->0;};
         if(result==0)return CityCompanion.fail(p,t("house.action_failed"));return detail(p,h.id());
     }
-    static int navigate(ServerPlayer p,String id){var h=CityLivingHomes.find(id);if(h==null||!CityCompanion.inCity(p))return 0;CityCompanion.pin(p,new CityCompanion.Goal(h.address(),h.sign().south()));return 1;}
+    static int navigate(ServerPlayer p,String id){var h=CityLivingHomes.find(id);if(h==null||!CityCompanion.inCity(p))return 0;CityCompanion.pin(p,new CityCompanion.Goal(h.address(),h.entrance()));return 1;}
     private CompanionHousing(){}
 }

@@ -16,7 +16,6 @@ final class CityAtmosphere {
         int offset=Math.floorMod(h.id().hashCode(),1800);return time>=12000+offset&&time<(Math.floorMod(h.id().hashCode(),5)==0?22500:17500+offset);
     }
     static boolean rush(long time){return time>=1800&&time<3200||time>=10500&&time<12000;}
-    static void fixtures(ServerLevel city){for(var h:CityLivingHomes.all())if(!h.id().startsWith("atlas_")&&city.isEmptyBlock(lamp(h)))city.setBlock(lamp(h),Blocks.REDSTONE_LAMP.defaultBlockState(),2);}
     static void tick(ServerLevel city){
         long time=NapoliBroadcast.time(city),period=time/600;
         boolean sound=!Objects.equals(PERIODS.put(city,period),period);

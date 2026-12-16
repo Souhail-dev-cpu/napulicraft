@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/cassa"},"facing=east":{"model":"napuli:block/cassa","y":90},"facing=south":{"model":"napuli:block/cassa","y":180},"facing=west":{"model":"napuli:block/cassa","y":270}}}

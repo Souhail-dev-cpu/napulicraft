@@ -30,25 +30,7 @@ final class CityJourneys {
         for(int i=1;i<j.route().size();i++){var a=j.route().get(i-1);var b=j.route().get(i);double segment=Math.sqrt(a.distSqr(b));if(distance<=segment){double f=segment==0?1:distance/segment;return BlockPos.containing(a.getX()+(b.getX()-a.getX())*f,a.getY()+(b.getY()-a.getY())*f,a.getZ()+(b.getZ()-a.getZ())*f);}distance-=segment;}
         return j.destination();
     }
-    static List<BlockPos> route(BlockPos from,BlockPos to){
-        if(!NapoliAtlas.ORIGINAL.contains(from.getX(),from.getZ())||!NapoliAtlas.ORIGINAL.contains(to.getX(),to.getZ()))return CityNetwork.walkRoute(from,to);
-        var points=new ArrayList<BlockPos>();points.add(from.immutable());
-        var origin=CityLivingHomes.at(from);
-        var destination=CityLivingHomes.at(to);
-        if(origin!=null&&origin!=destination)points.add(origin.entrance().south());
-        for(var service:CityProfessions.Category.values())if(CityRoutines.inside(service.site(),from)&&!CityRoutines.inside(service.site(),to))points.add(service.site().offset(8,0,13));
-        if(from.distSqr(to)>32*32&&(from.getX()<-330||to.getX()<-330)){
-            BlockPos departure=points.getLast();int row=departure.getZ()>=68?94+35*(int)Math.round((departure.getZ()-94)/35.0):departure.getZ()<=-56?-172+35*(int)Math.round((departure.getZ()+172)/35.0):departure.getZ();
-            points.add(new BlockPos(departure.getX(),64,row));points.add(new BlockPos(-347,64,row));
-            int arrival=destination!=null?destination.z()+24:to.getZ();
-            var service=Arrays.stream(CityProfessions.Category.values()).filter(c->CityRoutines.inside(c.site(),to)).findFirst().orElse(null);
-            if(service!=null)arrival=service.site().getZ()+15;
-            points.add(new BlockPos(-347,64,arrival));points.add(new BlockPos(to.getX(),64,arrival));
-            if(service!=null)points.add(service.site().offset(8,0,13));
-        }
-        if(destination!=null&&destination!=origin)points.add(destination.entrance().south());
-        points.add(to.immutable());return List.copyOf(points);
-    }
+    static List<BlockPos> route(BlockPos from,BlockPos to){return RealWay.whole(from,to);}
     static Journey plan(BlockPos from,BlockPos to,long now,int vitality){
         var route=route(from,to);long duration=(long)Math.ceil(length(route)/(.10+.03*Math.clamp(vitality,0,100)/100.0));
         return new Journey(route,now,now+duration,to.immutable(),now);

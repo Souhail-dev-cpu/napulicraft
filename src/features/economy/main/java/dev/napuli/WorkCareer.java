@@ -71,7 +71,7 @@ final class WorkCareer {
                 if(!city.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,new net.minecraft.world.phys.AABB(candidate).inflate(.2,1,.2)).isEmpty())continue;
                 if(CityLivingHomes.all().stream().anyMatch(h->h.contains(candidate)&&NapoliProperties.owner(city,h)!=null))continue;
                 city.setBlock(candidate,Blocks.SMITHING_TABLE.defaultBlockState(),2);all.put(c.id(),candidate);
-                if(c==NapoliEmployment.Contract.GARDENER)for(int i=0;i<6;i++){var plant=new BlockPos(-225+i*2,64,56);var ground=plant.below();var s=city.getBlockState(ground);if(!CityProperty.playerPlaced(city,plant)&&!CityProperty.playerPlaced(city,ground)&&city.isEmptyBlock(plant)&&(s.is(Blocks.STONE_BRICKS)||s.is(Blocks.SMOOTH_STONE)||s.is(Blocks.GRASS_BLOCK)))city.setBlock(ground,Blocks.GRASS_BLOCK.defaultBlockState(),2);}
+                if(c==NapoliEmployment.Contract.GARDENER)for(int i=0;i<6;i++){var plant=RealPlaces.point("aiuole").east(i*2);var ground=plant.below();var s=city.getBlockState(ground);if(!CityProperty.playerPlaced(city,plant)&&!CityProperty.playerPlaced(city,ground)&&city.isEmptyBlock(plant)&&(s.is(Blocks.STONE_BRICKS)||s.is(Blocks.SMOOTH_STONE)||s.is(Blocks.GRASS_BLOCK)))city.setBlock(ground,Blocks.GRASS_BLOCK.defaultBlockState(),2);}
                 if(city.isEmptyBlock(candidate.above())&&!CityProperty.playerPlaced(city,candidate.above()))NapoliEmploymentMap.sign(city,candidate.above(),"CARRIERA",c.nameLabel().getString(),"Attrezzi e ranghi","Tasto destro");break;
             }
         }

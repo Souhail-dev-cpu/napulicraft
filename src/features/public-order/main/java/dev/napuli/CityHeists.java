@@ -22,14 +22,16 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 final class CityHeists {
+    /** the safe in the back room, see the plan of the banks in RealRooms */
+    private static BlockPos vault(String bank) { return RealPlaces.unit(bank).at(17, 3); }
     private record Target(String id, BlockPos position, int payout, int seconds, boolean bank) {}
     private record Attempt(UUID player, Target target, long ends) {}
     private static final List<Target> TARGETS = List.of(
-            new Target("bank_west", new BlockPos(381, 64, -12), 65, 12, true),
-            new Target("bank_east", new BlockPos(397, 64, -12), 85, 16, true),
+            new Target("bank_west", vault("banca_1"), 65, 12, true),
+            new Target("bank_east", vault("banca_2"), 85, 16, true),
             new Target("bar", NapoliMap.CAFE, 9, 5, false),
-            new Target("pizzeria", NapoliInteriors.PIZZERIA, 13, 6, false),
-            new Target("market", new BlockPos(72, 64, -125), 16, 7, false));
+            new Target("pizzeria", NapoliCast.PIZZERIA, 13, 6, false),
+            new Target("market", RealPlaces.shop("mercato").counter(), 16, 7, false));
     private static final AttachmentType<Map<String, Long>> COOLDOWNS = AttachmentRegistry.<Map<String, Long>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING, Codec.LONG)).buildAndRegister(Napuli.id("heist_cooldowns"));
     private static final Map<ServerLevel, Map<String, Attempt>> RUNNING = new java.util.WeakHashMap<>();
@@ -107,30 +109,6 @@ final class CityHeists {
                 p.sendOverlayMessage(Component.translatable("napuli.heist.countdown", seconds));
             }
         }
-    }
-
-    static void build(ServerLevel city) {
-        for (Target target : TARGETS) {
-            if (!target.bank()) continue;
-            int x = target.position().getX(), z = target.position().getZ();
-            fill(city, x - 5, 63, z - 2, x + 5, 69, z + 5, Blocks.STONE_BRICKS);
-            fill(city, x - 4, 64, z - 1, x + 4, 68, z + 4, Blocks.AIR);
-            fill(city, x - 1, 64, z + 5, x + 1, 66, z + 5, Blocks.AIR);
-            for (int side : new int[]{-1, 1}) {
-                fill(city, x + side * 3, 65, z + 5, x + side * 3, 66, z + 5, Blocks.GLASS);
-                fill(city, x + side * 2, 64, z + 6, x + side * 2, 68, z + 6, Blocks.QUARTZ_PILLAR);
-            }
-            fill(city, x - 5, 69, z + 6, x + 5, 69, z + 6, Blocks.SMOOTH_QUARTZ);
-            fill(city, x - 1, 63, z + 6, x + 1, 63, z + 8, Blocks.POLISHED_ANDESITE);
-            fill(city, x - 2, 68, z + 1, x + 2, 68, z + 1, Blocks.SEA_LANTERN);
-            city.setBlock(target.position(), Blocks.ENDER_CHEST.defaultBlockState(), Block.UPDATE_CLIENTS);
-            NapoliEmploymentMap.sign(city, target.position().south(2).east(2), "BANCA", "Maiusc + clic", "per iniziare");
-        }
-    }
-
-    private static void fill(ServerLevel city, int x1, int y1, int z1, int x2, int y2, int z2, Block block) {
-        for (BlockPos pos : BlockPos.betweenClosed(x1, y1, z1, x2, y2, z2))
-            city.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
     }
 
     private static void notice(ServerPlayer player, String key, Object... args) {

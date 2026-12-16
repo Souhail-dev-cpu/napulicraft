@@ -20,8 +20,8 @@ public final class HouseGuestsGameTest {
                     var npc = NapoliResident.spawn(city, NapoliResident.Role.CIVIC_MAN, house.inside(), 0);
                     npc.setNoAi(true); npcs.add(npc);
                 }
-                owner.snapTo(house.inside().getX()+.5,64,house.inside().getZ()+.5,0,0);
-                for (var p : List.of(friend,stranger)) p.snapTo(house.entrance().getX()+.5,64,house.entrance().getZ()+1.5,0,0);
+                owner.snapTo(house.inside().getX()+.5,house.ground(),house.inside().getZ()+.5,0,0);
+                for (var p : List.of(friend,stranger)) p.snapTo(house.entrance().getX()+.5,house.ground(),house.entrance().getZ()+.5,0,0);
                 HousingCapacity.enforce(city);
                 helper.assertTrue(!HousingCapacity.canEnter(city,house.inside(),friend.getUUID()),"A full house initially rejects an uninvited friend");
                 helper.assertTrue(!HouseGuests.grant(city,house.id(),stranger.getUUID(),friend),"A stranger cannot authorize an invitation");
@@ -29,8 +29,8 @@ public final class HouseGuestsGameTest {
                 helper.assertTrue(HousingCapacity.canEnter(city,house.inside(),friend.getUUID()),"An invited friend may exceed the normal capacity");
                 helper.assertTrue(NapoliProperties.hasAccess(friend,house)&&!NapoliProperties.owns(friend,house),"An invitation grants access without ownership");
                 helper.assertTrue(!HouseGuests.grant(city,house.id(),friend.getUUID(),stranger),"Guests cannot invite other people");
-                friend.snapTo(house.inside().getX()+.5,64,house.inside().getZ()+.5,0,0);
-                stranger.snapTo(house.inside().getX()+.5,64,house.inside().getZ()+.5,0,0);
+                friend.snapTo(house.inside().getX()+.5,house.ground(),house.inside().getZ()+.5,0,0);
+                stranger.snapTo(house.inside().getX()+.5,house.ground(),house.inside().getZ()+.5,0,0);
                 HousingCapacity.enforce(city);
                 helper.assertTrue(house.contains(friend.blockPosition())&&house.contains(owner.blockPosition())&&npcs.stream().allMatch(n->house.contains(n.blockPosition())),"Five ordinary occupants and an invited friend all remain inside");
                 helper.assertTrue(!house.contains(stranger.blockPosition()),"The exception does not admit uninvited strangers");
@@ -88,7 +88,7 @@ public final class HouseGuestsGameTest {
         var city=helper.getLevel();var house=NapoliMergellina.PROPERTIES.get(7);
         var chunk=new ChunkPos(Math.floorDiv(house.inside().getX(),16),Math.floorDiv(house.inside().getZ(),16));
         boolean forced=city.setChunkForced(chunk.x(),chunk.z(),true);HousingTestChunks.loadNeighborhood(city, chunk);
-        for(var pos:BlockPos.betweenClosed(house.x()-2,63,house.z()-2,house.x()+house.width()+2,63,house.z()+house.depth()+3))city.setBlock(pos,Blocks.STONE.defaultBlockState(),2);
+        RealCityFixture.draw(city,house.unit());
         helper.runBeforeTestEnd(()->{if(forced)city.setChunkForced(chunk.x(),chunk.z(),false);});
         helper.startSequence()
                 .thenWaitUntil(()->helper.assertTrue(city.areEntitiesActuallyLoadedAndTicking(chunk),"The house chunk must have visible, ticking entities"))

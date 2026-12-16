@@ -34,7 +34,7 @@ final class CityNeighborhood {
     }
     static void leave(ServerLevel city,UUID id){var scenes=SCENES.get(city);if(scenes!=null){var scene=scenes.get(id);if(scene!=null)finish(city,id,scene,false);}}
     static BlockPos cafe(BlockPos from){
-        var local=CityProfessions.Category.FOOD.site().offset(8,0,14);
+        var local=CityProfessions.Category.FOOD.street();
         return from.distSqr(local)<from.distSqr(NapoliMap.CAFE)?local:NapoliMap.CAFE;
     }
     static void say(ServerLevel city,NapoliResident npc,String text,int range){
@@ -101,16 +101,7 @@ final class CityNeighborhood {
                 say(city,npc,city.isRaining()?"Vieni sotto, che ti bagni tutto!":c.age(day)<18?"Dopo i compiti ci troviamo in piazza?":CitySimulation.life(city,c.id()).relations().getOrDefault(neighbor.id().toString(),50)>=60?"Uè, "+neighbor.name()+"! Ti va di fermarti a parlare?":"Come sta la famiglia? È un po' che non ci fermiamo a parlare.",14);return true;
             }
         }
-        var h=CityLivingHomes.find(c.property());
-        if(h!=null&&h.style()>=0&&c.age(day)>=18&&time>=4500&&time<7000&&Math.floorMod(c.id().hashCode()+day,4)==0){
-            var balcony=new BlockPos(h.x()+h.width()/2,69,h.z()+h.depth());
-            if(!city.hasChunkAt(balcony)||!NapoliResidentHomes.walkable(city,balcony))return false;
-            CityDomestic.move(npc,balcony);npc.setActivity(NapoliHouseholds.Activity.SHOP);
-            if(balcony.distToCenterSqr(npc.position())>3)return true;
-            var basket=new ItemEntity(city,balcony.getX()+.5,balcony.getY(),balcony.getZ()+1.5,new ItemStack(Items.BOWL));basket.setNoGravity(true);basket.setNeverPickUp();basket.addTag("napuli_panaro");
-            scenes.put(c.id(),new Scene("panaro",null,now+160,balcony,basket.getUUID()));city.addFreshEntity(basket);NEXT.get(city).put(c.id(),now+12000);
-            say(city,npc,"Aspetta, ti calo il panaro!",18);return true;
-        }return false;
+        return false;
     }
     static void register(){
         ServerEntityEvents.ENTITY_LOAD.register((entity,city)->{if(entity.entityTags().contains("napuli_panaro")&&SCENES.getOrDefault(city,Map.of()).values().stream().noneMatch(s->entity.getUUID().equals(s.basket())))entity.discard();});

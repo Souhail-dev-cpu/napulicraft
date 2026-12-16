@@ -91,7 +91,7 @@ final class CityRelationships {
             outer:for(var c:candidates)if(c.age(day)>=12&&CitySimulation.life(city,c.id()).needs().sleep()>=35&&!CityHabits.working(c,12000,day)&&!CityPublicOrder.jailed(city,c.id())){
                 var home=CityLivingHomes.find(c.property());if(home==null)continue;
                 for(var other:census.people())if(!c.id().equals(other.id())&&other.age(day)>=12&&!CityHabits.working(other,12000,day)&&!CityPublicOrder.jailed(city,other.id())&&NapoliCivicLife.home(other).distSqr(home.entrance())<100*100&&(CitySimulation.life(city,c.id()).relations().getOrDefault(other.id().toString(),0)>=60||!recent(city,c.id(),"birthday").isEmpty()&&c.property().equals(other.property()))){
-                    all.put(day+"/"+c.id(),new Meeting(c.id(),other.id(),home.entrance().south(3),now+2000,now+4400,false));break outer;
+                    all.put(day+"/"+c.id(),new Meeting(c.id(),other.id(),home.street(),now+2000,now+4400,false));break outer;
                 }
             }
         }

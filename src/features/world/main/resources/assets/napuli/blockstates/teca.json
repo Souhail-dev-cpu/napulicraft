@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/teca"},"facing=east":{"model":"napuli:block/teca","y":90},"facing=south":{"model":"napuli:block/teca","y":180},"facing=west":{"model":"napuli:block/teca","y":270}}}

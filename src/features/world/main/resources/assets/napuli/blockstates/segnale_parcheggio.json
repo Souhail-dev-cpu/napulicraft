@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/segnale_parcheggio"
+    },
+    "facing=east": {
+      "model": "napuli:block/segnale_parcheggio",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/segnale_parcheggio",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/segnale_parcheggio",
+      "y": 270
+    }
+  }
+}

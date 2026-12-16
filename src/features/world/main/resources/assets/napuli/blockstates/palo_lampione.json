@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/palo_lampione"
+    },
+    "facing=east": {
+      "model": "napuli:block/palo_lampione",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/palo_lampione",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/palo_lampione",
+      "y": 270
+    }
+  }
+}

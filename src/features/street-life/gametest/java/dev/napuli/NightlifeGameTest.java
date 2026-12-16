@@ -32,13 +32,12 @@ public final class NightlifeGameTest {
             h.assertTrue(CityRelationships.agreement(city,night).carer().equals(parent.id().toString()),"The daytime parent handles morning school while the night worker rests");
         }finally{restore(city,NapoliCivicLife.CENSUS,saved);restore(city,CityRelationships.AGREEMENTS,agreements);}h.succeed();
     }
-    @GameTest public void residentsLeavingUpperRoomsUseTheLadderBeforeTheStreet(GameTestHelper h){
-        var city=h.getLevel();
+    @GameTest public void residentsLeavingTheirRoomsUseTheStairsBeforeTheStreet(GameTestHelper h){
         for(var home:List.of(CityLivingHomes.PUBLIC_HOMES.getFirst(),DistrictLife.homes().getFirst())){
-            var landing=new BlockPos(home.x()+1,home.ground()+5,home.z()+(home.id().startsWith("atlas_")?home.depth()-3:1));city.getChunkAt(landing);var before=city.getBlockState(landing);city.setBlock(landing,Blocks.LADDER.defaultBlockState(),2);
-            var npc=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,new BlockPos(home.x()+8,home.ground()+5,home.z()+8),0);npc.setNoAi(true);
-            try{h.assertTrue(CityRoutines.localGoal(city,npc,home.approach(4)).equals(landing),"An upstairs resident first reaches the real ladder column before going out: "+home.id());}
-            finally{npc.discard();city.setBlock(landing,before,2);}
+            var away=NapoliMap.ENTRANCE;var path=home.unit().path();
+            h.assertTrue(RealWay.step(home.unit().at(2,2),away).equals(home.door()),"A resident leaves through the front door: "+home.id());
+            h.assertTrue(path.getLast().distSqr(home.door())<=9&&RealWay.step(home.door(),away).equals(path.get(path.size()-2)),"The stairs of the building come before the street: "+home.id());
+            h.assertTrue(RealWay.step(home.street(),home.inside()).distSqr(home.street())<30*30,"Coming home starts from the street door: "+home.id());
         }h.succeed();
     }
     @GameTest public void adultsHaveVariedBedtimesWithoutKeepingChildrenOrExhaustedPeopleAwake(GameTestHelper h){

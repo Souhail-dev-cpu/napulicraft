@@ -117,7 +117,7 @@ public final class GiorgiaMeloni {
                 navigation.setCanFloat(true);
             }
             var path = npc.getNavigation().createPath(player, 0);
-            if (!level.noCollision(npc)) continue;
+            if (!RealSlope.room(level,npc)) continue;
             if (path == null || !path.canReach()) {
                 if (fallback == null) fallback = npc;
                 continue;

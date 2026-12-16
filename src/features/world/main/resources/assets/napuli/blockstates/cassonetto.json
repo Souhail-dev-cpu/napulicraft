@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/cassonetto"
+    },
+    "facing=east": {
+      "model": "napuli:block/cassonetto",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/cassonetto",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/cassonetto",
+      "y": 270
+    }
+  }
+}

@@ -41,6 +41,7 @@ Se ti trovi in un’altra dimensione, usa `/napoli` per entrare in città. `/nap
 | Cosa vuoi fare? | Da dove cominciare |
 | --- | --- |
 | [Esplorare Napoli](docs/MAPPA_NAPOLI.md) | Scegli fra 50 mete, da Piazza del Plebiscito al Vesuvio. L’atlante copre 4.096 × 1.360 blocchi. |
+| [Napoli in scala reale](docs/MAPPA_REALE.md) | `/napoli reale` apre tutta la città in scala 1:1, un blocco per metro, con i negozi veri e gli interni arredati. Dati © OpenStreetMap contributors (ODbL). È in costruzione: per ora si visita, non ci sono ancora case e lavori. |
 | [Muoversi fra i quartieri](docs/QUARTIERI_E_TRASPORTI.md) | `/trasporti` mostra 10 linee di bus, tram e metro. Il biglietto da **2 €** si paga alla salita e include i cambi per 6.000 tick. |
 | [Conoscere i vicini](docs/NPC_E_CONVERSAZIONI.md) | Scrivi una domanda nel dialogo o scegli **Raccontami di più**. Con `/incarichi` trovi richieste di aiuto, consegne e oggetti smarriti. |
 | [Trovare e arredare casa](docs/NAPOLI_VIVA.md#case-e-arredi) | `/casa` elenca 35 immobili. Dal cartello puoi comprare, affittare o chiedere un mutuo. Usa `/arreda` per spostare mobili e cambiare piastrelle. |
@@ -159,8 +160,8 @@ Esegui i test aggiuntivi con lo stesso wrapper, ad esempio `.\gradlew.bat runNpc
 | Server e primo accesso | `runGameTest` · `runFirstLogin` |
 | NPC, dialoghi e vita quotidiana | `runNpcLifeTest` · `runLivingCityTest` · `runSpeechTest` · `runNightlifeTest` |
 | Menu, telefoni e lavoro | `runQolTest` · `runPhoneTest` · `runWorkCareerTest` |
-| Città, case e persistenza | `runCityQualityTest` · `runHomeFurnitureTest` · `runCityExpansionTest` · `runCityExpansionReloadTest` |
-| Accessi e trasporti | `runCityAudit` · `runAtlasTest` · `runDistrictTest` · `runMobilityTest` · `runVehicleDrivingTest` |
+| Città, case e persistenza | `runHomeFurnitureTest` · `runCityExpansionTest` · `runCityExpansionReloadTest` |
+| Accessi e trasporti | `runCityAudit` · `runRealNaplesTest` · `runDistrictTest` · `runMobilityTest` · `runVehicleDrivingTest` |
 
 I [test con due client grafici](docs/VERIFICHE_CITTA.md#due-client-grafici-con-latenza-e-riconnessione) usano il proxy locale e i task `runRealMultiplayerServer`, `runRealMultiplayerA` e `runRealMultiplayerB`.
 

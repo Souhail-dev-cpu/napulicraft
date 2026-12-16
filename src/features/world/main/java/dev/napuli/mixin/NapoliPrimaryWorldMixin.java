@@ -71,7 +71,6 @@ abstract class NapoliPrimaryWorldMixin {
         ci.cancel();
     }
 
-    // NapoliWorldLoadMixin prepares the city before vanilla loads its spawn chunks.
     @Inject(method = "loadLevel", at = @At("RETURN"))
     private void napuli$prepareCity(CallbackInfo ci) {
         if (!napuli$primaryCity) return;

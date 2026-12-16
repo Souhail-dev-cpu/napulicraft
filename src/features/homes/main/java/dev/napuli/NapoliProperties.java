@@ -44,7 +44,7 @@ final class NapoliProperties {
                     if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer serverPlayer) open(serverPlayer, house);
                     return InteractionResult.SUCCESS;
                 }
-                BlockPos doorway = house.entrance().north();
+                BlockPos doorway = house.door();
                 if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer guest && hasAccess(guest, house)
                         && !house.contains(guest.blockPosition()) && hit.getBlockPos().getX() == doorway.getX()
                         && hit.getBlockPos().getZ() == doorway.getZ() && Math.abs(hit.getBlockPos().getY() - doorway.getY()) <= 1
@@ -63,7 +63,7 @@ final class NapoliProperties {
                 }
                 if ((house.contains(hit.getBlockPos()) || house.contains(hit.getBlockPos().relative(hit.getDirection())))
                         && player instanceof ServerPlayer serverPlayer && !hasAccess(serverPlayer, house)) {
-                    BlockPos door = house.entrance().north();
+                    BlockPos door = house.door();
                     if (hand == InteractionHand.MAIN_HAND && hit.getBlockPos().getX() == door.getX()
                             && hit.getBlockPos().getZ() == door.getZ()
                             && Math.abs(hit.getBlockPos().getY() - door.getY()) <= 1) {
@@ -88,7 +88,7 @@ final class NapoliProperties {
             for (ServerPlayer player : city.players()) {
                 if (player.isSpectator()) continue;
                 for (var house : NapoliMergellina.PROPERTIES) if (house.contains(player.blockPosition()) && !hasAccess(player, house)) {
-                    visit(player, house.entrance().south());
+                    visit(player, house.landing());
                     say(player, "private");
                     break;
                 }
@@ -193,7 +193,7 @@ final class NapoliProperties {
             NapoliNotice.show(player, Component.translatable("napuli.property.wait_landing"));
             return 0;
         }
-        CityCompanion.pin(player, new CityCompanion.Goal(house.address(), house.entrance().south()));
+        CityCompanion.pin(player, new CityCompanion.Goal(house.address(), house.landing()));
         return 1;
     }
 

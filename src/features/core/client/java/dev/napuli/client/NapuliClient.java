@@ -65,7 +65,6 @@ public class NapuliClient implements ClientModInitializer {
 		EmploymentScreen.register();
 		TelevisionScreen.register();
 		dev.napuli.LivingCityTest.register();
-        dev.napuli.CityQualityClientTest.register();
         dev.napuli.HomeFurnitureClientTest.register();
         if (Boolean.getBoolean("napuli.npclifetest")) ResidentMotionTest.run();
         dev.napuli.NpcLifeClientTest.register();
@@ -74,16 +73,14 @@ public class NapuliClient implements ClientModInitializer {
         dev.napuli.ResidentSafetyClientTest.register();
         dev.napuli.RosterLooksClientTest.register();
         dev.napuli.StreetCrowdClientTest.register();
-        dev.napuli.RoofRepairClientTest.register();
         dev.napuli.PoliceVehicleClientTest.register();
         dev.napuli.VehicleTheftClientTest.register();
         dev.napuli.VehicleInteriorClientTest.register();
         dev.napuli.VehicleDrivingClientTest.register();
         dev.napuli.CityExpansionClientTest.register();
-		dev.napuli.AtlasTest.register();
-		dev.napuli.DistrictClientTest.register();
-		dev.napuli.EntranceClientTest.register();
-		dev.napuli.StreetClientTest.register();
+		dev.napuli.StreetNameRenderer.register();
+		dev.napuli.RealModels.register();
+		dev.napuli.RealNaplesClientTest.register();
 		AutoTest.register();
 		CityTest.register();
 		PoliceTest.register();
@@ -249,6 +246,11 @@ public class NapuliClient implements ClientModInitializer {
             state.steering = dynamics.steering;
             state.roll = CompanionOptions.current.reducedMotion ? 0 : dynamics.roll;
             state.pitch = CompanionOptions.current.reducedMotion ? 0 : dynamics.pitch;
+            state.lean = bike.lean(new net.minecraft.world.phys.Vec3(state.x, state.y, state.z), state.bodyRot);
+        }
+        @Override protected void setupRotations(MotorinoModel.State state, PoseStack pose, float bodyRot, float scale) {
+            super.setupRotations(state, pose, bodyRot, scale);
+            SlopeFeet.lean(pose, state.lean);
         }
 		@Override public MotorinoModel.State createRenderState() { return new MotorinoModel.State(); }
 	}

@@ -73,8 +73,8 @@ public final class NapoliFactions {
     }
 
     static void recognize(ServerPlayer player) {
-        Side district = player.getBlockX() < -20 && player.getBlockZ() < 5 ? Side.LANTERNE
-                : player.getBlockZ() >= 64 && player.getBlockX() >= 12 ? Side.MAREE : null;
+        Side district = player.blockPosition().distSqr(ADA) < 220 * 220 ? Side.LANTERNE
+                : player.blockPosition().distSqr(TORE) < 160 * 160 ? Side.MAREE : null;
         if (district == null) { player.removeAttached(DISTRICT); return; }
         if (reputation(player, district) >= 0 || player.getAttachedOrElse(DISTRICT, -1) == district.ordinal()) return;
         player.setAttached(DISTRICT, district.ordinal());
@@ -116,7 +116,7 @@ public final class NapoliFactions {
 
     static void mine(ServerPlayer player, net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.Block block) {
         Progress p = get(player);
-        if (p.stage() != MINE || p.selected() == null || !NapoliMunicipio.vein(pos, block)) return;
+        if (p.stage() != MINE || p.selected() == null || !RealGrounds.vein(pos, block)) return;
         var expected = p.selected() == Side.LANTERNE ? net.minecraft.world.level.block.Blocks.IRON_ORE
                 : net.minecraft.world.level.block.Blocks.COPPER_ORE;
         if (block != expected) return;
@@ -133,7 +133,7 @@ public final class NapoliFactions {
     }
 
     private static net.minecraft.core.BlockPos survey(Side side) {
-        return side == Side.LANTERNE ? NapoliMunicipio.CASTLE : NapoliMunicipio.PIER;
+        return side == Side.LANTERNE ? RealPlaces.point("castello") : RealPlaces.point("terminal");
     }
 
     private static void districtReady(ServerPlayer player, Progress p, int report) {
@@ -203,8 +203,8 @@ public final class NapoliFactions {
     /** what the mission tracker shows: the objective's text key and where to go (null = nowhere in particular) */
     record Objective(String key, net.minecraft.core.BlockPos target) {}
 
-    static final net.minecraft.core.BlockPos ADA = new net.minecraft.core.BlockPos(-33, 64, -3), MICHELE = new net.minecraft.core.BlockPos(-48, 64, -6),
-            TORE = new net.minecraft.core.BlockPos(26, 64, 75), ROSA = new net.minecraft.core.BlockPos(32, 64, 75), MUOLO = new net.minecraft.core.BlockPos(13, 64, 52);
+    static final net.minecraft.core.BlockPos ADA = RealPlaces.point("ada"), MICHELE = RealPlaces.point("michele"),
+            TORE = RealPlaces.point("salvatore"), ROSA = RealPlaces.point("rosa"), MUOLO = RealPlaces.point("molo");
 
     static Objective objective(ServerPlayer player) {
         Progress p = get(player);
@@ -213,9 +213,9 @@ public final class NapoliFactions {
         return switch (p.stage()) {
             case SUPPLY -> new Objective(l ? "supply_lanterne" : "supply_maree", l ? MICHELE : ROSA);
             case CLASH -> new Objective("clash", MUOLO);
-            case LEVY -> new Objective("levy", NapoliDistrict.PUTECA);
-            case CACHE -> new Objective("cache", NapoliDistrict.SARTORIA);
-            case MINE -> new Objective(l ? "mine_iron" : "mine_copper", NapoliMunicipio.MINE);
+            case LEVY -> new Objective("levy", NapoliCast.PUTECA);
+            case CACHE -> new Objective("cache", NapoliCast.SARTORIA);
+            case MINE -> new Objective(l ? "mine_iron" : "mine_copper", RealGrounds.MINE);
             case SURVEY -> new Objective(l ? "survey_castle" : "survey_pier", survey(s));
             case REPORT, REPORT_CLASH, REPORT_LEVY, REPORT_CACHE, REPORT_MINE, REPORT_SURVEY -> new Objective(l ? "report_lanterne" : "report_maree", l ? ADA : TORE);
             default -> new Objective(player.level().getGameTime() < p.nextMission() ? "cooldown" : "none", null);

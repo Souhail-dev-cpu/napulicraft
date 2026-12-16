@@ -68,7 +68,7 @@ public final class PhoneServices {
         return true;
     }
 
-    static BlockPos clinicEntrance() { return CityProfessions.Category.HEALTH.site().offset(8, 0, 15); }
+    static BlockPos clinicEntrance() { return CityProfessions.Category.HEALTH.street(); }
 
     private static VehicleCabin.Layout serviceLayout(String label) {
         return label.equals(MEDICAL) ? VehicleCabin.AMBULANCE : VehicleCabin.layout(0);
@@ -263,7 +263,7 @@ public final class PhoneServices {
             double score = at.distSqr(center);
             if (score < 9 || score >= distance || !city.hasChunkAt(at) || !city.canSeeSky(at)
                     || !NapoliResidentHomes.walkable(city, at) || CityProperty.home(city, at) || CityLivingHomes.at(at) != null) continue;
-            if (!city.noCollision(new AABB(at.getX()-.3, at.getY(), at.getZ()-.3, at.getX()+1.3, at.getY()+1.8, at.getZ()+1.3))) continue;
+            if (!RealSlope.room(city, null, new AABB(at.getX()-.3, at.getY(), at.getZ()-.3, at.getX()+1.3, at.getY()+1.8, at.getZ()+1.3))) continue;
             best = at.immutable();
             distance = score;
         }
@@ -458,7 +458,7 @@ public final class PhoneServices {
         boolean special = ride.label().equals(MEDICAL) || ride.label().equals(ESCORT);
         if (special) vehicle.serviceKind(ride.label().equals(MEDICAL)?1:2);
         vehicle.setUUID(ride.id());vehicle.configureTaxi(ride.id(),p.getUUID());vehicle.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,from.facing().toYRot(),0);
-        if(!city.noCollision(vehicle))return;
+        if(!RealSlope.room(city,vehicle))return;
         vehicle.setCustomName(special ? Component.literal(ride.label()) : t("phone.service.taxi_name",p.getName()));vehicle.setCustomNameVisible(!vehicle.ambulance());if (!city.addFreshEntity(vehicle)) return;
         if (!ensureRideDriver(vehicle, city, ride)) {
             vehicle.discard();

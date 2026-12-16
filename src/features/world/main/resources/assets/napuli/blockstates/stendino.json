@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/stendino"},"facing=east":{"model":"napuli:block/stendino","y":90},"facing=south":{"model":"napuli:block/stendino","y":180},"facing=west":{"model":"napuli:block/stendino","y":270}}}

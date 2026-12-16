@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/antenna"},"facing=east":{"model":"napuli:block/antenna","y":90},"facing=south":{"model":"napuli:block/antenna","y":180},"facing=west":{"model":"napuli:block/antenna","y":270}}}

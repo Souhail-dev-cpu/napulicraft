@@ -92,36 +92,6 @@ final class NapoliFurniture {
                 Block.box(x0, y0, z0, x1, y1, z1), action));
     }
 
-    private static final net.fabricmc.fabric.api.attachment.v1.AttachmentType<Boolean> FITTED =
-            net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry.<Boolean>builder()
-                    .persistent(com.mojang.serialization.Codec.BOOL).buildAndRegister(Napuli.id("functional_furniture"));
-
-    static void fit(net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.LevelChunk chunk) {
-        if(CityLifeConfig.settings.preserveExistingMap)return;
-        if (chunk.getAttachedOrElse(FITTED, false) || CityProperty.playerBuiltInChunk(level, chunk.getPos())) return;
-        for (var house : CityLivingHomes.all()) {
-            if (((house.x() + 7) >> 4 > chunk.getPos().x() || (house.x() + 12) >> 4 < chunk.getPos().x())
-                    || ((house.z() + 2) >> 4 > chunk.getPos().z() || (house.z() + 13) >> 4 < chunk.getPos().z())) continue;
-            if (house.id().startsWith("atlas_") && NapoliExpansion.revision(chunk) < 1) return;
-            var sink = CityLivingHomes.use(house, CityLivingHomes.Furniture.SINK).block();
-            if (net.minecraft.world.level.ChunkPos.containing(sink).equals(chunk.getPos())
-                    && level.getBlockState(sink).is(net.minecraft.world.level.block.Blocks.WATER_CAULDRON)) {
-                level.setBlock(sink, SINK.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-            var desk = CityLivingHomes.use(house, CityLivingHomes.Furniture.DESK).block();
-            if (!net.minecraft.world.level.ChunkPos.containing(desk).equals(chunk.getPos())) continue;
-            var state = level.getBlockState(desk);
-            if (state.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) {
-                level.setBlock(desk, WORKTOP.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-            if ((state.is(WORKTOP) || state.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE))
-                    && level.isEmptyBlock(desk.above())) {
-                level.setBlock(desk.above(), LAMP.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-        }
-        chunk.setAttached(FITTED, true);
-    }
-
     private NapoliFurniture() {}
 
     static void register() {

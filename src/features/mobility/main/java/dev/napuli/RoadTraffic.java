@@ -330,7 +330,7 @@ final class RoadTraffic {
                 || city.getBlockState(feet).is(BlockTags.RAILS) || CityProperty.home(city, feet) || CityLivingHomes.at(feet) != null)
             return false;
         var bounds = npc.getBoundingBox().move(point.subtract(npc.position())).inflate(.15, 0, .15);
-        if (city.getBlockCollisions(npc, bounds).iterator().hasNext()) return false;
+        if (RealSlope.blocked(city, npc, bounds)) return false;
         for (var other : nearby) {
             if (other.getBoundingBox().intersects(bounds)) return false;
             var refuge = other.getAttached(REFUGE);
@@ -368,15 +368,34 @@ final class RoadTraffic {
                 Math.max(from.maxX, to.maxX), Math.max(from.maxY, to.maxY), Math.max(from.maxZ, to.maxZ)).inflate(margin, 0, margin);
         for(var other:city.getEntities(vehicle,sweep,RoadTraffic::obstacle)) {
             if(leavingOverlap(from,to,other.getBoundingBox()))continue;
+            var motion=to.getCenter().subtract(from.getCenter());
+            if(motion.horizontalDistanceSqr()>.000001&&!bodiesMeet(vehicle,new Vec3(vehicle.getX()+motion.x,0,vehicle.getZ()+motion.z),Math.atan2(-motion.x,motion.z),other,margin))continue;
             // A corner can sweep sideways beyond the forward pedestrian corridor.
             if(other instanceof NapoliResident npc) {
-                var motion=to.getCenter().subtract(from.getCenter()).multiply(1,0,1);
+                motion=motion.multiply(1,0,1);
                 var direction=motion.horizontalDistanceSqr()>.001?motion.normalize():Vec3.directionFromRotation(0,vehicle.getYRot());
                 findRefuge(city,npc,vehicle,direction,city.getGameTime(),sweep);
             }
             return false;
         }
         return true;
+    }
+
+    /** the real outlines, which on a slanting street are much slimmer than the boxes around them */
+    private static boolean bodiesMeet(Entity vehicle, Vec3 at, double yaw, Entity other, double margin) {
+        double[][] a = outline(at, yaw, halfWidth(vehicle) + margin, halfLength(vehicle) + margin);
+        double[][] b = outline(other.position(), Math.toRadians(other.getYRot()), halfWidth(other), halfLength(other));
+        for (var shape : new double[][][]{a, b}) for (int i = 0; i < 2; i++) {
+            double nx = shape[i + 1][0] - shape[i][0], nz = shape[i + 1][1] - shape[i][1], a1 = 1e9, a2 = -1e9, b1 = 1e9, b2 = -1e9;
+            for (var p : a) { double d = p[0] * nx + p[1] * nz; a1 = Math.min(a1, d); a2 = Math.max(a2, d); }
+            for (var p : b) { double d = p[0] * nx + p[1] * nz; b1 = Math.min(b1, d); b2 = Math.max(b2, d); }
+            if (a2 < b1 || b2 < a1) return false;
+        }
+        return true;
+    }
+    private static double[][] outline(Vec3 at, double yaw, double width, double length) {
+        double fx = -Math.sin(yaw) * length, fz = Math.cos(yaw) * length, sx = Math.cos(yaw) * width, sz = Math.sin(yaw) * width;
+        return new double[][]{{at.x + fx + sx, at.z + fz + sz}, {at.x + fx - sx, at.z + fz - sz}, {at.x - fx - sx, at.z - fz - sz}, {at.x - fx + sx, at.z - fz + sz}};
     }
 
     private static boolean leavingOverlap(AABB from, AABB to, AABB other) {

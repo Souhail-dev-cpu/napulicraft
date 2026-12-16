@@ -25,7 +25,7 @@ final class CityNightlife {
                 &&CityRelationships.recent(city,c.id(),"grief").isEmpty();
     }
     static BlockPos destination(ServerLevel city,NapoliCivicLife.Citizen c){
-        var d=DistrictLife.district(c);var home=NapoliCivicLife.home(c);BlockPos center=d==null?CityNeighborhood.cafe(home):d.business().approach(5);
+        var d=DistrictLife.district(c);var home=NapoliCivicLife.home(c);BlockPos center=d==null?CityNeighborhood.cafe(home):d.business().entrance();
         if(CityLifeConfig.settings.nightclubsEnabled&&Math.floorMod(c.id().hashCode(),3)==0){
             var floor=CityVenues.nearest(city,home,"discoteca",80);
             if(floor!=null)return CityCharacter.meetingPoint(city,c,floor);

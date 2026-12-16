@@ -83,7 +83,7 @@ Nomenclatura e collocazione per quartiere consultate il **23 novembre 2026**:
 
 `./gradlew build` comprende controlli su rapporto delle aree, destinazioni, connessione della rete,
 orientamento dei quartieri, colline, costa, generazione dei monumenti, modifiche del giocatore e capienza
-delle nuove case. `./gradlew runAtlasTest` crea un mondo temporaneo, visita otto nuove zone sul client,
+delle nuove case. La vecchia mappa è stata sostituita da [quella in scala reale](MAPPA_REALE.md); quanto segue resta come archivio. `./gradlew runAtlasTest` creava un mondo temporaneo, visita otto nuove zone sul client,
 salva schermate `atlas-*.png`, apre l'atlante e controlla uno scaricamento e ricaricamento reale dei chunk.
 Il task fallisce se non compare il marcatore `[ATLASTEST] ALL PASSED`.
 

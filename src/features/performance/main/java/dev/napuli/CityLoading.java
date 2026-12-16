@@ -1,16 +1,12 @@
 package dev.napuli;
 
 import java.lang.management.ManagementFactory;
-import java.util.concurrent.locks.LockSupport;
-import net.minecraft.server.level.ServerLevel;
 
-/** Only initial map construction may yield the server thread. Live ticks reduce their work budget. */
+/** Live ticks reduce their work budget while the processor is busy. */
 public final class CityLoading {
     private static final com.sun.management.OperatingSystemMXBean CPU =
             ManagementFactory.getPlatformMXBean(com.sun.management.OperatingSystemMXBean.class);
-    private static volatile ServerLevel building;
-    private static int writes;
-    private static long sampled, nextYield, pausedNanos;
+    private static long sampled;
     private static boolean busy;
     private static double load = -1;
 
@@ -32,28 +28,6 @@ public final class CityLoading {
     static String status() {
         pressure();
         return load < 0 ? "CPU n/d" : "CPU " + Math.round(load * 100) + "% · " + (busy ? "caricamento ridotto" : "caricamento normale");
-    }
-
-    static void build(ServerLevel city, Runnable generation) {
-        writes = 0;
-        pausedNanos = 0;
-        building = city;
-        try { generation.run(); }
-        finally {
-            building = null;
-            Napuli.LOGGER.info("Caricamento Napoli: {} scritture, {} ms di pausa per pressione CPU", writes, pausedNanos / 1_000_000);
-        }
-    }
-
-    public static void checkpoint(Object level) {
-        if (building != level || (++writes & 1023) != 0 || !pressure()) return;
-        long now = System.nanoTime();
-        if (now >= nextYield) {
-            LockSupport.parkNanos(12_000_000L);
-            long resumed = System.nanoTime();
-            pausedNanos += resumed - now;
-            nextYield = resumed + 16_000_000L;
-        }
     }
 
     private CityLoading() {}

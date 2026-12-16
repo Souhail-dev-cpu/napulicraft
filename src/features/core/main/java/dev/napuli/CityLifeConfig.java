@@ -33,7 +33,6 @@ final class CityLifeConfig {
         int startingCash = 16;
         int marketPricePercent = 100;
         boolean nightclubsEnabled = true;
-        boolean allowLegacyLandmarkRebuilds = false;
         int maximumPopulation = 1280;
         int districtPopulation = DistrictLife.MAX_DISTRICT_RESIDENTS;
         int visibleResidentsPerPlayer = 112;

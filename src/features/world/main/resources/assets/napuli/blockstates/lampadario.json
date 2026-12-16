@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/lampadario"},"facing=east":{"model":"napuli:block/lampadario","y":90},"facing=south":{"model":"napuli:block/lampadario","y":180},"facing=west":{"model":"napuli:block/lampadario","y":270}}}

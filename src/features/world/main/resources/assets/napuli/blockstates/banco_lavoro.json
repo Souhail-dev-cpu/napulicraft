@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/banco_lavoro"},"facing=east":{"model":"napuli:block/banco_lavoro","y":90},"facing=south":{"model":"napuli:block/banco_lavoro","y":180},"facing=west":{"model":"napuli:block/banco_lavoro","y":270}}}

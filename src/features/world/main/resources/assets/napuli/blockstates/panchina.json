@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/panchina"
+    },
+    "facing=east": {
+      "model": "napuli:block/panchina",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/panchina",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/panchina",
+      "y": 270
+    }
+  }
+}

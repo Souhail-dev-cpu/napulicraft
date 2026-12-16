@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/libreria"},"facing=east":{"model":"napuli:block/libreria","y":90},"facing=south":{"model":"napuli:block/libreria","y":180},"facing=west":{"model":"napuli:block/libreria","y":270}}}

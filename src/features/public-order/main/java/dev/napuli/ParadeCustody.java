@@ -33,8 +33,8 @@ final class ParadeCustody {
     private static final int PICKUP_LIMIT = 520, DRIVE_LIMIT = 1800, INTAKE_LIMIT = 700;
     private static final double SPEED = RoadDriving.POLICE_SPEED;
     private static final VehicleCabin.Layout CABIN = VehicleCabin.layout(0);
-    // The entrance is pedestrian. The patrol stops outside on the paved east-west avenue.
-    private static final BlockPos DROP_OFF = Carabinieri.RELEASE.north(5);
+    // The entrance is pedestrian. The patrol stops outside, on the forecourt.
+    private static final BlockPos DROP_OFF = Carabinieri.RELEASE.offset(-5, 0, -9);
     private static final TicketType TICKET = Registry.register(BuiltInRegistries.TICKET_TYPE, Napuli.id("parade_custody_route"),
             new TicketType(90, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_KEEP_DIMENSION_ACTIVE
                     | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED));
@@ -115,7 +115,7 @@ final class ParadeCustody {
 
     static boolean requestArrest(ServerLevel city, NapoliResident suspect, String offence) {
         if (city.dimension() != NapoliMap.LEVEL || city.hasAttached(TRANSFER) || detainee(suspect)
-                || !suspect.isAlive() || !NapoliPrison.installed(city)) return false;
+                || !suspect.isAlive()) return false;
         var scene = suspect.blockPosition();
         city.setAttached(TRANSFER, new Transfer(suspect.getUUID(), List.of(suspect.getUUID()), scene, scene, scene,
                 Phase.DISPATCH, city.getGameTime(), offence));
@@ -253,14 +253,16 @@ final class ParadeCustody {
         car.serviceKind(2);
         car.snapTo(at.x, at.y, at.z, from.facing().toYRot(), 0);
         car.setCustomName(Component.literal("Carabinieri · Pattuglia di custodia"));
-        if (!city.noCollision(car) || !city.addFreshEntity(car)) return;
+        if (!RealSlope.room(city,car) || !city.addFreshEntity(car)) return;
         city.setAttached(TRANSFER, new Transfer(transfer.bike(), transfer.riders(), transfer.scene(),
                 pickup.position(), from.position(), Phase.APPROACH, now, transfer.offence()));
     }
 
     private static void approach(ServerLevel city, Transfer transfer, CityVehicle patrol, List<NapoliResident> riders, long now) {
-        if (RoadDriving.serviceTrip(patrol, city, transfer.pickup(), SPEED * patrol.mechanics().speedFactor(), 1.4)
-                != RoadDriving.Result.ARRIVED) return;
+        var result = RoadDriving.serviceTrip(patrol, city, transfer.pickup(), SPEED * patrol.mechanics().speedFactor(), 1.4);
+        // In a narrow street the stopped scooter itself bars the way to the kerb: close by is close enough.
+        boolean behind = RoadDriving.stoppedFor(patrol, now, 30) && patrol.blockPosition().distSqr(transfer.scene()) <= 9 * 9;
+        if (result != RoadDriving.Result.ARRIVED && !behind) return;
         for (var rider : riders) {
             if (rider.isPassenger()) rider.stopRiding();
             rider.setNoAi(false);
@@ -321,7 +323,7 @@ final class ParadeCustody {
             if (claimed.contains(at) || !PlayerNavigator.free(city, at)) continue;
             var feet = Vec3.atBottomCenterOf(at);
             var box = rider.getBoundingBox().move(feet.subtract(rider.position()));
-            if (box.intersects(car.getBoundingBox()) || city.getBlockCollisions(rider, box).iterator().hasNext()
+            if (box.intersects(car.getBoundingBox()) || RealSlope.blocked(city, rider, box)
                     || unloading && !city.getEntities(rider, box, RoadTraffic::obstacle).isEmpty()) continue;
             double distance = at.distToCenterSqr(unloading ? Vec3.atBottomCenterOf(Carabinieri.RELEASE) : rider.position());
             if (distance < nearest) {

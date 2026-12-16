@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/bancone_vetrina"},"facing=east":{"model":"napuli:block/bancone_vetrina","y":90},"facing=south":{"model":"napuli:block/bancone_vetrina","y":180},"facing=west":{"model":"napuli:block/bancone_vetrina","y":270}}}

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/ponte_officina"},"facing=east":{"model":"napuli:block/ponte_officina","y":90},"facing=south":{"model":"napuli:block/ponte_officina","y":180},"facing=west":{"model":"napuli:block/ponte_officina","y":270}}}

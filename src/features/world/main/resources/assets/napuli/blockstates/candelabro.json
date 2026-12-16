@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/candelabro"},"facing=east":{"model":"napuli:block/candelabro","y":90},"facing=south":{"model":"napuli:block/candelabro","y":180},"facing=west":{"model":"napuli:block/candelabro","y":270}}}

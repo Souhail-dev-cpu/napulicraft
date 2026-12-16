@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/insegna_negozio"
+    },
+    "facing=east": {
+      "model": "napuli:block/insegna_negozio",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/insegna_negozio",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/insegna_negozio",
+      "y": 270
+    }
+  }
+}

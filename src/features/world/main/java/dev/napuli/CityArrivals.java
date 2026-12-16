@@ -24,19 +24,8 @@ final class CityArrivals {
     private record Wait(String home,long since,long cafeUntil){}
     private static final Map<ServerLevel,Map<UUID,Wait>> WAITING=new WeakHashMap<>();
     private static final Map<ServerLevel,Map<String,Long>> BELLS=new WeakHashMap<>();
-    static BlockPos bell(NapoliMergellina.House h){return h.entrance().east().above();}
+    static BlockPos bell(NapoliMergellina.House h){return h.entrance().relative(RealRooms.out(h.unit()).getClockWise()).above();}
     static NapoliMergellina.House house(String id){return CityLivingHomes.find(id);}
-    static void fixtures(ServerLevel city){
-        // Connect the courts to the existing Partenope street without rebuilding any house.
-        for(int row=0;row<4;row++)for(int x=-536;x<=-337;x++){
-            var path=new BlockPos(x,63,94+row*35);if(city.isEmptyBlock(path))city.setBlock(path,Blocks.STONE_BRICKS.defaultBlockState(),2);
-        }
-        for(var h:NapoliMergellina.PROPERTIES)if(city.isEmptyBlock(bell(h)))city.setBlock(bell(h),Blocks.STONE_BUTTON.defaultBlockState().setValue(FaceAttachedHorizontalDirectionalBlock.FACE,AttachFace.WALL).setValue(HorizontalDirectionalBlock.FACING,Direction.SOUTH),2);
-        if(city.isEmptyBlock(CityEconomy.DEPOT)){
-            if(city.isEmptyBlock(CityEconomy.DEPOT.below()))city.setBlock(CityEconomy.DEPOT.below(),Blocks.STONE_BRICKS.defaultBlockState(),2);
-            NapoliEmploymentMap.sign(city,CityEconomy.DEPOT,"DEPOSITO PROVVISTE","/quartiere incarico","forno / mercato");
-        }
-    }
     static void visitorMenu(ServerPlayer p,NapoliMergellina.House h){
         p.openDialog(Holder.direct(new MultiActionDialog(new CommonDialogData(Component.literal(h.address()),Optional.empty(),true,false,DialogAction.CLOSE,
                 List.of(new PlainMessage(Component.literal("Casa privata. Suona il campanello: chi abita qui può invitarti. Gli ospiti autorizzati possono fermarsi anche oltre i cinque posti ordinari."),270)),List.of()),
@@ -93,7 +82,7 @@ final class CityArrivals {
             var id=keyHome(p.getItemInHand(hand));if(id.isEmpty())return InteractionResult.PASS;
             if(p instanceof ServerPlayer sp){
                 var h=house(id);if(h==null||level.dimension()!=NapoliMap.LEVEL||!NapoliProperties.hasAccess(sp,h)||p.blockPosition().distSqr(h.entrance())>36)return InteractionResult.FAIL;
-                var door=h.entrance().north();var state=level.getBlockState(door);
+                var door=h.door();var state=level.getBlockState(door);
                 if(state.getBlock() instanceof DoorBlock block)block.setOpen(sp,level,state,door,!state.getValue(DoorBlock.OPEN));
             }return InteractionResult.SUCCESS;
         });

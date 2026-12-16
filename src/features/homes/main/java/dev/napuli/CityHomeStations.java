@@ -72,31 +72,15 @@ final class CityHomeStations {
                 ||station.kind()==CityLivingHomes.Furniture.DESK&&station.chair()!=null&&hit.getBlockPos().equals(station.chair());
     }
     static List<Station> seats(ServerLevel city, NapoliMergellina.House home, boolean television) {
-        var points=new ArrayList<Station>();var sofa=fixture(home,CityLivingHomes.Furniture.SOFA);
-        points.add(new Station(sofa.kind(),sofa.block(),sofa.stand(),sofa.block()));
-        addSeat(points,home,4,0,8,5,8);
-        addSeat(points,home,4,0,10,5,10);
-        if (!television && home.id().startsWith("atlas_")) {
-            for (int floor = 0; floor < home.floors(); floor++) {
-                for (int x = 3; x <= 5; x++) addSeat(points,home,x,floor*5,11,x,12);
-                if (floor > 0) addSeat(points,home,12,floor*5,19,11,19);
-            }
-        }
+        var points=new ArrayList<>(RealRooms.seats(home.unit(),television));
         if(!television)points.addAll(HomeCustomization.stations(city,home,CityLivingHomes.Furniture.SOFA));
         var approaches=new ArrayList<Station>();
         for(var point:points){approaches.add(point);for(var stand:List.of(point.block().north(),point.block().south(),point.block().east(),point.block().west()))if(home.contains(stand))approaches.add(new Station(point.kind(),point.block(),stand,point.chair()));}
         return approaches.stream().filter(p->valid(city,p)).distinct().toList();
     }
-    private static void addSeat(List<Station> points,NapoliMergellina.House h,int x,int dy,int z,int sx,int sz) {
-        var chair=new BlockPos(h.x()+x,h.ground()+dy,h.z()+z);
-        points.add(new Station(CityLivingHomes.Furniture.SOFA,chair,new BlockPos(h.x()+sx,h.ground()+dy,h.z()+sz),chair));
-    }
     static List<Station> desks(ServerLevel city, NapoliMergellina.House home) {
-        var points=new ArrayList<Station>();points.add(fixture(home,CityLivingHomes.Furniture.DESK));
-        if(home.id().startsWith("atlas_"))for(int floor=1;floor<home.floors();floor++) {
-            var block=new BlockPos(home.x()+19,home.ground()+floor*5,home.z()+4);
-            points.add(new Station(CityLivingHomes.Furniture.DESK,block,block.south(2),block.south()));
-        }
+        var desk=fixture(home,CityLivingHomes.Furniture.DESK);
+        var points=new ArrayList<Station>();points.add(new Station(desk.kind(),desk.block(),desk.stand(),desk.block().east()));
         points.addAll(HomeCustomization.stations(city,home,CityLivingHomes.Furniture.DESK));
         return points.stream().filter(p->valid(city,p)).distinct().map(p->{
             if(p.chair()!=null&&seat(city.getBlockState(p.chair()).getBlock()))return p;
@@ -108,26 +92,11 @@ final class CityHomeStations {
     }
     static BlockPos preferredBed(NapoliMergellina.House home, NapoliCivicLife.Citizen citizen, long day) {
         boolean child=citizen.age(day)<NapoliCivicLife.ADULT_AGE;
-        if(home.id().startsWith("atlas_")&&home.floors()>1) {
-            int floor=1+Math.floorMod(citizen.id().hashCode(),home.floors()-1);
-            return new BlockPos(home.x()+(child?18:citizen.woman()?15:13),home.ground()+floor*5,home.z()+(child?8:5));
-        }
         var point=CityLivingHomes.points(home).stream().filter(p->p.furniture()==CityLivingHomes.Furniture.BED
                 &&p.room()==(child?CityLivingHomes.Room.CHILD_BEDROOM:CityLivingHomes.Room.DOUBLE_BEDROOM)).findFirst().orElseThrow();
         return point.block().east(citizen.woman()?1:0);
     }
-    static BlockPos waypoint(NapoliResident npc,NapoliMergellina.House home,BlockPos goal){
-        if(Math.abs(goal.getY()-npc.getY())<1.5)return goal;
-        boolean atlas=home.id().startsWith("atlas_");
-        int x=home.x()+1,z=home.z()+(atlas?home.depth()-3:1),stride=home.style()<0?4:5;
-        int floor=Math.clamp((int)Math.round((npc.getY()-home.ground())/stride),0,home.floors()-1);
-        var landing=new BlockPos(x,home.ground()+floor*stride,z);
-        if(!npc.level().hasChunkAt(landing))return goal;
-        if(!npc.level().getBlockState(landing).is(net.minecraft.tags.BlockTags.CLIMBABLE)
-                &&!npc.level().getBlockState(landing.below()).is(net.minecraft.tags.BlockTags.CLIMBABLE))return goal;
-        double dx=npc.getX()-x-.5,dz=npc.getZ()-z-.5;
-        // Solve the room, vertical column and destination room as short physical paths.
-        return dx*dx+dz*dz>4?landing:new BlockPos(x,goal.getY(),z);
-    }
+    /** homes are on one floor: the rooms are reached on foot, through the open gaps between them */
+    static BlockPos waypoint(NapoliResident npc,NapoliMergellina.House home,BlockPos goal){return goal;}
     private CityHomeStations() {}
 }

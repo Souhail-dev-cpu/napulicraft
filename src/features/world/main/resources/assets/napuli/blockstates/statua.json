@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/statua"
+    },
+    "facing=east": {
+      "model": "napuli:block/statua",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/statua",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/statua",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/porta_interna_alta"},"facing=east":{"model":"napuli:block/porta_interna_alta","y":90},"facing=south":{"model":"napuli:block/porta_interna_alta","y":180},"facing=west":{"model":"napuli:block/porta_interna_alta","y":270}}}

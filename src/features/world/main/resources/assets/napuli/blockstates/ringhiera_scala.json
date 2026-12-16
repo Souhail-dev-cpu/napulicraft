@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/ringhiera_scala"},"facing=east":{"model":"napuli:block/ringhiera_scala","y":90},"facing=south":{"model":"napuli:block/ringhiera_scala","y":180},"facing=west":{"model":"napuli:block/ringhiera_scala","y":270}}}

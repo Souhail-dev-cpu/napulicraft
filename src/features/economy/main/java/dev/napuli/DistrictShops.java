@@ -92,7 +92,7 @@ final class DistrictShops {
     static int buy(ServerPlayer p,String district,String item){var d=DistrictLife.byId(district);
         if(d==null||p.level().dimension()!=NapoliMap.LEVEL)return CityCompanion.fail(p,t("error.city"));
         if(!p.isAlive()||p.isSpectator()||Carabinieri.isJailed(p))return CityCompanion.fail(p,t("shop.state"));
-        if(p.blockPosition().distSqr(d.business().entrance())>14*14&&!DistrictCulture.shopHere(p,d))return CityCompanion.fail(p,t("shop.approach"));
+        if(p.blockPosition().distSqr(d.business().counter())>20*20&&!DistrictCulture.shopHere(p,d))return CityCompanion.fail(p,t("shop.approach"));
         var seller=staff(p.level(),d);if(seller==null)return CityCompanion.fail(p,t("shop.closed"));
         var product=Catalogue.BY_ID.get(item);if(product==null)return CityCompanion.fail(p,t("shop.unknown"));
         var entity=p.level().getEntity(seller.id());if(entity==null||entity.distanceToSqr(p)>10*10||!p.hasLineOfSight(entity))return CityCompanion.fail(p,t("shop.sight"));
@@ -126,30 +126,6 @@ final class DistrictShops {
         buttons.add(CitySocial.button(t("shop.back"),"/negozio apri "+id));
         p.openDialog(Holder.direct(new MultiActionDialog(new CommonDialogData(t("shop.drinks"),Optional.empty(),true,false,DialogAction.CLOSE,body,List.of()),buttons,Optional.empty(),1)));return 1;
     }
-    private record Fitting(BlockPos pos,Block block,DistrictLife.District district){}
-    private static final class Interiors {
-        static final Map<Long,List<Fitting>> BY_CHUNK=new HashMap<>();
-        static {
-            for(var district:DistrictLife.districts()){
-                var home=district.business();
-                add(new Fitting(new BlockPos(home.x()+8,home.ground(),home.z()+17),Blocks.SMOKER,district));
-                add(new Fitting(new BlockPos(home.x()+11,home.ground(),home.z()+18),Blocks.BARREL,district));
-                add(new Fitting(home.entrance().east(2),Blocks.OAK_SIGN,district));
-            }
-        }
-        private static void add(Fitting fitting){
-            BY_CHUNK.computeIfAbsent(ChunkPos.containing(fitting.pos()).pack(),ignored->new ArrayList<>()).add(fitting);
-        }
-    }
-    static void fit(ServerLevel city,LevelChunk chunk){
-        for(var fitting:Interiors.BY_CHUNK.getOrDefault(chunk.getPos().pack(),List.of())){
-            var pos=fitting.pos();
-            if(!chunk.getBlockState(pos).isAir()||CityProperty.playerPlaced(city,pos))continue;
-            if(fitting.block()==Blocks.OAK_SIGN)
-                NapoliEmploymentMap.sign(city,pos,"BOTTEGA",fitting.district().name(),"Alimenti e attrezzi","Tasto destro");
-            else city.setBlock(pos,fitting.block().defaultBlockState(),Block.UPDATE_CLIENTS);
-        }
-    }
     static void tick(ServerLevel city){var census=NapoliCivicLife.census(city);if(census==null)return;long day=NapoliBroadcast.day(city),period=city.getGameTime()/600;for(var d:DistrictLife.districts()){
         var l=ledger(city,d.id());var s=CityEconomy.stock(city,key(d));if(l.delivered()<day&&NapoliBroadcast.time(city)>=1000&&l.till()>=24&&!(CityEvents.active(city)&&CityEvents.event(day)==CityEvents.Event.STRIKE)){
             var goods=new HashMap<>(l.goods());for(var p:products())if(!p.id().equals("pane"))goods.put(p.id(),Math.min(p.initial()*2,goods.getOrDefault(p.id(),0)+Math.max(1,p.initial()/2)));l=new Ledger(Map.copyOf(goods),l.till()-24,day);put(city,d.id(),l);s=new CityEconomy.Stock(Math.min(192,s.grain()+24),s.flour(),s.bread(),s.processed(),day);}
@@ -157,7 +133,7 @@ final class DistrictShops {
     }}
     static void register(){ServerTickEvents.END_SERVER_TICK.register(s->{if(s.getTickCount()%200==0){var city=s.getLevel(NapoliMap.LEVEL);if(city!=null)tick(city);}});
         CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(Commands.literal("negozio").then(Commands.literal("bevande").then(Commands.argument("quartiere",StringArgument.word()).then(Commands.argument("pagina",net.minecraft.commands.arguments.IntegerArgument.integer(1)).executes(c->drinksMenu(c.getSource().getPlayerOrException(),StringArgument.getString(c,"quartiere"),net.minecraft.commands.arguments.IntegerArgument.getInteger(c,"pagina"))))))));
-        UseBlockCallback.EVENT.register((p,level,hand,hit)->{if(!(p instanceof ServerPlayer player)||hand!=InteractionHand.MAIN_HAND||level.dimension()!=NapoliMap.LEVEL)return InteractionResult.PASS;for(var d:DistrictLife.districts())if(hit.getBlockPos().equals(d.business().entrance().east(2))){menu(player,d.id());return InteractionResult.SUCCESS;}return InteractionResult.PASS;});
+        UseBlockCallback.EVENT.register((p,level,hand,hit)->{if(!(p instanceof ServerPlayer player)||hand!=InteractionHand.MAIN_HAND||level.dimension()!=NapoliMap.LEVEL)return InteractionResult.PASS;for(var d:DistrictLife.districts())if(d.business().served(hit.getBlockPos())&&level.getBlockState(hit.getBlockPos()).is(RealDecor.get("bancone").getBlock())){menu(player,d.id());return InteractionResult.SUCCESS;}return InteractionResult.PASS;});
         CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(Commands.literal("negozio").executes(c->{var p=c.getSource().getPlayerOrException();var near=DistrictLife.districts().stream().min(Comparator.comparingDouble(q->q.business().entrance().distSqr(p.blockPosition()))).orElseThrow();return menu(p,near.id());}).then(Commands.literal("apri").then(Commands.argument("quartiere",StringArgument.word()).executes(c->menu(c.getSource().getPlayerOrException(),StringArgument.getString(c,"quartiere"))))).then(Commands.literal("compra").then(Commands.argument("quartiere",StringArgument.word()).then(Commands.argument("articolo",StringArgument.word()).executes(c->buy(c.getSource().getPlayerOrException(),StringArgument.getString(c,"quartiere"),StringArgument.getString(c,"articolo"))))))));
     }
     private DistrictShops(){}

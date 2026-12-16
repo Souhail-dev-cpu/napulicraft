@@ -9,12 +9,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 /** Capture registration before any world or test fixture can initialize a late class. */
 public final class StartupAttachmentGameTest implements ModInitializer {
-    private static final List<String> MARKERS = List.of("home_decor_v3", "football_district_link_v1",
-            "home_architecture_v1", "napoli_flat_ground_v1", "atlas_house_sections_v1", "street_meme_day", "demographic_deaths", "demographic_settled",
+    private static final List<String> MARKERS = List.of("street_meme_day", "demographic_deaths", "demographic_settled",
             "registered_places", "registered_place_staff", "reserve_admissions", "place_businesses", "place_market_order",
             "trade_residents", "trade_contract", "trade_depot", "job_specialties", "private_employment",
-            "poggioreale", "prison_reservations", "custody_cell", "police_radio_sightings",
-            "neighbour_memory", "roof_repairs_74", "atlas_kitchen_storage_v1", "atlas_interiors_v2");
+            "prison_reservations", "custody_cell", "police_radio_sightings",
+            "neighbour_memory");
     private static final Map<String,Boolean> REGISTERED_AT_STARTUP=new HashMap<>();
 
     @Override public void onInitialize(){

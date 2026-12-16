@@ -10,16 +10,17 @@ import net.minecraft.world.phys.Vec3;
 public final class FootballRatingsGameTest {
     @GameTest public void footballContinentalMatchUsesMaradonaPitchAndStand(GameTestHelper h) {
         var city = h.getLevel();
+        RealCityFixture.draw(city, FootballPractice.Venue.stadiumCenter(), 96);
         var venue = FootballPractice.Venue.maradona(city);
         h.assertTrue(venue != null && venue.y() == FootballPractice.Venue.stadiumCenter().getY(),
                 "The stadium pitch and a safe spectator position are generated");
         h.assertTrue(venue.arena().contains(Vec3.atBottomCenterOf(venue.stand()))
-                && !venue.inside(Vec3.atBottomCenterOf(venue.stand())) && venue.hasView(city),
+                && !venue.inside(venue.field(Vec3.atBottomCenterOf(venue.stand()))) && venue.hasView(city),
                 "The stand is outside the field lines with a clear view of the pitch");
         var game = new FootballPractice.Game(city, venue);
         try {
             h.assertTrue(game.team.length == 22 && java.util.Arrays.stream(game.team)
-                    .allMatch(npc -> venue.inside(npc.position()) && npc.getBlockY() == venue.y()),
+                    .allMatch(npc -> venue.inside(venue.field(npc.position())) && npc.getBlockY() == venue.y()),
                     "Both starting elevens spawn on the Maradona turf");
             game.ball = new Vec3(venue.maxX() + .1, venue.y() + .1, venue.midZ() + .5);
             game.setOwner(-1);
@@ -41,7 +42,7 @@ public final class FootballRatingsGameTest {
             int slot = game.slotOf(player);
             int rivalSlot = FootballLineup.SIZE + 1;
             var opponent = game.team[rivalSlot];
-            for (var npc : game.team) if (npc != null) npc.setPos(390, 64, 12);
+            for (var npc : game.team) if (npc != null) npc.setPos(pitch(390, 12));
 
             train(player, "DIFENSORE", 0);
             FootballPractice.updateMovement(player, game);
@@ -57,12 +58,12 @@ public final class FootballRatingsGameTest {
             approach(game, player, slot, opponent);
             game.playBall();
             h.assertTrue(game.owner == slot, "The slower defender cannot steal from the 99-pace runner while chasing");
-            opponent.setPos(400.55, 64, 33.5);
+            opponent.setPos(pitch(400.55, 33.5));
             game.motion[FootballLineup.SIZE + 1] = new Vec3(-.21, 0, 0);
             game.playBall();
             h.assertTrue(game.owner == rivalSlot, "A defender already in front can still challenge a fast player");
 
-            opponent.setPos(390, 64, 12);
+            opponent.setPos(pitch(390, 12));
             train(player, "ATTACCANTE", 0);
             double normalShot = shoot(game, player, slot);
             h.assertTrue(game.home == 0, "The unassisted wide shot misses");
@@ -209,18 +210,24 @@ public final class FootballRatingsGameTest {
         player.setAttached(FootballPractice.ROLE_TRAINING, Map.of(position, sessions));
     }
 
+    /** a spot of the training pitch, in the numbers the ground was drawn with */
+    private static Vec3 pitch(double x, double z) {
+        var origin = FootballGround.at(0, 64, 0);
+        return new Vec3(origin.getX() + x, origin.getY(), origin.getZ() + z);
+    }
+
     private static void approach(FootballPractice.Game game, ServerPlayer player, int slot, NapoliResident opponent) {
-        player.setPos(400, 64, 33.5);
+        player.setPos(pitch(400, 33.5));
         player.setYRot(-90);
         game.seat(player).movement = new Vec3(.26, 0, 0);
-        opponent.setPos(400.70, 64, 33.5);
+        opponent.setPos(pitch(400.70, 33.5));
         game.motion[FootballLineup.SIZE + 1] = new Vec3(.21, 0, 0);
         game.setOwner(slot);
         game.held = 20;
     }
 
     private static double shoot(FootballPractice.Game game, ServerPlayer player, int slot) {
-        player.setPos(FootballGround.MAX_X - 14, 64, FootballGround.MID_Z + .5);
+        player.setPos(FootballGround.MAX_X - 14, FootballGround.Y, FootballGround.MID_Z + .5);
         player.setYRot(-61);
         game.setOwner(slot);
         game.playBall();
@@ -231,11 +238,11 @@ public final class FootballRatingsGameTest {
     }
 
     private static void prepareInterception(FootballPractice.Game game, FootballPractice.Seat seat) {
-        seat.player.setPos(400, 64, 33.5);
+        seat.player.setPos(pitch(400, 33.5));
         seat.player.setYRot(-90);
         seat.nextInterception = 0;
         game.setOwner(-1);
         game.kicker = -1;
-        game.ball = new Vec3(402.8, 64, 33.5);
+        game.ball = pitch(402.8, 33.5);
     }
 }

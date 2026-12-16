@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/serbatoio"},"facing=east":{"model":"napuli:block/serbatoio","y":90},"facing=south":{"model":"napuli:block/serbatoio","y":180},"facing=west":{"model":"napuli:block/serbatoio","y":270}}}

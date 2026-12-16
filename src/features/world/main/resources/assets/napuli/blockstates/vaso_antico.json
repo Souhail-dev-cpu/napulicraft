@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/vaso_antico"},"facing=east":{"model":"napuli:block/vaso_antico","y":90},"facing=south":{"model":"napuli:block/vaso_antico","y":180},"facing=west":{"model":"napuli:block/vaso_antico","y":270}}}

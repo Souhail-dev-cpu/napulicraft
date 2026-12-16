@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/gradino_altare"},"facing=east":{"model":"napuli:block/gradino_altare","y":90},"facing=south":{"model":"napuli:block/gradino_altare","y":180},"facing=west":{"model":"napuli:block/gradino_altare","y":270}}}

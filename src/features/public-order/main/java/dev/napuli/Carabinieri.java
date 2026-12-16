@@ -49,10 +49,10 @@ public final class Carabinieri {
 		String id() { return name().toLowerCase(); }
 	}
 
-	static final BlockPos POST = NapoliDistrict.COMANDO_DOOR;    // in front of the Comando
-	static final BlockPos PIAZZA = new BlockPos(0, 64, 22);
+	static final BlockPos POST = RealPlaces.point("comando");    // in front of the Comando
+	static final BlockPos PIAZZA = RealPlaces.point("piazza");
 	static final List<BlockPos> CELLS = NapoliPrison.CELLS;
-	static final BlockPos RELEASE = NapoliDistrict.PRISON_GATE;
+	static final BlockPos RELEASE = NapoliPrison.GATE;
 	static final int JAIL_SECONDS = 90, FINE = 15;
 	private static final int YARD_OPEN_LEFT = 45 * 20, YARD_CLOSE_LEFT = 25 * 20;
     private static final int CUSTODY_PICKUP_TICKS = 400, CUSTODY_STALL_TICKS = 240;
@@ -246,7 +246,6 @@ public final class Carabinieri {
 		ServerLevel city = server.getLevel(NapoliMap.LEVEL);
 		if (city == null) return;
 		long now = city.getGameTime();
-		if (now % 40 == 0 && !city.players().isEmpty()) NapoliMap.upgradeIfBuilt(city);
 		// A logout, death, server restart or dimension change must not erase a prison sentence.
 		for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) tickPrisoner(city, p, now);
 		PrisonSecurity.tick(city);
@@ -414,7 +413,6 @@ public final class Carabinieri {
 			NapoliNotice.show(p, Component.translatable("napuli.city.unavailable"));
 			return false;
 		}
-		NapoliMap.ensureBuilt(city);
 		if (!imprison(city, p, JAIL_SECONDS)) return false;
 		WANTED.remove(p.getUUID());
 		title(p, "napuli.cc.jail.title", "napuli.tax.evasion");
@@ -436,8 +434,7 @@ public final class Carabinieri {
 	}
 
 	private static BlockPos assignCell(ServerLevel city, ServerPlayer player, net.minecraft.util.RandomSource random, boolean groundFirst) {
-		var available = NapoliPrison.cells(city);
-		if (!NapoliPrison.installed(city) && !groundFirst) return available.get(random.nextInt(available.size()));
+		var available = NapoliPrison.CELLS;
 		var usage = new HashMap<BlockPos, Integer>();
 		long now = city.getGameTime();
 		var reservations = city.getAttachedOrElse(RESERVATIONS, Map.of());
@@ -493,8 +490,7 @@ public final class Carabinieri {
 		if (p.gameMode() != GameType.ADVENTURE) p.setGameMode(GameType.ADVENTURE);
 		if (p.isPassenger()) p.stopRiding();
 		long left = j.until() - now;
-		boolean installed = NapoliPrison.installed(city);
-		boolean yard = installed && j.exercise() && left > YARD_CLOSE_LEFT && left <= YARD_OPEN_LEFT;
+		boolean yard = j.exercise() && left > YARD_CLOSE_LEFT && left <= YARD_OPEN_LEFT;
 		if (yard) {
 			if (p.level() != city || !NapoliPrison.inYard(p.blockPosition())) {
 				city.getChunkAt(NapoliPrison.YARD);
@@ -506,7 +502,7 @@ public final class Carabinieri {
 			}
 		}
 		if (!yard) {
-			boolean inCell = installed ? NapoliPrison.inCell(j.cell(), p.blockPosition()) : p.blockPosition().distSqr(j.cell()) <= 9;
+			boolean inCell = NapoliPrison.inCell(j.cell(), p.blockPosition());
 			if (p.level() != city || !inCell) prisonTeleport(city, p, j.cell(), p.getYRot());
 			if (p.removeAttached(IN_YARD) != null) p.sendSystemMessage(Component.translatable("napuli.prison.roll_call"));
 		}

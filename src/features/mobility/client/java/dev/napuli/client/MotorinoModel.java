@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 /** Ground at y=24, front at negative z. UV layout is painted by GenNewTextures. */
 public class MotorinoModel extends EntityModel<MotorinoModel.State> {
     public static final class State extends LivingEntityRenderState {
+        dev.napuli.RealSlope.Lean lean = dev.napuli.RealSlope.Lean.LEVEL;
         boolean police, headlights, delivery;
         float lidProgress, rotation, steering, roll, pitch;
     }

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/cabina"
+    },
+    "facing=east": {
+      "model": "napuli:block/cabina",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/cabina",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/cabina",
+      "y": 270
+    }
+  }
+}

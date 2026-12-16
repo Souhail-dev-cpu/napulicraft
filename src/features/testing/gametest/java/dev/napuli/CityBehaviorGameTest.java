@@ -75,15 +75,15 @@ public final class CityBehaviorGameTest {
                     var npc=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,h.inside(),0);npc.setNoAi(true);
                     var c=citizen(city,npc.getUUID(),h.id());
                     try{
-                        for(var pos:BlockPos.betweenClosed(h.x()-1,63,h.z()-1,h.x()+h.width(),63,h.z()+h.depth()))city.setBlock(pos,Blocks.STONE.defaultBlockState(),2);
+                        RealCityFixture.draw(city,h.unit());
                         var fridge=CityDomestic.point(h,0).block();city.setBlock(fridge,Blocks.BARREL.defaultBlockState(),2);
                         var storage=(Container)city.getBlockEntity(fridge);storage.setItem(0,new ItemStack(Items.WHEAT,2));
                         var l=CitySimulation.fresh(c.id());CitySimulation.put(city,c.id(),l.withNeeds(new CitySimulation.Needs(10,80,80,80,80,80),3,0,0,0));
-                        npc.snapTo(h.entrance().getX()+.5,64,h.entrance().getZ()+.5,0,0);
+                        npc.snapTo(h.entrance().getX()+.5,h.ground(),h.entrance().getZ()+.5,0,0);
                         CityDomestic.tick(npc,city,c,h,NapoliHouseholds.Activity.EAT);
                         helper.assertTrue(storage.getItem(0).getCount()==2&&CityDomestic.dinner(city,c.id()).stage()==0,"Walking toward the fridge does not consume ingredients or complete a stage");
                         for(int stage=0;stage<6;stage++){
-                            var point=CityDomestic.point(h,stage).stand();npc.snapTo(point.getX()+.5,64,point.getZ()+.5,0,0);
+                            var point=CityDomestic.point(h,stage).stand();npc.snapTo(point.getX()+.5,h.ground(),point.getZ()+.5,0,0);
                             for(int turn=0;turn<3;turn++)CityDomestic.tick(npc,city,c,h,NapoliHouseholds.Activity.EAT);
                             if(stage<4)helper.assertTrue(CitySimulation.life(city,c.id()).needs().hunger()==10,"Preparation and cooking do not count as eating");
                             if(stage==2){var dinner=CityDomestic.dinner(city,c.id());var json=CityDomestic.Dinner.CODEC.encodeStart(JsonOps.INSTANCE,dinner).getOrThrow();CityDomestic.put(city,c.id(),CityDomestic.Dinner.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow());}

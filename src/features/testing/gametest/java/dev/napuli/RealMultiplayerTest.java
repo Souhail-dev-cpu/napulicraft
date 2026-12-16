@@ -24,7 +24,7 @@ public final class RealMultiplayerTest implements ModInitializer {
     private final int duration=Integer.getInteger("napuli.realmp.ticks",12000);
     public void onInitialize(){if(!Boolean.getBoolean("napuli.realmp"))return;
         CommandRegistrationCallback.EVENT.register((d,a,e)->d.register(Commands.literal("napuliqa").then(Commands.literal("observed").executes(c->{observed.add(c.getSource().getPlayerOrException().getUUID());return 1;}))));
-        ServerLifecycleEvents.SERVER_STARTED.register(s->{server=s;city=s.getLevel(NapoliMap.LEVEL);NapoliMap.ensureBuilt(city);DistrictLife.seed(city);server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set 2300");Napuli.LOGGER.info("[REALMP] READY: waiting for two graphical clients");});
+        ServerLifecycleEvents.SERVER_STARTED.register(s->{server=s;city=s.getLevel(NapoliMap.LEVEL);DistrictLife.seed(city);server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set 2300");Napuli.LOGGER.info("[REALMP] READY: waiting for two graphical clients");});
         ServerTickEvents.END_SERVER_TICK.register(s->{if(server==null||failed||finished)return;try{tick();}catch(Throwable error){failed=true;Napuli.LOGGER.error("[REALMP] FAILED phase="+phase,error);server.halt(false);}});
     }
     private List<ServerPlayer> players(){return server.getPlayerList().getPlayers().stream().filter(p->p.getName().getString().startsWith("NapuliQA_")).sorted(Comparator.comparing(p->p.getName().getString())).toList();}

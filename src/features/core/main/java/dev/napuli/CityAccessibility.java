@@ -21,28 +21,14 @@ final class CityAccessibility {
 
     static List<Target> targets(boolean allBuildings) {
         var all = new LinkedHashMap<String, Target>();
-        for (var home : java.util.stream.Stream.concat(CityLivingHomes.all().stream(),NapoliMergellina.allHouses().stream()).toList())
-            all.put(home.id(), new Target(home.id(), home.approach(1), home.inside()));
+        for (var home : CityLivingHomes.all()) all.put(home.id(), new Target(home.id(), home.entrance(), home.inside()));
         for (var district : DistrictLife.districts()) {
-            var h = district.business();
-            all.put(h.id(), new Target(h.id(), h.approach(1), h.inside()));
+            var shop = district.business();
+            all.put(shop.id(), new Target(shop.id(), shop.street(), shop.inside()));
         }
-        if (allBuildings) for (int gx = -52; gx <= 51; gx++) for (int gz = -21; gz <= 13; gz++) {
-            int x = gx * 40 + 9, z = gz * 40 + 9;
-            if (!NapoliExpansion.houseAllowed(x, z)) continue;
-            int y = NapoliExpansion.legacyHeight(x + 11, z + 24) + 1;
-            // Coastal palazzi open onto the upper street; the seafront can be several storeys below.
-            var approach = NapoliExpansion.water(x + 11, z + 32)
-                    ? CityRoutes.nearest(new BlockPos(x + 11, y, z + 24)).position()
-                    : new BlockPos(x + 11, CityStreets.walkingHeight(x + 11, z + 32) + 1, z + 32);
-            all.put("palazzo_" + gx + "_" + gz, new Target("palazzo_" + gx + "_" + gz,
-                    approach,
-                    new BlockPos(x + 11, y, z + 21)));
-        }
-        if(allBuildings)for(int x=-2038;x<2040;x+=40)for(int z=-798;z<540;z+=40){
-            if(!NapoliExpansion.writable(x,z)||NapoliExpansion.water(x,z)||!CityStreets.adjusted(x,z)||!CityStreets.adjusted(x+2,z))continue;
-            var junction=junction(x,z);
-            all.put(junction.id(),junction);
+        for (var category : CityProfessions.Category.values()) {
+            var unit = category.unit();
+            all.put(unit.id(), new Target(unit.id(), unit.door().relative(RealRooms.out(unit)), unit.door().relative(RealRooms.out(unit).getOpposite())));
         }
         for (var place : NapoliAtlas.PLACES) {
             var at = place.arrival();
@@ -54,16 +40,6 @@ final class CityAccessibility {
                     stop.entrance(), stop.boarding(line)));
         }
         return List.copyOf(all.values());
-    }
-
-    private static Target junction(int x,int z) {
-        String id="incrocio_"+x+"_"+z;
-        // The industrial campus has raised paths between the buildings and the pier.
-        if(x==-1958&&z==42)return new Target(id,new BlockPos(-1960,66,50),new BlockPos(-1956,66,50));
-        if(x==-1878&&z==42)return new Target(id,new BlockPos(-1878,66,27),new BlockPos(-1876,66,27));
-        // The coast path here runs down the Calata on the north-south axis.
-        if(x==-1398&&z==442)return new Target(id,NapoliPosillipo.calataWalkway(z-2),NapoliPosillipo.calataWalkway(z+2));
-        return new Target(id,new BlockPos(x,CityStreets.walkingHeight(x,z)+1,z),new BlockPos(x+2,CityStreets.walkingHeight(x+2,z)+1,z));
     }
 
     static boolean walkable(ServerLevel city, BlockPos at) {
@@ -124,11 +100,6 @@ final class CityAccessibility {
             var chunk = prepareTestWorld ? city.getChunk(x,z) : city.getChunkSource().getChunkNow(x,z);
             if(chunk==null)return new Result(target.id(),"NON_CARICATO",target.inside(),0);
             custom |= CityProperty.playerBuiltInChunk(city, chunk.getPos());
-            if(!prepareTestWorld)continue;
-            NapoliExpansion.generate(city, chunk); NapoliExpansion.repairEntrances(city, chunk);
-            CityStreets.fit(city, chunk); NapoliExpansion.upgradeArchitecture(city, chunk);
-            NapoliExpansion.upgradeInteriors(city, chunk); NapoliExpansion.repairFrontageHeadroom(city,chunk);
-            DistrictLife.fit(city, chunk); CityRailway.fit(city, chunk);
         }
         var result = search(city, target.outside(), target.inside());
         if(!result.reached())Napuli.LOGGER.warn("[CITYACCESS] {}: exterior={} ground={} feet={} head={}; interior={} ground={} feet={} head={}",target.id(),target.outside(),city.getBlockState(target.outside().below()),city.getBlockState(target.outside()),city.getBlockState(target.outside().above()),target.inside(),city.getBlockState(target.inside().below()),city.getBlockState(target.inside()),city.getBlockState(target.inside().above()));

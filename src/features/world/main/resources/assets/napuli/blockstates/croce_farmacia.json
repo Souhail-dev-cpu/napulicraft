@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "napuli:block/croce_farmacia"
+    },
+    "facing=east": {
+      "model": "napuli:block/croce_farmacia",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/croce_farmacia",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/croce_farmacia",
+      "y": 270
+    }
+  }
+}

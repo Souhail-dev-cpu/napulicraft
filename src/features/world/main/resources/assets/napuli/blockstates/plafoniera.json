@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/plafoniera"},"facing=east":{"model":"napuli:block/plafoniera","y":90},"facing=south":{"model":"napuli:block/plafoniera","y":180},"facing=west":{"model":"napuli:block/plafoniera","y":270}}}

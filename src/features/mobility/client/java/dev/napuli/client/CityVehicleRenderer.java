@@ -25,6 +25,7 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     static final class State extends LivingEntityRenderState {
         int kind,color;boolean police,taxi,ambulance,towTruck,headlights;float doors,steering,winch,rotation,roll,pitch;
         NpcSpeechBubbles.Bubble speech;
+        dev.napuli.RealSlope.Lean lean = dev.napuli.RealSlope.Lean.LEVEL;
     }
     private final VehicleMotion motion = new VehicleMotion();
     CityVehicleRenderer(EntityRendererProvider.Context context){super(context,new Model(context.bakeLayer(LAYER)),1.25f);}
@@ -41,6 +42,7 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
         state.roll = tilt ? -dynamics.roll*.27f : 0;
         state.pitch = tilt ? dynamics.pitch*.38f : 0;
         state.speech=NpcSpeechBubbles.extract(vehicle,delta);
+        state.lean=vehicle.lean(new Vec3(state.x,state.y,state.z),state.bodyRot);
     }
     @Override public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
         super.submit(state, pose, collector, camera);
@@ -49,6 +51,10 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     @Override protected AABB getBoundingBoxForCulling(CityVehicle vehicle, float partialTick) {
         var bounds = super.getBoundingBoxForCulling(vehicle, partialTick);
         return NpcSpeechBubbles.hasBubble(vehicle.getUUID()) ? bounds.inflate(2) : bounds;
+    }
+    @Override protected void setupRotations(State state, PoseStack pose, float bodyRot, float scale) {
+        super.setupRotations(state, pose, bodyRot, scale);
+        SlopeFeet.lean(pose, state.lean);
     }
     @Override protected boolean shouldShowName(CityVehicle vehicle,double distance){return !vehicle.ambulance()&&super.shouldShowName(vehicle,distance);}
     @Override public Identifier getTextureLocation(State state) {

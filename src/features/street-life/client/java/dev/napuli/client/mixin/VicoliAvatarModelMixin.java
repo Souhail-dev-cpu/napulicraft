@@ -13,5 +13,6 @@ abstract class VicoliAvatarModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("TAIL"))
     private void napuli$poseSupply(AvatarRenderState state, CallbackInfo callback) {
         VicoliUsePose.pose((PlayerModel) (Object) this, state);
+        dev.napuli.client.SlopeFeet.settle((PlayerModel) (Object) this, state);
     }
 }

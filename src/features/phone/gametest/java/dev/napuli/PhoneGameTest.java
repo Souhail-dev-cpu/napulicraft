@@ -4,6 +4,7 @@ import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
 import java.util.*;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -16,15 +17,46 @@ import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.GameType;
 
 public final class PhoneGameTest {
-    @GameTest public void fiveHandsetsHaveSurvivalRecipesAndIndependentHardware(GameTestHelper h){
+    @GameTest public void handsetsHaveSurvivalRecipesAndIndependentHardware(GameTestHelper h){
         Set<Integer> batteries=new HashSet<>();
         for(var model:PhoneModel.values()){
             var item=Phones.ITEMS.get(model);h.assertTrue(item!=null&&item.getDefaultInstance().getMaxStackSize()==1,"Every requested phone is a real non-stackable item");
+            var lore = item.getDefaultInstance().get(DataComponents.LORE);
+            h.assertTrue(lore != null && lore.lines().equals(List.of(Component.literal(model.os), CityText.t("phone.item_help"))),
+                    "Phone tooltips show only the OS and opening instructions");
             h.assertTrue(Phones.charge(new ItemStack(item))==model.battery&&batteries.add(model.battery),"Each handset starts with its documented capacity");
             var holder=h.getLevel().getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE,Napuli.id(model.id))).orElseThrow();
             h.assertTrue(holder.value() instanceof CraftingRecipe,"Phones are craftable in survival");
         }h.succeed();
     }
+    @GameTest public void iphoneBatteryIsLocalAndRechargeable(GameTestHelper h){with(h,1,ps->{
+        var p=ps.getFirst();
+        var model=PhoneModel.IPHONE_18_PRO_MAX;
+        var iphone=new ItemStack(Phones.ITEMS.get(model));
+        var normal=Phones.find(p,null);
+        p.getInventory().setItem(1,iphone);
+        Phones.open(p,model);
+        var packet=Phones.snapshot(p,true,Component.empty());
+        h.assertTrue(model.ordinal()==5 && packet.model()==model.ordinal() && packet.charge()==100,"New wire id and full battery");
+        for(int mode=0;mode<3;mode++) {
+            int seconds=mode==0?90:mode==1?20:10;
+            Phones.charge(iphone,model.battery);
+            for(int i=1;i<seconds;i++) Phones.drain(iphone,mode>0,mode==2,false,true);
+            h.assertTrue(Phones.charge(iphone)>0,"The last second still has power");
+            Phones.drain(iphone,mode>0,mode==2,true,false);
+            h.assertTrue(Phones.charge(iphone)==0 && !Phones.available(p),"A second handset cannot mask the empty battery");
+        }
+        Phones.action(p,new PhonePacket.Action(packet.token(),"save_note","","Should not save"));
+        h.assertTrue(Phones.snapshot(p,false,Component.empty()).personal().notes().isEmpty(),"Offline actions need power");
+        p.getInventory().setItem(2,new ItemStack(Phones.CHARGER));
+        p.getInventory().setItem(3,new ItemStack(Items.REDSTONE));
+        h.assertTrue(Phones.recharge(p) && Phones.charge(iphone)==2000 && Phones.available(p),"USB-C revives the selected device");
+        Phones.drain(normal,true,false,false,false);
+        Phones.drain(normal,true,false,true,true);
+        h.assertTrue(Phones.charge(normal)==PhoneModel.ONEPLUS_16.battery,"Ordinary phones retain creative and idle rules");
+        Phones.drain(normal,true,false,true,false);
+        h.assertTrue(Phones.charge(normal)==PhoneModel.ONEPLUS_16.battery-30,"Ordinary display drain is per minute");
+    });h.succeed();}
     @GameTest public void messagesArePrivateLiteralAndBoundedAcrossSerialization(GameTestHelper h){with(h,3,ps->{
         var a=ps.get(0);var b=ps.get(1);var outsider=ps.get(2);
         h.assertTrue(Phones.message(a,b.getUUID()," /op Someone\n§c Ciao "),"A normal private message is accepted");

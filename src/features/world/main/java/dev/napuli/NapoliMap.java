@@ -43,6 +43,7 @@ public final class NapoliMap {
     private NapoliMap() {}
 
     static void register(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> d) {
+        PrisonVisitorDesk.register(d);
         d.register(net.minecraft.commands.Commands.literal("napoli")
                 .executes(c -> visit(c.getSource().getPlayerOrException()))
                 .then(net.minecraft.commands.Commands.literal("sotterranea").executes(c -> trackUnderground(c.getSource().getPlayerOrException())))
@@ -77,6 +78,8 @@ public final class NapoliMap {
     }
 
     public static int visit(ServerPlayer player) {
+        if (Carabinieri.isJailed(player) || Carabinieri.restrained(player)) return 0;
+        if (PrisonCampus.inside(player.level())) return PrisonCampus.exitVisitor(player) ? 1 : 0;
         ServerLevel city = player.level().getServer().getLevel(LEVEL);
         if (city == null) {
             NapoliNotice.show(player, Component.translatable("napuli.city.unavailable"));
@@ -187,6 +190,7 @@ public final class NapoliMap {
     }
 
     static int leave(ServerPlayer player) {
+        if (PrisonCampus.inside(player.level())) return PrisonCampus.exitVisitor(player) ? 1 : 0;
         if (player.level().dimension() != LEVEL) return 0;
         if (Carabinieri.isJailed(player) || Carabinieri.restrained(player)) {
             player.sendOverlayMessage(Component.translatable("napuli.prison.custody"));

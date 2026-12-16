@@ -111,7 +111,7 @@ final class AmbulanceModel {
         root.getChild("lamps").visible = true;
         int flash = Math.floorMod((int) state.ageInTicks, 24);
         for (int side : new int[]{-1, 1}) {
-            root.getChild("beacon" + side).visible = side < 0 ? flash < 8 : flash >= 12 && flash < 20;
+            root.getChild("beacon" + side).visible = !state.siren || (side < 0 ? flash < 8 : flash >= 12 && flash < 20);
             root.getChild("rear" + side).yRot = side * state.doors * 1.15f;
             for (int axle = 0; axle < 2; axle++) {
                 var wheel = root.getChild("wheel" + side + axle);

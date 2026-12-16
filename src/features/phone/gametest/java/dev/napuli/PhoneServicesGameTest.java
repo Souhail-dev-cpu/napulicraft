@@ -20,6 +20,86 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class PhoneServicesGameTest {
+    @GameTest public void waitingCallsTakePrecedenceOverNearbyNewcomers(GameTestHelper h) {
+        var caller = player(h, "Dispatch");
+        var origin = new BlockPos(10, 64, 10);
+        var order = ServiceCall.<String>priority(net.minecraft.world.phys.Vec3.atBottomCenterOf(origin), 1000);
+        var close = new ServiceCall<>(caller, "near", origin.east(3), 980L);
+        var far = new ServiceCall<>(caller, "far", origin.west(60), 870L);
+        var waiting = new ServiceCall<>(caller, "waiting", origin.west(90), 400L);
+        var oldest = new ServiceCall<>(caller, "oldest", origin.west(120), 250L);
+        h.assertTrue(List.of(far, close, oldest, waiting).stream().sorted(order).toList().equals(
+                List.of(oldest, waiting, close, far)), "Serve long waits in order, then minimize travel from the crew's position");
+        h.succeed();
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=320, padding=32)
+    public void nextCallReusesTheTaxiAndDriverAtDropOff(GameTestHelper h) {
+        backToBackRides(h, false);
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=320, padding=32)
+    public void nextCallReusesAnOrdinaryAmbulanceOnlyAfterArrival(GameTestHelper h) {
+        backToBackRides(h, true);
+    }
+
+    private static void backToBackRides(GameTestHelper h, boolean medical) {
+        var city = h.getLevel();
+        var start = h.absolutePos(new BlockPos(8, 77, 5));
+        var drop = start.south(8);
+        var pickup = drop.south(12);
+        var goal = pickup.south(9);
+        var min = start.offset(-7, -1, -5);
+        var max = goal.offset(7, -1, 5);
+        for (var at : BlockPos.betweenClosed(min, max)) city.setBlockAndUpdate(at, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(min), ChunkPos.containing(max))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+        var first = player(h, "FirstRide");
+        var next = player(h, "NextRide");
+        var other = player(h, "WrongService");
+        next.setGameMode(GameType.SURVIVAL);
+        next.teleportTo(city, pickup.getX()+4.5, pickup.getY(), pickup.getZ()+.5, Set.of(), 0, 0, true);
+        NapoliStreet.credit(next, 100 - NapoliStreet.cash(next));
+        if (medical) first.setHealth(6);
+        var vehicle = trafficRide(h, first, start, drop, 0, medical ? PhoneServices.MEDICAL : "A");
+        var driver = vehicle.serviceDriver();
+        var responder = AmbulanceCrew.responder(vehicle);
+        h.runBeforeTestEnd(vehicle::discardServiceDrivers);
+        long now = city.getGameTime();
+        int fare = medical ? 0 : 7;
+        var booking = new PhoneServices.Taxi(UUID.randomUUID(), pickup, goal,
+                medical ? PhoneServices.MEDICAL : "B", fare, now + 3600, false, now + 100);
+        next.setAttached(PhoneServices.TAXI, booking);
+        var wrong = new PhoneServices.Taxi(UUID.randomUUID(), drop, goal,
+                medical ? "C" : PhoneServices.MEDICAL, 0, now + 3600, false, now + 100);
+        other.setAttached(PhoneServices.TAXI, wrong);
+        var boarded = new boolean[1];
+        h.onEachTick(() -> {
+            h.assertTrue(other.getAttached(PhoneServices.TAXI).equals(wrong), "Crews stay in their own service");
+            if (first.isPassenger()) {
+                h.assertTrue(next.getAttached(PhoneServices.TAXI).equals(booking), "No diversion with a passenger aboard");
+            } else if (!boarded[0] && PhoneServices.waitingAtPickup(vehicle)) {
+                var ride = next.getAttached(PhoneServices.TAXI);
+                if (medical) h.assertTrue(responder!=null && responder==PoliceRescue.paramedic(next)
+                        && responder.getVehicle()==vehicle && PoliceRescue.paramedic(first)==null,
+                        "The ambulance keeps the same responder and releases the previous patient");
+                h.assertTrue(driver == vehicle.serviceDriver() && next.getUUID().equals(vehicle.taxiOwner())
+                        && ride.id().equals(vehicle.getUUID()) && ride.goal().equals(goal) && ride.pickup().equals(pickup)
+                        && ride.expires() == booking.expires() && ride.fare() == fare && !ride.paid()
+                        && NapoliStreet.cash(next) == 100, "Same driver and vehicle, with the new customer's unpaid booking");
+                h.assertTrue(PhoneServices.boardTaxi(next, vehicle), "The second passenger boards the same vehicle");
+                boarded[0] = true;
+            }
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(boarded[0] && vehicle.isRemoved() && !next.hasAttached(PhoneServices.TAXI)
+                    && !first.hasAttached(PhoneServices.TAXI), "The second trip also reaches its destination");
+            h.assertTrue(NapoliStreet.cash(next) == 100 - fare && (!medical || first.getHealth() >= 14),
+                    "The first passenger receives treatment and the second pays only their own fare");
+        });
+    }
+
     @GameTest public void emergencyRequestsSurviveReloadWithoutChargingTaxiFare(GameTestHelper h) {
         BlockPos at=h.absolutePos(BlockPos.ZERO);
         for (String service : List.of(PhoneServices.ESCORT,PhoneServices.MEDICAL)) {
@@ -387,6 +467,262 @@ public final class PhoneServicesGameTest {
         });
     }
 
+    @GameTest(structure="napuli:police_arena",maxTicks=360)
+    public void nearestAvailablePatrolWalksToThePrisonerAndBoardsThem(GameTestHelper h) {
+        var city=h.getLevel();
+        for (int x=0;x<16;x++) for (int z=0;z<16;z++) {
+            h.setBlock(x,0,z,z<=8 ? Blocks.POLISHED_DEEPSLATE : Blocks.STONE);
+            for(int y=1;y<=4;y++) h.setBlock(x,y,z,Blocks.AIR);
+        }
+        var p=player(h,"PickupTest");
+        var arrest=h.absolutePos(new BlockPos(10,1,14));
+        p.snapTo(arrest.getX()+.5,arrest.getY(),arrest.getZ()+.5,0,0);
+        var start=p.position();
+        var funds=NapoliStreet.cash(p);
+        var far=patrolCar(h,2,3,p);
+        var nearest=patrolCar(h,6,5,p);
+        var other=player(h,"OtherPrisoner");
+        var busy=patrolCar(h,13,7,other);
+        var original=nearest.position();
+        Carabinieri.beginCustody(p,60);
+        h.assertTrue(nearest.getUUID().equals(p.getAttached(PhoneServices.TAXI).id()) && !nearest.isRemoved()
+                && far.isRemoved() && !busy.isRemoved() && busy.taxiId()==null,"Only the closest car on this arrest changes duty");
+        var collected=new java.util.concurrent.atomic.AtomicBoolean();
+        var previous=new java.util.concurrent.atomic.AtomicReference<>(start);
+        h.onEachTick(()->{
+            if (p.isPassenger()) return;
+            if (PatrolPickup.collecting(nearest) && PatrolPickup.position(nearest).distanceToSqr(start)<4)
+                collected.set(true);
+            if (!collected.get()) h.assertTrue(start.distanceToSqr(p.position())<.05,"The officer goes to the stationary player first");
+            h.assertTrue(previous.getAndSet(p.position()).distanceToSqr(p.position())<.5,"The player walks back to the car");
+        });
+        h.succeedWhen(()->{
+            h.assertTrue(p.getVehicle()==nearest,"Player boards automatically. Car "+nearest.position()+" officer "+PatrolPickup.position(nearest)+" player "+p.position());
+            h.assertTrue(collected.get() && original.distanceToSqr(nearest.position())>1,"The car and its driver both approach");
+            h.assertTrue(nearest.serviceDriver()!=null && nearest.passengerCount()==1 && !nearest.isDriverSeat(p),"Driver and passenger have separate seats");
+            h.assertTrue(NapoliStreet.cash(p)==funds && !Carabinieri.isJailed(p),"No fare or premature prison sentence");
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena",padding=32)
+    public void ambulanceChoosesACriticalPatientAfterDischargingTheCurrentOne(GameTestHelper h) {
+        var city=h.getLevel();
+        var here=h.absolutePos(new BlockPos(6,1,6));
+        // Both calls must be reachable, including the urgent one beyond the arena.
+        for (int x=1;x<=34;x++) for (int z=2;z<=10;z++) {
+            h.setBlock(x,0,z,Blocks.POLISHED_DEEPSLATE);
+            for (int y=1;y<=4;y++) h.setBlock(x,y,z,Blocks.AIR);
+        }
+        var current=player(h,"Current118");
+        var stable=player(h,"Stable118");
+        var critical=player(h,"Critical118");
+        critical.setGameMode(GameType.SURVIVAL);
+        critical.setHealth(5);
+        var van=trafficRide(h,current,here,here,0,PhoneServices.MEDICAL);
+        var medic=AmbulanceCrew.responder(van);
+        long expiry=city.getGameTime()+3600;
+        var first=new PhoneServices.Taxi(UUID.randomUUID(),here.east(4),here,PhoneServices.MEDICAL,0,expiry,false);
+        stable.setAttached(PhoneServices.TAXI,first);
+        critical.setAttached(PhoneServices.TAXI,new PhoneServices.Taxi(UUID.randomUUID(),here.east(25),here,
+                PhoneServices.MEDICAL,0,expiry,false));
+        try {
+            PhoneServices.tickTaxi(van,city);
+            h.assertTrue(!current.hasAttached(PhoneServices.TAXI) && !current.isPassenger()
+                    && stable.getAttached(PhoneServices.TAXI).equals(first) && critical.getUUID().equals(van.taxiOwner())
+                    && medic!=null && PoliceRescue.paramedic(critical)==medic,
+                    "The free team takes a critical call before a closer routine pickup");
+        } finally {
+            PhoneServices.endService(critical,PhoneServices.MEDICAL);
+            PhoneServices.endService(stable,PhoneServices.MEDICAL);
+            PhoneServices.endService(current,PhoneServices.MEDICAL);
+        }
+        h.succeed();
+    }
+
+    @GameTest(structure="napuli:police_arena",maxTicks=500)
+    public void ambulanceFindsAPedestrianEntranceWhenTheDrivewayIsClosed(GameTestHelper h) {
+        var city=h.getLevel();
+        for (int x=0;x<16;x++) for (int z=0;z<16;z++) {
+            h.setBlock(x,0,z,z<10 ? Blocks.POLISHED_DEEPSLATE : Blocks.STONE);
+            for (int y=1;y<=4;y++) h.setBlock(x,y,z,z==10 && x!=13 ? Blocks.STONE : Blocks.AIR);
+        }
+        var start=h.absolutePos(new BlockPos(6,1,3));
+        var entrance=h.absolutePos(new BlockPos(6,1,14));
+        var p=player(h,"Curb118");
+        p.setHealth(10);
+        p.getFoodData().setFoodLevel(10);
+        var van=trafficRide(h,p,start,entrance,0,PhoneServices.MEDICAL);
+        h.runBeforeTestEnd(()->PhoneServices.endService(p,PhoneServices.MEDICAL));
+        h.succeedWhen(()->{
+            h.assertTrue(!p.hasAttached(PhoneServices.TAXI) && van.isRemoved() && p.getHealth()>=18,
+                    "An alternative stop is used when a wall blocks the hospital ramp, van at "+van.position());
+            h.assertTrue(van.getZ()>start.getZ()+2 && van.getZ()<entrance.getZ()-4
+                    && PlayerNavigator.walking(city,van.blockPosition(),entrance,1024).reached(),
+                    "The chosen stop has pedestrian access and the ambulance stays on its side of the wall");
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena",maxTicks=520)
+    public void civilianAmbulanceFollowsTheCallerAndWaitsForConsent(GameTestHelper h) {
+        civilianRescue(h, false, false);
+    }
+
+    @GameTest(structure="napuli:police_arena",maxTicks=520)
+    public void civilianAmbulanceAssistsACriticalCallerWithoutCustody(GameTestHelper h) {
+        civilianRescue(h, true, false);
+    }
+
+    @GameTest(structure="napuli:police_arena",maxTicks=520)
+    public void civilianAmbulanceCancellationRecallsBothCrewMembers(GameTestHelper h) {
+        civilianRescue(h, false, true);
+    }
+
+    private static void civilianRescue(GameTestHelper h, boolean critical, boolean cancel) {
+        var city = h.getLevel();
+        for (int x=0; x<16; x++) for (int z=0; z<16; z++) {
+            h.setBlock(x,0,z,z<=10 ? Blocks.POLISHED_DEEPSLATE : Blocks.STONE);
+            for (int y=1; y<=4; y++) h.setBlock(x,y,z,Blocks.AIR);
+        }
+        var p = player(h, "Caller118");
+        var from = h.absolutePos(new BlockPos(3,1,14));
+        var target = h.absolutePos(new BlockPos(12,1,14));
+        p.setGameMode(GameType.SURVIVAL);
+        p.snapTo(from.getX()+.5,from.getY(),from.getZ()+.5,0,0);
+        p.setHealth(critical ? 5 : 12);
+        p.getFoodData().setFoodLevel(10);
+        int funds = NapoliStreet.cash(p);
+        long now = city.getGameTime();
+        h.assertTrue(PhoneServices.serviceRide(p,PhoneServices.MEDICAL,PhoneServices.clinicEntrance()), "A civilian requests 118");
+        var booking = p.getAttached(PhoneServices.TAXI);
+        h.assertTrue(booking.readyAt()-now == (critical ? 40 : RoadDriving.AMBULANCE_DISPATCH_TICKS),
+                "A critical call has shorter dispatch time");
+        var tracked = new CityCompanion.Goal("servizio/taxi", booking.pickup(), CityText.t("phone.service.ambulance_button"));
+        p.setAttached(CityCompanion.GOAL, tracked);
+        var reached = new boolean[1];
+        var crew = new NapoliResident[2];
+        h.runBeforeTestEnd(() -> PhoneServices.endService(p,PhoneServices.MEDICAL));
+        h.onEachTick(() -> {
+            PhoneServices.spawnRide(p);
+            if (!(city.getEntity(booking.id()) instanceof CityVehicle van)) return;
+            var medic = PoliceRescue.paramedic(p);
+            if (crew[0] == null) {
+                crew[0] = van.serviceDriver();
+                crew[1] = medic;
+                h.assertTrue(medic != null && medic.getVehicle()==van && !medic.getMainHandItem().isEmpty(),
+                        "A responder with a rescue bag leaves with the ambulance");
+                p.snapTo(target.getX()+.5,target.getY(),target.getZ()+.5,0,0);
+            }
+            h.assertTrue(crew[0]!=null && crew[0].getVehicle()==van && crew[1]==medic && medic!=crew[0],
+                    "The driver remains behind the wheel and the same responder handles the call");
+            h.assertTrue(!Carabinieri.restrained(p) && !PoliceRescue.active(p) && NapoliStreet.cash(p)==funds,
+                    "Ordinary rescue never creates custody or charges a fare");
+            if (!medic.isPassenger() && medic.distanceToSqr(p)<4 && medic.hasLineOfSight(p)) reached[0]=true;
+            if (cancel && reached[0]) {
+                PhoneServices.cancel(p,"taxi");
+                h.assertTrue(!p.hasAttached(PhoneServices.TAXI) && !p.hasAttached(CityCompanion.GOAL)
+                        && van.isRemoved() && medic.isRemoved() && crew[0].isRemoved() && !p.isPassenger(),
+                        "Cancelling during aid clears the team, vehicle, booking and tracker");
+                h.succeed();
+            }
+        });
+        if (cancel) return;
+        h.succeedWhen(() -> {
+            var van = (CityVehicle)city.getEntity(booking.id());
+            h.assertTrue(van!=null && reached[0] && crew[1].getVehicle()==van && p.getHealth()>=(critical ? 9 : 16),
+                      "The responder reaches the new location, treats the patient in person and gets back in. Van "
+                              +van+", booking "+p.getAttached(PhoneServices.TAXI)+", medic "+crew[1]);
+            if (critical) {
+                h.assertTrue(p.getVehicle()==van && !p.hasAttached(CityCompanion.GOAL) && van.passengerCount()==1,
+                        "The critical caller walks back with assistance and boards automatically");
+            } else {
+                var pickup = p.getAttached(PhoneServices.TAXI).pickup();
+                h.assertTrue(PhoneServices.waitingAtPickup(van) && !p.isPassenger() && p.blockPosition().equals(target)
+                        && pickup.equals(p.getAttached(CityCompanion.GOAL).position()) && !pickup.equals(booking.pickup())
+                        && pickup.distToCenterSqr(van.position())<16, "The GPS follows the new stop and the player remains free to board");
+            }
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena",maxTicks=360)
+    public void criticallyInjuredPrisonerReceivesAnAutomaticAmbulanceAndAid(GameTestHelper h) {
+        var city=h.getLevel();
+        for (int x=0;x<16;x++) for (int z=0;z<16;z++) {
+            h.setBlock(x,0,z,z<=10 ? Blocks.POLISHED_DEEPSLATE : Blocks.STONE);
+            for(int y=1;y<=4;y++) h.setBlock(x,y,z,Blocks.AIR);
+        }
+        var p=player(h,"RescuePatient");
+        var arrest=h.absolutePos(new BlockPos(12,1,14));
+        p.snapTo(arrest.getX()+.5,arrest.getY(),arrest.getZ()+.5,0,0);
+        p.setGameMode(GameType.SURVIVAL);
+        p.setHealth(6);
+        var cash=NapoliStreet.cash(p);
+        Carabinieri.completeInspection(p);
+        var ride=p.getAttached(PhoneServices.TAXI);
+        h.assertTrue(Carabinieri.restrained(p) && PoliceRescue.active(p) && ride!=null
+                && ride.label().equals(PhoneServices.MEDICAL) && ride.fare()==0,"118 takes priority over patrol pickup");
+        PhoneServices.cancel(p,"taxi");
+        h.assertTrue(ride.equals(p.getAttached(PhoneServices.TAXI)) && PhoneServices.active(p).isEmpty(),
+                "The patient cannot accidentally cancel a medical transfer from the phone");
+        var aided=new java.util.concurrent.atomic.AtomicBoolean();
+        h.runBeforeTestEnd(()->PhoneServices.endService(p,PhoneServices.MEDICAL));
+        h.onEachTick(()->{
+            Carabinieri.tickCustody(city,p);
+            PhoneServices.spawnRide(p);
+            var medic=PoliceRescue.paramedic(p);
+            if (medic!=null && !medic.isPassenger() && medic.distanceToSqr(p)<4) aided.set(true);
+            h.assertTrue(!Carabinieri.isJailed(p) && Carabinieri.jailSecondsLeft(p)==0,"Care never consumes prison time");
+        });
+        h.succeedWhen(()->{
+            h.assertTrue(p.getVehicle() instanceof CityVehicle,"The crew reaches the patient and boards them automatically");
+            var car=(CityVehicle)p.getVehicle();
+            h.assertTrue(aided.get() && p.getHealth()>=10 && car.ambulance() && car.serviceDriver()!=null
+                    && PoliceRescue.paramedic(p).getVehicle()==car && !car.isDriverSeat(p),"Driver, responder and treated passenger ride together");
+            h.assertTrue(!car.passengerLocation(p).equals(car.passengerLocation(PoliceRescue.paramedic(p))),
+                    "The paramedic and the patient have distinct seats in the rear cabin");
+            h.assertTrue(NapoliStreet.cash(p)==cash,"No charge for medical transport");
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena",maxTicks=320)
+    public void dispatchedEscortUpdatesItsStopWhenThePlayerMoves(GameTestHelper h) {
+        var city=h.getLevel();
+        for (int x=0;x<16;x++) for (int z=0;z<16;z++) {
+            h.setBlock(x,0,z,Blocks.POLISHED_DEEPSLATE);
+            for(int y=1;y<=4;y++) h.setBlock(x,y,z,Blocks.AIR);
+        }
+        var p=player(h,"PickupMoved");
+        var start=h.absolutePos(new BlockPos(3,1,3));
+        p.snapTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);
+        Carabinieri.beginCustody(p,60);
+        PhoneServices.spawnRide(p);
+        var ride=p.getAttached(PhoneServices.TAXI);
+        var vehicle=(CityVehicle)city.getEntity(ride.id());
+        h.assertTrue(vehicle!=null && vehicle.serviceKind()==2 && !p.isPassenger(),"A patrol is dispatched on a short road");
+        h.runBeforeTestEnd(()->PhoneServices.endEscort(p));
+        var target=h.absolutePos(new BlockPos(3,1,13));
+        h.runAtTickTime(5,()->p.snapTo(target.getX()+.5,target.getY(),target.getZ()+.5,0,0));
+        h.succeedWhen(()->{
+            h.assertTrue(p.getVehicle()==vehicle,"The same patrol picks the player up after a change of position");
+            h.assertTrue(vehicle.blockPosition().distSqr(target)<25,"Boarding takes place at the updated location");
+        });
+    }
+
+    private static CityVehicle patrolCar(GameTestHelper h,int x,int z,ServerPlayer suspect) {
+        var city=h.getLevel();
+        var at=h.absolutePos(new BlockPos(x,1,z));
+        var officer=NapoliResident.spawn(city,NapoliResident.Role.CARABINIERE,at,0);
+        var vehicle=(CityVehicle)PoliceVehicles.create(city,officer,"car");
+        h.assertTrue(vehicle!=null && officer.startRiding(vehicle),"An available patrol starts on the road");
+        PoliceVehicles.course(vehicle,suspect,suspect.blockPosition(),city.getGameTime(),List.of(at,suspect.blockPosition()));
+        h.runBeforeTestEnd(()->{
+            PatrolPickup.clear(vehicle);
+            vehicle.discardServiceDrivers();
+            officer.discard();
+            vehicle.discard();
+        });
+        return vehicle;
+    }
+
     @GameTest(structure="napuli:police_arena", maxTicks=720)
     public void anEscortDrivesPastItsInitialSearchRange(GameTestHelper h) {
         for (int x = 0; x <= 93; x++)
@@ -414,6 +750,39 @@ public final class PhoneServicesGameTest {
         });
     }
 
+    @GameTest(structure="napuli:police_arena", maxTicks=260, padding=20)
+    public void escortCanWalkPastAnObstructionWithoutStartingTheSentence(GameTestHelper h) {
+        var city=h.getLevel();
+        for (int x=0;x<16;x++) for (int z=0;z<16;z++) {
+            h.setBlock(x,0,z,Blocks.POLISHED_DEEPSLATE);
+            for (int y=1;y<=4;y++) h.setBlock(x,y,z,Blocks.AIR);
+        }
+        var start=h.absolutePos(new BlockPos(8,1,8));
+        var p=player(h,"EscortBypass");
+        var patrol=boardEscort(h,p,start,start.east(90));
+        var officer=PhoneServices.dismountEscort(p);
+        var cell=NapoliPrison.CELLS.getFirst();
+        p.setAttached(PrisonEscort.CELL,cell);
+        var origin=p.position();
+        var target=PrisonEscort.bypass(city,p,officer);
+        var previous=new net.minecraft.world.phys.Vec3[]{origin};
+        h.assertTrue(patrol.isRemoved() && !p.isPassenger() && target.distToCenterSqr(origin)>9,
+                "The old patrol leaves and the original driver walks the passenger to a reachable pickup");
+        h.onEachTick(()->{
+            boolean reached=PrisonEscort.accompany(city,p,target);
+            h.assertTrue(p.position().distanceToSqr(previous[0])<1 && Carabinieri.restrained(p)
+                    && !Carabinieri.isJailed(p) && Carabinieri.jailSecondsLeft(p)==0,"The bypass is walked without starting prison time");
+            previous[0]=p.position();
+            if (reached) {
+                h.assertTrue(officer!=null && officer.distanceToSqr(p)<9,"The same officer accompanied the player");
+                PrisonEscort.endWalk(city,p);
+                h.assertTrue(officer.isRemoved() && cell.equals(PrisonEscort.assignedCell(p))
+                        && PhoneServices.serviceRide(p,PhoneServices.ESCORT,start),"The next patrol takes over with the same assigned cell");
+                h.succeed();
+            }
+        });
+    }
+
     @GameTest(structure="napuli:police_arena", maxTicks=1100)
     public void aTrappedEscortDeliversThePassengerAndCleansUp(GameTestHelper h) {
         for (int x = 3; x <= 11; x++)
@@ -426,7 +795,6 @@ public final class PhoneServicesGameTest {
                 h.setBlock(side, y, 9, Blocks.STONE);
             }
         }
-        prison(h);
         var start = h.absolutePos(new BlockPos(7, 1, 7));
         var p = player(h, "EscortStalled");
         var vehicle = boardEscort(h, p, start, start.east(90));
@@ -441,11 +809,21 @@ public final class PhoneServicesGameTest {
         });
     }
 
-    @GameTest(structure="napuli:police_arena", maxTicks=900)
+    @GameTest(structure="napuli:police_arena", maxTicks=410)
     public void theDriverWalksThePrisonerToTheirCellDoor(GameTestHelper h) {
         var city = h.getLevel();
-        var gate = Carabinieri.RELEASE;
-        prison(h);
+        var gate = NapoliPrison.GATE;
+        var original = new HashMap<BlockPos, BlockState>();
+        for (var pos : BlockPos.betweenClosed(gate.offset(-3, -1, -3), gate.offset(3, 2, 31))) {
+            original.put(pos.immutable(), city.getBlockState(pos));
+            city.setBlock(pos, pos.getY() < gate.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
+        }
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(gate.offset(-3,0,-3)), ChunkPos.containing(gate.offset(3,0,31)))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> {
+            original.forEach((pos, state) -> city.setBlock(pos, state, Block.UPDATE_KNOWN_SHAPE));
+            forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false));
+        });
         var p = player(h, "EscortFoot");
         p.teleportTo(city, gate.getX() + .5, gate.getY(), gate.getZ() + .5, Set.of(), 0, 0, true);
         var car = boardEscort(h, p, gate, gate);
@@ -466,13 +844,6 @@ public final class PhoneServicesGameTest {
             h.assertTrue(officer.isRemoved(), "The temporary officer is cleaned up after admission");
             assertCustodyComplete(h, p, car);
         });
-    }
-
-    private static void prison(GameTestHelper h) {
-        var from = new BlockPos(NapoliPrison.WEST - 10, 0, NapoliPrison.NORTH - 20);
-        var to = new BlockPos(NapoliPrison.EAST + 10, 0, NapoliPrison.SOUTH + 10);
-        RealCityFixture.draw(h.getLevel(), from, to);
-        RealCityFixture.keep(h, h.getLevel(), from, to);
     }
 
     private static CityVehicle boardEscort(GameTestHelper h, ServerPlayer p, BlockPos start, BlockPos goal) {
@@ -523,6 +894,92 @@ public final class PhoneServicesGameTest {
         }).thenExecute(() -> verifyTrafficPullOver(h));
     }
 
+    @GameTest(structure="napuli:police_arena", maxTicks=500, padding=42)
+    public void taxiPullsAsideForAnAmbulanceFromBehindThenResumesItsTrip(GameTestHelper h) {
+        var city=h.getLevel();
+        var from=h.absolutePos(new BlockPos(0,30,0));
+        var to=h.absolutePos(new BlockPos(16,30,56));
+        var forced=ChunkPos.rangeClosed(ChunkPos.containing(from),ChunkPos.containing(to))
+                .filter(c -> city.setChunkForced(c.x(),c.z(),true)).toList();
+        h.runBeforeTestEnd(()->forced.forEach(c->city.setChunkForced(c.x(),c.z(),false)));
+        for (int x=0;x<=16;x++) for (int z=0;z<=56;z++) h.setBlock(x,30,z,Blocks.POLISHED_DEEPSLATE);
+        var start=from.offset(8,1,16);
+        var goal=from.offset(8,1,52);
+        var passenger=player(h,"SirenTaxi");
+        var patient=player(h,"Siren118");
+        patient.setHealth(6);
+        var taxi=trafficRide(h,passenger,start,goal,0,"Taxi");
+        var van=trafficRide(h,patient,start.north(12),goal.north(7),0,PhoneServices.MEDICAL);
+        boolean[] pulledOver={false}, passed={false}, resumed={false};
+        h.onEachTick(()->{
+            if (taxi.isRemoved()) return;
+            double offset=start.getX()+.5-taxi.getX();
+            h.assertTrue(passenger.getVehicle()==taxi,"The taxi keeps its passenger through re-entry");
+            if (!van.isRemoved()) {
+                h.assertTrue(!taxi.getBoundingBox().intersects(van.getBoundingBox()),"No overlap at any point in the pass");
+                h.assertTrue(patient.getVehicle()==van,"The patient remains aboard during the pass");
+                if (offset>2.5 && van.mechanics().siren() && van.getZ()<taxi.getZ()) pulledOver[0]=true;
+                if (pulledOver[0] && van.getZ()>taxi.getZ()+5) passed[0]=true;
+                if (pulledOver[0] && !passed[0]) h.assertTrue(offset>2.5,"Stay aside until the entire ambulance has passed");
+            }
+            if (passed[0] && Math.abs(offset)<.25 && taxi.getZ()>start.getZ()+9) resumed[0]=true;
+        });
+        h.succeedWhen(()->{
+            h.assertTrue(pulledOver[0] && passed[0] && resumed[0],"Pull over, wait and merge in order. Taxi "
+                    +taxi.position()+", ambulance "+van.position()+", stages "+pulledOver[0]+"/"+passed[0]+"/"+resumed[0]);
+            h.assertTrue(taxi.isRemoved() && van.isRemoved() && goal.distToCenterSqr(taxi.position())<16
+                    && goal.north(7).distToCenterSqr(van.position())<16 && patient.getHealth()>=14,
+                    "Both original trips finish after the pass");
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=540, padding=52)
+    public void occupiedTaxisKeepACorridorOpenForTheWholeAmbulance(GameTestHelper h) {
+        var city=h.getLevel();
+        var from=h.absolutePos(new BlockPos(0,40,0));
+        var chunks=ChunkPos.rangeClosed(ChunkPos.containing(from),ChunkPos.containing(from.offset(18,0,62))).toList();
+        var forced=chunks.stream().filter(c->city.setChunkForced(c.x(),c.z(),true)).toList();
+        h.runBeforeTestEnd(()->forced.forEach(c->city.setChunkForced(c.x(),c.z(),false)));
+        for (int x=0;x<=18;x++) for (int z=0;z<=62;z++) h.setBlock(x,40,z,Blocks.POLISHED_DEEPSLATE);
+        var start=from.offset(10,1,4);
+        double centre=from.getX()+9;
+        var patient=player(h,"Corridor118");
+        patient.setHealth(6);
+        var van=trafficRide(h,patient,start,start.south(39),0,PhoneServices.MEDICAL);
+        var taxis=new CityVehicle[4];
+        var riders=new ServerPlayer[4];
+        var goals=new BlockPos[4];
+        for (int i=0;i<4;i++) {
+            var at=from.offset(i%2==0?7:10,1,i<2?14:20);
+            riders[i]=player(h,"Queue"+i);
+            goals[i]=at.south(i<2?35:37);
+            taxis[i]=trafficRide(h,riders[i],at,goals[i],0,"Taxi");
+        }
+        boolean[] passed=new boolean[4];
+        h.onEachTick(()->{
+            for (int i=0;i<taxis.length;i++) {
+                var taxi=taxis[i];
+                if (taxi.isRemoved()) continue;
+                h.assertTrue(riders[i].getVehicle()==taxi,"Passengers remain in their own taxi");
+                for (int j=0;j<i;j++) h.assertTrue(taxis[j].isRemoved() || !taxi.getBoundingBox().intersects(taxis[j].getBoundingBox()),
+                        "The queue never overlaps, taxis "+i+" and "+j);
+                if (van.isRemoved()) continue;
+                h.assertTrue(!taxi.getBoundingBox().intersects(van.getBoundingBox()),"Clearance along both rows");
+                if (Math.abs(taxi.getZ()-van.getZ())<.6) {
+                    h.assertTrue(Math.abs(van.getX()-centre)<.3 && (taxi.getX()-centre)*(i%2==0?-1:1)>2.4,
+                            "The ambulance is centred as it passes taxi "+i+", van "+van.position()+", taxi "+taxi.position());
+                    passed[i]=true;
+                }
+            }
+        });
+        h.succeedWhen(()->{
+            h.assertTrue(van.isRemoved() && patient.getHealth()>=14,"The ambulance delivers the patient, van "+van.position());
+            for (int i=0;i<4;i++) h.assertTrue(passed[i] && taxis[i].isRemoved() && !riders[i].hasAttached(PhoneServices.TAXI)
+                    && goals[i].distToCenterSqr(taxis[i].position())<16,"Taxi "+i+" resumes the same trip, passed="
+                    +passed[i]+", position "+taxis[i].position()+", goal "+goals[i]);
+        });
+    }
+
     private static void verifyTrafficPullOver(GameTestHelper h) {
         var taxiStart = h.absolutePos(new BlockPos(6, 21, 9));
         var ambulanceStart = h.absolutePos(new BlockPos(6, 21, 17));
@@ -568,17 +1025,47 @@ public final class PhoneServicesGameTest {
         return vehicle;
     }
 
-    @GameTest(structure="napuli:police_arena", maxTicks=540)
+    @GameTest(structure="napuli:police_arena", maxTicks=540, padding=24)
     public void anAmbulanceDetoursAroundAStreetClosureDuringTheTrip(GameTestHelper h) {
-        verifyServiceDetour(h, true);
+        verifyServiceDetour(h, true, 10);
     }
 
-    @GameTest(structure = "napuli:police_arena", maxTicks = 540)
+    @GameTest(structure="napuli:police_arena", maxTicks=540, padding=24)
+    public void ambulanceBacktracksWhenTheRoadClosesPastTheJunction(GameTestHelper h) {
+        verifyServiceDetour(h, true, 18);
+    }
+
+    @GameTest(structure = "napuli:police_arena", maxTicks = 540, padding=24)
     public void aTaxiDetoursAroundAStreetClosureDuringTheTrip(GameTestHelper h) {
-        verifyServiceDetour(h, false);
+        verifyServiceDetour(h, false, 10);
     }
 
-    private static void verifyServiceDetour(GameTestHelper h, boolean medical) {
+    @GameTest(structure="napuli:police_arena",maxTicks=260)
+    public void ambulanceLeavesRoomForFixedMarketWorkers(GameTestHelper h) {
+        var city=h.getLevel();
+        for (int x=0;x<=15;x++) for (int z=0;z<=15;z++) {
+            h.setBlock(x,0,z,Blocks.POLISHED_DEEPSLATE);
+            for (int y=1;y<=4;y++) h.setBlock(x,y,z,Blocks.AIR);
+        }
+        var staff=new ArrayList<NapoliResident>();
+        for (int z:List.of(7,11)) {
+            var vendor=NapoliResident.spawn(city,NapoliResident.Role.SHIFT_WORKER,h.absolutePos(new BlockPos(6,1,z)),0);
+            vendor.setNoAi(true);
+            staff.add(vendor);
+        }
+        h.runBeforeTestEnd(()->staff.forEach(NapoliResident::discard));
+        var start=h.absolutePos(new BlockPos(7,1,1));
+        var goal=h.absolutePos(new BlockPos(7,1,15));
+        var van=trafficRide(h,player(h,"MarketRescue"),start,goal,0,PhoneServices.MEDICAL);
+        h.onEachTick(()->{
+            for (var n:staff) h.assertTrue(!van.getBoundingBox().intersects(n.getBoundingBox()),"No overlap with a worker");
+        });
+        h.succeedWhen(()->h.assertTrue(van.isRemoved() && goal.distToCenterSqr(van.position())<16,
+                  "The ambulance passes the market without waiting for the workers to leave their posts. Van "
+                          +van.position()+", goal "+goal+", route "+RoadDriving.remainingRoute(van)));
+    }
+
+    private static void verifyServiceDetour(GameTestHelper h, boolean medical, int closureTick) {
         var city = h.getLevel();
         var from = h.absolutePos(new BlockPos(4, 20, 1));
         var to = h.absolutePos(new BlockPos(20, 20, 33));
@@ -592,12 +1079,13 @@ public final class PhoneServicesGameTest {
         }
         var start = h.absolutePos(new BlockPos(7, 21, 4));
         var clinic = h.absolutePos(new BlockPos(7, 21, 30));
-        var passenger = player(h, medical ? "ClosureMedical" : "ClosureTaxi");
+        var passenger = player(h, medical ? "ClosureMed"+closureTick : "ClosureTaxi");
         if (medical) passenger.setHealth(6);
         var car = trafficRide(h, passenger, start, clinic, 0, medical ? PhoneServices.MEDICAL : "Destinazione");
         if (medical) h.assertTrue(car.getBbHeight() > VehicleCabin.layout(0).height(), "The rescue van checks its own roof clearance");
 
-        h.runAtTickTime(10, () -> {
+        h.runAtTickTime(closureTick, () -> {
+            if (closureTick==18) h.assertTrue(car.getZ()>start.getZ()+3, "The van has passed the junction");
             for (int x = 5; x <= 9; x++) for (int y = 21; y <= 24; y++)
                 h.setBlock(x, y, 15, Blocks.STONE);
         });
@@ -612,11 +1100,11 @@ public final class PhoneServicesGameTest {
             if (car.getX() >= h.absolutePos(new BlockPos(15, 21, 1)).getX()) detour[0] = true;
         });
         h.succeedWhen(() -> {
-            h.assertTrue(detour[0], "The vehicle takes the parallel street around the closure");
+            h.assertTrue(detour[0], "The vehicle takes the parallel street around the closure, at "+car.position());
             int tolerance = medical ? 4 : 10;
             h.assertTrue(car.isRemoved() && !passenger.hasAttached(PhoneServices.TAXI)
                     && clinic.distToCenterSqr(car.position()) < tolerance * tolerance,
-                    "The vehicle completes the trip after its detour");
+                    "The vehicle completes the trip after its detour, at "+car.position()+" goal "+clinic);
             if (medical) h.assertTrue(passenger.getHealth() >= 14, "The ambulance treats the patient at the clinic");
         });
     }

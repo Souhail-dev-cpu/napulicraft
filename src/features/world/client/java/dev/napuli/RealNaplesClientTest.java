@@ -195,7 +195,7 @@ public final class RealNaplesClientTest {
         if (Boolean.getBoolean("napuli.planner")) return all;
         for (var place : new String[] {"municipio", "dante", "vanvitelli"}) all.add(climb(place));
         all.addAll(doors("municipio", 46, 12)); all.addAll(doors("dante", 60, 6));
-        all.add(at(NapoliPrison.GATE.north(22).above(6), 0, 12, "l_carcere_fuori")); all.add(at(NapoliPrison.LOBBY, 0, 8, "l_carcere_atrio")); all.add(at(NapoliPrison.YARD.above(2), 0, 12, "l_carcere_cortile"));
+        all.add(at(PrisonCampus.GATE.north(22).above(6), 0, 12, "l_carcere_fuori")); all.add(at(PrisonCampus.ENTRANCE, 0, 8, "l_carcere_atrio"));
         all.add(at(FootballGround.CENTRE.offset(0, 22, -46), 0, 25, "l_centro_sportivo")); all.add(at(FootballGround.at(354, 64, 13), 180, 10, "l_palestra"));
         all.add(at(RealGrounds.MINE.offset(0, 0, 3), 180, 10, "l_miniera_ingresso")); all.add(at(RealGrounds.MINE.offset(0, 24, 30), 180, 40, "l_miniera_alto")); all.add(at(RealGrounds.Ground.MINIERA.at(262, 51, -55), -90, 5, "l_miniera_galleria"));
         all.add(at(NapoliCast.TUNNEL_START, 90, 5, "l_sotterranea")); all.add(at(NapoliCast.CISTERN, 180, 5, "l_sotterranea_cisterna")); all.add(at(NapoliCast.TUNNEL_ENTRY.above(2), 180, 10, "l_sotterranea_scala")); all.add(at(NapoliPrison.CELLS.getFirst().above(), 90, 8, "l_carcere_cella")); all.add(at(NapoliPrison.YARD.above(8), 180, 25, "l_carcere_alto"));

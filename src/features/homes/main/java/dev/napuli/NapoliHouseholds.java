@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
@@ -25,7 +26,7 @@ public final class NapoliHouseholds {
     private NapoliHouseholds() {}
 
     /** the free lane across the living room, one cell per member */
-    private static BlockPos post(NapoliMergellina.House house, int member) { return house.unit().at(1 + member, 2); }
+    static BlockPos post(NapoliMergellina.House house, int member) { return house.unit().at(1 + member, 2); }
     static List<NapoliCast.Spot> spots() {
         var all = new java.util.ArrayList<NapoliCast.Spot>();
         for (var house : HOUSES) for (int i = 0; i < ROLES.size(); i++) all.add(new NapoliCast.Spot(ROLES.get(i), post(house, i), 180));
@@ -37,18 +38,29 @@ public final class NapoliHouseholds {
         BlockPos post = npc.getHomePosition();
         if (post == null) return;
         int member = ROLES.indexOf(npc.role());
-        var house = HOUSES.stream().min(java.util.Comparator.comparingDouble(h -> h.inside().distSqr(post))).orElseThrow();
+        var house = NapoliMergellina.FAMILY.stream().filter(h -> h.contains(post)).findFirst()
+                .or(() -> HOUSES.stream().min(java.util.Comparator.comparingDouble(h -> h.inside().distSqr(post)))).orElseThrow();
+        boolean assigned = StarterHomes.occupied(level, house.inside());
+        if (FamilyResidence.temporary(npc) && !assigned) {
+            if (npc.isSleeping()) npc.stopSleeping();
+            npc.discard();
+            return;
+        }
         if(!HousingCapacity.canEnter(level,house.inside(),npc.getUUID())) {npc.getNavigation().stop();return;}
         long time = Math.floorMod(level.getOverworldClockTime(), 24000);
-        boolean sportsChannel = member == 1 && NapoliBroadcast.channel(level, tv(house)) == NapoliBroadcast.Channel.SPORT;
-        Activity routine = activity(member, time);
-        Activity activity = sportsChannel && NapoliBroadcast.live(level) ? Activity.MATCH
-                : !sportsChannel && routine == Activity.MATCH ? Activity.REST : routine;
-        if(member<2&&activity(0,time)==Activity.COOK){int cook=Math.floorMod((int)NapoliBroadcast.day(level)+house.hashCode(),2);activity=member==cook?Activity.COOK:Activity.SET_TABLE;}
+        var screen = tv(house);
+        boolean sportsChannel = member == 1 && NapoliBroadcast.channel(level, screen) == NapoliBroadcast.Channel.SPORT;
+        Activity activity = assigned ? familyActivity(member,time) : activity(member,time);
+        if (activity == Activity.MATCH && (!sportsChannel || !NapoliBroadcast.live(level))) activity = Activity.REST;
+        if (member<2 && (assigned ? activity==Activity.COOK : activity(0,time)==Activity.COOK)) {
+            int cook = Math.floorMod((int)NapoliBroadcast.day(level)+house.hashCode(),2);
+            activity = member==cook ? Activity.COOK : Activity.SET_TABLE;
+        }
         if (npc.activity() != activity) {
             npc.setActivity(activity);
             var item = switch (activity) {
-                case COOK -> Items.WOODEN_SHOVEL;
+                case COOK -> Items.BOWL;
+                case SET_TABLE -> Items.GLASS_BOTTLE;
                 case PLAY -> Items.SLIME_BALL;
                 case EAT -> Items.BREAD;
                 case WASH -> Items.GLASS_BOTTLE;
@@ -60,10 +72,16 @@ public final class NapoliHouseholds {
         BlockPos bed = CityLivingHomes.bed(house, member < 2 ? CityLivingHomes.Room.DOUBLE_BEDROOM : CityLivingHomes.Room.CHILD_BEDROOM).east(member % 2);
         if (activity != Activity.SLEEP && npc.isSleeping()) npc.stopSleeping();
         if (activity == Activity.SLEEP) {
+            if (npc.isSleeping()) return;
+            if (bed.distToCenterSqr(npc.position())>9 || npc.getY() < bed.getY() - .5) {
+                CityDomestic.move(npc,CityRoutines.localGoal(level,npc,bed.south()));
+                return;
+            }
             npc.getNavigation().stop();
-            if(bed.distToCenterSqr(npc.position())>9){CityDomestic.move(npc,CityRoutines.localGoal(level,npc,bed.south()));return;}
-            if (!npc.isSleeping() && level.getBlockState(bed).getBlock() instanceof net.minecraft.world.level.block.BedBlock)
-                npc.startSleeping(bed);
+            var state = level.getBlockState(bed);
+            if (state.getBlock() instanceof BedBlock && !state.getValue(BedBlock.OCCUPIED))
+                npc.startSleeping(state.getValue(BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD
+                        ? bed : bed.relative(state.getValue(BedBlock.FACING)));
             return;
         }
         BlockPos spot = switch (activity) {
@@ -71,20 +89,18 @@ public final class NapoliHouseholds {
             case MATCH -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SOFA).stand();
             case PLAY -> house.unit().at(1 + member % 2 + (int) (level.getGameTime() / 80 % 3), 2);
             case WASH -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SINK).stand();
-            case EAT -> { var seat = RealRooms.table(house.unit()).stand(); yield member == 0 ? seat : member == 1 ? seat.east() : member == 2 ? seat.north() : seat.south(); }
+            case EAT, SET_TABLE -> { var seat = RealRooms.table(house.unit()).stand(); yield member == 0 ? seat : member == 1 ? seat.east() : member == 2 ? seat.north() : seat.south(); }
             default -> post;
         };
         if (spot.distToCenterSqr(npc.position()) > 1.25) {
-            var path = npc.getNavigation().createPath(spot, 0);
-            if (path != null && path.canReach()) npc.getNavigation().moveTo(path, 0.75);
-            else CityDomestic.move(npc,CityRoutines.localGoal(level,npc,spot));
+            if (npc.getNavigation() instanceof ResidentNavigation navigation) navigation.moveSmart(CityRoutines.localGoal(level,npc,spot),.75);
         } else {
             npc.getNavigation().stop();
             BlockPos focus = switch (activity) {
                 case COOK -> CityLivingHomes.use(house, CityLivingHomes.Furniture.STOVE).block().above();
                 case MATCH -> tv(house);
                 case WASH -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SINK).block().above();
-                case EAT -> RealRooms.table(house.unit()).block();
+                case EAT, SET_TABLE -> RealRooms.table(house.unit()).block();
                 default -> spot.south();
             };
             npc.getLookControl().setLookAt(focus.getX() + .5, focus.getY() + .5, focus.getZ() + .5, 35, 35);
@@ -95,7 +111,7 @@ public final class NapoliHouseholds {
             }
             if (activity == Activity.PLAY && npc.getRandom().nextInt(3) == 0) npc.getJumpControl().jump();
         }
-        if (member == 1) paintTelevision(level, tv(house));
+        if (member == 1) paintTelevision(level, screen);
     }
 
     static BlockPos findTelevision(BlockPos clicked) {
@@ -123,6 +139,17 @@ public final class NapoliHouseholds {
             Block next = block(color);
             if (!level.getBlockState(pixel).is(next)) put(level, pixel, next);
         }
+    }
+
+    // Both parents are at the table throughout the player's lunch and dinner return window.
+    static Activity familyActivity(int member, long time) {
+        if (time >= 16000 || time < 1000) return Activity.SLEEP;
+        if (time >= 1000 + member * 450 && time < 1350 + member * 450) return Activity.WASH;
+        int meal = time < Situazioni.DINNER-1200 ? Situazioni.LUNCH : Situazioni.DINNER;
+        if (time >= meal && time < meal + Situazioni.RETURN_TICKS) return Activity.EAT;
+        if (member >= 2) return Activity.PLAY;
+        if (time >= meal-1200 && time < meal) return Activity.COOK;
+        return member == 1 && time >= Situazioni.LUNCH ? Activity.MATCH : Activity.REST;
     }
 
     static Activity activity(int member, long time) {

@@ -169,6 +169,89 @@ public final class PoliceCoordinationGameTest {
         player.teleportTo(h.getLevel(), at.x, at.y, at.z, Set.of(), 0, 0, true);
     }
 
+    @GameTest(structure="napuli:police_arena",maxTicks=80)
+    public void runningOfficerMatchesPlayerSprintOnFlatGround(GameTestHelper h) {
+        floor(h,0,15);
+        var runner=player(h);
+        putPlayer(h,runner,14,7);
+        runner.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        runner.setSprinting(true);
+        var speed=net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED;
+        var officer=officer(h,1,7);
+        officer.setYRot(-90);
+        h.runBeforeTestEnd(officer::discard);
+        double base=officer.getAttributeValue(speed);
+        double expected=runner.getAttributeValue(speed)*.98/(1-.6*.91);
+        var sample=new Vec3[1];
+        h.onEachTick(()->{
+            runner.setSprinting(true);
+            PoliceTactics.pursue(officer,runner,h.getLevel().getGameTime());
+        });
+        h.runAtTickTime(12,()->sample[0]=officer.position());
+        h.runAtTickTime(32,()->{
+            double actual=officer.position().subtract(sample[0]).horizontalDistance()/20;
+            h.assertTrue(Math.abs(actual-expected)<.015,"Officer travels at sprint pace, expected "+expected+" actual "+actual);
+            double pace=PoliceTactics.runningPace(officer,runner);
+            runner.getAttribute(speed).setBaseValue(.14);
+            h.assertTrue(PoliceTactics.runningPace(officer,runner)>pace,"A changed sprint attribute adjusts the pursuit");
+            PoliceTactics.stop(officer);
+            h.assertTrue(officer.getAttributeValue(speed)==base,"A chase never permanently alters patrol movement");
+            h.succeed();
+        });
+    }
+
+    @GameTest(structure="napuli:police_arena")
+    public void responseIsPerSuspectAndCriticalHealthSwitchesToTemporaryStun(GameTestHelper h) {
+        floor(h,0,15);
+        var p=player(h);
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        p.setPermanentlyInvulnerable(false);
+        p.setHealth(20);
+        putPlayer(h,p,5,8);
+        // Embedded players do not have a client to acknowledge the world load.
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        h.assertTrue(p.connection.hasClientLoaded(),"The simulated client has joined the world");
+        var first=officer(h,5,3);
+        var second=officer(h,6,3);
+        var third=officer(h,7,3);
+        var team=List.of(first,second,third);
+        h.runBeforeTestEnd(()->team.forEach(NapoliResident::discard));
+        long now=p.level().getGameTime();
+        var response=new PoliceResponse();
+        response.shooting(now);
+        response.tick(p,team,now+18,2);
+        h.assertTrue(p.getHealth()==20 && first.getMainHandItem().is(Napuli.BATON),"An unrelated report never triggers health loss");
+        h.assertTrue(second.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD)
+                && second.getMainHandItem().is(Napuli.BATON),"Shield role is visually distinct");
+        response.officerHit(now+20,false);
+        response.shooting(now+20);
+        response.tick(p,team,now+21,3);
+        h.assertTrue(PoliceResponse.prop(first.getMainHandItem()) && PoliceResponse.prop(third.getMainHandItem()),"Separate NPC costumes");
+        response.tick(p,team,now+35,3);
+        float hp=p.getHealth();
+        h.assertTrue(hp<20 && hp>=16,"Only one game event is applied for the whole team. HP "+hp);
+        p.setInvulnerableTime(0);
+        response.tick(p,team,now+36,3);
+        h.assertTrue(p.getHealth()==hp,"No duplicate damage");
+        p.setHealth(5);
+        var speed=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        var jump=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
+        double initial=speed.getValue(),beforeJump=jump.getValue();
+        response.tick(p,team,now+90,3);
+        h.assertTrue(response.needsAmbulance() && PoliceResponse.stunned(p) && speed.getValue()==0 && jump.getValue()==0 && p.getHealth()==5,
+                "Stun pauses movement without taking more health");
+        h.assertTrue(!PoliceResponse.readyForCustody(p,now+90) && PoliceResponse.readyForCustody(p,now+102),
+                "The stun is visible before custody starts");
+        PoliceResponse.updateStun(p,now+150);
+        h.assertTrue(!PoliceResponse.stunned(p) && speed.getValue()==initial && jump.getValue()==beforeJump,"Modifiers expire cleanly");
+        team.forEach(PoliceTactics::stop);
+        h.assertTrue(team.stream().allMatch(n->n.getMainHandItem().is(Napuli.BATON)&&n.getOffhandItem().isEmpty()),"Idle equipment restored");
+        var minor=new PoliceResponse();
+        minor.tick(p,team,now+200,1);
+        h.assertTrue(!minor.needsAmbulance() && !PoliceResponse.stunned(p) && p.getHealth()==5,"Minor offences still use the ordinary fine");
+        h.succeed();
+    }
+
     private static List<NapoliResident> owned(ServerLevel city,List<PolicePatrols.Zone> zones){var ids=new HashSet<UUID>();for(var zone:zones)for(int slot=0;slot<2;slot++)ids.add(PolicePatrols.identity(zone,slot));return new ArrayList<>(city.getEntities(Napuli.RESIDENT,n->ids.contains(n.getUUID())));}
     private static NapoliResident officer(GameTestHelper h,int x,int z){var n=NapoliResident.spawn(h.getLevel(),NapoliResident.Role.CARABINIERE,h.absolutePos(new BlockPos(x,1,z)),0);n.setOnGround(true);return n;}
     private static void floor(GameTestHelper h,int min,int max){for(int x=min;x<=max;x++)for(int z=min;z<=max;z++){h.setBlock(x,0,z,Blocks.STONE);for(int y=1;y<5;y++)h.setBlock(x,y,z,Blocks.AIR);}}

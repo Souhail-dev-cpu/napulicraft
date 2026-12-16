@@ -648,6 +648,7 @@ shop.previous|← Pagina precedente|← Previous page|← Pàggina primma
 shop.next|Pagina successiva →|Next page →|Pàggina appriesso →
 shop.back|← Bottega|← Shop|← Puteca
 phone.item_help|Tasto destro o P: apri. GPS, chat e chiamate.|Right-click or P: open. GPS, chat and calls.|Tasto destro o P: apre. GPS, chat e chiamate.
+phone.flat|Batteria scarica|Battery empty|Batteria scarreca
 phone.home|Home|Home|Home
 phone.home_date|La città, sempre con te.|Your city, always with you.|Napule, sempe cu tte.
 phone.weather|Meteo|Weather|Meteo

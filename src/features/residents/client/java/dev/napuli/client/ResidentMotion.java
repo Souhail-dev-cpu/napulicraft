@@ -6,6 +6,8 @@ import dev.napuli.Motorino;
 import dev.napuli.NapoliHouseholds.Activity;
 import dev.napuli.NapoliResident;
 import dev.napuli.NapoliResident.Role;
+import dev.napuli.PhoneModel;
+import dev.napuli.Phones;
 import dev.napuli.client.NapoliResidentModel.State;
 import java.util.WeakHashMap;
 import net.minecraft.client.model.geom.ModelPart;
@@ -70,7 +72,15 @@ final class ResidentMotion {
     enum Ride { NONE, SEATED, DRIVER, SCOOTER, STANDING }
 
     private final WeakHashMap<NapoliResident, Track> tracks = new WeakHashMap<>();
+    // Render-only prop. It never replaces an inventory item or becomes a drop.
+    private net.minecraft.world.item.ItemStack phone;
+
     void extract(NapoliResident npc, State s, float delta) {
+        if (s.gesture == Gesture.SHOW_PHONE && s.rightHandItemStack.isEmpty()) {
+            if (phone == null) phone = Phones.ITEMS.get(PhoneModel.IPHONE_18_PRO_MAX).getDefaultInstance();
+            net.minecraft.client.Minecraft.getInstance().getItemModelResolver().updateForLiving(
+                    s.rightHandItemState, phone, net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, npc);
+        }
         if (s.role == Role.GIORGIA_MELONI || CompanionOptions.current.reducedMotion || s.sleeping) {
             s.motion.reset();
             return;
@@ -266,6 +276,23 @@ final class ResidentMotion {
             case PHONE_CALL -> {
                 r.set(-.93f,-.035f,.055f,-2.14f+.026f*back,1);
                 f.tilt = .115f; f.nod = .09f+.048f*wave;
+            }
+            case SHOW_PHONE -> {
+                float show = beat(phase,.06f,.45f,.97f);
+                r.set(-.58f-.55f*show,-.14f+.23f*show,.13f,-1.23f+.71f*show,1);
+                l.set(-.43f,.27f,-.12f,-.86f+.12f*wave,.9f);
+                f.nod = .31f-.26f*show; f.twist = .16f*show; f.talk = 1;
+            }
+            case DASH -> {
+                f.bow = .22f;
+                f.nod = -.12f;
+                r.set(-.14f,-.03f,.12f,-1.32f,.38f);
+                l.set(-.14f,.03f,-.12f,-1.32f,.38f);
+            }
+            case SHOUT -> {
+                r.set(-1.04f,-.34f,.34f,-1.71f,1);
+                l.set(-1.04f,.34f,-.34f,-1.71f,1);
+                f.bow = .13f+.05f*wave; f.nod = -.26f+.08f*back; f.talk = 1;
             }
         }
     }

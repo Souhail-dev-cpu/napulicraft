@@ -7,14 +7,20 @@ Apri **Servizi** dalla Home oppure **Chiamate → Servizi cittadini**. Puoi anch
 - **Pizza a domicilio.** Un ordine alla volta, con almeno **20 minuti dell'orologio di gioco** prima del pagamento. Il fattorino parte dalla pizzeria più vicina, arriva in motorino, parcheggia e prende la pizza dal bauletto. Usa il tasto destro sul fattorino per pagare **10 €** e riceverla. Con denaro o spazio insufficienti puoi riprovare senza addebiti. L'ordine resta dopo un riavvio.
 - **Carabinieri.** Il 112 invia un agente alla posizione del chiamante. L'agente può intervenire sui reati rilevati. Occorre attendere 1.200 tick, pari a un minuto a 20 TPS, per richiamare.
 - **Taxi.** Scegli una destinazione dall'elenco. Il telefono indica il punto d'incontro e la tariffa, da **6 a 100 €** secondo la distanza. Sali con il tasto destro e paghi al primo imbarco. Se scendi con **Shift**, l'auto ti aspetta per altri 1.800 tick, pari a 90 secondi a 20 TPS. Puoi risalire con la stessa tariffa già saldata. Una prenotazione senza primo imbarco scade dopo 3.600 tick.
-- **Ambulanza.** Il 118 invia un mezzo con soccorritore. Sali con il tasto destro al punto d'incontro per essere accompagnato in clinica.
-- **Carroattrezzi.** Richiedi assistenza per un veicolo idoneo. Il recupero costa **12 €** e il telefono indica il punto d'incontro quando il mezzo è in servizio.
+- **Ambulanza.** Chiama il 118 e resta dove il paramedico può raggiungerti. L’autista cerca una sosta vicino a te. Se ti sposti durante l’arrivo, controlla il GPS per la nuova fermata. Il paramedico scende con la borsa e ti assiste sul posto. Quando rientra, sali con il tasto destro per andare in ospedale. Con **3 cuori o meno** in sopravvivenza, il paramedico ti accompagna a bordo automaticamente. Puoi annullare la chiamata civile da **In corso**. Il trasporto è gratuito.
+- **Carroattrezzi.** Richiedi assistenza per un’auto o un motorino fermo. Paghi **12 €** a riparazione completata. Se il meccanico è occupato, in **In corso** vedi che sei in coda. Dopo una riparazione su strada può venire direttamente da te, anche se ha già iniziato il rientro. Se sta trainando un mezzo, prima lo scarica e lo ripara in officina.
+
+Un taxi o un’ambulanza ordinaria che ha appena lasciato un passeggero può prendere una prenotazione dello stesso servizio nelle vicinanze. Il telefono ti avvisa e il punto d’incontro resta quello concordato se è ancora accessibile. Il 118 dà precedenza ai feriti più gravi dopo aver completato il trasporto in corso.
 
 Apri **In corso** per vedere lo stato delle richieste. Se il servizio indica un punto d'incontro, **Vai all’incontro** attiva il GPS e aggiorna la meta quando il punto cambia. **Annulla** appare sulle richieste annullabili. Se interrompi una corsa dopo il pagamento, la tariffa resta saldata.
 
 Porta un telefono nella barra rapida, nello zaino o nella mano secondaria. **Tasto destro con il telefono in mano**, **P** o **`/telefono`** apre lo schermo. P si può riassegnare nei comandi di Minecraft.
 
-I cinque oggetti hanno scocche 3D sottili, materiali e gruppi fotocamera diversi. Le interfacce ricreano in Minecraft l'aspetto di **ColorOS** e **OriginOS**: cornice arrotondata, fotocamera frontale, orologio, widget, icone e applicazioni. Sono interfacce della mod, non esecuzioni di Android o delle applicazioni del produttore.
+I sei telefoni hanno scocche 3D, materiali e gruppi ottici diversi. Napulicraft simula le interfacce di ColorOS, OriginOS e iOS 27. I sistemi operativi dei produttori restano esterni a Minecraft.
+
+## Modelli e finiture
+
+L’**iPhone 18 Pro Max** ha una scocca borgogna, tre obiettivi in rilievo e uno sfondo con due archi luminosi. La Home mostra orologio, meteo e batteria. Cercalo nella scheda creativa Napulicraft oppure usa `/give @s napuli:iphone_18_pro_max`.
 
 Il OnePlus 16 segue il riferimento visivo fornito dall'utente: scocca argento, capsula verticale delle fotocamere, incisioni e scritta luminosa `16 AREA`, con sfondo scuro e spirale dorata. [Asset e prompt dello sfondo](../tools/oneplus-16-art.md).
 
@@ -78,7 +84,7 @@ Il pulsante **Consegna** mostra lo stato del pacco. Un residente già in città 
 
 ## Batteria e ricarica
 
-Ogni dispositivo conserva la carica nel proprio oggetto. A parità di consumo, le capacità maggiori durano di più. In sopravvivenza, ogni minuto trascorso con il telefono nell'inventario consuma 1 mAh in standby, 30 mAh con lo schermo aperto oppure 80 mAh durante una chiamata. Un messaggio inviato consuma 1 mAh. Logout e riavvio non ricaricano il dispositivo. In creativa non c'è consumo periodico.
+Ogni dispositivo conserva la carica nel proprio oggetto. Le seguenti regole di consumo valgono per i cinque modelli Android. A parità di consumo, le capacità maggiori durano di più. In sopravvivenza, ogni minuto trascorso con il telefono nell'inventario consuma 1 mAh in standby, 30 mAh con lo schermo aperto oppure 80 mAh durante una chiamata. Un messaggio inviato consuma 1 mAh. Logout e riavvio non ricaricano il dispositivo. In creativa non c'è consumo periodico.
 
 Costruisci il **Caricatore USB-C** con **rame + ferro + filo + redstone**. Portalo nello zaino e usalo con il tasto destro, oppure scegli **Ricarica** nelle impostazioni del telefono. Una redstone aggiunge fino a 2000 mAh; un telefono già pieno non consuma risorse. In creativa non serve la redstone.
 
@@ -93,10 +99,11 @@ Tutti sono presenti nella scheda creativa **Napulicraft**. In sopravvivenza usa 
 | iQOO 15 | Colorante bianco |
 | iQOO 16 | Colorante blu |
 | OnePlus 15 | Colorante giallo |
+| iPhone 18 Pro Max | Colorante rosso |
 
 ## Hardware di riferimento
 
-Le configurazioni sono **16 GB / 512 GB**, riferite alle versioni cinesi per mantenere coerenti i sistemi ColorOS e OriginOS. Le frequenze massime dichiarate per alcuni giochi non rappresentano necessariamente la frequenza in tutte le applicazioni. Questi dati descrivono il modello riprodotto; non cambiano CPU, RAM o frequenza di rendering del computer.
+Le configurazioni Android sono **16 GB / 512 GB**, riferite alle versioni cinesi per mantenere coerenti i sistemi ColorOS e OriginOS. Le frequenze massime dichiarate per alcuni giochi non rappresentano necessariamente la frequenza in tutte le applicazioni. Questi dati descrivono il modello riprodotto; non cambiano CPU, RAM o frequenza di rendering del computer.
 
 | Modello | CPU | Schermo | Batteria | Ricarica dichiarata | Sistema |
 | --- | --- | --- | --- | --- | --- |
@@ -105,13 +112,16 @@ Le configurazioni sono **16 GB / 512 GB**, riferite alle versioni cinesi per man
 | iQOO 15 | Snapdragon 8 Elite Gen 5 | 6,85″ · 3168×1440 · 144 Hz | 7000 mAh | 100 W / 40 W wireless | OriginOS 6 |
 | iQOO 16 | Snapdragon 8 Elite Gen 6 + Q4 | 6,85″ · 3168×1440 · 165 Hz | 8400 mAh | 100 W / 40 W wireless | OriginOS 7 |
 | OnePlus 15 | Snapdragon 8 Elite Gen 5 | 6,78″ · 2772×1272 · fino a 165 Hz nei giochi | 7300 mAh | 120 W / 50 W wireless | ColorOS 16 |
+| iPhone 18 Pro Max | Apple A20 Pro | 6,9″ · 2868×1320 · fino a 120 Hz | 5391 mAh | USB-C / MagSafe 25 W | iOS 27 |
 
 Fonti ufficiali consultate il 26 novembre 2026: [OnePlus 16](https://www.oneplus.com/cn/16/specs), [vivo X500 Pro Max](https://www.vivo.com.cn/vivo/param/x500promax), [iQOO 15](https://www.vivo.com.cn/vivo/param/iQOO15), [iQOO 16](https://www.vivo.com.cn/vivo/param/iqoo16), [OnePlus 15](https://www.oneplus.com/cn/15).
+
+L'iPhone riproduce la versione da 512 GB con SIM fisica. Apple descrive il [modello e le sue fotocamere](https://www.apple.com/it/iphone-18-pro/specs/) e l'[interfaccia di iOS 27](https://www.apple.com/it/os/ios/). La configurazione riprende inoltre i [12 GB di RAM](https://www.tomsguide.com/best-picks/best-phones) e la [capacità della batteria per la versione europea](https://www.macrumors.com/2026/09/09/iphone-18-pro-max-battery-capacities/).
 
 ## Verifica
 
 `./gradlew build` include le regressioni di ricette, messaggi privati, persistenza, numeri, token scaduti, limite della cronologia, chiamate con consenso, destinatario dell'audio, saturazione dei pacchetti, modalità aereo, perdita del telefono e ricarica.
 
-`./gradlew runPhoneTest` avvia un client reale e un secondo giocatore sul server integrato. Prova i cinque modelli, le schede hardware, quattro dimensioni della GUI, messaggi e risposte, chiamate in entrambe le direzioni, instradamento della voce, GPS, ricerca, ricarica, modalità aereo e fotografia del mondo. Durante l'automazione il microfono rimane spento: il percorso dei pacchetti vocali viene verificato con campioni sintetici, senza registrare l'ambiente. Screenshot e risultato sono in `.gradle/phone-client/`; la prova richiede il marcatore `[PHONETEST] ALL PASSED`.
+`./gradlew runPhoneTest` avvia un client reale e un secondo giocatore sul server integrato. Prova i sei modelli, le schede hardware, quattro dimensioni della GUI, messaggi e risposte, chiamate in entrambe le direzioni, instradamento della voce, GPS, ricerca, ricarica, modalità aereo e fotografia del mondo. Durante l'automazione il microfono rimane spento: il percorso dei pacchetti vocali viene verificato con campioni sintetici, senza registrare l'ambiente. Screenshot e risultato sono in `.gradle/phone-client/`; la prova richiede il marcatore `[PHONETEST] ALL PASSED`.
 
-Per rigenerare modelli e materiali: `node tools/generate_phones.mjs`, `java tools/GenPhoneTextures.java` e `node tools/update_city_translations.mjs`.
+Per rigenerare modelli e materiali esegui `node tools/generate_phones.mjs`, `java tools/GenPhoneTextures.java`, `java tools/GenBurgundyPhone.java` e `node tools/update_city_translations.mjs`.

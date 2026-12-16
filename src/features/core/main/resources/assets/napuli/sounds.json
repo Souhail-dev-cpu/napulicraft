@@ -1,4 +1,5 @@
 {
+    "vehicle.siren": {"subtitle":"subtitles.napuli.vehicle.siren","sounds":[{"name":"napuli:vehicle/siren","attenuation_distance":28}]},
     "vehicle.car_engine": {"subtitle":"subtitles.napuli.vehicle.car_engine","sounds":[{"name":"napuli:vehicle/car_engine","attenuation_distance":32}]},
     "vehicle.bike_engine": {"subtitle":"subtitles.napuli.vehicle.bike_engine","sounds":[{"name":"napuli:vehicle/bike_engine","attenuation_distance":32}]},
     "vehicle.car_horn": {"subtitle":"subtitles.napuli.vehicle.car_horn","sounds":[{"name":"napuli:vehicle/car_horn","attenuation_distance":40}]},
@@ -173,5 +174,11 @@
   "radio_messaggi_26": {"sounds": [{"name": "napuli:radio/messaggi_26", "attenuation_distance": 24, "stream": true}]},
   "radio_messaggi_27": {"sounds": [{"name": "napuli:radio/messaggi_27", "attenuation_distance": 24, "stream": true}]},
   "radio_messaggi_28": {"sounds": [{"name": "napuli:radio/messaggi_28", "attenuation_distance": 24, "stream": true}]},
-  "radio_messaggi_29": {"sounds": [{"name": "napuli:radio/messaggi_29", "attenuation_distance": 24, "stream": true}]}
+  "radio_messaggi_29": {"sounds": [{"name": "napuli:radio/messaggi_29", "attenuation_distance": 24, "stream": true}]},
+  "weapon/pistol_shot": {"subtitle": "subtitles.napuli.weapon.pistol", "sounds": ["napuli:weapon/pistol_shot"]},
+  "weapon/revolver_shot": {"subtitle": "subtitles.napuli.weapon.revolver", "sounds": ["napuli:weapon/revolver_shot"]},
+  "weapon/carbine_shot": {"subtitle": "subtitles.napuli.weapon.carbine", "sounds": ["napuli:weapon/carbine_shot"]},
+  "weapon/pistol_reload": {"subtitle": "subtitles.napuli.weapon.reload", "sounds": ["napuli:weapon/pistol_reload"]},
+  "weapon/revolver_reload": {"subtitle": "subtitles.napuli.weapon.reload", "sounds": ["napuli:weapon/revolver_reload"]},
+  "weapon/carbine_reload": {"subtitle": "subtitles.napuli.weapon.reload", "sounds": ["napuli:weapon/carbine_reload"]}
 }

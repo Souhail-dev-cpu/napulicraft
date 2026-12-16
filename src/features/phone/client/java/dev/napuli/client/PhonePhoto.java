@@ -24,6 +24,7 @@ public final class PhonePhoto {
     private final PhoneScreen screen;
     private TextureTarget preview;
     private boolean requested, saving;
+    private int lastFrame = -1;
 
     PhonePhoto(PhoneScreen screen) { this.screen = screen; }
 
@@ -52,24 +53,32 @@ public final class PhonePhoto {
         if (size == 0) return;
         int width = size * SENSOR_WIDTH, height = size * SENSOR_HEIGHT;
         if (preview == null) preview = new TextureTarget("Napulicraft phone viewfinder", width, height, GpuFormat.RGBA8_UNORM, null);
-        else if (preview.width != width || preview.height != height) preview.resize(width, height);
+        else if (preview.width != width || preview.height != height) {
+            preview.resize(width, height);
+            lastFrame = -1;
+        }
 
-        var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        var sampler = RenderSystem.getSamplerCache().getClampToEdge(screen.iphone() ? FilterMode.NEAREST : FilterMode.LINEAR);
         g.blit(preview.getColorTextureView(), sampler, FRAME_X, FRAME_Y, FRAME_X + FRAME_WIDTH, FRAME_Y + FRAME_HEIGHT, 0, 1, 1, 0);
     }
 
     public void copyWorldFrame(Minecraft mc, RenderTarget world) {
         if (preview == null || preview.width > world.width || preview.height > world.height) return;
-        int left = (world.width - preview.width) / 2, bottom = (world.height - preview.height) / 2;
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(world.getColorTexture(),
-                preview.getColorTexture(), 0, 0, 0, left, bottom, preview.width, preview.height);
+        boolean degraded = screen.iphone();
+        int frame = screen.cameraFrame();
+        if (!degraded || frame!=lastFrame) {
+            int left = (world.width - preview.width) / 2, bottom = (world.height - preview.height) / 2;
+            RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(world.getColorTexture(),
+                    preview.getColorTexture(), 0, 0, 0, left, bottom, preview.width, preview.height);
+            lastFrame = frame;
+        }
         if (!requested) return;
 
         requested = false;
         saving = true;
         Path directory = mc.gameDirectory.toPath().resolve("screenshots");
         Screenshot.takeScreenshot(preview, pixels -> Util.ioPool().execute(() -> {
-            boolean success = save(directory, pixels);
+            boolean success = save(directory, pixels, degraded);
             mc.execute(() -> {
                 saving = false;
                 if (mc.gui.screen() == screen) screen.photoSaved(success);
@@ -77,12 +86,13 @@ public final class PhonePhoto {
         }));
     }
 
-    private static boolean save(Path directory, NativeImage pixels) {
+    private static boolean save(Path directory, NativeImage pixels, boolean degraded) {
         try (pixels) {
             Files.createDirectories(directory);
             Path pending = Files.createTempFile(directory, "telefono-", ".tmp");
             try {
-                pixels.writeToFile(pending);
+                if (degraded) saveBudgetPhoto(pixels,pending);
+                else pixels.writeToFile(pending);
                 Files.move(pending, directory.resolve("telefono-" + System.currentTimeMillis() + ".png"));
             } finally {
                 Files.deleteIfExists(pending);
@@ -94,8 +104,26 @@ public final class PhonePhoto {
         }
     }
 
+    /** A poor simulated image processor, confined to the captured frame on the I/O worker. */
+    private static void saveBudgetPhoto(NativeImage frame, Path file) throws IOException {
+        try (var photo = new NativeImage(1500,2000,false)) {
+            frame.resizeSubRectTo(0,0,frame.getWidth(),frame.getHeight(),photo);
+            // Five bits per color and weak chroma response, like a cheap camera.
+            var bytes = photo.getPixelBytes();
+            for (int i=0;i<bytes.limit();i+=4) {
+                int r=bytes.get(i)&255, g=bytes.get(i+1)&255, b=bytes.get(i+2)&255;
+                int luma=(r+2*g+b)/4;
+                bytes.put(i,(byte)(((r*2+luma)/3)&0xf8));
+                bytes.put(i+1,(byte)(((g*2+luma)/3)&0xf8));
+                bytes.put(i+2,(byte)(((b*2+luma)/3)&0xf8));
+            }
+            photo.writeToFile(file);
+        }
+    }
+
     void close() {
         requested = false;
+        lastFrame = -1;
         if (preview == null) return;
         preview.destroyBuffers();
         preview = null;

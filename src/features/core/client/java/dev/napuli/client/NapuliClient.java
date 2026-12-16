@@ -39,6 +39,8 @@ public class NapuliClient implements ClientModInitializer {
 		registerRenderer(Napuli.RESIDENT, ResidentRenderer::new);
 		RadioClient.register();
         VehicleDrivingClient.register();
+        EscortWalking.register();
+        WeaponClient.register();
 		HudClient.register();
 		CompanionScreen.register();
 		PickpocketScreen.register();
@@ -84,6 +86,7 @@ public class NapuliClient implements ClientModInitializer {
 		AutoTest.register();
 		CityTest.register();
 		PoliceTest.register();
+		dev.napuli.PrisonWalkClientTest.register();
 		MapTest.register();
 		RadioTest.register();
 		CentroTest.register();
@@ -212,6 +215,8 @@ public class NapuliClient implements ClientModInitializer {
 			super.extractRenderState(npc, state, partialTick);
 			state.speech=NpcSpeechBubbles.extract(npc,partialTick);
 			state.role = npc.role();
+            state.policeProp=state.role==dev.napuli.NapoliResident.Role.CARABINIERE && dev.napuli.PoliceResponse.prop(npc.getMainHandItem());
+            state.policeShield=state.role==dev.napuli.NapoliResident.Role.CARABINIERE && npc.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD);
 			state.rosterLook=npc.rosterLook();
             state.variant = state.rosterLook<0 ? npc.variant() : dev.napuli.RosterAppearance.texture(state.rosterLook) % state.role.variants();
 			state.alternateCivic = (state.role == dev.napuli.NapoliResident.Role.CIVIC_WOMAN || state.role == dev.napuli.NapoliResident.Role.CIVIC_MAN) && (npc.getUUID().hashCode() & 1) == 0;

@@ -310,9 +310,17 @@ final class CityNetwork {
     static void drive(CityVehicle v,ServerLevel city){var pieces=v.networkKey().split("/");var l=line(pieces[0]);if(l==null){remote(city,v);return;}int slot=Integer.parseInt(pieces[1]);long elapsed=city.getGameTime()-v.networkTick;if(elapsed>1)delay(city,v.networkKey(),elapsed-1);v.networkTick=city.getGameTime();if(CityWorkIncidents.stopped(city,l.id())){v.networkBlockedSince=-1;delay(city,v.networkKey(),1);return;}var sample=position(city,l,slot);var target=sample.point();boolean playerAboard=human(v);if(!playerAboard&&city.players().stream().noneMatch(p->p.distanceToSqr(v)<112*112)){remote(city,v);return;}
         var at=BlockPos.containing(target);if(playerAboard)city.getChunkAt(at);
         if(!city.hasChunkAt(at)){if(!playerAboard)remote(city,v);else delay(city,v.networkKey(),1);return;}
+        // Extend just the end of the dwell if a late passenger is still in the doorway.
+        if (v.boarding() && !sample.stop().isEmpty() && sample.phase()+1 == frameAt(plan(l),sample.phase()).end()) {
+            delay(city,v.networkKey(),1);
+            RoadDriving.stop(v);
+            return;
+        }
         if(!open(city,l)&&v.passengerCount()==0){remote(city,v);return;}
         if(!v.ensureRouteDriver(city)){RoadDriving.stop(v);delay(city,v.networkKey(),1);return;}
-        var motion=target.subtract(v.position());if(motion.horizontalDistance()>3){alignClock(city,v,l,sample.phase());return;}
+        var motion=target.subtract(v.position());
+        if (l.mode()==Mode.BUS && divertBus(city,v,l,sample,motion)) return;
+        if(motion.horizontalDistance()>3){alignClock(city,v,l,sample.phase());return;}
         if (motion.horizontalDistanceSqr() > .0001) {
             var direction = motion.multiply(1, 0, 1).normalize();
             RoadTraffic.signal(v, direction, city.getGameTime());
@@ -336,6 +344,49 @@ final class CityNetwork {
         } else v.setDeltaMovement(Vec3.ZERO);
         if(v.position().subtract(target).horizontalDistanceSqr()>.35*.35)waitForClearance(city,v);
         else v.networkBlockedSince=-1;
+    }
+
+    record Diversion(BlockPos rejoin, int ticksAhead, long started) {}
+
+    static Diversion rejoin(Line line, Position current, long now) {
+        int limit=(int)Math.ceil(22/line.speed());
+        for (int ticks=1; ; ticks++) {
+            var next=sample(line,0,current.phase()+ticks);
+            if (!next.stop().isEmpty() || ticks>=limit)
+                return new Diversion(BlockPos.containing(next.point()),ticks,now);
+        }
+    }
+
+    private static boolean divertBus(ServerLevel city,CityVehicle bus,Line line,Position current,Vec3 motion) {
+        long now=city.getGameTime();
+        if (bus.diversion==null) {
+            if (!current.stop().isEmpty() || motion.horizontalDistanceSqr()<.0001 || motion.horizontalDistance()>3) return false;
+            var frame=frameAt(plan(line),current.phase());
+            double remaining=frame.to().subtract(bus.position()).horizontalDistance();
+            if (remaining>=14 && EmergencyTraffic.giveWay(city,bus,line.speed())) {
+                bus.diversion=rejoin(line,current,now);
+                bus.networkBlockedSince=-1;
+                delay(city,bus.networkKey(),1);
+                return true;
+            }
+            double ahead=Math.min(6,remaining);
+            if (!RoadDriving.closedAhead(city,bus,motion.normalize().scale(ahead))) return false;
+            bus.diversion=rejoin(line,current,now);
+        }
+        // Hold the timetable while off the line. Only credit the bypassed travel
+        // time once physically back on the route, never bypass a scheduled stop.
+        var trip=bus.diversion;
+        var result=RoadDriving.advance(bus,city,trip.rejoin(),line.speed(),.23);
+        if (result==RoadDriving.Result.WAITING && !EmergencyTraffic.yielding(bus)) {
+            waitForClearance(city,bus);
+            return true;
+        }
+        bus.networkBlockedSince=-1;
+        if (result==RoadDriving.Result.ARRIVED && now-trip.started()>=trip.ticksAhead()) {
+            delay(city,bus.networkKey(),-trip.ticksAhead());
+            bus.diversion=null;
+        } else delay(city,bus.networkKey(),1);
+        return true;
     }
 
     private static void waitForClearance(ServerLevel city,CityVehicle vehicle){
@@ -368,9 +419,9 @@ final class CityNetwork {
                 if(!(npc.getVehicle() instanceof CityVehicle v) || !v.networkKey().equals(t.vehicle()))return null;
                 if(now<t.due()+Math.max(0,delay(city,t.vehicle())-t.delay())
                         || destination.boarding(l).distToCenterSqr(v.position())>16*16)return t;
-                var outside=v.getDismountLocationForPassenger(npc);
-                if(!NapoliResidentHomes.walkable(city,BlockPos.containing(outside)))return t;
-                npc.stopRiding();
+                var where = position(city, l, Integer.parseInt(t.vehicle().split("/")[1]));
+                if (!destination.id().equals(where.stop()) || !v.atPlatform()
+                        || !VehicleAccess.leave(npc, v, destination.boarding(l))) return t;
                 return t.legs().size()==1&&l.mode()==Mode.METRO
                         ?new Ticket(t.legs(),"exit","",now,now,0,true):advance(t,now);
             }
@@ -426,7 +477,15 @@ final class CityNetwork {
         if(!open(city,l)||actor.blockPosition().distSqr(board)>(player?12*12:4*4))return t;
         for(int slot=0;slot<plan(l).fleet();slot++){var where=position(city,l,slot);if(!where.stop().equals(origin.id())||!towards(l,where.phase(),origin.id(),destination.id()))continue;String key=vehicleKey(l,slot);if(!hasSeat(city,l,key,actor.getUUID()))continue;var v=spawn(city,l,slot,player);if(v==null||!v.canAddPassenger(actor)||!player&&!actor.hasLineOfSight(v))continue;
             int fare=t.paid()?0:player&&((ServerPlayer)actor).getAttachedOrElse(PASS,0L)>now||!player&&hasPass(city,actor.getUUID())?0:2;var citizen=player?null:NapoliCivicLife.profile(city,actor.getUUID());if((player?NapoliStreet.cash((ServerPlayer)actor):citizen==null?0:citizen.balance())<fare){if(player)((ServerPlayer)actor).sendOverlayMessage(t("travel.fare_needed"));else WALK_UNTIL.put(actor.getUUID(),now+2400);return null;}
-            if(actor.startRiding(v,true,false)){if(player){var p=(ServerPlayer)actor;if(fare>0){NapoliStreet.credit(p,-fare,"transport",l.id());WorkEconomy.revenue(city,fare);p.setAttached(PASS,now+6000);}CityOnboarding.event(p,CityOnboarding.TRANSIT);ABOARD.add(p.getUUID());}else if(fare>0)buyPass(city,actor.getUUID());return new Ticket(t.legs(),"riding",key,t.created(),arrivalDue(city,l,key,destination.id()),delay(city,key),true);}
+            boolean boarded = actor instanceof NapoliResident npc ? VehicleAccess.board(npc,v) : actor.startRiding(v,true,false);
+            if (!boarded) continue;
+            if (player) {
+                var p=(ServerPlayer)actor;
+                if(fare>0){NapoliStreet.credit(p,-fare,"transport",l.id());WorkEconomy.revenue(city,fare);p.setAttached(PASS,now+6000);}
+                CityOnboarding.event(p,CityOnboarding.TRANSIT);
+                ABOARD.add(p.getUUID());
+            } else if (fare>0) buyPass(city,actor.getUUID());
+            return new Ticket(t.legs(),"riding",key,t.created(),arrivalDue(city,l,key,destination.id()),delay(city,key),true);
         }return t;
     }
 

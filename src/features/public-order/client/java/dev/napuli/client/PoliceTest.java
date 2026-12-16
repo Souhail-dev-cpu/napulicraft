@@ -301,6 +301,13 @@ final class PoliceTest {
 
 	private static void verifyBuildings(ServerLevel level) {
 		for (int z : new int[]{8, 10, 14, 30}) requireAir(level, 105, z);
+		var prison=level.getServer().getLevel(net.minecraft.resources.ResourceKey.create(
+				net.minecraft.core.registries.Registries.DIMENSION,Napuli.id("poggioreale")));
+		if (prison!=null) {
+			for (int z : new int[]{7, 9, 10, 30, 44}) requireAir(level,136,z);
+			log("Compact gatehouse and separate prison dimension verified");
+			return;
+		}
 		for (int z : new int[]{7, 9, 12, 14, 17, 44}) requireAir(level, 136, z);
 		for (int z : new int[]{13, 16})
 			if (!level.getBlockState(new BlockPos(136, 64, z)).is(Blocks.IRON_DOOR))

@@ -47,7 +47,11 @@ public final class WeaponGameTest {
 
                 player.getInventory().setItem(9, new ItemStack(Napuli.AMMO, 2));
                 player.getInventory().setItem(10, new ItemStack(Napuli.AMMO, 9));
-                use(player, weapon, true);
+                PistolaItem.requestReload(player, InteractionHand.OFF_HAND);
+                h.assertTrue(weapon.rounds(gun) == 0 && player.getInventory().countItem(Napuli.AMMO) == 11,
+                        "A reload request for the empty hand cannot load the other hand");
+                PistolaItem.requestReload(player, InteractionHand.MAIN_HAND);
+                PistolaItem.requestReload(player, InteractionHand.MAIN_HAND);
                 h.assertTrue(weapon.rounds(gun) == 8 && player.getInventory().countItem(Napuli.AMMO) == 3,
                         "A reload takes only the necessary ammunition from the inventory");
                 var saved = gun.copy().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();

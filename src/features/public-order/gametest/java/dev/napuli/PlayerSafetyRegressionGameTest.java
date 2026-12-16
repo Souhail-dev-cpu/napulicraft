@@ -2,6 +2,7 @@ package dev.napuli;
 
 import java.util.*;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
@@ -13,6 +14,50 @@ import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class PlayerSafetyRegressionGameTest {
+    @GameTest public void everyFamilyHomeLetsTheParentsWalkFromTheDoorToTheirPlace(GameTestHelper h) {
+        var city=h.getLevel();
+        for (var home : NapoliMergellina.FAMILY) {
+            RealCityFixture.draw(city,home.unit());
+            for (int member=0;member<2;member++) {
+                var post=NapoliHouseholds.post(home,member);
+                h.assertTrue(home.contains(post) && PlayerNavigator.walking(city,home.inside(),post,1024).reached(),
+                        "No furniture blocks the way in "+home.id()+" to "+post);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest public void parentsEatWhenThePlayerIsCalledHome(GameTestHelper h) {
+        for (int time : List.of(Situazioni.LUNCH,Situazioni.DINNER)) for (int parent=0;parent<2;parent++) {
+            h.assertTrue(NapoliHouseholds.familyActivity(parent,time)==NapoliHouseholds.Activity.EAT
+                    && NapoliHouseholds.familyActivity(parent,time+Situazioni.RETURN_TICKS-1)==NapoliHouseholds.Activity.EAT,
+                    "Both parents stay at the table during the invitation");
+        }
+        h.succeed();
+    }
+
+    @GameTest public void familyCupboardsFollowTheReservation(GameTestHelper h) {
+        HousingCapacityGameTest.withPlayers(h,2,players -> {
+            var city=h.getLevel();
+            var original=city.getAttachedOrElse(StarterHomes.FAMILIES,Map.of());
+            var child=players.getFirst();
+            var neighbour=players.getLast();
+            var family=NapoliMergellina.familyHome();
+            var second=NapoliMergellina.allHouses().stream().filter(l -> l.price()==0 && !l.equals(family)).findFirst().orElseThrow();
+            try {
+                city.setAttached(StarterHomes.FAMILIES,Map.of(family.id(),child.getUUID(),second.id(),neighbour.getUUID()));
+                for (var point : List.of(family.inside(),NapoliHouseholds.post(family,1))) {
+                    h.assertTrue(CityProperty.storageAllowed(child,point),"The family reservation grants access to the cupboards");
+                    h.assertTrue(!CityProperty.storageAllowed(neighbour,point),"Another family's key is not valid here");
+                }
+                h.assertTrue(!CityProperty.storageAllowed(child,second.inside()),"Family access is limited to the assigned address");
+                StarterHomes.release(child);
+                h.assertTrue(!CityProperty.storageAllowed(child,family.inside()),"Moving out revokes access, including Casa del Sole");
+            } finally { city.setAttached(StarterHomes.FAMILIES,original); }
+        });
+        h.succeed();
+    }
+
     @GameTest public void losingStoragePermissionClosesTheOpenContainerImmediately(GameTestHelper h) {
         HousingCapacityGameTest.withPlayers(h,2,players->{
             try(var fixture=new HomeFixture(h,players)) {

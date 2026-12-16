@@ -29,6 +29,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class Motorino extends Mob {
     private final Boarding boarding = new Boarding();
+    boolean boarding() { return boarding.entering(this); }
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> MECHANICAL=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
     private final VehicleMechanics mechanics=new VehicleMechanics(this);
     public VehicleMechanics mechanics(){return mechanics;}
@@ -79,6 +80,7 @@ public class Motorino extends Mob {
 	private final BitSet remainingCalls = new BitSet();
 	private int previousTalkCall = -1;
 	private int paradeTicks;
+	private net.minecraft.core.BlockPos paradeGoal;
 	private int lastStation = 0;
 
 	public void startParade() {
@@ -195,7 +197,17 @@ public class Motorino extends Mob {
 		}
 		if (getFirstPassenger() instanceof NapoliResident driver && driver.isAlive()) {
 			Vec3 direction = Vec3.directionFromRotation(0, getYRot());
-			move(net.minecraft.world.entity.MoverType.SELF, direction.scale(0.19));
+			if (paradeGoal == null && paradeTicks>80) {
+				var goal = net.minecraft.core.BlockPos.containing(position().add(direction.scale(paradeTicks*.19)));
+				if (EmergencyTraffic.giveWay(sl,this,.19)) {
+					paradeGoal=goal;
+					return;
+				}
+			}
+			if (paradeGoal == null && RoadDriving.closedAhead(sl,this,direction.scale(Math.min(5,paradeTicks*.19))))
+				paradeGoal = net.minecraft.core.BlockPos.containing(position().add(direction.scale(paradeTicks*.19)));
+			if (paradeGoal != null) RoadDriving.advance(this,sl,paradeGoal,.19,.4);
+			else move(net.minecraft.world.entity.MoverType.SELF, direction.scale(0.19));
 		} else setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
 	}
 
@@ -320,12 +332,19 @@ public class Motorino extends Mob {
         move.accept(passenger,at.x,at.y,at.z);
 	}
 
+    @Override public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        var at = VehicleAccess.dismount(this, passenger);
+        return at != null ? at : super.getDismountLocationForPassenger(passenger);
+    }
+
 	@Override
 	protected void removePassenger(Entity passenger) {
 		boolean driverLeft = passenger == getControllingPassenger();
+        int index = getPassengers().indexOf(passenger);
 		super.removePassenger(passenger);
         boarding.end(passenger);
-        for (var remaining : getPassengers()) boarding.begin(this,remaining,false);
+        for (int i = index; i >= 0 && i < getPassengers().size(); i++)
+            boarding.begin(this,getPassengers().get(i),false);
 		if (driverLeft) setDeltaMovement(getDeltaMovement().multiply(0, 1, 0));
 		if(CityMobility.managed(this)||PoliceVehicles.managed(this))return;
 		if (!level().isClientSide() && !inParade()) ScooterGarage.observe(this,null);

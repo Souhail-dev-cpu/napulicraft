@@ -29,7 +29,7 @@ Metti [Bloop-1.7.0.zip.txt](tools/shaders/Bloop-1.7.0.zip.txt) in `shaderpacks/`
 
 ## Primi passi
 
-1. **Trova casa.** Al primo ingresso puoi alloggiare in una casa di famiglia a Mergellina. `/casa famiglia` mostra la strada o riprova l’assegnazione se tutte le case erano occupate.
+1. **Trova casa.** Al primo ingresso puoi alloggiare a Mergellina con Mammà e Papà. Finché vivi con loro puoi usare i contenitori di entrambi i piani. La scala per le camere è in fondo alla cucina. `/casa famiglia` mostra la strada o riprova l’assegnazione se tutte le case erano occupate.
 2. **Apri il menu** con <kbd>O</kbd>, `/compagno` o `/citta menu`. Con <kbd>Ctrl</kbd> + <kbd>F</kbd> cerca un luogo o un servizio. `/napoli luoghi` apre direttamente l’atlante.
 3. **Segui la guida** con `/inizio`. Fai clic destro su un vicino per parlargli, scegli un lavoro, prendi un mezzo e compra il pranzo. Usa `/inizio pausa` per sospendere la guida senza perdere i progressi.
 4. **Raggiungi il collocamento** con `/lavoro segui`. Al primo turno ricevi l’attrezzo del mestiere. Controlla il saldo con `/portafoglio` e le spese con `/compagno spese`.
@@ -51,6 +51,12 @@ Se ti trovi in un’altra dimensione, usa `/napoli` per entrare in città. `/nap
 | [Giocare a calcio](docs/NAPOLI_VIVA.md#torneo-dei-quartieri) | `/calcio` permette di giocare o assistere alle partite. Scegli una squadra per il torneo o segui gli eventi in TV. |
 
 Con `/quartiere` trovi mercati e feste locali. Le [routine domestiche](docs/ROUTINE_DOMESTICHE.md), i ricordi e i legami familiari danno continuità alla [vita dei cittadini](docs/NAPOLI_VIVA.md). Le tue scelte influenzano la reputazione e possono comportare [sanzioni in gioco](docs/IA_POLIZIA.md).
+
+Durante un inseguimento a piedi i Carabinieri tengono il tuo passo di corsa. Se ti arrestano con tre cuori o meno, [chiamano il 118](docs/IA_POLIZIA.md#soccorso-durante-larresto). I paramedici ti accompagnano in ospedale e una pattuglia viene a prenderti dopo le cure.
+
+La portineria di [Poggioreale](docs/IA_POLIZIA.md#percorsi-e-trasferimenti-a-poggioreale) collega Napoli al carcere. Durante l’ora d’aria puoi frequentare la biblioteca, allenarti o guadagnare qualcosa lavorando in cucina, in lavanderia e in falegnameria. A fine pena un agente apre la cella e ti accompagna a piedi fino all’uscita.
+
+Da civile, usa `/napoli prigione` per vedere il carcere dalla galleria panoramica. Con `/napoli prigione visite` puoi scegliere un detenuto NPC o chiedere un colloquio a un amico online. Usa `/napoli prigione esci` per tornare in città.
 
 ## Comandi e controlli
 

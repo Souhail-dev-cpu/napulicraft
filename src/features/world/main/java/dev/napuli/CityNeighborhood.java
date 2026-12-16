@@ -18,7 +18,12 @@ final class CityNeighborhood {
     private static final Map<ServerLevel,Map<UUID,Scene>> SCENES=new WeakHashMap<>();
     private static final Map<ServerLevel,Map<UUID,Long>> HEARD=new WeakHashMap<>();
     private static final Map<ServerLevel,Map<UUID,Long>> NEXT=new WeakHashMap<>();
+    static boolean busy(ServerLevel city,UUID id) {
+        return SCENES.getOrDefault(city, Map.of()).containsKey(id);
+    }
+
     static boolean free(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity wanted){
+        if (NeighbourScenes.participating(npc)) return false;
         var life=CitySimulation.life(city,c.id());
         return !npc.isSleeping()&&!npc.isPassenger()&&npc.getTarget()==null&&!CityPublicOrder.jailed(city,c.id())&&!CityConversation.engaged(city,c.id())
                 &&life.health()>=45&&life.needs().hunger()>=30&&life.needs().sleep()>=25&&life.needs().bladder()>=25
@@ -30,7 +35,12 @@ final class CityNeighborhood {
         var ids=new ArrayList<UUID>();ids.add(actor);
         if(scene.partner()!=null){var paired=scenes.get(scene.partner());if(paired!=null&&actor.equals(paired.partner())){scenes.remove(scene.partner());ids.add(scene.partner());}}
         for(var id:ids){if(city.getEntity(id) instanceof NapoliResident npc){npc.setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);npc.setGesture(CityGestures.Gesture.NONE);}
-            if(completed&&scene.partner()!=null){var l=CitySimulation.life(city,id);CitySimulation.put(city,id,l.withNeeds(l.needs().change(0,0,0,4,8,0),l.food(),l.last(),l.water(),l.energy()));}}
+            if(completed&&scene.partner()!=null) enjoyedConversation(city,id);}
+    }
+    static void enjoyedConversation(ServerLevel city, UUID id) {
+        var life = CitySimulation.life(city,id);
+        CitySimulation.put(city,id,life.withNeeds(life.needs().change(0,0,0,4,8,0),
+                life.food(),life.last(),life.water(),life.energy()));
     }
     static void leave(ServerLevel city,UUID id){var scenes=SCENES.get(city);if(scenes!=null){var scene=scenes.get(id);if(scene!=null)finish(city,id,scene,false);}}
     static BlockPos cafe(BlockPos from){

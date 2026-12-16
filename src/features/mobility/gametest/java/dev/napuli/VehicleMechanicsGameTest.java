@@ -80,6 +80,94 @@ public final class VehicleMechanicsGameTest {
         towVisit(h, Napuli.CITY_VEHICLE, .08f, false, true);
     }
 
+    @GameTest(structure="napuli:police_arena", maxTicks=1400, padding=32)
+    public void nextCallAfterRoadsideRepairSkipsTheWorkshop(GameTestHelper h) {
+        consecutiveCalls(h, false, false);
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=1400, padding=32)
+    public void nextCallDivertsAnEmptyTruckAlreadyDrivingHome(GameTestHelper h) {
+        consecutiveCalls(h, false, true);
+    }
+
+    @GameTest(structure="napuli:police_arena", maxTicks=1700, padding=32)
+    public void nextCallWaitsForUnloadingAndWorkshopRepair(GameTestHelper h) {
+        consecutiveCalls(h, true, false);
+    }
+
+    private static void consecutiveCalls(GameTestHelper h, boolean tow, boolean late) {
+        var city = h.getLevel();
+        var bay = h.absolutePos(new BlockPos(10, 106, 5));
+        var firstStop = bay.south(28);
+        var secondStop = firstStop.east(16);
+        var min = bay.offset(-9, -1, -5);
+        var max = secondStop.offset(8, -1, 8);
+        for (var at : BlockPos.betweenClosed(min, max)) city.setBlockAndUpdate(at, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        var forced = ChunkPos.rangeClosed(ChunkPos.containing(min), ChunkPos.containing(max))
+                .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
+        h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
+        var first = PhoneServicesGameTest.player(h, "FirstDriver");
+        var next = PhoneServicesGameTest.player(h, "NextRider");
+        var car = Napuli.CITY_VEHICLE.create(city, EntitySpawnReason.EVENT);
+        var bike = Napuli.MOTORINO.create(city, EntitySpawnReason.EVENT);
+        car.configurePersonal(first.getUUID());
+        bike.setAttached(ScooterGarage.OWNER, next.getUUID());
+        for (var p : List.of(first, next)) {
+            var feet = Vec3.atBottomCenterOf(p == first ? firstStop.west(4) : secondStop.east(4));
+            p.setGameMode(GameType.SURVIVAL);
+            p.teleportTo(city, feet.x, feet.y, feet.z, Set.of(), 0, 0, true);
+            NapoliStreet.credit(p, 100 - NapoliStreet.cash(p));
+        }
+        for (var vehicle : List.<Mob>of(car, bike)) {
+            var at = Vec3.atBottomCenterOf(vehicle == car ? firstStop : secondStop);
+            vehicle.snapTo(at.x, at.y, at.z, 0, 0);
+            vehicle.setHealth(vehicle.getMaxHealth() * (tow && vehicle == car ? .08f : .45f));
+            city.addFreshEntity(vehicle);
+        }
+        var truckId = RoadsideMechanic.identity(bay);
+        var crew = new NapoliResident[1];
+        var original = new CityVehicle[1];
+        var queued = new boolean[1];
+        var repairedAt = new Vec3[1];
+        h.runBeforeTestEnd(() -> {
+            if (crew[0] != null) crew[0].discard();
+            if (original[0] != null) original[0].discard();
+            car.discard();
+            bike.discard();
+        });
+        h.assertTrue(RoadsideMechanic.request(first), "First customer books a repair");
+        h.onEachTick(() -> {
+            if (city.getGameTime() % 10 == 0) RoadsideMechanic.dispatch(city, bay, List.of(next, first));
+            if (!(city.getEntity(truckId) instanceof CityVehicle truck)) return;
+            if (original[0] == null) {
+                original[0] = truck;
+                crew[0] = (NapoliResident)truck.getFirstPassenger();
+            }
+            h.assertTrue(truck == original[0] && crew[0].isAlive(), "The same crew keeps working");
+            if (repairedAt[0] == null && car.mechanics().condition() >= 1) repairedAt[0] = truck.position();
+            boolean returning = repairedAt[0] != null && truck.position().distanceToSqr(repairedAt[0]) > 4 * 4;
+            if (!queued[0] && (late ? returning : tow ? car.getVehicle() == truck : !crew[0].isPassenger())) {
+                h.assertTrue(RoadsideMechanic.request(next), "Second customer calls during the first job or empty return");
+                queued[0] = true;
+            }
+            if (queued[0] && repairedAt[0] == null) {
+                h.assertTrue(RoadsideMechanic.pending(next) && NapoliStreet.cash(next) == 100
+                        && VehicleMechanics.of(bike).condition() < 1, "The next call cannot interrupt the current job");
+            }
+            if (!tow && repairedAt[0] != null && RoadsideMechanic.pending(next))
+                h.assertTrue(truck.getZ() > bay.getZ() + 10, "The empty truck goes directly to the second customer");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(queued[0] && repairedAt[0] != null && VehicleMechanics.of(bike).condition() >= 1,
+                    "Both jobs finish with the same truck, last position " + (original[0] == null ? null : original[0].blockPosition()));
+            h.assertTrue(crew[0].distanceToSqr(bike) < 5 * 5 && !car.isPassenger()
+                    && (tow ? bay.distToCenterSqr(car.position()) < 10 * 10 : firstStop.distToCenterSqr(car.position()) < 2),
+                    "The original mechanic repairs the scooter after completing the first repair in the right place");
+            for (var p : List.of(first, next)) h.assertTrue(!RoadsideMechanic.pending(p)
+                    && NapoliStreet.cash(p) == 100 - RoadsideMechanic.PRICE, "Each customer pays once");
+        });
+    }
+
     private static void towVisit(GameTestHelper h, EntityType<? extends Mob> type, float initialCondition, boolean tow) {
         towVisit(h, type, initialCondition, tow, false);
     }
@@ -141,7 +229,7 @@ public final class VehicleMechanicsGameTest {
         var movedWithCargo = new boolean[1];
         var enteredWorkshop = new boolean[1];
         h.onEachTick(() -> {
-            if (city.getGameTime() % 10 == 0) RoadsideMechanic.dispatch(owner, bay);
+            if (city.getGameTime() % 10 == 0) RoadsideMechanic.dispatch(city, bay, List.of(owner));
             if (!(city.getEntity(truckId) instanceof CityVehicle truck)) return;
             if (firstTruckPosition[0] == null) {
                 firstTruckPosition[0] = truck.position();

@@ -6,7 +6,17 @@ Il vecchio preset completo `120 / 76 / 384` viene aggiornato una sola volta. Le 
 
 La simulazione distingue il censimento dagli NPC fisicamente presenti. Il server ammette fino a otto arrivi dal censimento al secondo, con un tetto predefinito di 112 NPC vicini a un giocatore e 288 complessivi, passanti inclusi. I cittadini lontani continuano i propri viaggi virtuali. Le code di arrivo e gli osservatori ruotano. Gli indici delle famiglie e degli indirizzi vengono rinnovati quando cambia il censimento.
 
-Gli incontri in strada richiedono visibilità e vicinanza. Gli interlocutori si guardano, salutano e si fermano per una breve scena; una chiacchierata completata migliora socialità e divertimento. Gli appuntamenti non trattengono chi deve lavorare, studiare, dormire o soddisfare un bisogno urgente. Se il compagno si allontana o cambia programma, l'incontro si interrompe. Gli adulti e i bambini hanno scambi diversi. Una conversazione con il giocatore libera il compagno precedente.
+## Le voci del quartiere
+
+Per strada incontri bambini e bambine, adolescenti, adulti e anziani con nomi, stature, carnagioni e acconciature diverse. Le nuove famiglie del nucleo cittadino includono figli di età differenti. I passanti in età scolastica hanno una routine da studenti e non vengono assegnati ai turni di lavoro.
+
+Avvicinati a un gruppo e guarda le **nuvolette sopra chi parla**. Puoi seguire lo scambio senza aprire menu. Un passante può raggiungere il gruppo a piedi e intervenire nella discussione. Se la strada è bloccata, la coppia continua da sola.
+
+Le 55 conversazioni cambiano in base all’età, all’ora e alla pioggia. Si parla di compiti, pallone, ricette di famiglia, musica e foto scattate sul lungomare. Quando due amiche confrontano i loro iPhone, potresti sentire anche un parere di passaggio.
+
+Gli incontri rispettano scuola, lavoro, riposo e bisogni urgenti. Le chiacchierate completate migliorano socialità e divertimento dei residenti. Se ti rivolgi a un interlocutore, la conversazione di gruppo gli lascia la parola.
+
+## Parlare con un residente
 
 Il clic destro apre un dialogo con campo di testo e argomenti suggeriti. Le domande vengono interpretate localmente in italiano, con risposte basate sulla simulazione: salute, programmi, lavoro, famiglia, preferenze, aiuto, quartiere e indicazioni. «Perché?» e «Raccontami di più» mantengono l'argomento precedente. La memoria persistente è distinta per cittadino e giocatore. I mestieri conservano la traduzione del client nelle nuvolette e nel dialogo.
 

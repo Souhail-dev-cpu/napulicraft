@@ -101,7 +101,59 @@ final class PhoneClientTest {
                         check(edit(screen).getValue().equals(OnionBrowser.SITES.getFirst().host()),"Forward restores the onion address");
                         press(screen,"phone.home");shot(mc,"telefono-"+PhoneModel.values()[model].id+"-home");press(screen,"phone.about");phase=2;
                     }}
-                    case 2->{if(screen!=null&&screen.app().equals("about")&&age>8){layouts(screen);shot(mc,"telefono-"+PhoneModel.values()[model].id+"-hardware");press(screen,"phone.home");if(++model<5){int next=model;server(mc,p->PhoneClientFixture.model(p,next));phase=3;}else{press(screen,"phone.contacts");layouts(screen);press(screen,"phone.mycard");phase=34;}}}
+                    case 2->{if(screen!=null&&screen.app().equals("about")&&age>8){
+                        layouts(screen);
+                        shot(mc,"telefono-"+PhoneModel.values()[model].id+"-hardware");
+                        press(screen,"phone.home");
+                        if (screen.iphone()) phase=81;
+                        else if(++model<PhoneModel.values().length){
+                            int next=model;
+                            server(mc,p->PhoneClientFixture.model(p,next));
+                            phase=3;
+                        }
+                    }}
+                    case 81->{if(screen!=null&&screen.app().equals("home")&&age>10){
+                        layouts(screen);
+                        press(screen,"phone.camera");
+                        press(screen,"phone.contacts");
+                        check(screen.app().equals("home"),"The iPhone must not instantly respond to taps");
+                        phase=82;
+                    }}
+                    case 82->{if(screen!=null){
+                        if(age==10){
+                            check(screen.app().equals("home"),"iPhone stalls without blocking client ticks");
+                            shot(mc,"iphone-attesa");
+                        }
+                        if(screen.app().equals("camera"))phase=83;
+                    }}
+                    case 83->{if(screen!=null&&age>15){
+                        check(screen.app().equals("camera"),"No stale second tap after the page changes");
+                        shot(mc,"iphone-fotocamera");
+                        photos=photoCount(mc);
+                        press(screen,"phone.capture");
+                        phase=84;
+                    }}
+                    case 84->{if(screen!=null&&photoCount(mc)>photos){
+                        verifyPhoto(mc,true);
+                        phase=85;
+                    }}
+                    case 85->{if(screen!=null&&screen.app().equals("discharged")&&age>8){
+                        check(screen.snapshot().charge()==0 && !hasButton(screen,"phone.capture"),"Empty iPhone powers off");
+                        phase=86;
+                    }}
+                    case 86->{if(screen!=null&&age>8){
+                        shot(mc,"iphone-scarico");
+                        press(screen,"phone.recharge");
+                        phase=87;
+                    }}
+                    case 87->{if(screen!=null&&screen.snapshot().charge()>0&&screen.app().equals("home")){
+                        Napuli.LOGGER.info("[PHONETEST] iPhone PASS: touch, camera, shutdown and USB-C recovery");
+                        server(mc,p->PhoneClientFixture.model(p,PhoneModel.ONEPLUS_15.ordinal()));
+                        phase=88;
+                    }}
+                    case 88->{if(screen!=null&&!screen.iphone()&&age>10){
+                        press(screen,"phone.contacts");layouts(screen);press(screen,"phone.mycard");phase=34;
+                    }}
                     case 34->{if(screen!=null&&screen.app().equals("mycard")&&age>10){
                         layouts(screen);shot(mc,"telefono-numero");
                         check(!PhoneNumbers.normalize(screen.snapshot().number()).isEmpty()&&hasButton(screen,"phone.copy_number"),"The personal card shows a valid number and offers a copy action");
@@ -137,7 +189,7 @@ final class PhoneClientTest {
                         check(mc.gui.screen()==screen,"The shutter keeps the camera app open");phase=18;
                     }}
                     case 18->{if(screen!=null&&screen.app().equals("camera")&&age>10&&photoCount(mc)>photos){
-                        verifyPhoto(mc);press(screen,"phone.home");press(screen,"phone.photos");layouts(screen);phase=35;
+                        verifyPhoto(mc,false);press(screen,"phone.home");press(screen,"phone.photos");layouts(screen);phase=35;
                     }}
                     case 35->{if(screen!=null&&screen.app().equals("photos")&&age>12){
                         check(mc.gameRenderer.mainCamera().isDetached(),"Leaving the viewfinder restores the third-person camera");
@@ -154,15 +206,22 @@ final class PhoneClientTest {
                         if(age%20==0&&age>20)server(mc,PhoneClientFixture::awaitPizza);
                         if(screen!=null&&screen.app().equals("services")&&hasButtonLabel(screen,t("phone.service.activity_count",1).getString())){
                             pressLabel(screen,t("phone.service.activity_count",1).getString());
-                            check(hasButton(screen,"phone.service.cancel_request"),"An active delivery exposes its cancellation action");
-                            layouts(screen);phase=65;
+                            phase=65;
+                            return;
                         }
                         if(PhoneClientFixture.pizzaReady&&screen!=null){
                             check(screen.app().equals("service_activity"),"The active pizza request was shown in the services tracker");
                             screen.onClose();phase=24;
                         }
                     }
-                    case 65->{if(screen!=null&&age>6){shot(mc,"telefono-servizi-in-corso");phase=23;}}
+                    case 65->{
+                        if (screen!=null && screen.app().equals("service_activity") && age>6) {
+                            check(hasButton(screen,"phone.service.cancel_request"),"An active delivery exposes its cancellation action");
+                            layouts(screen);
+                            shot(mc,"telefono-servizi-in-corso");
+                            phase=23;
+                        } else check(age<80,"Delivery tracker did not open after the tap");
+                    }
                     case 24->{var npc=mc.level.getEntity(PhoneClientFixture.pizzaActor);if(npc!=null&&age>10){shot(mc,"telefono-fattorino");mc.gameMode.interact(mc.player,npc,new net.minecraft.world.phys.EntityHitResult(npc),InteractionHand.MAIN_HAND);phase=25;}}
                     case 25->{if(age==20)server(mc,PhoneClientFixture::pizzaPaid);if(PhoneClientFixture.pizzaPaid){
                         if(PARTENOPE_DELIVERY){
@@ -379,7 +438,7 @@ final class PhoneClientTest {
     }
 
     private static long photoCount(Minecraft mc)throws Exception{var dir=mc.gameDirectory.toPath().resolve("screenshots");if(!Files.isDirectory(dir))return 0;try(var files=Files.list(dir)){return files.filter(p->p.getFileName().toString().matches("telefono-[0-9]+\\.png")).count();}}
-    private static void verifyPhoto(Minecraft mc)throws Exception{
+    private static void verifyPhoto(Minecraft mc,boolean iphone)throws Exception{
         Path newest;
         try(var files=Files.list(mc.gameDirectory.toPath().resolve("screenshots"))){
             newest=files.filter(p->p.getFileName().toString().matches("telefono-[0-9]+\\.png")).max(Comparator.naturalOrder()).orElseThrow();
@@ -387,6 +446,7 @@ final class PhoneClientTest {
         var image=ImageIO.read(newest.toFile());
         int width=image.getWidth(),height=image.getHeight();
         check(width*4==height*3&&height>100,"The saved PNG uses the portrait sensor dimensions");
+        if (iphone) check(width==1500 && height==2000,"Unexpected iPhone photo dimensions");
         var colors=new HashSet<Integer>();
         for(int y=1;y<8;y++)for(int x=1;x<8;x++)colors.add(image.getRGB(x*width/8,y*height/8));
         check(colors.size()>8,"The PNG contains a rendered scene");

@@ -23,6 +23,7 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     private static final Identifier POLICE_TEXTURE=texture("police"),TAXI_TEXTURE=texture("taxi");
     private static final Identifier AMBULANCE_TEXTURE=texture("ambulance"),TOW_TEXTURE=texture("tow_truck");
     static final class State extends LivingEntityRenderState {
+        boolean siren;
         int kind,color;boolean police,taxi,ambulance,towTruck,headlights;float doors,steering,winch,rotation,roll,pitch;
         NpcSpeechBubbles.Bubble speech;
         dev.napuli.RealSlope.Lean lean = dev.napuli.RealSlope.Lean.LEVEL;
@@ -33,6 +34,7 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     @Override public void extractRenderState(CityVehicle vehicle,State state,float delta){
         super.extractRenderState(vehicle,state,delta);state.kind=vehicle.kind();state.police=vehicle.policeVehicle()||vehicle.serviceKind()==2;state.taxi=vehicle.taxi()&&vehicle.serviceKind()==0;state.ambulance=vehicle.ambulance();
         state.headlights=vehicle.mechanics().headlights();state.towTruck=vehicle.towTruck();state.winch=vehicle.winchProgress();
+        state.siren=vehicle.mechanics().siren();
         state.color=Math.floorMod(vehicle.getUUID().hashCode(),CAR_TEXTURES.length);state.doors=VehicleMotion.ease(vehicle.doorOpening(delta));
         float radius = state.towTruck ? .41f : state.ambulance ? 5.7f/16 : state.kind==0 ? .35f : .43f;
         var dynamics = motion.sample(vehicle,state,delta,radius);
@@ -114,7 +116,11 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
             box(root,METAL,-.12,.52,-.55,.24,.25,1.25);box(root,RUBBER,-.09,.79,-.35,.18,.06,.18);
             box(root,METAL,-.03,.81,-.32,.04,.2,.04);box(root,RUBBER,-.06,1,-.35,.1,.07,.1);steering(root,-.48,1.13,.78);
             var beacon=root.addOrReplaceChild("beacon",CubeListBuilder.create(),PartPose.ZERO);
-            box(beacon,METAL,-.65,roof,-.3,1.3,.06,.32);for(double x:new double[]{-.63,.35})box(beacon,BLUE,x,roof+.06,-.3,.28,.15,.32);
+            box(beacon,METAL,-.65,roof,-.3,1.3,.06,.32);
+            for(int side:new int[]{-1,1}) {
+                var bulb=beacon.addOrReplaceChild("lamp"+side,CubeListBuilder.create(),PartPose.ZERO);
+                box(bulb,BLUE,side<0?-.63:.35,roof+.06,-.3,.28,.15,.32);
+            }
             var taxi=root.addOrReplaceChild("taxi",CubeListBuilder.create(),PartPose.ZERO);box(taxi,LAMP,-.32,roof,-.35,.64,.2,.28);
         }else{
             for(double z=back+.2;z<front;z+=1.5)for(int s:new int[]{-1,1}){if(s>0&&(z>front-1.22&&z<front-.29||z>back+.65&&z<back+1.58))continue;box(root,PAINT,s<0?-half:half-.09,.93,z,.09,roof-.93,.075);}
@@ -211,6 +217,10 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
             body.headlights().visible=s.kind>0||s.headlights;
             if(s.kind==0){
                 beacon.visible=s.police;
+                for(int side:new int[]{-1,1}) {
+                    var lamp=beacon.getChild("lamp"+side);
+                    lamp.visible=!s.siren || ((int)s.ageInTicks/6%2==0)==(side<0);
+                }
                 taxi.visible=s.taxi;
                 body.firstDoor().yRot=-s.doors*1.05f;
                 body.secondDoor().yRot=s.doors*1.05f;

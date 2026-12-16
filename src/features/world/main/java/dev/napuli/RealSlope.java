@@ -223,6 +223,22 @@ public final class RealSlope {
         return !blocked(level, entity, box.deflate(1e-7)) && level.getEntityCollisions(entity, box).isEmpty() && (entity == null || level.getWorldBorder().isWithinBounds(box));
     }
 
+    /** where one stands on the paving of this column, for those who plan a walk cell by cell; the same place where there is no slope */
+    static BlockPos stand(Level level, BlockPos at) {
+        if (!LEVELS.contains(level.dimension()) || !level.hasChunkAt(at)) return at;
+        int top = carrier(level, at.getX(), at.getZ()) + 1;
+        return Math.abs(top - at.getY()) == 1 ? at.atY(top) : at;
+    }
+    /** do the surfaces of two neighbouring cells meet at their common edge, so that one walks from one to the other without a stair? */
+    static boolean joined(Level level, BlockPos from, BlockPos to) {
+        if (!LEVELS.contains(level.dimension())) return false;
+        double x = (from.getX() + to.getX() + 1) / 2.0, z = (from.getZ() + to.getZ() + 1) / 2.0, dx = (to.getX() - from.getX()) * .01, dz = (to.getZ() - from.getZ()) * .01;
+        return Math.abs(edge(level, from, x - dx, z - dz) - edge(level, to, x + dx, z + dz)) <= .6;
+    }
+    private static double edge(Level level, BlockPos at, double x, double z) {
+        return carrier(level, at.getX(), at.getZ()) + 1 == at.getY() ? height(x, z) : at.getY();
+    }
+
     /** the cell above the paving, where the plans of the city look for who walks there */
     static BlockPos feet(Entity entity, BlockPos at) {
         if (!LEVELS.contains(entity.level().dimension()) || Float.isNaN(corner(at.getX(), at.getZ(), 0))) return at;

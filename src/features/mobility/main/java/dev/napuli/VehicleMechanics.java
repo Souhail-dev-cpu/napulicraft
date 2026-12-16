@@ -20,6 +20,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 
 /** Server-authoritative condition, controls and collision energy; clients only request horn/light actions. */
 public final class VehicleMechanics {
+    private static final SoundEvent SIREN = sound("vehicle.siren");
     public static final SoundEvent CAR_ENGINE=sound("vehicle.car_engine"),BIKE_ENGINE=sound("vehicle.bike_engine"),CAR_HORN=sound("vehicle.car_horn"),BIKE_HORN=sound("vehicle.bike_horn"),CRASH=sound("vehicle.crash");
     private static final AttachmentType<Map<String,Float>> CONDITION=AttachmentRegistry.<Map<String,Float>>builder().persistent(Codec.unboundedMap(Codec.STRING,Codec.floatRange(.05f,1f))).buildAndRegister(Napuli.id("vehicle_condition"));
     public record Control(int action) implements CustomPacketPayload {
@@ -42,6 +43,16 @@ public final class VehicleMechanics {
     public float speedFactor(){return disabled()?0:.35f+.65f*condition();}
     public boolean engineRunning(){return (flags()&2)!=0;}
     public boolean headlights(){return (flags()&1)!=0;}
+    private long sirenUntil, nextTone;
+    public boolean siren() { return (flags() & 4) != 0; }
+    void respond(ServerLevel city, long now) {
+        if (disabled() || VehicleTheft.taken(vehicle)) return;
+        sirenUntil = now+2;
+        if (!siren()) flags(flags() | 4);
+        if (now < nextTone) return;
+        nextTone = now+16;
+        CityEffects.sound(city,null,vehicle.getX(),vehicle.getY()+1,vehicle.getZ(),SIREN,SoundSource.HOSTILE,1.3f,1);
+    }
     private int flags(){return vehicle instanceof CityVehicle c?c.mechanicalFlags():((Motorino)vehicle).mechanicalFlags();}
     private void flags(int value){if(vehicle instanceof CityVehicle c)c.setMechanicalFlags(value);else ((Motorino)vehicle).setMechanicalFlags(value);}
     public void save(net.minecraft.world.level.storage.ValueOutput out){out.putInt("vehicle_lights_mode",lightMode);}
@@ -54,14 +65,15 @@ public final class VehicleMechanics {
         if(previousMotion.horizontalDistance()>.24&&motion.horizontalDistance()<previousMotion.horizontalDistance()*.35){
             Vec3 probe=previousMotion.multiply(1,0,1).normalize().scale(.09);
             var box=vehicle.getBoundingBox().move(probe).deflate(.015,.03,.015);
-            if(RealSlope.blocked(city,vehicle,box))impact(previousMotion.horizontalDistance());
+            if(RealSlope.blocked(city,vehicle,box)){if(!LaneDriving.guided(vehicle))impact(previousMotion.horizontalDistance());}
             else for(var other:city.getEntities(vehicle,box,e->supported(e)&&!e.isPassengerOfSameVehicle(vehicle)&&e.isAlive())){impact(previousMotion.horizontalDistance());var m=of(other);if(m!=null)m.impact(previousMotion.horizontalDistance()*.8);break;}
         }
         previousMotion=motion;
         boolean running=!disabled()&&(vehicle.isVehicle()||motion.horizontalDistanceSqr()>.0004);
         long time=NapoliBroadcast.time(city);boolean dark=time>=12500&&time<=23500||city.isRaining();
         boolean lights=condition()>.15f&&(lightMode==1||lightMode==0&&running&&dark);
-        flags((lights?1:0)|(running?2:0));
+        boolean responding=city.getGameTime()<sirenUntil && !disabled() && !VehicleTheft.taken(vehicle);
+        flags((lights?1:0)|(running?2:0)|(responding?4:0));
         if(condition()<.35f&&vehicle.tickCount%12==0)city.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,vehicle.getX(),vehicle.getY()+.9,vehicle.getZ(),2,.12,.1,.12,.02);
         if(vehicle.tickCount%20==0&&Math.abs(observedCondition-condition())>.001){remember();observedCondition=condition();}
     }

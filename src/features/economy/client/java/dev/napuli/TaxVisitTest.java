@@ -236,7 +236,7 @@ public final class TaxVisitTest {
                     if (Carabinieri.isJailed(p)) { check(elapsed < 1900, "Prison sentence did not expire"); return; }
                     check(p.gameMode() == GameType.SURVIVAL, "Original game mode not restored");
                     check(p.getInventory().getItem(2).is(Napuli.KNIFE), "Equipment lost on release");
-                    check(p.blockPosition().distSqr(NapoliPrison.GATE) < 9, "Not released at prison gate");
+                    check(p.blockPosition().distSqr(PrisonCampus.GATE) < 9, "Not released at prison gate");
                     run(server, "tick rate 20");
                     Napuli.LOGGER.info("[TAXTEST] Refusal, prison, escape prevention and automatic release passed");
                     p.teleportTo(server.overworld(), 0.5, 100, 0.5, Set.of(), 0, 0, true);

@@ -15,6 +15,440 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 public final class MobilityGameTest {
+    @GameTest(padding=36)
+    public void aNewWallCancelsTheCorridorAndRestoresStreetRouting(GameTestHelper h) {
+        isolated(h,city -> {
+            var middle=h.absolutePos(new BlockPos(6,16,6));
+            floor(city,middle,16);
+            var at=Vec3.atBottomCenterOf(middle.east(10));
+            var van=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            van.serviceKind(1);
+            van.snapTo(at.x,at.y,at.z,90,0);
+            var north=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            var south=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            north.snapTo(at.x-12,at.y,at.z-1.5,90,0);
+            south.snapTo(at.x-12,at.y,at.z+1.5,-90,0);
+            city.addFreshEntity(van);
+            city.addFreshEntity(north);
+            city.addFreshEntity(south);
+            try {
+                var now=city.getGameTime();
+                RoadTraffic.signal(north,new Vec3(-1,0,0),now);
+                RoadTraffic.signal(south,new Vec3(1,0,0),now);
+                RoadDriving.advance(van,city,middle.west(12),.63,.5);
+                h.assertTrue(EmergencyCorridor.side(city,north,now)!=null && EmergencyCorridor.side(city,south,now)!=null,
+                        "A common centre is assigned even to opposing rows");
+                for (int z=-2;z<=2;z++) for (int y=0;y<4;y++)
+                    city.setBlock(middle.offset(3,y,z),Blocks.STONE.defaultBlockState(),18);
+                RoadDriving.advance(van,city,middle.west(12),.63,.5);
+                var route=RoadDriving.remainingRoute(van);
+                h.assertTrue(EmergencyCorridor.side(city,north,now)==null && EmergencyCorridor.side(city,south,now)==null
+                        && !route.isEmpty() && route.getLast().equals(middle.west(12))
+                        && route.stream().noneMatch(p->p.getX()==middle.getX()+3 && Math.abs(p.getZ()-middle.getZ())<=2),
+                        "The ambulance releases the corridor and avoids a new wall on this tick, route "+route);
+            } finally {van.discard();north.discard();south.discard();}
+        });
+        h.succeed();
+    }
+
+    @GameTest(padding=40)
+    public void twoRowsOpenACentralCorridorForAnOffsetAmbulance(GameTestHelper h) {
+        isolated(h,city -> verifyCorridor(h,city,true));
+        h.succeed();
+    }
+
+    @GameTest(padding=40)
+    public void aSingleQueueSplitsOnBothSidesForAPatrol(GameTestHelper h) {
+        isolated(h,city -> verifyCorridor(h,city,false));
+        h.succeed();
+    }
+
+    private static void verifyCorridor(GameTestHelper h,ServerLevel city,boolean twoRows) {
+        var middle=h.absolutePos(new BlockPos(6,16,6));
+        floor(city,middle.south(4),23);
+        var lane=Vec3.atBottomCenterOf(middle);
+        var cars=new ArrayList<CityVehicle>();
+        var positions=new ArrayList<Vec3>();
+        var responder=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+        if (twoRows) responder.serviceKind(1);
+        else responder.configurePolice();
+        responder.snapTo(lane.x+(twoRows?1.5:0),lane.y,lane.z-16,0,0);
+        city.addFreshEntity(responder);
+        try {
+            for (int i=0;i<4;i++) {
+                var at=twoRows ? lane.add(i%2==0?-1.5:1.5,0,-6+6*(i/2)) : lane.add(0,0,-9+5.5*i);
+                var car=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+                car.snapTo(at.x,at.y,at.z,0,0);
+                city.addFreshEntity(car);
+                RoadTraffic.signal(car,new Vec3(0,0,1),city.getGameTime());
+                cars.add(car);
+                positions.add(at);
+            }
+            int left=0,right=0;
+            boolean middlePassed=false;
+            for (int tick=0;tick<180;tick++) {
+                var before=responder.position();
+                RoadDriving.advance(responder,city,middle.south(25),.59,.5);
+                h.assertTrue(before.distanceToSqr(responder.position())<.6*.6,"The responder drives through the gap");
+                int l=0,r=0;
+                for (int i=0;i<cars.size();i++) {
+                    var car=cars.get(i);
+                    var previous=car.position();
+                    EmergencyTraffic.giveWay(city,car,.4);
+                    double offset=car.getX()-lane.x;
+                    if (offset<-2.4) l++;
+                    if (offset>2.4) r++;
+                    if (twoRows) h.assertTrue(offset*(positions.get(i).x-lane.x)>0,"Rows keep to their own side");
+                    h.assertTrue(previous.distanceToSqr(car.position())<.4*.4,"Cars maneuver continuously");
+                    h.assertTrue(!car.getBoundingBox().intersects(responder.getBoundingBox()),"The responder clears every car");
+                    for (int j=0;j<i;j++) h.assertTrue(!cars.get(j).getBoundingBox().intersects(car.getBoundingBox()),
+                            "No contact between queued cars");
+                }
+                if (l+r>left+right) {left=l;right=r;}
+                if (Math.abs(responder.getZ()-lane.z)<.5 && Math.abs(responder.getX()-lane.x)<.2) middlePassed=true;
+            }
+            h.assertTrue(left==2 && right==2,"Both sides clear the centre, left="+left+" right="+right+" cars="
+                    +cars.stream().map(c->c.position().subtract(lane)).toList());
+            h.assertTrue(middlePassed && responder.getZ()>lane.z+24,"Responder takes the centre and exits, at "
+                    +responder.position().subtract(lane));
+            for (int i=0;i<cars.size();i++) h.assertTrue(!EmergencyTraffic.yielding(cars.get(i))
+                    && Math.abs(cars.get(i).getX()-positions.get(i).x)<.1,
+                    "Each vehicle rejoins its original row, car "+i+", positions "
+                            +cars.stream().map(c->c.position().subtract(lane)).toList());
+        } finally {responder.discard();cars.forEach(Entity::discard);}
+    }
+
+    @GameTest(padding=34)
+    public void scooterWaitsForBothThePatrolAndTheFollowingAmbulance(GameTestHelper h) {
+        isolated(h,city -> {
+            var center=h.absolutePos(new BlockPos(6,15,6));
+            floor(city,center,16);
+            var at=Vec3.atBottomCenterOf(center.north(6));
+            var bike=Napuli.MOTORINO.create(city,EntitySpawnReason.EVENT);
+            var patrol=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            var van=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            patrol.configurePolice();
+            van.serviceKind(1);
+            bike.snapTo(at.x,at.y,at.z,0,0);
+            patrol.snapTo(at.x,at.y,at.z-8,0,0);
+            van.snapTo(at.x,at.y,at.z-15,0,0);
+            city.addFreshEntity(patrol);
+            city.addFreshEntity(van);
+            try {
+                var now=city.getGameTime();
+                var forward=new Vec3(0,0,1);
+                RoadTraffic.signal(patrol,forward,now);
+                h.assertTrue(!EmergencyTraffic.giveWay(city,bike,.4),"Silent patrols do not clear a lane");
+                RoadDriving.advance(patrol,city,center.south(12),.59,.5);
+                h.assertTrue(patrol.mechanics().siren(),"An active patrol signals its approach");
+                for (int i=0;i<32;i++) EmergencyTraffic.giveWay(city,bike,.4);
+                var refuge=bike.position();
+                h.assertTrue(refuge.x<at.x-1.8 && refuge.z>at.z,"The rider pulls aside for a patrol coming from behind");
+                patrol.setPos(at.add(0,0,17));
+                van.setPos(at.add(0,0,-6));
+                RoadTraffic.respond(city,van,now);
+                RoadTraffic.signal(van,forward,now);
+                for (int i=0;i<8;i++)
+                    h.assertTrue(EmergencyTraffic.giveWay(city,bike,.4) && bike.position().distanceToSqr(refuge)<.001,
+                            "No merge in front of the second responder");
+                van.setPos(at.add(0,0,19));
+                for (int i=0;i<35;i++) EmergencyTraffic.giveWay(city,bike,.4);
+                h.assertTrue(!EmergencyTraffic.yielding(bike) && Math.abs(bike.getX()-at.x)<.05
+                        && bike.getZ()>refuge.z+4,"The scooter rejoins its original lane when the tail has cleared");
+            } finally {patrol.discard();van.discard();}
+        });
+        h.succeed();
+    }
+
+    @GameTest(padding=30)
+    public void trafficUsesTheOtherShoulderButNeverCutsThroughAWall(GameTestHelper h) {
+        isolated(h,city -> {
+            var center=h.absolutePos(new BlockPos(6,15,6));
+            floor(city,center,14);
+            var at=Vec3.atBottomCenterOf(center.north(6));
+            var car=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            var escort=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            escort.serviceKind(2);
+            car.snapTo(at.x,at.y,at.z,0,0);
+            escort.snapTo(at.x,at.y,at.z-7,0,0);
+            city.addFreshEntity(escort);
+            try {
+                long now=city.getGameTime();
+                RoadTraffic.respond(city,escort,now);
+                RoadTraffic.signal(escort,new Vec3(0,0,1),now);
+                for (int z=-10;z<=8;z++) for (int y=0;y<3;y++)
+                    city.setBlock(center.offset(-3,y,z),Blocks.STONE.defaultBlockState(),18);
+                for (int i=0;i<32;i++) EmergencyTraffic.giveWay(city,car,.4);
+                h.assertTrue(car.getX()>at.x+2.5,"A wall on the right leaves only the opposite side free");
+                var bus=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+                bus.configureNetwork("B5/0",1);
+                bus.snapTo(at.x,at.y,at.z,0,0);
+                for (int z=-10;z<=8;z++) for (int y=0;y<3;y++)
+                    city.setBlock(center.offset(3,y,z),Blocks.STONE.defaultBlockState(),18);
+                h.assertTrue(!EmergencyTraffic.giveWay(city,bus,.45) && bus.position().distanceToSqr(at)<.001,
+                        "A bus cannot pull over through either wall");
+            } finally {escort.discard();}
+        });
+        h.succeed();
+    }
+
+    @GameTest(padding=26)
+    public void roadVehiclesReplaceBlockedRoutesOnTheFirstTick(GameTestHelper h) {
+        isolated(h,city -> {
+            var middle=h.absolutePos(new BlockPos(6,15,6));
+            floor(city,middle,12);
+            var start=Vec3.atBottomCenterOf(middle.north(6));
+            var goal=middle.south(6);
+            var vehicles=new LinkedHashMap<String,Entity>();
+            for (int kind=0;kind<=3;kind++) {
+                var car=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+                car.serviceKind(kind);
+                vehicles.put(List.of("car","ambulance","patrol","tow truck").get(kind),car);
+            }
+            var bus=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            bus.configureNetwork("B5/0",1);
+            vehicles.put("bus",bus);
+            vehicles.put("scooter",Napuli.MOTORINO.create(city,EntitySpawnReason.EVENT));
+            vehicles.forEach((name,vehicle) -> {
+                vehicle.snapTo(start.x,start.y,start.z,0,0);
+                vehicle.setOnGround(true);
+                RoadDriving.advance(vehicle,city,goal,.4,.5);
+                h.assertTrue(RoadDriving.remainingRoute(vehicle).contains(middle),name+" starts on the direct road");
+            });
+            for (int x=-2;x<=2;x++) for (int y=0;y<=3;y++)
+                city.setBlock(middle.offset(x,y,0),Blocks.STONE.defaultBlockState(),18);
+            vehicles.forEach((name,vehicle) -> {
+                h.assertTrue(RoadDriving.closedAhead(city,vehicle,new Vec3(0,0,6)),name+" detects the closure");
+                RoadDriving.advance(vehicle,city,goal,.4,.5);
+                var route=RoadDriving.remainingRoute(vehicle);
+                h.assertTrue(!route.isEmpty() && route.getLast().equals(goal)
+                        && route.stream().noneMatch(p->p.getZ()==middle.getZ() && Math.abs(p.getX()-middle.getX())<=2),
+                        name+" changes lane immediately and retains the destination, route "+route);
+            });
+        });
+        h.succeed();
+    }
+
+    @GameTest(padding=24)
+    public void ambulanceChangesDetourWhenTheSideRoadClosesToo(GameTestHelper h) {
+        isolated(h,city -> {
+            var middle=h.absolutePos(new BlockPos(6,15,6));
+            floor(city,middle,11);
+            var start=Vec3.atBottomCenterOf(middle.north(6));
+            var goal=middle.south(6);
+            var van=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            van.serviceKind(1);
+            van.snapTo(start.x,start.y,start.z,0,0);
+            van.setOnGround(true);
+            RoadDriving.serviceTrip(van,city,goal,.63,.4);
+            var parked=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            parked.snapTo(middle.getX()+.5,middle.getY(),middle.getZ()+.5,0,0);
+            city.addFreshEntity(parked);
+            try {
+                RoadDriving.serviceTrip(van,city,goal,.63,.4);
+                var first=RoadDriving.remainingRoute(van);
+                int side=first.stream().filter(p->p.getZ()==middle.getZ())
+                        .mapToInt(p->Integer.compare(p.getX(),middle.getX())).findFirst().orElse(0);
+                h.assertTrue(side!=0,"The new parked car causes an immediate detour");
+                for (int x=1;x<=11;x++) for (int y=0;y<=3;y++)
+                    city.setBlock(middle.offset(side*x,y,-2),Blocks.STONE.defaultBlockState(),18);
+                RoadDriving.serviceTrip(van,city,goal,.63,.4);
+                var second=RoadDriving.remainingRoute(van);
+                h.assertTrue(!second.isEmpty() && second.getLast().equals(goal)
+                        && second.stream().anyMatch(p->p.getZ()==middle.getZ() && (p.getX()-middle.getX())*side<0),
+                        "A second closure immediately reroutes the van on the other side, path "+second);
+            } finally {parked.discard();}
+        });
+        h.succeed();
+    }
+
+    @GameTest(padding=24)
+    public void dispatchRequiresAnOpenRoadAndAcceptsAReopenedLane(GameTestHelper h) {
+        isolated(h,city -> {
+            var middle=h.absolutePos(new BlockPos(6,15,6));
+            floor(city,middle,10);
+            var start=Vec3.atBottomCenterOf(middle.north(6));
+            var goal=middle.south(6);
+            var van=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            van.serviceKind(1);
+            van.snapTo(start.x,start.y,start.z,0,0);
+            for (int x=-10;x<=10;x++) for (int y=0;y<=3;y++)
+                city.setBlock(middle.offset(x,y,0),Blocks.STONE.defaultBlockState(),18);
+            h.assertTrue(!RoadDriving.canServe(city,van,goal),"A partial route to a wall cannot claim another call");
+            for (int x=3;x<=8;x++) for (int y=0;y<=3;y++)
+                city.setBlock(middle.offset(x,y,0),Blocks.AIR.defaultBlockState(),18);
+            h.assertTrue(RoadDriving.canServe(city,van,goal),"The ambulance can accept the call via the side road");
+        });
+        h.succeed();
+    }
+
+    @GameTest(padding=20)
+    public void walkingResidentReplansBeforeTheNormalCooldown(GameTestHelper h) {
+        isolated(h,city -> {
+            var middle=h.absolutePos(new BlockPos(6,15,6));
+            floor(city,middle,7);
+            var npc=actor(city,UUID.randomUUID(),middle.north(2));
+            try {
+                npc.setOnGround(true);
+                var nav=(ResidentNavigation)npc.getNavigation();
+                var goal=middle.south(4);
+                nav.moveSmart(goal,1);
+                var before=nav.getPath();
+                h.assertTrue(before!=null && before.canReach(),"The initial sidewalk is usable");
+                city.setBlock(middle,Blocks.STONE.defaultBlockState(),18);
+                city.setBlock(middle.above(),Blocks.STONE.defaultBlockState(),18);
+                nav.tick();
+                var after=nav.getPath();
+                h.assertTrue(after!=null && after!=before && after.canReach() && after.getTarget().equals(goal),
+                        "A resident keeps the destination when the sidewalk closes");
+                for (int i=0;i<after.getNodeCount();i++)
+                    h.assertTrue(!after.getNodePos(i).equals(middle),"The new path avoids the closure");
+            } finally {npc.discard();}
+        });
+        h.succeed();
+    }
+
+    @GameTest public void busDetoursCannotSkipTheNextScheduledStop(GameTestHelper h) {
+        for (var line:CityNetwork.lines()) {
+            if (line.mode()!=CityNetwork.Mode.BUS) continue;
+            var plan=CityNetwork.plan(line);
+            for (var frame:plan.frames()) {
+                if (frame.stop().isEmpty() || frame.start()==0) continue;
+                var approach=CityNetwork.sample(line,0,frame.start()-1);
+                var diversion=CityNetwork.rejoin(line,approach,0);
+                var stop=CityNetwork.sample(line,0,frame.start());
+                h.assertTrue(diversion.ticksAhead()==1 && diversion.rejoin().equals(BlockPos.containing(stop.point())),
+                        "Bus "+line.id()+" keeps the stop at "+frame.stop());
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest public void passengersWaitForAStopAndNeverBoardThroughAWall(GameTestHelper h) {
+        isolated(h,city -> {
+            var at = h.absolutePos(new BlockPos(5,15,5));
+            floor(city,at,6);
+            for (Entity vehicle : List.of(Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT),
+                    Napuli.MOTORINO.create(city,EntitySpawnReason.EVENT))) {
+                vehicle.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+                city.addFreshEntity(vehicle);
+                var rider = actor(city,UUID.randomUUID(),at.east(2));
+                try {
+                    vehicle.setDeltaMovement(new Vec3(0,0,.25));
+                    h.assertTrue(!VehicleAccess.board(rider,vehicle),"A moving vehicle cannot collect an NPC");
+                    vehicle.setDeltaMovement(Vec3.ZERO);
+                    for (int dy=0;dy<2;dy++) city.setBlock(at.east().above(dy),Blocks.STONE.defaultBlockState(),18);
+                    h.assertTrue(!VehicleAccess.board(rider,vehicle),"A solid wall blocks the path to the seat");
+                    for (int dy=0;dy<2;dy++) city.setBlock(at.east().above(dy),Blocks.AIR.defaultBlockState(),18);
+                    h.assertTrue(VehicleAccess.board(rider,vehicle) && VehicleAccess.board(rider,vehicle)
+                            && vehicle.getPassengers().size()==1,"A repeated request keeps the existing seat");
+                    vehicle.setDeltaMovement(new Vec3(.4,0,0));
+                    h.assertTrue(!VehicleAccess.leave(rider,vehicle,null) && rider.getVehicle()==vehicle,
+                            "No dismount until the vehicle stops");
+                    vehicle.setDeltaMovement(Vec3.ZERO);
+                    h.assertTrue(VehicleAccess.leave(rider,vehicle,null) && !rider.isPassenger()
+                            && !vehicle.getBoundingBox().intersects(rider.getBoundingBox()),"Clear of the vehicle after dismount");
+                } finally {
+                    rider.discard();
+                    vehicle.discard();
+                }
+            }
+        });
+        h.succeed();
+    }
+
+    @GameTest public void passengersWaitInsideAndUseDifferentSpacesWhenOneSideReopens(GameTestHelper h) {
+        isolated(h,city -> {
+            var at = h.absolutePos(new BlockPos(5,15,5));
+            floor(city,at,6);
+            var van = Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            van.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,90,0);
+            city.addFreshEntity(van);
+            var a=actor(city,UUID.randomUUID(),at.north(2));
+            var b=actor(city,UUID.randomUUID(),at.south(2));
+            try {
+                h.assertTrue(VehicleAccess.board(a,van) && VehicleAccess.board(b,van),"Both passengers sit down");
+                var seat=van.passengerLocation(b);
+                for(int side:new int[]{-2,2}) for(int x=-3;x<=3;x++) for(int y=0;y<3;y++)
+                    city.setBlock(at.offset(x,y,side),Blocks.STONE.defaultBlockState(),18);
+                h.assertTrue(!VehicleAccess.leave(a,van,null) && a.getVehicle()==van,"No exit through a wall");
+                for(int x=-3;x<=3;x++) for(int y=0;y<3;y++)
+                    city.setBlock(at.offset(x,y,2),Blocks.AIR.defaultBlockState(),18);
+                h.assertTrue(VehicleAccess.leave(a,van,at.north(5)) && a.getZ()>van.getZ()
+                        && van.passengerLocation(b).equals(seat),"Opposite door works without moving the other passenger");
+                h.assertTrue(VehicleAccess.leave(b,van,null) && b.getZ()>van.getZ()
+                        && !a.getBoundingBox().intersects(b.getBoundingBox()),"Passengers occupy separate spaces");
+            } finally {
+                a.discard();
+                b.discard();
+                van.discard();
+            }
+        });
+        h.succeed();
+    }
+
+    @GameTest public void streetMapConnectsMergellinaAndPoggiorealeAndAvoidsAClosedAvenue(GameTestHelper h) {
+        var coast = NapoliAtlas.find("mergellina").arrival();
+        var prison = Carabinieri.RELEASE;
+        var route = CityRoutes.streets(coast,prison,null);
+        h.assertTrue(route.size()>20 && route.getLast().distSqr(prison)<96*96
+                && route.stream().allMatch(at -> CityStreets.open(at.getX(),at.getZ())),"One drive along real streets joins the waterfront and the prison");
+        var closed = new HashSet<>(route.subList(route.size()/2-2,route.size()/2+2));
+        var bypass = CityRoutes.streets(coast,prison,(a,b) -> closed.contains(a) && closed.contains(b) ? 100_000 : 0);
+        h.assertTrue(!bypass.isEmpty() && bypass.getLast().equals(route.getLast()) && !bypass.containsAll(closed),
+                "The same street graph can reroute around a closed street and still reach the destination");
+        h.succeed();
+    }
+
+    @GameTest public void ambulanceAndPatrolUseTheStreetsToTheHospital(GameTestHelper h) {
+        var city=h.getLevel();
+        var van=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+        var clinic=PhoneServices.clinicEntrance();
+        for (boolean inbound:List.of(true,false)) {
+            var start=inbound ? Carabinieri.RELEASE : clinic;
+            var goal=inbound ? clinic : Carabinieri.RELEASE;
+            van.serviceKind(inbound ? 1 : 2);
+            van.setPos(Vec3.atBottomCenterOf(start));
+            var route=RoadDriving.serviceStreets(city,van,goal,RoadDriving.AMBULANCE_SPEED,null);
+            h.assertTrue(route.size()>2 && route.getFirst().distSqr(start)<96*96 && route.getLast().distSqr(goal)<96*96
+                    && route.stream().allMatch(at -> CityStreets.open(at.getX(),at.getZ())),
+                    "The clinic has a real route in both directions");
+        }
+        h.succeed();
+    }
+
+    @GameTest(structure="napuli:police_arena",maxTicks=320)
+    public void policeAndPrivateCarsCanRejoinBeyondABlockedWaypoint(GameTestHelper h) {
+        for (int x=0;x<16;x++) for (int z=0;z<16;z++) {
+            h.setBlock(x,0,z,Blocks.POLISHED_DEEPSLATE);
+            for (int y=1;y<=4;y++) h.setBlock(x,y,z,z==7 && x>=5 && x<=10 ? Blocks.STONE : Blocks.AIR);
+        }
+        var start=h.absolutePos(new BlockPos(7,1,2));
+        var goal=start.south(11);
+        var points=List.of(start,start.south(5),goal);
+        var actors=new ArrayList<CityVehicle>();
+        for (int i=0;i<2;i++) {
+            var car=Napuli.CITY_VEHICLE.create(h.getLevel(),EntitySpawnReason.EVENT);
+            if (i==0) car.configureResident(); else car.configurePolice();
+            car.setPos(Vec3.atBottomCenterOf(start));
+            car.setOnGround(true);
+            actors.add(car);
+            h.runBeforeTestEnd(car::discard);
+        }
+        int[] next={1,1};
+        h.onEachTick(() -> {
+            for (int i=0;i<actors.size();i++) {
+                var car=actors.get(i);
+                if (next[i]==points.size()) continue;
+                var before=car.position();
+                next[i]=RoadDriving.followRoute(car,h.getLevel(),points,next[i],.35,.55).next();
+                h.assertTrue(car.position().distanceToSqr(before)<.25,"No jump over the obstruction");
+                h.assertTrue(!h.getLevel().getBlockCollisions(car,car.getBoundingBox()).iterator().hasNext(),"The car clears the wall");
+                if (next[i]==points.size()) h.assertTrue(goal.distToCenterSqr(car.position())<1,"The destination cannot be skipped");
+            }
+            if (next[0]==3 && next[1]==3) h.succeed();
+        });
+    }
     @GameTest public void drivingChoicesAreStableAndChildrenDoNotDrive(GameTestHelper h){
         var city=h.getLevel();var modes=new HashSet<String>();for(int i=0;i<100;i++){var c=person(city,new UUID(0,i),30);modes.add(CityMobility.preference(c,NapoliBroadcast.day(city)));h.assertTrue(CityMobility.preference(c,0).equals(CityMobility.preference(c,20)),"Personal transport preference survives days and reloads");}
         h.assertTrue(modes.equals(Set.of("car","scooter","public")),"The city uses all three transport choices");h.assertTrue(CityMobility.preference(person(city,UUID.randomUUID(),12),0).equals("public"),"Children use public transport instead of driving");h.succeed();
@@ -34,6 +468,38 @@ public final class MobilityGameTest {
         h.assertTrue(boundNorth.getX() - boundSouth.getX() == 4, "Opposing lanes leave enough room for both cars and a bus");
         h.assertTrue(CityMobility.streets(new BlockPos(1500,62,3500),to).isEmpty(),"Nobody drives out of the sea");h.succeed();
     }
+    @GameTest(maxTicks = 200) public void driverWaitsForClearanceAtCurbWithoutPayingTwice(GameTestHelper h) {
+        var destination=NapoliAtlas.find("municipio").arrival();
+        var at=curbside(h.getLevel(),destination);
+        RealCityFixture.keep(h,h.getLevel(),at.offset(-16,0,-16),at.offset(16,0,16));
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(h.getLevel().areEntitiesActuallyLoadedAndTicking(net.minecraft.world.level.ChunkPos.containing(at)),
+                "The street is loaded for entities")).thenExecute(() -> isolated(h,city -> {
+            var npc=actor(city,new UUID(0,3),at);
+            var resident=person(city,npc.getUUID(),30);
+            city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of(resident)));
+            var bay=CityMobility.parking(city,CityMobility.streets(at,destination),"car");
+            npc.snapTo(Vec3.atBottomCenterOf(bay));
+            var other=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);
+            other.setPos(Vec3.atBottomCenterOf(bay));
+            city.addFreshEntity(other);
+            try {
+                h.assertTrue(CityMobility.commute(npc,city,resident,destination) && !npc.isPassenger()
+                        && city.getEntity(CityMobility.identity(npc.getUUID()))==null
+                        && NapoliCivicLife.profile(city,npc.getUUID()).balance()==100,
+                        "A busy parking bay delays departure and consumes no fuel");
+                other.discard();
+                h.assertTrue(CityMobility.commute(npc,city,resident,destination) && npc.getVehicle() instanceof CityVehicle
+                        && NapoliCivicLife.profile(city,npc.getUUID()).balance()==98,
+                        "The owner can board as soon as the bay clears");
+            } finally {
+                if (!other.isRemoved()) other.discard();
+                var vehicle=npc.getVehicle();
+                npc.discard();
+                if (vehicle!=null) vehicle.discard();
+            }
+        })).thenSucceed();
+    }
+
     @GameTest public void mountingChargesOnceAndTheDriverCannotCloneAVehicle(GameTestHelper h){
         isolated(h,city->{var goal=NapoliAtlas.find("municipio").arrival();var at=curbside(city,goal);var npc=actor(city,new UUID(0,3),at);var c=person(city,npc.getUUID(),30);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of(c)));
             try{CityMobility.commute(npc,city,c,goal);var parked=city.getAttachedOrElse(CityMobility.OWNED,Map.of()).get(c.id().toString());h.assertTrue(parked!=null,"The resident has a car parked by the street");npc.snapTo(Vec3.atBottomCenterOf(parked.parked()));
@@ -44,6 +510,38 @@ public final class MobilityGameTest {
             }finally{var v=npc.getVehicle();npc.stopRiding();npc.discard();if(v!=null)v.discard();}
         });h.succeed();
     }
+    @GameTest public void changedPlansKeepDriversInTheirOwnCarOrScooter(GameTestHelper h) {
+        isolated(h, city -> {
+            var goal = NapoliAtlas.find("municipio").arrival();
+            var here = curbside(city, goal);
+            var previous = here.north(120);
+            for (var kind : List.of("car", "scooter")) {
+                var npc = actor(city, UUID.randomUUID(), here);
+                var c = person(city, npc.getUUID(), 30);
+                city.setAttached(NapoliCivicLife.CENSUS, new NapoliCivicLife.Census(NapoliBroadcast.day(city), List.of(c)));
+                var vehicle = CityMobility.create(city, c, kind, here);
+                try {
+                    h.assertTrue(vehicle != null && npc.startRiding(vehicle), "The resident starts in their own vehicle");
+                    var road = new CityJourneys.Journey(List.of(here.south(20), previous), 0, 500, previous, 0);
+                    city.setAttached(CityMobility.RIDES, Map.of(c.id().toString(), new CityMobility.Ride(kind, road, 1, previous)));
+                    CityMobility.commute(npc, city, c, goal);
+                    var ride = CityMobility.ride(city, c.id());
+                    h.assertTrue(npc.getVehicle() == vehicle && ride != null && ride.goal().equals(goal)
+                            && ride.road().route().getFirst().equals(here) && ride.road().destination().closerThan(goal, 96),
+                            "A change of plan reroutes from the driver, without parking or returning to the origin");
+                    CityMobility.commute(npc, city, c, goal.east(3));
+                    h.assertTrue(ride == CityMobility.ride(city, c.id()) && NapoliCivicLife.profile(city, c.id()).balance() == 100,
+                            "Small changes keep the current route and there is no second fuel charge");
+                } finally {
+                    npc.stopRiding();
+                    npc.discard();
+                    if (vehicle != null) vehicle.discard();
+                }
+            }
+        });
+        h.succeed();
+    }
+
     @GameTest public void carsYieldToPedestriansThenParkAndDismount(GameTestHelper h){
         isolated(h,city->HousingCapacityGameTest.withPlayers(h,1,players->{var at=h.absolutePos(new BlockPos(5,3,5));floor(city,at,18);players.getFirst().setPos(at.getX(),at.getY(),at.getZ()-10);var npc=actor(city,UUID.randomUUID(),at);var c=person(city,npc.getUUID(),30);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of(c)));var vehicle=CityMobility.create(city,c,"car",at);h.assertTrue(vehicle!=null&&npc.startRiding(vehicle),"Fixture creates a real resident-driven car");
             var end=at.east(12);city.setAttached(CityMobility.RIDES,Map.of(c.id().toString(),new CityMobility.Ride("car",new CityJourneys.Journey(List.of(at,end),0,100,end,0),1,end.east(5))));var pedestrian=NapoliResident.spawn(city,NapoliResident.Role.PASSERBY,at.east(2),0);pedestrian.setNoAi(true);

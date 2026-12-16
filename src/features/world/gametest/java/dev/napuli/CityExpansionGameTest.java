@@ -19,6 +19,35 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public final class CityExpansionGameTest {
+    @GameTest public void personalCarWaitsForInvitedPassengerAndReleasesThemAtTheCurb(GameTestHelper h) {
+        scene(h,(p,s)->{
+            var at=p.blockPosition();
+            var npc=s.citizen(at.east(4));
+            CitySocial.put(s.city,npc.getUUID(),p.getUUID(),new CitySocial.Bond(75,3,0,2,0,-1,-1,-1));
+            var car=Napuli.CITY_VEHICLE.create(s.city,EntitySpawnReason.EVENT);
+            car.configurePersonal(p.getUUID());
+            car.setPos(p.position());
+            s.city.addFreshEntity(car);
+            s.actors.add(car);
+            h.assertTrue(p.startRiding(car) && CityPassengers.invite(p,npc) && !npc.isPassenger(),
+                    "A distant invited passenger first approaches the owner's car");
+            car.setDeltaMovement(new net.minecraft.world.phys.Vec3(0,0,.3));
+            CityPassengers.tick(s.city);
+            h.assertTrue(!CityPassengers.hold(npc) && !npc.isPassenger(),"Driving away cancels the invitation");
+            car.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            h.assertTrue(CityPassengers.invite(p,npc),"The owner can invite the friend again");
+            npc.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(at.east(2)));
+            CityPassengers.tick(s.city);
+            h.assertTrue(npc.getVehicle()==car && car.getControllingPassenger()==p,"The invited friend boards as a passenger");
+            p.stopRiding();
+            h.assertTrue(npc.getVehicle()==car && car.getControllingPassenger()==null,"The departing driver cannot transfer control to the friend");
+            CityPassengers.tick(s.city);
+            h.assertTrue(!npc.isPassenger() && !CityPassengers.hold(npc)
+                    && !p.getBoundingBox().intersects(npc.getBoundingBox()),"Both leave at separate points");
+        });
+        h.succeed();
+    }
+
     @GameTest(maxTicks=400) public void friendsBoardActualCarsAndBikesWithoutBecomingDrivers(GameTestHelper h){scene(h,(p,s)->{
         var start=p.position();for(boolean bike:List.of(false,true)){p.setPos(start);var npc=s.citizen(p.blockPosition().east(2));CitySocial.put(s.city,npc.getUUID(),p.getUUID(),new CitySocial.Bond(75,3,0,2,0,-1,-1,-1));var vehicle=bike?Napuli.MOTORINO.create(s.city,EntitySpawnReason.EVENT):Napuli.CITY_VEHICLE.create(s.city,EntitySpawnReason.EVENT);vehicle.setPos(p.position());vehicle.setNoGravity(true);if(vehicle instanceof CityVehicle car)car.setStolenVehicle(true);s.city.addFreshEntity(vehicle);s.actors.add(vehicle);
             h.assertTrue(p.startRiding(vehicle,true,false)&&CityPassengers.invite(p,npc),"A trusted nearby citizen boards a real "+(bike?"scooter":"car"));h.assertTrue(CityPassengers.hold(npc)&&vehicle.getControllingPassenger()==p,"The player remains the only driver and the NPC schedule cannot unboard a friend");npc.stopRiding();npc.removeAttached(CityPassengers.RIDER);p.stopRiding();vehicle.discard();npc.discard();}

@@ -22,7 +22,7 @@ public final class NpcSpeechBubbles {
     private static Object world;
     private static long clock;
     private record Line(Component message, List<FormattedCharSequence> lines, int width, long starts, long ends) {}
-    record Bubble(List<FormattedCharSequence> lines, int width, float opacity) {}
+    record Bubble(List<FormattedCharSequence> lines, int width, float opacity, boolean loud) {}
 
     static void register() {
         ClientPlayNetworking.registerGlobalReceiver(NpcSpeech.TYPE, (packet, context) -> {
@@ -49,6 +49,7 @@ public final class NpcSpeechBubbles {
         if (text.isBlank()) return;
         if (text.length() > 512) text = text.substring(0, 509) + "…";
         var message = Component.literal(text);
+        if (text.endsWith("!!!")) message.withStyle(net.minecraft.ChatFormatting.BOLD);
         var queue = LINES.computeIfAbsent(packet.speaker(), id -> new ArrayDeque<>());
         if(packet.immediate())queue.clear();
         if (queue.stream().anyMatch(line -> line.message().equals(message))) return;
@@ -59,7 +60,7 @@ public final class NpcSpeechBubbles {
             var lines = List.copyOf(wrapped.subList(page * 6, Math.min(wrapped.size(), (page + 1) * 6)));
             int width = lines.stream().mapToInt(client.font::width).max().orElse(0);
             long start = queue.isEmpty() ? clock : queue.peekLast().ends();
-            int duration = Math.clamp(65 + text.length() * 2 / pages, 100, 240);
+            int duration = NpcSpeech.readingTicks(text.length() / pages);
             queue.addLast(new Line(message, lines, width, start, start + duration));
         }
         while (LINES.size() > MAX_SPEAKERS) LINES.remove(LINES.keySet().iterator().next());
@@ -77,7 +78,7 @@ public final class NpcSpeechBubbles {
                 || npc.isInvisibleTo(client.player) || client.player.distanceToSqr(npc) > (CompanionOptions.current.lightPreset?12*12:NpcSpeech.RANGE*NpcSpeech.RANGE)) return null;
         var line = queue.peekFirst();double now = clock + partialTick;
         float opacity = (float)Math.clamp(Math.min((now - line.starts()) / 5, (line.ends() - now) / 16), 0, 1);
-        return opacity < .04f ? null : new Bubble(line.lines(), line.width(), opacity);
+        return opacity < .04f ? null : new Bubble(line.lines(), line.width(), opacity, line.message().getStyle().isBold());
     }
 
     static void submit(Bubble bubble, Font font, EntityRenderState state, PoseStack pose,
@@ -89,7 +90,8 @@ public final class NpcSpeechBubbles {
         pose.scale(.025f, -.025f, .025f);
         float left = -bubble.width() / 2f - 8, top = -bubble.lines().size() * 11 - 20;
         int alpha = Math.round(255 * bubble.opacity());
-        int border = alpha << 24 | 0x293640, fill = alpha << 24 | 0xfff8e9;
+        int border = alpha << 24 | (bubble.loud() ? 0x93291b : 0x293640);
+        int fill = alpha << 24 | (bubble.loud() ? 0xffe6ca : 0xfff8e9);
         rounded(collector, pose, left, top, bubble.width() + 16, bubble.lines().size() * 11 + 12, border);
         for (int i = 0; i < 6; i++) box(collector, pose, -6+i, -8+i, 6-i, -7+i, border);
         pose.translate(0, 0, .01);

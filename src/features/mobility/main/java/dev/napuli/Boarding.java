@@ -32,6 +32,19 @@ final class Boarding {
         }
     }
 
+    // Keep an AI driver at the curb while somebody is still outside the body.
+    // Once through a coach door passengers may continue down the aisle in motion.
+    boolean entering(Entity vehicle) {
+        if (active == null) return false;
+        boolean coach = vehicle instanceof CityVehicle car && car.kind()>0;
+        for (var entry : active.values()) {
+            if (!entry.fromOutside || entry.start.horizontalDistanceSqr() <= 1) continue;
+            int duration = coach ? (entry.duration+1)/2 : entry.duration;
+            if (vehicle.tickCount - entry.tick < duration) return true;
+        }
+        return false;
+    }
+
     static Vec3 local(Entity vehicle, Vec3 point) {
         Vec3 offset = point.subtract(vehicle.position());
         double yaw = Math.toRadians(vehicle.getYRot());
@@ -44,7 +57,7 @@ final class Boarding {
         var entry=active.get(rider.getUUID());
         if (entry==null) return seat;
         int ticks=vehicle.tickCount-entry.tick;
-        if (ticks>=entry.duration || ticks<0) {
+        if (ticks>=entry.duration || ticks<0 || entry.start.distanceToSqr(seat)<.0025) {
             end(rider);
             return seat;
         }

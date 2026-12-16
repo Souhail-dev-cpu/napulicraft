@@ -11,6 +11,8 @@ import java.util.*;
 import java.util.function.ToIntBiFunction;
 import java.util.zip.GZIPInputStream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 /** The real street graph of Naples (OpenStreetMap): no world or chunk reads. One network for people on foot, one for cars. */
 final class CityRoutes {
@@ -203,14 +205,49 @@ final class CityRoutes {
         return positions(Graph.WALK.route(nearest(from).id(), nearest(to).id(), null));
     }
     static List<Node> driveNodes(BlockPos from, BlockPos to) {
-        var nodes = Graph.DRIVE.route(nearestRoad(from).id(), nearestRoad(to).id(), null);
-        var all = new Node[nodes.length];
-        for (int i = 0; i < nodes.length; i++) all[i] = node(nodes[i]);
-        return List.of(all);
+        var all = new ArrayList<Node>();
+        for (int n : Graph.DRIVE.route(nearestRoad(from).id(), nearestRoad(to).id(), null)) all.add(node(n));
+        return all;
+    }
+    /** the stretch a vehicle is driving along, from the point behind it to the one ahead; null when it stands beside the street */
+    private static Node[] stretch(Entity vehicle) {
+        var at = vehicle.position();
+        var heading = Vec3.directionFromRotation(0, vehicle.getYRot());
+        Node[] best = null;
+        double near = 6 * 6;
+        for (var a : roads(vehicle.blockPosition(), 48)) for (var b : neighbours(a)) {
+            double dx = b.x() - a.x(), dz = b.z() - a.z(), length = Math.hypot(dx, dz), px = at.x - a.x() - .5, pz = at.z - a.z() - .5;
+            if (length < .5 || heading.x * dx + heading.z * dz < length * .5) continue;
+            double t = Math.clamp((px * dx + pz * dz) / (length * length), 0, 1), far = Math.pow(px - dx * t, 2) + Math.pow(pz - dz * t, 2);
+            if (far < near) { near = far; best = new Node[]{a, b}; }
+        }
+        return best;
+    }
+    /** the route of a vehicle on its way: it goes on along its own carriageway, even where the opposite one is nearer */
+    static List<Node> driveNodes(Entity vehicle, BlockPos to, ToIntBiFunction<BlockPos, BlockPos> delay) {
+        int end = nearestRoad(to).id();
+        var stretch = stretch(vehicle);
+        var nodes = Graph.DRIVE.route(stretch == null ? nearestRoad(vehicle.blockPosition()).id() : stretch[1].id(), end, delay);
+        var all = new ArrayList<Node>();
+        for (int n : nodes) all.add(node(n));
+        if (stretch == null || all.isEmpty()) return all;
+        if (all.size() > 1 && all.get(1).id() == stretch[0].id()) all.removeFirst();
+        else all.addFirst(stretch[0]);
+        return all;
+    }
+    /** what lies ahead of a vehicle on its way; empty as for the streets between two places */
+    static List<BlockPos> streets(Entity vehicle, BlockPos to, ToIntBiFunction<BlockPos, BlockPos> delay) {
+        var route = driveNodes(vehicle, to, delay).stream().map(Node::position).toList();
+        return route.size() < 2 || route.getFirst().distSqr(vehicle.blockPosition()) > 96 * 96 || route.getLast().distSqr(to) > 96 * 96 ? List.of() : route;
     }
     /** along the streets open to cars */
     static List<BlockPos> drive(BlockPos from, BlockPos to) {
         return positions(Graph.DRIVE.route(nearestRoad(from).id(), nearestRoad(to).id(), null));
+    }
+    /** the streets to drive along, empty when nothing can be driven or an end is far from every road */
+    static List<BlockPos> streets(BlockPos from, BlockPos to, ToIntBiFunction<BlockPos, BlockPos> delay) {
+        var route = delay == null ? drive(from, to) : drive(from, to, delay);
+        return route.size() < 2 || route.getFirst().distSqr(from) > 96 * 96 || route.getLast().distSqr(to) > 96 * 96 ? List.of() : route;
     }
     static List<BlockPos> drive(BlockPos from, BlockPos to, ToIntBiFunction<BlockPos, BlockPos> delay) {
         return positions(Graph.DRIVE.route(nearestRoad(from).id(), nearestRoad(to).id(), delay));

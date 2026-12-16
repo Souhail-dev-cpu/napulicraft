@@ -63,7 +63,7 @@ final class RealPlacesTest {
                 }
             }));
         }
-        for (var e : java.util.Map.of("carcere", NapoliPrison.LOBBY, "cortile", NapoliPrison.YARD, "campo", FootballGround.CENTRE, "deposito", RealPlaces.point("piazza"), "lungomare", NapoliMap.WATERFRONT, "turno", NapoliEmployment.Contract.BAKER.clock).entrySet())
+        for (var e : java.util.Map.of("carcere", PrisonCampus.ENTRANCE, "ospedale", CityServices.place("doctor"), "campo", FootballGround.CENTRE, "deposito", RealPlaces.point("piazza"), "lungomare", NapoliMap.WATERFRONT, "turno", NapoliEmployment.Contract.BAKER.clock).entrySet())
             all.add(new Visit(e.getKey(), e.getValue(), () -> stand(e.getKey(), "spot", e.getValue())));
         for (var tree : WorkResources.trees()) all.add(new Visit("tree", tree, () -> { if (!city.getBlockState(tree).is(net.minecraft.tags.BlockTags.LOGS)) wrong("tree", tree.toShortString() + " is " + city.getBlockState(tree).getBlock()); }));
         return all;

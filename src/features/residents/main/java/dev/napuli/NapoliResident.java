@@ -65,6 +65,22 @@ public final class NapoliResident extends PathfinderMob {
     void setCivicAge(int age) {
         var scale = getAttribute(Attributes.SCALE);
         if (scale != null) scale.setBaseValue(0.55 + 0.45 * Math.clamp(age, 0, NapoliCivicLife.ADULT_AGE) / NapoliCivicLife.ADULT_AGE);
+        if (role().civic()) {
+            int look = Math.floorMod(getUUID().hashCode(), RosterAppearance.CIVILIANS / 2) * 2 + (role().female() ? 1 : 0);
+            if (age < NapoliCivicLife.ADULT_AGE) setRosterLook(RosterAppearance.look(0, look));
+            else if (rosterLook() == RosterAppearance.look(0, look)) setRosterLook(-1);
+        }
+    }
+
+    int ageInYears(ServerLevel city) {
+        if (VirtualPopulation.managed(this)) return VirtualPopulation.activeProfile(city, this).age();
+        var citizen = NapoliCivicLife.profile(city, getUUID());
+        if (citizen != null) return citizen.age(NapoliBroadcast.day(city));
+        return switch (role()) {
+            case FAMILY_CHILD, FAMILY_CHILD_TWO, SCUGNIZZO -> 9;
+            case NONNA -> 76;
+            default -> 18 + Math.floorMod(getUUID().hashCode(), 28);
+        };
     }
 
     private static final Role[] ROLES = Role.values();
@@ -121,8 +137,8 @@ public final class NapoliResident extends PathfinderMob {
         goalSelector.addGoal(0, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.05, true));
         goalSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.OpenDoorGoal(this, true));
         goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 9, 1){
-            @Override public boolean canUse(){return super.canUse()&&lookAt!=null&&!Pickpocket.behind(lookAt,NapoliResident.this);}
-            @Override public boolean canContinueToUse(){return lookAt!=null&&!Pickpocket.behind(lookAt,NapoliResident.this)&&super.canContinueToUse();}
+            @Override public boolean canUse(){return !NeighbourScenes.participating(NapoliResident.this)&&super.canUse()&&lookAt!=null&&!Pickpocket.behind(lookAt,NapoliResident.this);}
+            @Override public boolean canContinueToUse(){return !NeighbourScenes.participating(NapoliResident.this)&&lookAt!=null&&!Pickpocket.behind(lookAt,NapoliResident.this)&&super.canContinueToUse();}
         });
     }
 
@@ -137,13 +153,14 @@ public final class NapoliResident extends PathfinderMob {
     }
 
     public Role role() { return ROLES[entityData.get(ROLE)]; }
+    @Override public boolean isPushable() { return !PrisonEscort.officer(this) && !PrisonRoster.actor(this) && super.isPushable(); }
     BlockPos returnPost(){return dayPost==null?blockPosition():dayPost;}
     @Override public boolean shouldBeSaved() { return persistentResident() && super.shouldBeSaved(); }
     @Override public boolean saveAsPassenger(ValueOutput out) { return persistentResident() && super.saveAsPassenger(out); }
 
     private boolean persistentResident() {
-        return !entityTags().contains(CityDanceFloor.DJ) && !NapoliStreetMemes.actor(this)
-                && !PolicePatrols.managed(this) && !PhoneServices.temporary(this);
+        return !PrisonRoster.actor(this) && !entityTags().contains(CityDanceFloor.DJ) && !NapoliStreetMemes.actor(this)
+                && !PolicePatrols.managed(this) && !PhoneServices.temporary(this) && !FamilyResidence.temporary(this);
     }
 
     @Override
@@ -224,10 +241,14 @@ public final class NapoliResident extends PathfinderMob {
     @Override
     public void aiStep() {
         super.aiStep();
-        if (level().isClientSide() || Pickpocket.holding(this)) return;
+        if (level().isClientSide() || PrisonRoster.actor(this) || Pickpocket.holding(this)) return;
         if (ParadeCustody.hold((ServerLevel)level(), this)) return;
+        if (AmbulanceCrew.medic(this)) {
+            AmbulanceCrew.tickMedic(this,(ServerLevel)level());
+            return;
+        }
         if (CityVehicle.serviceDriver(this)) {
-            if (!(getVehicle() instanceof CityVehicle vehicle) || !vehicle.isAlive()) discard();
+            if (!(getVehicle() instanceof CityVehicle vehicle && vehicle.isAlive()) && !PatrolPickup.onFoot(this)) discard();
             return;
         }
         CityGestures.tick(this,(ServerLevel)level());
@@ -250,6 +271,7 @@ public final class NapoliResident extends PathfinderMob {
             if (role() == Role.CARABINIERE && Carabinieri.chasing(city, this)) return;
             if(PolicePatrols.tick(this,city))return;
             if(CityThieves.tick(this,city))return;
+            if(NeighbourScenes.hold(this))return;
             if(VirtualPopulation.followSchedule(city,this))return;
             if (role().civic() || NapoliCivicLife.profile(city,getUUID())!=null) { NapoliCivicLife.commute(this, city); return; }
             if (NapoliHouseholds.family(role())) { NapoliHouseholds.tick(this, city); return; }
@@ -297,7 +319,7 @@ public final class NapoliResident extends PathfinderMob {
             if(destination!=null&&!HousingCapacity.canEnter(city,destination,getUUID())) {getNavigation().stop();return true;}
             if (destination != null && destination.distToCenterSqr(position()) > 1.6) {
                 if (commuteTicks > 0) {
-                    getNavigation().moveTo(destination.getX() + .5, destination.getY(), destination.getZ() + .5, 0.85);
+                    if (getNavigation() instanceof ResidentNavigation nav) nav.moveSmart(destination,.85);
                     commuteTicks = Math.max(0, commuteTicks - 20);
                 } else {
                     getNavigation().stop();
@@ -395,6 +417,11 @@ public final class NapoliResident extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (PrisonRoster.actor(this)) {
+            if (hand==InteractionHand.MAIN_HAND && player instanceof ServerPlayer p) PrisonRoster.talk(p,this);
+            return InteractionResult.SUCCESS;
+        }
+        if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer) NeighbourScenes.interrupt(this);
         if (hand == InteractionHand.MAIN_HAND && VirtualPopulation.managed(this)) {
             if (player instanceof ServerPlayer visitor) VirtualPopulation.greet(visitor, this);
             return InteractionResult.SUCCESS;
@@ -421,6 +448,7 @@ public final class NapoliResident extends PathfinderMob {
             return InteractionResult.SUCCESS;
         }
         if (hand == InteractionHand.MAIN_HAND && NapoliHouseholds.family(role())) {
+            if (player instanceof ServerPlayer visitor && FamilyResidence.greet(visitor, this)) return InteractionResult.SUCCESS;
             if (player instanceof ServerPlayer sp) NpcSpeech.say(sp,this,Component.translatable(
                     "napuli.family." + activity().name().toLowerCase(Locale.ROOT)));
             return InteractionResult.SUCCESS;

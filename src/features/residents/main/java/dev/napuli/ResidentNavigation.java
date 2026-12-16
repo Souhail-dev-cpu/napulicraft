@@ -2,6 +2,7 @@ package dev.napuli;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.control.MoveControl;
@@ -23,8 +24,27 @@ final class ResidentNavigation extends GroundPathNavigation {
     private int stalled;
     ResidentNavigation(Mob mob, Level level) { super(mob, level); setMaxVisitedNodesMultiplier(1.5f); }
 
+    private BlockPos local(BlockPos goal) {
+        if (level instanceof ServerLevel city && mob instanceof NapoliResident npc
+                && city.dimension()==NapoliMap.LEVEL && goal.distSqr(mob.blockPosition())>40*40)
+            return CityRoutines.localGoal(city,npc,goal);
+        return goal;
+    }
+
+    @Override public boolean moveTo(double x,double y,double z,double speed) {
+        var goal=BlockPos.containing(x,y,z);
+        var at=local(goal);
+        return at.equals(goal) ? super.moveTo(x,y,z,speed) : super.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,speed);
+    }
+
+    @Override public boolean moveTo(net.minecraft.world.entity.Entity entity,double speed) {
+        if (mob.distanceToSqr(entity)>40*40) return moveTo(entity.getX(),entity.getY(),entity.getZ(),speed);
+        return super.moveTo(entity,speed);
+    }
+
     /** Keep useful partial paths and try a lateral detour when the direct route is blocked. */
     void moveSmart(BlockPos target, double speed) {
+        target=local(target);
         long now = level.getGameTime();
         boolean same=target.equals(requested);
         if(same&&now<nextPlan){
@@ -77,6 +97,14 @@ final class ResidentNavigation extends GroundPathNavigation {
     }
 
     @Override public void tick() {
+        if (path != null && !path.isDone() && !mob.isPassenger() && canUpdatePath() && blockedAhead()) {
+            // createPath caches a path to the same target. Invalidate it before
+            // asking Minecraft to find a way around a newly placed obstacle.
+            var destination = path.getTarget();
+            stop();
+            nextPlan = 0;
+            moveSmart(destination,speedModifier);
+        }
         super.tick();
         if (path == null || path.isDone() || !mob.onClimbable()) return;
         // A wooden hatch at a ladder exit is a passage, rather than a reason to abandon the route.
@@ -86,6 +114,22 @@ final class ResidentNavigation extends GroundPathNavigation {
             if (state.is(BlockTags.WOODEN_TRAPDOORS) && !state.getValue(BlockStateProperties.OPEN))
                 level.setBlock(pos, state.setValue(BlockStateProperties.OPEN, true), 3);
         }
+    }
+
+    private boolean blockedAhead() {
+        int next = path.getNextNodeIndex();
+        for (int i=next; i<Math.min(next+4,path.getNodeCount()); i++) {
+            var at = path.getNodePos(i);
+            if (!level.hasChunkAt(at)) break;
+            for (int y=0;y<2;y++) {
+                var p = at.above(y);
+                var state = level.getBlockState(p);
+                if (state.isCollisionShapeFullBlock(level,p) || state.is(BlockTags.FENCES)
+                        || state.is(BlockTags.WALLS) || state.is(BlockTags.FIRE)
+                        || state.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            }
+        }
+        return false;
     }
 
     @Override public boolean canCutCorner(PathType type) {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 const resources='src/features/phone/main/resources/';
 const assets=resources+'assets/napuli/',data=resources+'data/napuli/';
 const languageAssets='src/features/core/main/resources/assets/napuli/lang/';
-const models=[['oneplus_16','OnePlus 16','amethyst_shard'],['vivo_x500_pro_max','vivo X500 Pro Max','orange_dye'],['iqoo_15','iQOO 15','white_dye'],['iqoo_16','iQOO 16','blue_dye'],['oneplus_15','OnePlus 15','yellow_dye']];
+const models=[['oneplus_16','OnePlus 16','amethyst_shard'],['vivo_x500_pro_max','vivo X500 Pro Max','orange_dye'],['iqoo_15','iQOO 15','white_dye'],['iqoo_16','iQOO 16','blue_dye'],['oneplus_15','OnePlus 15','yellow_dye'],['iphone_18_pro_max','iPhone 18 Pro Max','red_dye']];
 const write=(file,value)=>{fs.mkdirSync(file.slice(0,file.lastIndexOf('/')),{recursive:true});fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n');};
 function box(from,to,texture){return {from,to,faces:Object.fromEntries(['north','south','east','west','up','down'].map(side=>[side,{uv:[0,0,16,16],texture}]))};}
 for(const [id,name,accent] of models){
@@ -11,7 +11,17 @@ for(const [id,name,accent] of models){
  for(const side of ['east','west','up','down'])body.faces[side]={uv:[0,0,1,16],texture:'#edge'};
  const elements=[body,box([11.6,10.3,7.65],[11.78,12.1,8.03],'#edge'),box([4.22,10,7.65],[4.4,12.5,8.03],'#edge')];
  // Raised camera glass matches each manufacturer's rear camera layout.
- if(id==='oneplus_16'){
+ if(id==='iphone_18_pro_max'){
+   const camera=box([4.62,11.22,8.2],[11.38,15.28,8.47],'#edge');
+   camera.faces.south={uv:[0,0,16,16],texture:'#camera'};
+   elements.push(camera);
+   for(const [x,y] of [[5.84,14.22],[5.84,12.28],[7.63,13.25]]){
+     const lens=box([x-.92,y-.92,8.47],[x+.92,y+.92,8.64],'#edge');
+     lens.faces.south={uv:[0,0,16,16],texture:'#lens'};
+     elements.push(lens);
+   }
+ }
+ else if(id==='oneplus_16'){
    // Rounded silver island with continuous UVs, matching the supplied camera close-up.
    const x0=4.85,x1=9.55,y0=10.85,y1=15.12,r=.55,strips=32;
    for(let row=0;row<strips;row++){
@@ -48,7 +58,7 @@ for(const [id,name,accent] of models){
    camera.faces.south={uv:[0,0,16,16],texture:'#camera'};
    elements.push(camera);
  }
- write(assets+'models/item/'+id+'.json',{ambientocclusion:false,gui_light:'front',textures:{front:'napuli:item/phones/'+id+'_face',back:'napuli:item/phones/'+id+'_back',edge:'napuli:item/phones/'+id+'_edge',camera:'napuli:item/phones/'+id+'_camera',particle:'napuli:item/phones/'+id+'_back',...(id==='vivo_x500_pro_max'?{flash:'napuli:item/phones/'+id+'_flash'}:{})},elements,display:{gui:{rotation:[18,25,-12],translation:[0,0,0],scale:[.93,.93,.93]},firstperson_righthand:{rotation:[0,180,0],translation:[0,2,0],scale:[.68,.68,.68]},firstperson_lefthand:{rotation:[0,180,0],translation:[0,2,0],scale:[.68,.68,.68]},thirdperson_righthand:{rotation:[0,180,0],translation:[0,1,1],scale:[.65,.65,.65]},ground:{translation:[0,2,0],scale:[.5,.5,.5]},fixed:{rotation:[0,180,0]}}});
+ write(assets+'models/item/'+id+'.json',{ambientocclusion:false,gui_light:'front',textures:{front:'napuli:item/phones/'+id+'_face',back:'napuli:item/phones/'+id+'_back',edge:'napuli:item/phones/'+id+'_edge',camera:'napuli:item/phones/'+id+'_camera',particle:'napuli:item/phones/'+id+'_back',...(id==='iphone_18_pro_max'?{lens:'napuli:item/phones/'+id+'_lens'}:{}),...(id==='vivo_x500_pro_max'?{flash:'napuli:item/phones/'+id+'_flash'}:{})},elements,display:{gui:{rotation:[18,25,-12],translation:[0,0,0],scale:[.93,.93,.93]},firstperson_righthand:{rotation:[0,180,0],translation:[0,2,0],scale:[.68,.68,.68]},firstperson_lefthand:{rotation:[0,180,0],translation:[0,2,0],scale:[.68,.68,.68]},thirdperson_righthand:{rotation:[0,180,0],translation:[0,1,1],scale:[.65,.65,.65]},ground:{translation:[0,2,0],scale:[.5,.5,.5]},fixed:{rotation:[0,180,0]}}});
  write(assets+'items/'+id+'.json',{model:{type:'minecraft:model',model:'napuli:item/'+id}});
  const ingredients=['minecraft:glass_pane','minecraft:copper_ingot','minecraft:iron_ingot','minecraft:redstone','minecraft:quartz','minecraft:'+accent];
  write(data+'recipe/'+id+'.json',{type:'minecraft:crafting_shapeless',category:'equipment',ingredients,result:{id:'napuli:'+id,count:1}});
@@ -65,4 +75,4 @@ for(const lang of ['it_it','en_us','nap_it']){
  if(fresh.length)text=text.replace(/\s*\}\s*$/,',\n'+fresh.map(([k,v])=>'\t'+JSON.stringify(k)+': '+JSON.stringify(v)).join(',\n')+'\n}\n');
  fs.writeFileSync(file,text);
 }
-console.log('Generated five 3D handsets, charger, recipes and item names. Run java tools/GenPhoneTextures.java for textures.');
+console.log('Generated '+models.length+' handsets, charger, recipes and item names. Run java tools/GenPhoneTextures.java and java tools/GenBurgundyPhone.java for textures.');

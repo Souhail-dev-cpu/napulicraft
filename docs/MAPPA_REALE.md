@@ -31,7 +31,7 @@ La mappa giocabile resta l'[Atlante](MAPPA_NAPOLI.md): case, lavori, missioni e 
 ## Limiti attuali
 
 - Nei quartieri già visitati con una versione precedente il prato resta a scaloni e qualche portone resta murato: i pezzi nuovi si vedono solo nelle zone mai generate. Le strade lisce valgono ovunque.
-- Le prove grafiche facoltative `CityTest`, `LivingCityTest`, `PoliceAITest`, `PoliceTest`, `MotionPreview` e `PhoneClientFixture` usano ancora le coordinate della vecchia mappa e non sono state adattate.
+- Le prove grafiche facoltative `CityTest`, `LivingCityTest`, `PoliceAITest`, `PoliceTest`, `MobilityClientTest`, `MotionPreview` e `PhoneClientFixture` usano ancora le coordinate della vecchia mappa e non sono state adattate.
 - Nella prova di camminata ai Quartieri Spagnoli si arriva all'ultimo piano in 193 palazzi su 207 e si entra in 40 negozi su 44. Gli altri sono chiusi da vicini, cortili o dislivelli.
 - Viadotti, ponti e gallerie non ci sono: la Tangenziale corre a terra.
 - Un blocco è un metro: cornici, statue e decori più piccoli sono semplificati. Le facciate dei palazzi comuni e tutti gli interni sono verosimili, non copiati dal vero.

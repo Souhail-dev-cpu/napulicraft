@@ -219,8 +219,7 @@ final class NapoliCivicLife {
         for(int n=0;people.size()<CityLifeConfig.settings.population;n++) {
             UUID id=identity("population:"+n);if(!existing.add(id))continue;
             int member=n%4,group=n/4; boolean woman=member==0||member==3;
-            boolean generations=group%7==2;
-            int age=generations?(member<2?70+member*3:35+(member-2)*5):member<2?26+group%20:member==2?6:12;
+            int age=householdAge(group, member);
             String name=(woman?women:men)[(group+member)%8]+" "+surnames[group%surnames.length];
             String partner=member<2?identity("population:"+(member==0?n+1:n-1)).toString():"";
             String parents=member>=2?identity("population:"+(n-member)).toString():"";
@@ -231,6 +230,19 @@ final class NapoliCivicLife {
             if(member>=2)CitySimulation.parentage(city,id,identity("population:"+(n-member)),identity("population:"+(n-member+1)));
         }
         city.setAttached(CENSUS,new Census(day,List.copyOf(people)));
+    }
+
+    static int householdAge(int group, int member) {
+        if (group % 7 == 2) return member < 2 ? 68 + group % 12 + member * 3 : 35 + (member - 2) * 5;
+        // Keep both parents adults at the oldest child's birth.
+        int family = group - (group + 4) / 7; // Skip the multigenerational households above.
+        int son = 1 + Math.floorMod(5 + family * 7, 17);
+        int daughter = 1 + Math.floorMod(11 + family * 7, 17);
+        return switch (member) {
+            case 2 -> son;
+            case 3 -> daughter;
+            default -> Math.max(son, daughter) + 19 + group % 17 + member * 2;
+        };
     }
 
     private static Citizen founder(String name, boolean woman, long day, Job job) {

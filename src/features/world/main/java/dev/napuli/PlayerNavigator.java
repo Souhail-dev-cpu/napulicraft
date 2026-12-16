@@ -30,18 +30,32 @@ final class PlayerNavigator {
     static boolean clear(ServerLevel city,BlockPos p){if(!city.hasChunkAt(p))return false;BlockState s=city.getBlockState(p);return s.is(Blocks.LADDER)||s.is(Blocks.VINE)||s.is(BlockTags.WOODEN_DOORS)||s.getBlock() instanceof DoorBlock&&s.getValue(DoorBlock.OPEN)||s.getCollisionShape(city,p).isEmpty();}
     static boolean free(ServerLevel city,BlockPos p){if(!city.hasChunkAt(p))return false;var s=city.getBlockState(p);return !s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)&&!s.is(BlockTags.FIRE)&&(s.is(Blocks.LADDER)||s.is(Blocks.VINE)||!city.getBlockState(p.below()).getCollisionShape(city,p.below()).isEmpty())&&clear(city,p)&&clear(city,p.above());}
     static Search search(ServerLevel city,BlockPos start,BlockPos goal,int budget){
-        return explore(city,start,goal,null,budget);
+        return explore(city,start,goal,null,budget,true);
+    }
+
+    static Search walking(ServerLevel city,BlockPos start,BlockPos goal,int budget) {
+        return explore(city,start,goal,null,budget,false);
     }
 
     static BlockPos reachable(ServerLevel city,BlockPos start,Collection<BlockPos> options,int budget){
+        return reachable(city,start,options,budget,true);
+    }
+
+    static BlockPos walkingToAny(ServerLevel city,BlockPos start,Collection<BlockPos> options,int budget){
+        return reachable(city,start,options,budget,false);
+    }
+
+    private static BlockPos reachable(ServerLevel city,BlockPos start,Collection<BlockPos> options,int budget,boolean climb){
         if(options.isEmpty())return null;
         var goals=new LongOpenHashSet(options.size());
-        for(var option:options)goals.add(option.asLong());
-        var found=explore(city,start,null,goals,budget);
+        for(var option:options)goals.add(RealSlope.stand(city,option).asLong());
+        var found=explore(city,start,null,goals,budget,climb);
         return found.reached()?found.path().getLast():null;
     }
 
-    private static Search explore(ServerLevel city,BlockPos start,BlockPos goal,LongOpenHashSet goals,int budget){
+    private static Search explore(ServerLevel city,BlockPos from,BlockPos to,LongOpenHashSet goals,int budget,boolean climb){
+        var start=RealSlope.stand(city,from);
+        var goal=to==null ? null : RealSlope.stand(city,to);
         if(!free(city,start))return new Search(List.of(),false);
         var queue=new PriorityQueue<Node>(Comparator.comparingInt(Node::score).thenComparing(Comparator.comparingInt(Node::cost).reversed()));
         var costs=new Long2IntOpenHashMap();
@@ -67,10 +81,20 @@ final class PlayerNavigator {
                 var next=current.at().relative(d).offset(0,dy,0);
                 if(Math.abs(next.getX()-start.getX())>48||Math.abs(next.getZ()-start.getZ())>48||Math.abs(next.getY()-start.getY())>64)continue;
                 if(dy>0&&!clear(city,current.at().above(2))||dy<0&&!clear(city,next.above(2)))continue;
+                boolean stepOffFurniture=dy<0 && !climb && PrisonCampus.inside(city)
+                        && (PrisonCampus.common(current.at()) || current.at().getY()==NapoliPrison.UPPER+1
+                        || current.at().getY()==NapoliPrison.GROUND+1);
+                if (!climb && dy != 0 && !stepOffFurniture && !RealSlope.joined(city, current.at(), next)) {
+                    var step = (dy > 0 ? next : current.at()).below();
+                    if (!city.hasChunkAt(step)) continue;
+                    var stair = city.getBlockState(step);
+                    if (!(stair.getBlock() instanceof StairBlock)
+                            || stair.getValue(StairBlock.FACING) != (dy > 0 ? d : d.getOpposite())) continue;
+                }
                 if(free(city,next))relax(current,next,goal,queue,costs,previous);
             }
             var state=city.getBlockState(current.at());
-            if(state.is(Blocks.LADDER)||state.is(Blocks.VINE)){
+            if(climb && (state.is(Blocks.LADDER)||state.is(Blocks.VINE))){
                 for(int dy=-1;dy<=1;dy+=2){
                     var next=current.at().offset(0,dy,0);
                     if(Math.abs(next.getY()-start.getY())<=64&&free(city,next))relax(current,next,goal,queue,costs,previous);

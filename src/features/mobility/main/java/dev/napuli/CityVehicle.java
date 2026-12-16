@@ -52,6 +52,7 @@ public final class CityVehicle extends PathfinderMob {
     private Map<UUID,Place> places=new HashMap<>();
     private Map<UUID,Place> cabinBuffer;
     private final Boarding boarding = new Boarding();
+    boolean boarding() { return boarding.entering(this); }
     private int doorTicks;
     private float doorProgress,previousDoorProgress;
     private static final EntityDataAccessor<Integer> SERVICE=SynchedEntityData.defineId(CityVehicle.class,EntityDataSerializers.INT);
@@ -76,6 +77,7 @@ public final class CityVehicle extends PathfinderMob {
         var layout=cabin();var place=places.get(passenger.getUUID());
         int index=Math.max(0,getPassengers().indexOf(passenger));
         if (place != null && place.seat() == DRIVER_SEAT) return VehicleCabin.driverSeat(layout, kind());
+        if (ambulance() && passenger instanceof NapoliResident) return layout.seat(3);
         if(place!=null&&place.standing())return new Vec3(0,layout.floor(),place.z());
         // The taxi passenger sits behind the cab driver's cockpit.
         return layout.seat(towTruck() && passenger instanceof NapoliResident ? 0 : taxi()?2:place==null?index:place.seat());
@@ -93,7 +95,10 @@ public final class CityVehicle extends PathfinderMob {
 
     int passengerCount() {
         int count = 0;
-        for (var passenger : getPassengers()) if (!serviceDriver(passenger)) count++;
+        for (var passenger : getPassengers()) {
+            if (serviceDriver(passenger) || ambulance() && passenger instanceof NapoliResident npc && AmbulanceCrew.medic(npc)) continue;
+            count++;
+        }
         return count;
     }
 
@@ -154,11 +159,12 @@ public final class CityVehicle extends PathfinderMob {
     private void syncCabin(){var value=new StringBuilder();for(var p:getPassengers()){var at=places.get(p.getUUID());if(at!=null)value.append(p.getUUID()).append(',').append(at.seat()).append(',').append(at.standing()).append(',').append(Math.round(at.z()*100)).append(';');}entityData.set(CABIN,value.toString());}
     @Override protected void addPassenger(Entity p) {
         super.addPassenger(p);
-        if (!serviceDriver(p)) boarding.begin(this,p,true);
+        if (!serviceDriver(p) || p.distanceToSqr(this)>1) boarding.begin(this,p,true);
         if (level().isClientSide()) return;
         var layout = cabin();
         if (serviceDriver(p)) {
             places.put(p.getUUID(), new Place(DRIVER_SEAT, false, VehicleCabin.driverSeat(layout, kind()).z, false));
+            if (boarding()) doorTicks = 35;
         } else {
             int seat = reservesDriverSeat() ? 1 : 0;
             while (seat < layout.seats().size()) {
@@ -181,7 +187,11 @@ public final class CityVehicle extends PathfinderMob {
         if (level().isClientSide()) return;
         places.remove(p.getUUID());
         if (!serviceDriver(p)) doorTicks = 35;
-        if (isOwner(p)) ejectPassengers();
+        if (isOwner(p)) {
+            // Invited NPCs wait for a clear door in CityPassengers.tick.
+            for (var other : List.copyOf(getPassengers()))
+                if (!(other instanceof NapoliResident npc && CityPassengers.hold(npc))) other.stopRiding();
+        }
         if (driverLeft && getFirstPassenger() instanceof Player driver) {
             var old = places.get(driver.getUUID());
             if (old != null && old.seat() != 0) {
@@ -195,7 +205,7 @@ public final class CityVehicle extends PathfinderMob {
         previousDoorProgress=doorProgress;doorProgress=Math.clamp(doorProgress+(entityData.get(DOORS)?.12f:-.12f),0,1);
         if(level().isClientSide())return;
         if(doorTicks>0)doorTicks--;boolean stopped=position().subtract(getPosition(0)).horizontalDistanceSqr()<.0025;
-        boolean station=atStop();if(!networkKey.isEmpty()){var parts=networkKey.split("/");var line=CityNetwork.line(parts[0]);station=line!=null&&!CityNetwork.position((ServerLevel)level(),line,Integer.parseInt(parts[1])).stop().isEmpty();}
+        boolean station=kind()>0 && atPlatform();
         entityData.set(DOORS,stopped&&(doorTicks>0||kind()>0&&station));
         if(kind()==0)return;boolean changed=false;var layout=VehicleCabin.layout(kind());
         for(var entity:getPassengers())if(entity instanceof net.minecraft.server.level.ServerPlayer player){
@@ -215,6 +225,11 @@ public final class CityVehicle extends PathfinderMob {
     void setStolenVehicle(boolean value){entityData.set(STOLEN,value);}
     public boolean policeVehicle(){return entityData.get(POLICE);}
     void configurePolice(){entityData.set(POLICE,true);setNoAi(true);getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.2);}
+    void configureEscort(UUID owner) {
+        entityData.set(POLICE,false);
+        serviceKind(2);
+        configureTaxi(getUUID(),owner);
+    }
     boolean residentOwned(){return entityData.get(CITIZEN);}
     void configureResident(){entityData.set(CITIZEN,true);getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.2);}
     boolean personalCar(){return entityData.get(PERSONAL_OWNER).isPresent();}
@@ -231,6 +246,7 @@ public final class CityVehicle extends PathfinderMob {
         getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.2);
     }
     long networkTick;
+    CityNetwork.Diversion diversion;
     long networkBlockedSince=-1;
     String networkKey(){return networkKey;}
     void configureNetwork(String key,int kind){networkKey=key;networkTick=level().getGameTime();entityData.set(KIND,kind);setNoGravity(true);getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT).setBaseValue(1.2);}
@@ -239,6 +255,14 @@ public final class CityVehicle extends PathfinderMob {
     int remainingStop(){return stop;}
     boolean atStop(){return stop>0;}
     boolean roaming(){return entityTags().contains(ROAMING);}
+    boolean atPlatform() {
+        if (networkKey.isEmpty()) return atStop();
+        var parts = networkKey.split("/");
+        var line = CityNetwork.line(parts[0]);
+        if (line == null) return false;
+        var position = CityNetwork.position((ServerLevel)level(), line, Integer.parseInt(parts[1]));
+        return !position.stop().isEmpty() && position.point().distanceToSqr(position()) <= 1;
+    }
     public CityVehicle(EntityType<? extends CityVehicle> type, Level level) {
         super(type, level);
         // Spawn along a block axis until placement or routing supplies the vehicle's heading.
@@ -270,7 +294,8 @@ public final class CityVehicle extends PathfinderMob {
         if(!networkKey.isEmpty()){CityNetwork.drive(this,city);return;}
         if(city.dimension()!=NapoliMap.LEVEL){RoadDriving.stop(this);return;}
         if(city.players().stream().noneMatch(p->p.distanceToSqr(this)<ROAM*ROAM)){if(roaming()&&passengerCount()==0)retireTraffic();else RoadDriving.stop(this);return;}
-        if(!ensureRouteDriver(city)||stop>0){if(stop>0)stop--;RoadDriving.stop(this);return;}
+        if(!ensureRouteDriver(city)){RoadDriving.stop(this);return;}
+        if(stop>0){if(stop>1||!boarding())stop--;RoadDriving.stop(this);return;}
         if(kind()!=0)return;
         if(errand==null)errand=errand();
         if(RoadDriving.advance(this,city,errand,(CityAtmosphere.rush(NapoliBroadcast.time(city))?.3:.36)*mechanics.speedFactor(),3)==RoadDriving.Result.ARRIVED)errand=null;
@@ -285,9 +310,9 @@ public final class CityVehicle extends PathfinderMob {
         if(ParadeCustody.patrol(this))return ParadeCustody.mayBoard(this,passenger);
         if(towTruck())return RoadsideMechanic.mayBoard(this,passenger);
         if(RoadsideMechanic.onFlatbed(this))return false;
+        if(!level().isClientSide()&&CityPassengers.mayBoard(this,passenger))return true;
         if(personalCar())return passenger instanceof Player&&(isOwner(passenger)&&getPassengers().isEmpty()
                 || getControllingPassenger()!=null&&getPassengers().size()<cabin().seats().size());
-        if(!level().isClientSide()&&CityPassengers.mayBoard(this,passenger))return true;
         if(VehicleTheft.taken(this))return passenger instanceof Player&&getPassengers().size()<cabin().seats().size();
         if(PoliceVehicles.managed(this))return getPassengers().isEmpty()&&PoliceVehicles.mayBoard(this,passenger);
         if(CityMobility.managed(this))return getPassengers().isEmpty()&&CityMobility.mayBoard(this,passenger);
@@ -336,11 +361,8 @@ public final class CityVehicle extends PathfinderMob {
     }
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity p){
         if(towTruck()&&VehicleMechanics.supported(p))return p.position();
-        var cabin=cabin();
-        for(int side:new int[]{1,-1})for(double along:new double[]{passengerLocation(p).z(),0,-cabin.length()/2.0-.8}){
-            var at=VehicleCabin.world(position(),getYRot(),new Vec3(side*(cabin.width()/2+.8),0,along));var base=BlockPos.containing(at);
-            for(int dy:new int[]{0,1,-1,-2}){var pos=base.offset(0,dy,0);if(!level().hasChunkAt(pos)||!level().getBlockState(pos.below()).isSolid())continue;var feet=Vec3.atBottomCenterOf(pos);if(RealSlope.room(level(),p,p.getDimensions(Pose.STANDING).makeBoundingBox(feet)))return feet;}
-        }return super.getDismountLocationForPassenger(p);
+        var at = VehicleAccess.dismount(this,p);
+        return at != null ? at : super.getDismountLocationForPassenger(p);
     }
     static void register(){
         ServerTickEvents.END_SERVER_TICK.register(server->{

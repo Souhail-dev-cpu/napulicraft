@@ -80,6 +80,7 @@ final class CityConversation {
         if(old!=null&&!old.visitor().equals(p.getUUID())){NpcSpeech.say(p,npc,Component.literal("Sto finendo di parlare con un'altra persona. Ti ascolto tra poco."));return false;}
         var action=CitySimulation.activity(city,c,CitySimulation.life(city,c.id()),NapoliBroadcast.time(city));
         if(canPause(city,npc,c,action)){
+            NeighbourScenes.interrupt(npc);
             CityNeighborhood.leave(city,c.id());
             long started=old==null?now:old.started();sessions.put(c.id(),new Session(p.getUUID(),Math.min(now+200,started+600),started));
             npc.getNavigation().stop();npc.getLookControl().setLookAt(p,30,30);npc.animate(CityGestures.Gesture.WAVE,35);

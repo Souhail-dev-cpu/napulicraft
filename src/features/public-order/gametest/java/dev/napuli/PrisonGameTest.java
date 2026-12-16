@@ -26,15 +26,16 @@ import net.minecraft.world.phys.Vec3;
 
 public final class PrisonGameTest {
     @GameTest(maxTicks = 2300)
-    public void theThreeScooterRidersAreDrivenTogetherAndBookedIntoSeparateCells(GameTestHelper h) {
+    public void theThreeScooterRidersAreDrivenTogetherAndBookedAtThePrisonEntrance(GameTestHelper h) {
         var city = h.getLevel().getServer().getLevel(Level.NETHER);
         LaneDriving.CITIES.add(Level.NETHER);
         h.runBeforeTestEnd(() -> LaneDriving.CITIES.remove(Level.NETHER));
         city.removeAttached(ParadeCustody.TRANSFER);
         city.removeAttached(CityPublicOrder.INCIDENTS);
         var scene = CityRoutes.drive(Carabinieri.RELEASE, Carabinieri.RELEASE.west(220)).stream().filter(p -> !p.closerThan(Carabinieri.RELEASE, 110)).findFirst().orElseThrow();
-        var low = new BlockPos(Math.min(scene.getX(), NapoliPrison.WEST) - 48, 0, Math.min(scene.getZ(), NapoliPrison.NORTH) - 48);
-        var high = new BlockPos(Math.max(scene.getX(), NapoliPrison.EAST) + 48, 0, Math.max(scene.getZ(), NapoliPrison.SOUTH) + 16);
+        var gate = Carabinieri.RELEASE;
+        var low = new BlockPos(Math.min(scene.getX(), gate.getX()) - 60, 0, Math.min(scene.getZ(), gate.getZ()) - 60);
+        var high = new BlockPos(Math.max(scene.getX(), gate.getX()) + 60, 0, Math.max(scene.getZ(), gate.getZ()) + 40);
         RealCityFixture.draw(city, low, high);
         RealCityFixture.keep(h, city, low, high);
 
@@ -54,9 +55,7 @@ public final class PrisonGameTest {
         h.runBeforeTestEnd(() -> {
             bike.discard();
             riders.forEach(Entity::discard);
-            LaneDriving.CITIES.add(Level.NETHER);
-        h.runBeforeTestEnd(() -> LaneDriving.CITIES.remove(Level.NETHER));
-        city.removeAttached(ParadeCustody.TRANSFER);
+            city.removeAttached(ParadeCustody.TRANSFER);
             city.removeAttached(CityPublicOrder.INCIDENTS);
         });
 
@@ -70,11 +69,11 @@ public final class PrisonGameTest {
         h.onEachTick(() -> {
             PrisonSecurity.tick(city);
             for (var rider : riders) {
-                if (rider.blockPosition().equals(NapoliPrison.VESTIBULE)) walkedThroughIntake.add(rider.getUUID());
+                if (rider.blockPosition().equals(PrisonCampus.ENTRANCE) || rider.getZ() > PrisonCampus.ENTRANCE.getZ()) walkedThroughIntake.add(rider.getUUID());
                 if (reachedStation.get() && !rider.isRemoved()) {
                     var previous = walkingPositions.put(rider, rider.position());
                     h.assertTrue(previous == null || previous.distanceToSqr(rider.position()) < 1,
-                            "Each detainee walks the intermediate positions from the patrol to the cell and back out: "
+                            "Each detainee walks the intermediate positions from the patrol to the desk and back out: "
                                     + rider.getName().getString() + " moved from " + previous + " to " + rider.position());
                 }
             }
@@ -97,8 +96,6 @@ public final class PrisonGameTest {
             }
             if (movedTogether.get() && patrol.isRemoved() && patrol.blockPosition().distSqr(Carabinieri.RELEASE) <= 15 * 15)
                 reachedStation.set(true);
-            h.assertTrue(!isOpen(h, city, NapoliPrison.OUTER_GATE) || !isOpen(h, city, NapoliPrison.INNER_GATE),
-                    "The group uses the same interlocked gates as players");
         });
         h.succeedWhen(() -> {
             h.assertTrue(movedTogether.get() && reachedStation.get(), "The same patrol drives the trio to the prison entrance. Patrol "
@@ -109,12 +106,12 @@ public final class PrisonGameTest {
                 var cells = new HashSet<BlockPos>();
                 for (var rider : riders) {
                     var state = incidents.get(rider.getStringUUID());
-                    h.assertTrue(state != null && state.release() > city.getGameTime() && NapoliPrison.inCell(state.cell(), rider.blockPosition()),
-                            "Each detainee enters a cell before the sentence starts: " + rider.getName().getString() + " at " + rider.blockPosition());
+                    h.assertTrue(state != null && state.release() > city.getGameTime() && PrisonCampus.desk(state.cell()).closerThan(rider.blockPosition(), 1.5),
+                            "Each detainee reaches the desk before the sentence starts: " + rider.getName().getString() + " at " + rider.blockPosition());
                     cells.add(state.cell());
                 }
-                h.assertTrue(walkedThroughIntake.size() == 3, "All three detainees walk through the entrance chamber");
-                h.assertTrue(cells.size() == 3 && ParadeCustody.busy(city), "The three occupants use distinct cells and block duplicate trios");
+                h.assertTrue(walkedThroughIntake.size() == 3, "All three detainees walk into the hall");
+                h.assertTrue(cells.size() == 3 && ParadeCustody.busy(city), "The three occupants are booked into distinct cells and block duplicate trios");
                 for (var rider : riders) {
                     var state = incidents.get(rider.getStringUUID());
                     incidents.put(rider.getStringUUID(), new CityPublicOrder.Incident(
@@ -128,7 +125,7 @@ public final class PrisonGameTest {
         });
     }
 
-    @GameTest(maxTicks = 2400)
+    @GameTest(maxTicks = 3600)
     public void prisonChecksAccessAndServesTwoConcurrentSentences(GameTestHelper h) {
         // Keep the prison coordinates separate from the legacy overworld escort fixtures.
         var city = h.getLevel().getServer().getLevel(Level.END);
@@ -142,18 +139,28 @@ public final class PrisonGameTest {
         var forced = ChunkPos.rangeClosed(firstChunk, lastChunk)
                 .filter(chunk -> city.setChunkForced(chunk.x(), chunk.z(), true)).toList();
         h.runBeforeTestEnd(() -> forced.forEach(chunk -> city.setChunkForced(chunk.x(), chunk.z(), false)));
-        RealCityFixture.draw(city, new BlockPos(NapoliPrison.WEST - 20, 0, NapoliPrison.NORTH - 20), new BlockPos(NapoliPrison.EAST + 20, 0, NapoliPrison.SOUTH + 20));
+        city.removeAttached(NapoliPrison.BUILT);
+        city.removeAttached(NapoliPrison.DOOR_FRAMES);
+        NapoliPrison.upgrade(city);
         h.assertTrue(NapoliPrison.CELLS.size() == 20,
                 "Both floors are present and old cell addresses still exist");
+        for (var pos : BlockPos.betweenClosed(NapoliPrison.WEST,64,NapoliPrison.NORTH,NapoliPrison.EAST,74,NapoliPrison.SOUTH))
+            if (city.getBlockState(pos).is(Blocks.LADDER)) h.fail("Unexpected prison ladder at "+pos);
+        var oldShaft = new BlockPos(135,69,40);
+        city.setBlock(oldShaft,Blocks.LADDER.defaultBlockState(),18);
+        city.removeAttached(NapoliPrison.GALLERIES);
+        NapoliPrison.upgradeGalleries(city);
+        h.assertTrue(city.getBlockState(oldShaft).is(Blocks.SMOOTH_STONE),"Old saves have a solid floor over the former ladder");
         for (var cell : NapoliPrison.CELLS) {
             city.getChunkAt(cell);
             h.assertTrue(PlayerNavigator.free(city, cell), "The cell has a clear spawn: " + cell);
             assertDoorFrame(h, city, NapoliPrison.cellDoor(cell));
-            h.assertTrue(PlayerNavigator.search(city, NapoliPrison.WING, PrisonEscort.front(cell), 4096).reached(),
+            h.assertTrue(PlayerNavigator.walking(city, NapoliPrison.WING, PrisonEscort.front(cell), 4096).reached(),
                     "The escort can reach the cell door from the wing entrance: " + cell);
         }
         for (var gate : List.of(NapoliPrison.OUTER_GATE, NapoliPrison.INNER_GATE, NapoliPrison.YARD_GATE,
                 NapoliPrison.CANTEEN_DOOR, NapoliPrison.INFIRMARY_DOOR)) assertDoorFrame(h, city, gate);
+        repairLegacyFrame(h, city);
         h.assertTrue(PlayerNavigator.free(city, NapoliPrison.YARD), "The exercise yard has a safe arrival point");
         var visitor = PhoneServicesGameTest.player(h, "PrisonVisitor");
         visitor.setGameMode(GameType.SURVIVAL);
@@ -163,19 +170,25 @@ public final class PrisonGameTest {
         h.assertTrue(PrisonSecurity.blocksConstruction(city, visitor, NapoliPrison.OUTER_GATE), "Visitors cannot modify the checkpoint");
         move(city, visitor, NapoliPrison.WING);
         PrisonSecurity.tick(city);
-        h.assertTrue(visitor.blockPosition().equals(Carabinieri.RELEASE), "Unauthorized entry returns the visitor to the public gate");
+        h.assertTrue(visitor.blockPosition().equals(NapoliPrison.GATE), "Unauthorized entry returns the visitor to the public gate");
         h.assertTrue(city.getBlockState(NapoliPrison.ALARM).getValue(BlockStateProperties.LIT), "Unauthorized entry lights the alarm");
 
         var prisoners = List.of(PhoneServicesGameTest.player(h, "PrisonFirst"), PhoneServicesGameTest.player(h, "PrisonSecond"));
         for (var p : prisoners) {
             p.setGameMode(GameType.SURVIVAL);
-            move(city, p, Carabinieri.RELEASE);
+            move(city, p, NapoliPrison.GATE);
             Carabinieri.beginCustody(p, 60);
             Carabinieri.arriveAtPrison(city, p);
         }
+        prisoners.getFirst().setAttached(PrisonEscort.CELL, NapoliPrison.CELLS.get(10));
+        prisoners.getLast().setAttached(PrisonEscort.CELL, NapoliPrison.CELLS.get(9));
+        var previousSteps = new HashMap<ServerPlayer, Vec3>();
+        var climbed = new AtomicBoolean();
         var assigned = new HashMap<ServerPlayer, BlockPos>();
         var exercise = new HashSet<ServerPlayer>();
         var rollCall = new HashSet<ServerPlayer>();
+        var releasedThroughGates = new HashSet<ServerPlayer>();
+        var leaving = new HashMap<ServerPlayer,Vec3>();
         var reachedDoor = new HashSet<ServerPlayer>();
         var opened = new HashSet<BlockPos>();
         var chamber = new HashSet<ServerPlayer>();
@@ -200,13 +213,23 @@ public final class PrisonGameTest {
                         "A resident in custody never skips an intermediate position");
             }
             for (var p : prisoners) {
+                if (PrisonRelease.active(p)) {
+                    var previous=leaving.put(p,p.position());
+                    h.assertTrue(previous==null || previous.distanceToSqr(p.position())<1,"Release is a continuous walk");
+                    if (p.blockPosition().equals(NapoliPrison.VESTIBULE)) releasedThroughGates.add(p);
+                }
+                if (Carabinieri.restrained(p)) {
+                    var previous=previousSteps.put(p,p.position());
+                    h.assertTrue(previous==null || previous.distanceToSqr(p.position())<1,"No warp during intake or on the stairs");
+                    if (p.getY()>65 && p.getY()<69) climbed.set(true);
+                }
                 if (Carabinieri.restrained(p) && p.blockPosition().equals(NapoliPrison.VESTIBULE)) chamber.add(p);
                 var cell = PrisonEscort.assignedCell(p);
                 if (cell != null && p.blockPosition().equals(PrisonEscort.front(cell))) reachedDoor.add(p);
                 if (!Carabinieri.isJailed(p)) continue;
                 h.assertTrue(p.gameMode() == GameType.ADVENTURE, "Custody enforces Adventure mode");
                 if (assigned.putIfAbsent(p, p.blockPosition()) == null) {
-                    move(city, p, Carabinieri.RELEASE);
+                    move(city, p, NapoliPrison.GATE);
                     continue;
                 }
                 if (NapoliPrison.inCell(assigned.get(p), p.blockPosition())) returnedAfterEscape.add(p);
@@ -218,13 +241,15 @@ public final class PrisonGameTest {
             h.assertTrue(opened.size() == 2, "Both interlocked gates operate during the transfer");
             h.assertTrue(chamber.containsAll(prisoners), "Both escorted players pass through the chamber");
             h.assertTrue(reachedDoor.containsAll(prisoners), "Both escorts reach their assigned cell doors");
+            h.assertTrue(climbed.get(),"The upper-floor prisoner walks up the staircase");
             h.assertTrue(assigned.size() == 2 && new HashSet<>(assigned.values()).size() == 2,
                     "Concurrent transfers receive distinct cells");
             h.assertTrue(returnedAfterEscape.containsAll(prisoners), "Escaping to the public gate returns inmates to their own cells");
             h.assertTrue(rollCall.containsAll(prisoners), "Both prisoners visit the yard and return to their cells");
+            h.assertTrue(releasedThroughGates.containsAll(prisoners),"Each released player walks back through the double gate");
             for (var p : prisoners)
                 h.assertTrue(!Carabinieri.isJailed(p) && p.gameMode() == GameType.SURVIVAL
-                        && p.blockPosition().distSqr(Carabinieri.RELEASE) <= 2, "Time served restores the old game mode at the public gate");
+                        && p.blockPosition().distSqr(NapoliPrison.GATE) <= 2, "Time served restores the old game mode at the public gate");
 
             if(detainee.get()==null){
                 var actor=NapoliResident.spawn(city,NapoliResident.Role.PASSERBY,NapoliPrison.LOBBY,0);
@@ -243,7 +268,7 @@ public final class PrisonGameTest {
                 city.setAttached(CityPublicOrder.INCIDENTS,Map.copyOf(cases));
                 servingEnded.set(true);
             }
-            h.assertTrue(!CityPublicOrder.jailed(city,actor.getUUID()) && actor.blockPosition().distSqr(Carabinieri.RELEASE)<=2,
+            h.assertTrue(!CityPublicOrder.jailed(city,actor.getUUID()) && actor.blockPosition().distSqr(NapoliPrison.GATE)<=2,
                     "The resident walks out through both gates when released. Position " + actor.blockPosition());
             h.assertTrue(!isOpen(h, city, NapoliPrison.OUTER_GATE) && !isOpen(h, city, NapoliPrison.INNER_GATE),
                     "Both gates close once the transfers finish");
@@ -255,13 +280,43 @@ public final class PrisonGameTest {
         var upper = city.getBlockState(door.above());
         h.assertTrue(lower.is(Blocks.IRON_DOOR) && upper.is(Blocks.IRON_DOOR), "The entrance has both iron door halves: " + door);
         var across = lower.getValue(DoorBlock.FACING).getClockWise();
-        h.assertTrue(city.getBlockState(door.above(2)).is(RealGround.PIPERNO.getBlock()), "The entrance has a solid lintel: " + door);
+        h.assertTrue(city.getBlockState(door.above(2)).is(Blocks.POLISHED_DEEPSLATE), "The entrance has a solid lintel: " + door);
         for (var side : List.of(across, across.getOpposite())) {
             for (int height = 0; height <= 2; height++) {
                 var jamb = door.above(height).relative(side);
-                h.assertTrue(city.getBlockState(jamb).is(RealGround.PIPERNO.getBlock()), "The jamb closes the space next to the door: " + jamb);
+                h.assertTrue(city.getBlockState(jamb).is(Blocks.POLISHED_DEEPSLATE), "The jamb closes the space next to the door: " + jamb);
             }
         }
+    }
+
+    private static void repairLegacyFrame(GameTestHelper h, ServerLevel city) {
+        var door = NapoliPrison.cellDoor(NapoliPrison.CELLS.getFirst());
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        var lower = city.getBlockState(door);
+        var upper = city.getBlockState(door.above());
+        var openLower = lower.setValue(DoorBlock.OPEN, true);
+        var openUpper = upper.setValue(DoorBlock.OPEN, true);
+        city.setBlock(door, openLower, flags);
+        city.setBlock(door.above(), openUpper, flags);
+        city.setBlock(door.north(), Blocks.IRON_BARS.defaultBlockState(), flags);
+        city.setBlock(door.south().above(), Blocks.AIR.defaultBlockState(), flags);
+        city.setBlock(door.above(2), Blocks.IRON_BARS.defaultBlockState(), flags);
+        var customJamb = door.south();
+        city.setBlock(customJamb, Blocks.POLISHED_BLACKSTONE.defaultBlockState(), flags);
+        var sign = city.getBlockState(door.relative(Direction.EAST).above(3));
+        city.removeAttached(NapoliPrison.DOOR_FRAMES);
+        NapoliPrison.upgradeDoorFrames(city);
+        h.assertTrue(city.getBlockState(door.north()).is(Blocks.POLISHED_DEEPSLATE)
+                        && city.getBlockState(door.south().above()).is(Blocks.POLISHED_DEEPSLATE)
+                        && city.getBlockState(door.above(2)).is(Blocks.POLISHED_DEEPSLATE),
+                "The old frame update replaces bars and closes empty gaps");
+        h.assertTrue(city.getBlockState(door).equals(openLower) && city.getBlockState(door.above()).equals(openUpper),
+                "The old frame update preserves the door and its open state");
+        h.assertTrue(city.getBlockState(customJamb).is(Blocks.POLISHED_BLACKSTONE)
+                        && city.getBlockState(door.relative(Direction.EAST).above(3)).equals(sign),
+                "The old frame update preserves customized blocks and the cell sign");
+        city.setBlock(door, lower, flags);
+        city.setBlock(door.above(), upper, flags);
     }
 
     private static boolean isOpen(GameTestHelper h, ServerLevel city, BlockPos at) {

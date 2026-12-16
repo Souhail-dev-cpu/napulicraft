@@ -8,6 +8,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -25,22 +26,25 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /** Server-side ammunition, aim and damage for the fictional city weapons. */
-final class PistolaItem extends Item {
-    enum Profile {
-        PISTOL(8, 11, 23, 24, 6, 1.35f),
-        REVOLVER(6, 18, 30, 30, 9, 1.05f),
-        CARBINE(12, 9, 34, 42, 7, .85f);
+public final class PistolaItem extends Item {
+    public enum Profile {
+        PISTOL("pistol", 8, 11, 23, 24, 6, 7),
+        REVOLVER("revolver", 6, 18, 30, 30, 9, 10),
+        CARBINE("carbine", 12, 9, 34, 42, 7, 8);
 
-        final int capacity, shotDelay, reloadDelay, range;
-        final float damage, soundPitch;
+        final int capacity, shotDelay, reloadDelay, range, recoilTicks;
+        final float damage;
+        final SoundEvent shotSound, reloadSound;
 
-        Profile(int capacity, int shotDelay, int reloadDelay, int range, float damage, float soundPitch) {
+        Profile(String sound, int capacity, int shotDelay, int reloadDelay, int range, float damage, int recoilTicks) {
             this.capacity = capacity;
             this.shotDelay = shotDelay;
             this.reloadDelay = reloadDelay;
             this.range = range;
             this.damage = damage;
-            this.soundPitch = soundPitch;
+            this.recoilTicks = recoilTicks;
+            shotSound = Napuli.sound("weapon/" + sound + "_shot");
+            reloadSound = Napuli.sound("weapon/" + sound + "_reload");
         }
     }
 
@@ -52,9 +56,26 @@ final class PistolaItem extends Item {
         this.profile = profile;
     }
 
+    public Profile profile() {
+        return profile;
+    }
+
     static void registerInteractions() {
+        WeaponAction.register();
         UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> useHeld(world, player, hand));
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> useHeld(world, player, hand));
+    }
+
+    static void requestReload(ServerPlayer shooter, InteractionHand hand) {
+        var stack = shooter.getItemInHand(hand);
+        if (stack.getItem() instanceof PistolaItem firearm && canUse(shooter, stack)) {
+            firearm.reload(shooter.level(), shooter, hand, stack, firearm.rounds(stack));
+        }
+    }
+
+    private static boolean canUse(ServerPlayer shooter, ItemStack stack) {
+        return shooter.isAlive() && !shooter.isSpectator() && !shooter.getCooldowns().isOnCooldown(stack)
+                && !Carabinieri.isJailed(shooter) && !Carabinieri.restrained(shooter);
     }
 
     private static InteractionResult useHeld(Level world, Player player, InteractionHand hand) {
@@ -68,18 +89,19 @@ final class PistolaItem extends Item {
         var stack = player.getItemInHand(hand);
         if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.FAIL;
         if (level instanceof ServerLevel world && player instanceof ServerPlayer shooter) {
-            if (Carabinieri.isJailed(shooter) || Carabinieri.restrained(shooter)) return InteractionResult.FAIL;
+            if (!canUse(shooter, stack)) return InteractionResult.FAIL;
             int loaded = rounds(stack);
             if (shooter.isSecondaryUseActive()) {
-                reload(world, shooter, stack, loaded);
+                reload(world, shooter, hand, stack, loaded);
             } else if (loaded == 0) {
-                shooter.sendOverlayMessage(Component.translatable("napuli.weapon.empty"));
+                shooter.sendOverlayMessage(Component.translatable("napuli.weapon.empty", Component.keybind("key.napuli.weapon.reload")));
                 CityEffects.sound(world, null, shooter.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, .45f, .8f);
                 shooter.getCooldowns().addCooldown(stack, 6);
             } else {
                 storeRounds(stack, loaded - 1);
                 shooter.getCooldowns().addCooldown(stack, profile.shotDelay);
                 shoot(world, shooter);
+                WeaponAction.send(shooter, hand, false, profile.recoilTicks, profile);
                 showRounds(shooter, loaded - 1);
                 stack.hurtAndBreak(1, shooter, hand);
             }
@@ -98,7 +120,7 @@ final class PistolaItem extends Item {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
     }
 
-    private void reload(ServerLevel world, ServerPlayer shooter, ItemStack stack, int loaded) {
+    private void reload(ServerLevel world, ServerPlayer shooter, InteractionHand hand, ItemStack stack, int loaded) {
         if (loaded == profile.capacity) {
             showRounds(shooter, loaded);
             return;
@@ -124,7 +146,8 @@ final class PistolaItem extends Item {
         storeRounds(stack, loaded + moved);
         inventory.setChanged();
         shooter.getCooldowns().addCooldown(stack, profile.reloadDelay);
-        CityEffects.sound(world, null, shooter.blockPosition(), SoundEvents.CROSSBOW_LOADING_END.value(), SoundSource.PLAYERS, .65f, .85f);
+        CityEffects.sound(world, null, shooter.blockPosition(), profile.reloadSound, SoundSource.PLAYERS, .75f, 1);
+        WeaponAction.send(shooter, hand, true, profile.reloadDelay, profile);
         showRounds(shooter, loaded + moved);
     }
 
@@ -145,7 +168,7 @@ final class PistolaItem extends Item {
                 && target.hurtServer(world, world.damageSources().playerAttack(shooter), profile.damage)) {
             CityEffects.particles(world, ParticleTypes.CRIT, impact.x, impact.y, impact.z, 5, .12, .12, .12, .05);
         }
-        CityEffects.sound(world, null, shooter.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, .8f, profile.soundPitch);
+        CityEffects.sound(world, null, shooter.blockPosition(), profile.shotSound, SoundSource.PLAYERS, 1.15f, 1);
         Vec3 tip = start.lerp(impact, Math.min(1, .7 / Math.max(.001, start.distanceTo(impact))));
         CityEffects.particles(world, ParticleTypes.FLAME, tip.x, tip.y, tip.z, 1, 0, 0, 0, 0);
         for (int i = 1; i <= 4; i++) {
@@ -163,6 +186,7 @@ final class PistolaItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> lines, TooltipFlag flag) {
         lines.accept(Component.translatable("napuli.weapon.rounds", rounds(stack), profile.capacity));
-        lines.accept(Component.translatable("napuli.weapon.controls"));
+        lines.accept(Component.translatable("napuli.weapon.controls", Component.keybind("key.napuli.weapon.aim"),
+                Component.keybind("key.napuli.weapon.reload")));
     }
 }

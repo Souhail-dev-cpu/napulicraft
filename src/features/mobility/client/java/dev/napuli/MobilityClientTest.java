@@ -22,6 +22,14 @@ public final class MobilityClientTest {
     private static volatile boolean done;
     private static volatile String picture;
     private static volatile boolean ambulanceVisible;
+    private record Manifest(int vehicleId, List<Integer> riders, List<Vec3> places) {}
+    private static volatile Manifest expected;
+
+    private static Manifest manifest(Entity vehicle) {
+        return new Manifest(vehicle.getId(), vehicle.getPassengers().stream().map(Entity::getId).toList(),
+                vehicle instanceof CityVehicle car
+                        ? car.getPassengers().stream().map(car::passengerLocation).toList() : List.of());
+    }
     private static final boolean AMBULANCE_ONLY = Boolean.getBoolean("napuli.mobilitytest.ambulanceOnly");
     private static NapoliResident actor;
     private static Entity vehicle;
@@ -36,6 +44,15 @@ public final class MobilityClientTest {
         ClientTickEvents.END_CLIENT_TICK.register(mc->{
             if(done){mc.stop();return;}
             if(mc.player==null){if(mc.gui.screen() instanceof TitleScreen&&++titles==60){var settings=new LevelSettings("Residenti in viaggio",GameType.CREATIVE,new LevelSettings.DifficultySettings(Difficulty.PEACEFUL,false,false),true,WorldDataConfiguration.DEFAULT);mc.createWorldOpenFlows().createFreshLevel("mobility-"+System.currentTimeMillis(),settings,SelectWorldScreen.TEST_OPTIONS,WorldPresets::createTestWorldDimensions,new TitleScreen());}return;}
+            var snapshot = expected;
+            if (snapshot != null && mc.level != null && mc.level.dimension() == NapoliMap.LEVEL) {
+                var car = mc.level.getEntity(snapshot.vehicleId());
+                if (car != null && manifest(car).equals(snapshot)
+                        && car.getPassengers().stream().allMatch(rider -> rider.getVehicle() == car)) {
+                    Napuli.LOGGER.info("[MOBILITY] Client confirmed passenger order and seats {}", snapshot);
+                    expected = null;
+                }
+            }
             mc.options.pauseOnLostFocus=false;if(picture!=null){var name=picture;picture=null;Screenshot.grab(mc.gameDirectory,name+".png",mc.gameRenderer.mainRenderTarget(),1,message->{});}
             if(AMBULANCE_ONLY&&!ambulanceVisible&&mc.getConnection().hasClientLoaded()){
                 ambulanceVisible=!mc.level.getEntitiesOfClass(CityVehicle.class,mc.player.getBoundingBox().inflate(12),
@@ -73,6 +90,12 @@ public final class MobilityClientTest {
                         var profile=NapoliCivicLife.profile(city,actor.getUUID());
                         var owned=city.getAttachedOrElse(CityMobility.OWNED,Map.of()).get(actor.getStringUUID());
                         var roads=CityMobility.streets(actor.blockPosition(),goal);
+                        if (owned != null) {
+                            var layout = owned.kind().equals("scooter") ? VehicleCabin.SCOOTER : VehicleCabin.layout(0);
+                            var heading = RoadDriving.departure(city,owned.parked(),goal,layout);
+                            Napuli.LOGGER.info("[MOBILITY] Heading={}, nearby={}",heading,
+                                    city.getEntities(actor,new net.minecraft.world.phys.AABB(owned.parked()).inflate(6)));
+                        }
                         Napuli.LOGGER.info("[MOBILITY] Boarding diagnostics: registered={}, AI={}, activity={}, rain={}, owned={}, route={}, parking surface={}",
                                 city.getEntity(actor.getUUID())==actor,!actor.isNoAi(),actor.activity(),city.isRaining(),owned,roads,
                                 owned==null?"none":city.getBlockState(owned.parked().below()));
@@ -81,6 +104,11 @@ public final class MobilityClientTest {
                     if(actor.getVehicle()==null)return;vehicle=actor.getVehicle();check(mode==0?vehicle instanceof Motorino:vehicle instanceof CityVehicle,"The resident chooses the expected private vehicle");check(CityMobility.managed(vehicle),"The actual vehicle belongs to the resident");check(NapoliCivicLife.profile(city,actor.getUUID()).balance()==(mode==0?99:98),"Fuel is charged once at boarding");start=vehicle.position();next(2);
                 }
                 case 2->{
+                    if (age==70 && vehicle.position().distanceToSqr(start)<=16) {
+                        Napuli.LOGGER.info("[MOBILITY] Departure from {} to {} at yaw {} trip {} obstacles {}",
+                                start,vehicle.position(),vehicle.getYRot(),CityMobility.ride(city,actor.getUUID()),
+                                city.getEntities(vehicle,vehicle.getBoundingBox().inflate(10),RoadTraffic::obstacle));
+                    }
                     if(age<80)return;releaseBoardingChunk(city);check(vehicle.position().distanceToSqr(start)>16,"The private vehicle physically drives along the avenue");picture=mode==0?"npc-motorino":"npc-auto";next(3);
                 }
                 case 3->{
@@ -192,7 +220,12 @@ public final class MobilityClientTest {
     private static NapoliCivicLife.Citizen profile(ServerLevel city,NapoliResident npc,int job){return new NapoliCivicLife.Citizen(npc.getUUID(),"Residente in viaggio "+npc.getUUID().getLeastSignificantBits(),false,NapoliBroadcast.day(city)-30L*CityLifeConfig.settings.daysPerYear,100,job,"","public_0","",true);}
     private static void addProfile(ServerLevel city,NapoliCivicLife.Citizen c){var all=new ArrayList<>(NapoliCivicLife.census(city).people());all.add(c);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.copyOf(all)));var life=CitySimulation.fresh(c.id());CitySimulation.put(city,c.id(),life.withNeeds(new CitySimulation.Needs(95,95,95,95,95,95),8,city.getGameTime(),0,0));}
     private static void watch(ServerPlayer p,ServerLevel city,Entity focus){p.teleportTo(city,focus.getX()+9,focus.getY()+2,focus.getZ()+2,Set.of(),102,8,true);}
-    private static void next(int p){phase=p;age=0;}
+    private static void next(int p) {
+        if (phase==2 || phase==5) check(expected==null,"The client never received the server seats "+expected);
+        if (p==2 || p==5) expected = manifest(vehicle);
+        phase=p;
+        age=0;
+    }
     private static void check(boolean value,String message){if(!value)throw new IllegalStateException(message);}
     private MobilityClientTest(){}
 }

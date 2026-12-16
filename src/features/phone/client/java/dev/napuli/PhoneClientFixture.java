@@ -33,7 +33,7 @@ public final class PhoneClientFixture {
         if(!Boolean.getBoolean("napuli.phonetest"))throw new IllegalStateException("Phone fixture disabled");
         p.setGameMode(GameType.CREATIVE);p.getInventory().clearContent();int slot=0;
         for(var model:PhoneModel.values())p.getInventory().setItem(slot++,new ItemStack(Phones.ITEMS.get(model)));
-        p.getInventory().setItem(5,new ItemStack(Phones.CHARGER));Phones.account(p);
+        p.getInventory().setItem(slot,new ItemStack(Phones.CHARGER));Phones.account(p);
         var server=p.level().getServer();var profile=new GameProfile(UUID.randomUUID(),PEER);peerId=profile.id();peer=new ServerPlayer(server,p.level(),profile,ClientInformation.createDefault());
         var connection=new Connection(PacketFlow.SERVERBOUND);channel=new EmbeddedChannel(connection);server.getPlayerList().placeNewPlayer(connection,peer,CommonListenerCookie.createInitial(profile,false));
         peer.setGameMode(GameType.CREATIVE);peer.getInventory().clearContent();peer.getInventory().setItem(0,new ItemStack(Phones.ITEMS.get(PhoneModel.IQOO_16)));peerNumber=Phones.account(peer).number();ready=true;
@@ -44,7 +44,7 @@ public final class PhoneClientFixture {
         check(Phones.voiceTarget(p,new PhonePacket.Voice(call.id(),new byte[PhonePacket.Voice.FRAME_BYTES]))==peer,"Accepted microphone frames route to the peer");}
     public static void callBack(ServerPlayer p){check(Phones.snapshot(peer,false,Component.empty()).call()==null,"Hangup cleared the other endpoint");check(Phones.dial(peer,p.getUUID()),"A second player can ring the real client");}
     public static void pin(ServerPlayer p,String destination){check(CityCompanion.goal(p)!=null&&CityCompanion.destinations(p).stream().filter(d->d.id().equals(destination)).anyMatch(d->d.position().equals(CityCompanion.goal(p).position())),"The GPS selects the authoritative destination and walking tracker");}
-    public static void emptyBattery(ServerPlayer p){p.setGameMode(GameType.SURVIVAL);Phones.charge(Phones.find(p,PhoneModel.ONEPLUS_15),1000);p.getInventory().setItem(6,new ItemStack(Items.REDSTONE,2));Phones.open(p,PhoneModel.ONEPLUS_15);}
+    public static void emptyBattery(ServerPlayer p){p.setGameMode(GameType.SURVIVAL);Phones.charge(Phones.find(p,PhoneModel.ONEPLUS_15),1000);p.getInventory().setItem(PhoneModel.values().length+1,new ItemStack(Items.REDSTONE,2));Phones.open(p,PhoneModel.ONEPLUS_15);}
     public static void charged(ServerPlayer p){check(Phones.charge(Phones.find(p,PhoneModel.ONEPLUS_15))==3000&&p.getInventory().countItem(Items.REDSTONE)==1,"The charger adds 2000 mAh and consumes exactly one redstone through real client input");}
     public static void airplane(ServerPlayer p){check(p.getAttachedOrElse(Phones.AIRPLANE,false)&&!Phones.dial(peer,p.getUUID()),"Airplane mode rejects a call to the real client");}
     public static void prepareServices(ServerPlayer p){

@@ -358,12 +358,18 @@ public final class VehicleMechanicsGameTest {
         var city=h.getLevel();var car=h.spawn(Napuli.CITY_VEHICLE,1,2,1);car.tickCount=30;car.mechanics().impact(.5);var id=car.getUUID();car.hurtServer(city,city.damageSources().generic(),1000);car.mechanics().tick();var replacement=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);replacement.setUUID(id);VehicleMechanics.restore(replacement);
         h.assertTrue(!car.isAlive()&&replacement.mechanics().condition()==1,"A truly destroyed vehicle cannot leave ghost damage on its later replacement");car.discard();h.succeed();
     }
-    @GameTest public void everyPlayerKeepsWorkingHeadlightsBeyondTheNpcLightingBudget(GameTestHelper h){
-        HousingCapacityGameTest.withPlayers(h,9,ps->{var city=h.getLevel();var cars=new ArrayList<CityVehicle>();var sources=new ArrayList<BlockPos>();var base=h.absolutePos(new BlockPos(0,100,0));
-            try{for(int i=0;i<9;i++){var car=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);car.setStolenVehicle(true);car.setPos(base.getX()+i*5,base.getY(),base.getZ());car.setYRot(0);city.getChunkAt(car.blockPosition());city.getChunkAt(car.blockPosition().south(12));city.addFreshEntity(car);cars.add(car);var p=ps.get(i);p.setPos(car.position());h.assertTrue(p.startRiding(car),"Each test driver boards their own car");h.assertTrue(VehicleMechanics.control(p,1),"Each driver can operate their own lights");sources.add(BlockPos.containing(VehicleCabin.world(car.position(),car.getYRot(),new Vec3(0,.8,VehicleCabin.layout(0).length()/2+.7))));}
+    @GameTest(maxTicks=200) public void everyPlayerKeepsWorkingHeadlightsBeyondTheNpcLightingBudget(GameTestHelper h){
+        var city=h.getLevel();var base=h.absolutePos(new BlockPos(0,100,0));
+        // The row of cars can cross into a chunk whose entities are not visible yet: wait for it, as in the streets around a player.
+        var chunks=new LinkedHashSet<ChunkPos>();for(int i=0;i<9;i++)for(int south:new int[]{0,12})chunks.add(ChunkPos.containing(base.offset(i*5,0,south)));
+        var forced=chunks.stream().filter(c->city.setChunkForced(c.x(),c.z(),true)).toList();
+        h.runBeforeTestEnd(()->forced.forEach(c->city.setChunkForced(c.x(),c.z(),false)));
+        h.startSequence().thenWaitUntil(()->h.assertTrue(chunks.stream().allMatch(city::areEntitiesActuallyLoadedAndTicking),"The cars' chunks are active"))
+                .thenExecute(()->HousingCapacityGameTest.withPlayers(h,9,ps->{var cars=new ArrayList<CityVehicle>();var sources=new ArrayList<BlockPos>();
+            try{for(int i=0;i<9;i++){var car=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);car.setStolenVehicle(true);car.setPos(base.getX()+i*5,base.getY(),base.getZ());car.setYRot(0);city.addFreshEntity(car);cars.add(car);var p=ps.get(i);p.setPos(car.position());h.assertTrue(p.startRiding(car),"Each test driver boards their own car");h.assertTrue(VehicleMechanics.control(p,1),"Each driver can operate their own lights");sources.add(BlockPos.containing(VehicleCabin.world(car.position(),car.getYRot(),new Vec3(0,.8,VehicleCabin.layout(0).length()/2+.7))));}
                 VehicleHeadlights.update(city);h.assertTrue(sources.stream().allMatch(at->city.getBlockState(at).is(Blocks.LIGHT)),"A ninth player cannot lose real headlights because nearby NPCs use the lighting budget; missing="+sources.stream().filter(at->!city.getBlockState(at).is(Blocks.LIGHT)).toList());
             }finally{ps.forEach(p->p.stopRiding());cars.forEach(CityVehicle::discard);VehicleHeadlights.update(city);}
-        });h.succeed();
+        })).thenSucceed();
     }
     @GameTest(structure="napuli:police_arena") public void collidingVehiclesCannotPassThroughEachOtherAndBothTakeDamage(GameTestHelper h){
         HousingCapacityGameTest.withPlayers(h,1,ps->{var first=h.spawn(Napuli.CITY_VEHICLE,7,2,3);var second=h.spawn(Napuli.MOTORINO,7,2,7);first.setStolenVehicle(true);first.tickCount=second.tickCount=30;ps.getFirst().startRiding(first);

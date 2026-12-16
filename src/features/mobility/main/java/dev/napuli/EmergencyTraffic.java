@@ -22,6 +22,7 @@ final class EmergencyTraffic {
     private final Vec3 lateral;
     private final long started;
     private final UUID responder;
+    private final Vec3 travel;
     private Shift shift;
     private double progress;
     private boolean returning;
@@ -44,6 +45,7 @@ final class EmergencyTraffic {
     }
 
     private EmergencyTraffic(Vec3 forward, Shift shift, Entity responder, long now) {
+        travel=shift.start().subtract(responder.position()).dot(forward)>=0 ? forward : forward.reverse();
         this.forward=forward;
         this.shift=shift;
         this.lateral=shift.across();
@@ -121,6 +123,17 @@ final class EmergencyTraffic {
         return nearest;
     }
 
+    /** The one we made way for is still on this stretch, even while it steers around something and points elsewhere. */
+    private boolean stillPassing(ServerLevel city,Entity vehicle,Vec3 lane,long now) {
+        var other=city.getEntity(responder);
+        if (other==null || !other.isAlive() || RoadTraffic.sirenDirection(other,now)==null) return false;
+        var offset=lane.subtract(other.position());
+        double ahead=offset.dot(travel);
+        double tail=RoadTraffic.halfLength(vehicle)+RoadTraffic.halfLength(other)+(travel.dot(forward)>0 ? 8 : 2);
+        return ahead>=-tail && ahead<RANGE && Math.abs(offset.y)<=1.3
+                && Math.abs(RoadTraffic.cross(travel,offset))<=RoadTraffic.halfWidth(other)+RoadTraffic.halfWidth(vehicle)+2;
+    }
+
     private static EmergencyTraffic plan(ServerLevel city,Entity vehicle,Vec3 forward,Entity responder,long now) {
         var right=new Vec3(-forward.z,0,forward.x);
         var relative=vehicle.position().subtract(responder.position());
@@ -191,7 +204,8 @@ final class EmergencyTraffic {
             if (returning) return false;
             var lane=vehicle.position().subtract(lateral);
             // Check the whole corridor again, including a second vehicle in the convoy.
-            if (EmergencyCorridor.side(city,vehicle,now)!=null || approaching(city,vehicle,lane,forward,now,true)!=null) {
+            if (EmergencyCorridor.side(city,vehicle,now)!=null || stillPassing(city,vehicle,lane,now)
+                    || approaching(city,vehicle,lane,forward,now,true)!=null) {
                 mergeSince=-1;
                 RoadDriving.stop(vehicle);
                 return true;

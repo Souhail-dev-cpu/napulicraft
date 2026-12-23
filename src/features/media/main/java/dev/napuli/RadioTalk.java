@@ -68,4 +68,27 @@ public final class RadioTalk {
     public static long started(long cue) { return cue >>> ID_BITS; }
 
     public static int index(long cue) { return cue == NO_CALL ? -1 : (int) (cue & ID_MASK); }
+
+    /** every listener once before anyone calls again, and never the same twice in a row */
+    static final class Round {
+        private final java.util.BitSet left = new java.util.BitSet();
+        private int previous = -1;
+        int next(net.minecraft.util.RandomSource random) {
+            boolean fresh = left.isEmpty();
+            if (fresh) left.set(0, CALLS.size());
+            boolean skipPrevious = fresh && previous >= 0;
+            if (skipPrevious) left.clear(previous);
+            int skip = random.nextInt(left.cardinality()), choice = left.nextSetBit(0);
+            for (int i = 0; i < skip; i++) choice = left.nextSetBit(choice + 1);
+            if (skipPrevious) left.set(previous);
+            left.clear(choice);
+            previous = choice;
+            return choice;
+        }
+        /** the call on the air is over */
+        static boolean over(long cue, long now) {
+            int call = index(cue);
+            return call < 0 || now - started(cue) >= CALLS.get(call).length();
+        }
+    }
 }

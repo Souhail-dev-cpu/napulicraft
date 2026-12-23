@@ -178,9 +178,10 @@ final class NapoliBroadcast {
         };
         if(channel!=Channel.OFF && net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player,TelevisionProgram.TYPE)) {
             var f=fixture(day);boolean football=channel==Channel.SPORT&&f!=null&&time>=f.kickoff;
+            if(channel==Channel.WEATHER && ServerPlayNetworking.canSend(player,CityPress.TYPE)) ServerPlayNetworking.send(player,CityPress.edition(level,-1));
             int minute=football?(int)Math.clamp((time-f.kickoff)*90/(f.fullTime-f.kickoff),0,90):0;
             net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player,new TelevisionProgram(channel.name(),
-                    football?f.opponent:channel==Channel.WEATHER?(level.isRaining()?"Pioggia: porta l'ombrello.":"Sereno sul Golfo."):"",
+                    football?f.opponent:channel==Channel.WEATHER?CityWeather.speech(CityWeather.bulletin(level.getSeed(),day),time):"",
                     football?match.napoli():0,football?match.juventus():0,minute,level.getGameTime(),football?f.fullTime-f.kickoff:2000));
         } else {
             NapoliNotice.show(player, content);

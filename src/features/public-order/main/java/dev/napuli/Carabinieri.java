@@ -499,6 +499,10 @@ public final class Carabinieri {
 			NapoliNotice.show(p, Component.translatable("napuli.cc.fine.reason", Component.translatable("napuli.cc.crime." + crime.id()), FINE));
 			return;
 		}
+		CityPress.report(city, "Cronaca", p.blockPosition(), "Fermato " + p.getScoreboardName() + ": " + switch (crime) {
+			case THEFT -> "furto"; case ROBBERY -> "rapina"; case PIZZO -> "estorsione"; case SHOOTING -> "sparatoria"; case ASSAULT -> "aggressione"; case CASCO -> "guida senza casco";
+			case VANDALISM -> "vandalismo"; case TRESPASS -> "violazione di domicilio"; case HOMICIDE -> "omicidio"; case CONTRABAND -> "contrabbando";
+		});
 		// Confiscate weapons before the ride; the sentence starts inside the intake cell.
         var inventory = p.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {

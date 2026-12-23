@@ -62,7 +62,7 @@ final class EmploymentScreen extends NapoliScreen {
         return super.mouseScrolled(x, y, horizontal, vertical);
     }
     @Override public boolean keyPressed(KeyEvent event) {
-        if (event.key() == 266 || event.key() == 267) { changePage(event.key() == 266 ? -1 : 1); return true; }
+        if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEDOWN) { changePage(event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP ? -1 : 1); return true; }
         return super.keyPressed(event);
     }
     @Override protected void extractPanel(GuiGraphicsExtractor g, int mx, int my, float delta) {

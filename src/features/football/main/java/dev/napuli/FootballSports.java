@@ -10,36 +10,13 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Display;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.Vec3;
 
-/** Open practice events at the Fuorigrotta sports ground. */
+/** The sprint lane at the Fuorigrotta sports ground. */
 final class FootballSports {
-    private static final Vec3 HOOP = Vec3.atLowerCornerOf(FootballGround.at(457, 67, 30)).add(.5, .05, .5);
-    private static final Vec3 FREE_THROW = Vec3.atBottomCenterOf(FootballGround.at(452, 64, 30));
-    private static final String BALL_TAG = "napuli_basket_shot";
-    private static final int ATTEMPTS = 5;
-    private static final Map<UUID, Basket> BASKET = new HashMap<>();
     private static final Map<UUID, Long> SPRINT = new HashMap<>();
-    private static final AttachmentType<Integer> BEST_BASKET = record("basket_record");
     private static final AttachmentType<Integer> BEST_SPRINT = record("sprint_record");
-
-    private static final class Basket {
-        int attempts, made, airborne;
-        Vec3 velocity;
-        Display.ItemDisplay ball;
-    }
 
     private static AttachmentType<Integer> record(String name) {
         return AttachmentRegistry.<Integer>builder().persistent(Codec.INT).copyOnDeath().buildAndRegister(Napuli.id(name));
@@ -47,48 +24,15 @@ final class FootballSports {
 
     static void register() {
         CommandRegistrationCallback.EVENT.register((d,c,e)->{
-            d.register(Commands.literal("basket").executes(ctx->beginBasket(ctx.getSource().getPlayerOrException()))
-                    .then(Commands.literal("tira").executes(ctx->shoot(ctx.getSource().getPlayerOrException()))));
             d.register(Commands.literal("atletica").executes(ctx->beginSprint(ctx.getSource().getPlayerOrException())));
         });
         ServerTickEvents.END_SERVER_TICK.register(server->server.getPlayerList().getPlayers().forEach(FootballSports::tick));
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->clear(handler.getPlayer()));
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity,level)->{
-            if(entity.entityTags().contains(BALL_TAG)&&BASKET.values().stream().noneMatch(s->s.ball==entity))entity.discard();
-        });
     }
 
     private static boolean available(ServerPlayer p) {
         return p.level().dimension()==NapoliMap.LEVEL&&p.isAlive()&&!p.isPassenger()&&!p.isSpectator()
                 &&!Carabinieri.isJailed(p)&&!FootballPractice.isPlaying(p);
-    }
-
-    private static int beginBasket(ServerPlayer p) {
-        if(!available(p))return 0;
-        clear(p);
-        p.teleportTo(p.level(),FREE_THROW.x,FREE_THROW.y,FREE_THROW.z,java.util.Set.of(),-90,-30,true);
-        BASKET.put(p.getUUID(),new Basket());
-        note(p,"Tiri liberi · 5 tentativi · Mira sopra il ferro e usa /basket tira · Record "+p.getAttachedOrElse(BEST_BASKET,0)+"/5");
-        return 1;
-    }
-
-    private static int shoot(ServerPlayer p) {
-        var session=BASKET.get(p.getUUID());
-        if(!available(p)||session==null||session.ball!=null||p.position().distanceToSqr(FREE_THROW)>1.4)return 0;
-        var ball=new Display.ItemDisplay(BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("item_display")),p.level());
-        var stack=new ItemStack(Items.PAPER);
-        stack.set(DataComponents.ITEM_MODEL,Napuli.id("basket_ball"));
-        ball.setItemStack(stack);
-        ball.setItemTransform(ItemDisplayContext.FIXED);
-        ball.setWidth(1);ball.setHeight(1);
-        ball.setPos(p.getEyePosition());
-        ball.setNoGravity(true);ball.addTag(BALL_TAG);
-        session.ball=ball;
-        if(!p.level().addFreshEntity(ball)){session.ball=null;return 0;}
-        session.attempts++;
-        session.airborne=0;
-        session.velocity=p.getLookAngle().scale(.82);
-        return 1;
     }
 
     private static int beginSprint(ServerPlayer p) {
@@ -103,11 +47,6 @@ final class FootballSports {
 
     private static void tick(ServerPlayer p) {
         if(!available(p)){clear(p);return;}
-        var basket=BASKET.get(p.getUUID());
-        if(basket!=null){
-            if(p.position().distanceToSqr(FREE_THROW)>36){clear(p);return;}
-            if(basket.ball!=null)flight(p,basket);
-        }
         Long start=SPRINT.get(p.getUUID());
         if(start==null)return;
         double progress=p.getZ()-(FootballGround.START_RUN.getZ()+.5);
@@ -128,34 +67,7 @@ final class FootballSports {
         }
     }
 
-    private static void flight(ServerPlayer p,Basket s) {
-        Vec3 previous=s.ball.position();
-        Vec3 next=previous.add(s.velocity);
-        s.ball.setPos(next);
-        s.velocity=s.velocity.add(0,-.071,0);
-        if(previous.y>=HOOP.y&&next.y<HOOP.y){
-            double fraction=(previous.y-HOOP.y)/(previous.y-next.y);
-            if(previous.lerp(next,fraction).subtract(HOOP).horizontalDistanceSqr()<.42*.42){finishShot(p,s,true);return;}
-        }
-        if(++s.airborne>=50||next.y<FootballGround.Y||next.x>HOOP.x+2)finishShot(p,s,false);
-    }
-
-    private static void finishShot(ServerPlayer p,Basket s,boolean made) {
-        s.ball.discard();s.ball=null;
-        if(made)s.made++;
-        if(s.attempts<ATTEMPTS){
-            note(p,(made?"Canestro":"Fuori")+" · "+s.made+"/"+s.attempts+" · /basket tira");
-            return;
-        }
-        BASKET.remove(p.getUUID());
-        int best=Math.max(s.made,p.getAttachedOrElse(BEST_BASKET,0));
-        p.setAttached(BEST_BASKET,best);
-        note(p,"Tiri liberi · "+s.made+"/5 · Record "+best+"/5");
-    }
-
     private static void clear(ServerPlayer p) {
-        var session=BASKET.remove(p.getUUID());
-        if(session!=null&&session.ball!=null)session.ball.discard();
         SPRINT.remove(p.getUUID());
     }
 

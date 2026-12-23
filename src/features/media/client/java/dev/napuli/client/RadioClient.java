@@ -4,9 +4,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.napuli.Motorino;
 import dev.napuli.Napuli;
 import dev.napuli.Radio;
+import dev.napuli.RadioVehicle;
 import dev.napuli.client.music.RadioStations;
 import dev.napuli.client.music.UserMusic;
 import java.io.Reader;
@@ -30,7 +30,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Client side of the motorino radio (GTA V style):
+ * Client side of the radio of scooters and cars (GTA V style):
  *  - every scooter with a station on plays that station FROM the scooter (sound bound to the entity: it moves with it,
  *    fades with distance, and stops when the scooter is gone) - also the parade scooter of the boys
  *  - the driver holds R for the radio wheel (release on a station to tune in), a short tap jumps to the next station
@@ -96,38 +96,38 @@ public final class RadioClient {
 			return;
 		}
 		var sounds = mc.getSoundManager();
-		Map<Integer, Motorino> near = new HashMap<>();
-		for (Motorino bike : mc.level.getEntitiesOfClass(Motorino.class, mc.player.getBoundingBox().inflate(RANGE)))
-			near.put(bike.getId(), bike);
+		Map<Integer, RadioVehicle> near = new HashMap<>();
+		for (Entity e : mc.level.getEntitiesOfClass(Entity.class, mc.player.getBoundingBox().inflate(RANGE), e -> e instanceof RadioVehicle set && (set.radioOn() || PLAYING.containsKey(e.getId()))))
+			near.put(e.getId(), (RadioVehicle) e);
 
 		boolean scenePlaying = UserMusic.scenePlaying();
-		Motorino parade = scenePlaying ? null : near.values().stream()
-				.filter(bike -> bike.inParade() && bike.station() == Radio.PARADE && bike.distanceToSqr(mc.player) < 40 * 40)
-				.filter(bike -> { Tuned t = PLAYING.get(bike.getId()); return t == null || t.station != Radio.PARADE || !t.finished; })
-				.min(java.util.Comparator.comparingDouble(bike -> bike.distanceToSqr(mc.player))).orElse(null);
-		Motorino talk = scenePlaying || parade != null ? null : talkSource(mc, near);
+		RadioVehicle parade = scenePlaying ? null : near.values().stream()
+				.filter(bike -> bike.inParade() && bike.station() == Radio.PARADE && bike.body().distanceToSqr(mc.player) < 40 * 40)
+				.filter(bike -> { Tuned t = PLAYING.get(bike.body().getId()); return t == null || t.station != Radio.PARADE || !t.finished; })
+				.min(java.util.Comparator.comparingDouble(bike -> bike.body().distanceToSqr(mc.player))).orElse(null);
+		RadioVehicle talk = scenePlaying || parade != null ? null : talkSource(mc, near);
 		if (scenePlaying || parade != null || talk != null) sounds.stop(null, SoundSource.MUSIC);
 		RadioTalkClient.tick(mc, talk);
 		for (var entry : PLAYING.entrySet()) {
 			Tuned track = entry.getValue();
-            boolean paradeStopped = track.station == Radio.PARADE && (parade == null || entry.getKey() != parade.getId());
+            boolean paradeStopped = track.station == Radio.PARADE && (parade == null || entry.getKey() != parade.body().getId());
             if (paradeStopped && track.sound != null) track.finished = true;
-            if (scenePlaying || talk != null || paradeStopped || (parade != null && entry.getKey() != parade.getId()) || !near.containsKey(entry.getKey()))
+            if (scenePlaying || talk != null || paradeStopped || (parade != null && entry.getKey() != parade.body().getId()) || !near.containsKey(entry.getKey()))
 				stopTrack(mc, entry.getValue());
 		}
-		for (Motorino bike : near.values()) {
+		for (RadioVehicle bike : near.values()) {
 			int st = bike.station();
 			boolean audible = !scenePlaying && talk == null && (parade == null ? st != Radio.PARADE : bike == parade);
-			Tuned t = PLAYING.get(bike.getId());
-			if (st == Radio.OFF || st == Radio.TALK || (Radio.isLive(st) && mc.player.getVehicle() != bike)) {
-				if (t != null) { stopTrack(mc, t); PLAYING.remove(bike.getId()); }
+			Tuned t = PLAYING.get(bike.body().getId());
+			if (st == Radio.OFF || st == Radio.TALK || (Radio.isLive(st) && mc.player.getVehicle() != bike.body())) {
+				if (t != null) { stopTrack(mc, t); PLAYING.remove(bike.body().getId()); }
 				continue;
 			}
 			if (t == null || t.station != st) {
 				if (t != null) stopTrack(mc, t);
 				t = new Tuned();
 				t.station = st;
-				PLAYING.put(bike.getId(), t);
+				PLAYING.put(bike.body().getId(), t);
 			}
 			if (!audible || t.finished) continue;
 			if (t.sound == null) {
@@ -146,18 +146,18 @@ public final class RadioClient {
 		}
 
 		if (skipTicks > 0) {
-			if (mc.player.getVehicle() instanceof Motorino bike && bike.getId() == pendingBike && !skip(pendingSkip)) skipTicks--;
+			if (mc.player.getVehicle() instanceof RadioVehicle bike && bike.body().getId() == pendingBike && !skip(pendingSkip)) skipTicks--;
 			else skipTicks = 0;
 		}
 
 		// the radio wheel: hold R on the scooter (as the driver); a quick tap tunes to the next station
-		boolean driving = mc.player.getVehicle() instanceof Motorino bike && bike.getFirstPassenger() == mc.player && !bike.inParade();
+		boolean driving = mc.player.getVehicle() instanceof RadioVehicle bike && bike.tunes(mc.player) && !bike.inParade();
 		boolean down = KEY.isDown();
 		if (driving && mc.gui.screen() == null) {
 			if (down) {
 				if (++heldTicks == 5) mc.gui.setScreen(new RadioWheelScreen());
 			} else if (wasDown && heldTicks > 0 && heldTicks < 5) {
-				Motorino b = (Motorino) mc.player.getVehicle();
+				RadioVehicle b = (RadioVehicle) mc.player.getVehicle();
 				int n = stations().size();
 				int current = RadioStations.indexOf(b.station());
 				tune(current + 1 < n ? RadioStations.channelAt(current + 1) : Radio.OFF);
@@ -169,15 +169,15 @@ public final class RadioClient {
 		while (SONGS_KEY.consumeClick()) if (mc.gui.screen() == null) mc.gui.setScreen(new dev.napuli.client.music.SongsScreen(null));
 	}
 
-	private static Motorino talkSource(Minecraft mc, Map<Integer, Motorino> near) {
-		if (mc.player.getVehicle() instanceof Motorino ridden)
+	private static RadioVehicle talkSource(Minecraft mc, Map<Integer, RadioVehicle> near) {
+		if (mc.player.getVehicle() instanceof RadioVehicle ridden)
 			return ridden.station() == Radio.TALK ? ridden : null;
 		return near.values().stream()
-				.filter(bike -> bike.station() == Radio.TALK && bike.distanceToSqr(mc.player) < 28 * 28)
-				.min(java.util.Comparator.comparingDouble(bike -> bike.distanceToSqr(mc.player))).orElse(null);
+				.filter(bike -> bike.station() == Radio.TALK && bike.body().distanceToSqr(mc.player) < (bike.closed() ? 14 * 14 : 28 * 28))
+				.min(java.util.Comparator.comparingDouble(bike -> bike.body().distanceToSqr(mc.player))).orElse(null);
 	}
 
-	private static void next(Minecraft mc, Motorino bike, Tuned t, boolean advance) {
+	private static void next(Minecraft mc, RadioVehicle bike, Tuned t, boolean advance) {
 		UserMusic.Song song;
 		String stationName;
 		int color, start = 0;
@@ -196,7 +196,7 @@ public final class RadioClient {
 			List<UserMusic.Station> list = RadioStations.music();
 			if (list.isEmpty()) {
 				t.finished = true;
-				if (bike.getFirstPassenger() == mc.player) {
+				if (bike.tunes(mc.player)) {
 					bannerName = "Nisciuna canzone";
 					bannerSong = "Miette 'e mp3 dint'a napulicraft/canzoni (tasto J)";
 					bannerColor = 0xFFAAAAAA;
@@ -213,11 +213,11 @@ public final class RadioClient {
 			color = s.color();
 		}
 		if (song == null) { t.finished = true; return; }
-		t.sound = new UserMusic.FileSound(song, start, 0, bike, VOLUME);
+		t.sound = new UserMusic.FileSound(song, start, 0, bike.body(), VOLUME);
 		t.age = 0;
 		t.finished = false;
 		mc.getSoundManager().play(t.sound);
-		if (bike.getFirstPassenger() == mc.player) {
+		if (bike.tunes(mc.player)) {
 			showBanner(stationName, song.title(), color);
 		}
 	}
@@ -246,11 +246,11 @@ public final class RadioClient {
 
 	static void requestSkip(int station) {
 		var player = Minecraft.getInstance().player;
-		if (player == null || !(player.getVehicle() instanceof Motorino bike) || bike.getFirstPassenger() != player
+		if (player == null || !(player.getVehicle() instanceof RadioVehicle bike) || !bike.tunes(player)
 				|| bike.inParade() || !canSkip(station)) return;
 		if (!skip(station)) {
 			pendingSkip = station;
-			pendingBike = bike.getId();
+			pendingBike = bike.body().getId();
 			skipTicks = 20;
 		}
 	}
@@ -262,21 +262,21 @@ public final class RadioClient {
 
 	static int currentTrack() {
 		var player = Minecraft.getInstance().player;
-		if (player == null || !(player.getVehicle() instanceof Motorino bike)) return -1;
-		var tuned = PLAYING.get(bike.getId());
+		if (player == null || !(player.getVehicle() instanceof RadioVehicle bike)) return -1;
+		var tuned = PLAYING.get(bike.body().getId());
 		return tuned == null ? -1 : tuned.song;
 	}
 
 	private static boolean skip(int station) {
 		Minecraft mc = Minecraft.getInstance();
 		if (!canSkip(station) || mc.player == null
-				|| !(mc.player.getVehicle() instanceof Motorino bike) || bike.getFirstPassenger() != mc.player
+				|| !(mc.player.getVehicle() instanceof RadioVehicle bike) || !bike.tunes(mc.player)
 				|| bike.inParade() || bike.station() != station) return false;
 		if (station == Radio.TALK) {
 			ClientPlayNetworking.send(new Radio.Tune(Radio.TALK));
 			return true;
 		}
-		Tuned t = PLAYING.get(bike.getId());
+		Tuned t = PLAYING.get(bike.body().getId());
 		if (t == null || t.station != station || t.song < 0) return false;
 		if (t.sound == null) {
 			t.song = (t.song + 1) % RadioStations.music().get(station).songs().size();
@@ -295,7 +295,22 @@ public final class RadioClient {
 
 	static int currentStation() {
 		var p = Minecraft.getInstance().player;
-		return p != null && p.getVehicle() instanceof Motorino bike ? bike.station() : Radio.OFF;
+		return p != null && p.getVehicle() instanceof RadioVehicle bike ? bike.station() : Radio.OFF;
+	}
+
+	/** for the play-test: a voice or a song is really coming out of the vehicle the player is in */
+	public static boolean onAir() {
+		var mc = Minecraft.getInstance();
+		return RadioTalkClient.speaking(mc) || mc.player != null && mc.player.getVehicle() != null && PLAYING.get(mc.player.getVehicle().getId()) instanceof Tuned t && t.sound != null && mc.getSoundManager().isActive(t.sound);
+	}
+
+	/** the line on the dashboard: the station on the air, or how to switch the radio on; null when somebody else has the knob */
+	public static String dashboard() {
+		var player = Minecraft.getInstance().player;
+		if (player == null || !(player.getVehicle() instanceof RadioVehicle set) || set.inParade()) return null;
+		int index = RadioStations.indexOf(set.station());
+		if (index >= 0 && index < stations().size()) return "♪ " + stations().get(index).name();
+		return set.tunes(player) ? KEY.getTranslatedKeyMessage().getString() + ": radio" : null;
 	}
 
 	// ---------------------------------------------------------------- the banner, top centre, like GTA

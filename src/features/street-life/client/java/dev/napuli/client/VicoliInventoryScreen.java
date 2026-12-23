@@ -195,8 +195,8 @@ public final class VicoliInventoryScreen extends NapoliScreen {
     }
 
     @Override public boolean keyPressed(KeyEvent event) {
-        if (event.key() == 266 || event.key() == 267) {
-            changePage(event.key() == 266 ? -1 : 1);
+        if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEDOWN) {
+            changePage(event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP ? -1 : 1);
             return true;
         }
         return super.keyPressed(event);

@@ -2,6 +2,6 @@
     "required": true,
     "package": "dev.napuli.client.mixin",
     "compatibilityLevel": "JAVA_25",
-    "client": ["SoundBufferLibraryMixin", "FootballPlayerModelMixin", "CompanionMenuKeyMixin", "GymBenchRendererMixin", "VehiclePassengerModelMixin", "PassengerSyncMixin", "PhoneCameraMixin", "PhoneGameRendererMixin", "VicoliUseMixin", "VicoliAvatarModelMixin", "VicoliAvatarItemMixin", "VicoliHandItemMixin", "VicoliHandsRendererMixin", "SlopeShadowMixin", "SlopeShadowDrawMixin"],
+    "client": ["SoundBufferLibraryMixin", "SportPlayerModelMixin", "SportArmorModelMixin", "SportRotationMixin", "SportBendMixin", "DuelCameraMixin", "DuelHandsMixin", "DuelFeetMixin", "DuelGearMixin", "CompanionMenuKeyMixin", "GymBenchRendererMixin", "VehiclePassengerModelMixin", "PassengerSyncMixin", "PhoneCameraMixin", "GameCameraMixin", "GameSceneMixin", "PhoneGameRendererMixin", "VicoliUseMixin", "VicoliAvatarModelMixin", "VicoliAvatarItemMixin", "VicoliHandItemMixin", "VicoliHandsRendererMixin", "SlopeShadowMixin", "SlopeShadowDrawMixin"],
     "injectors": {"defaultRequire": 1}
 }

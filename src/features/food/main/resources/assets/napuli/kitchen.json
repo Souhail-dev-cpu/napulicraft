@@ -237,6 +237,20 @@
   ],
   "foods": [
     {
+      "id": "kebab",
+      "it": "Panino kebab",
+      "en": "Doner kebab",
+      "nutrition": 7,
+      "saturation": 0.5,
+      "seconds": 1.6,
+      "effect": "NONE",
+      "sweet": false,
+      "fried": false,
+      "container": null,
+      "rare": false,
+      "shape": "kebab"
+    },
+    {
       "id": "fritto_misto",
       "it": "Fritto misto",
       "en": "Mixed fritters",
@@ -1579,6 +1593,19 @@
         "minecraft:glass_bottle"
       ],
       "station": "COFFEE",
+      "fuel": false
+    },
+    {
+      "id": "kebab",
+      "output": "napuli:kebab",
+      "count": 1,
+      "ingredients": [
+        "minecraft:bread",
+        "minecraft:cooked_chicken",
+        "napuli:pomodoro",
+        "minecraft:carrot"
+      ],
+      "station": "TABLE",
       "fuel": false
     },
     {

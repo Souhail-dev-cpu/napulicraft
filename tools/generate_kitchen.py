@@ -133,6 +133,7 @@ catalogue['ingredients'].append(dict(id='pizza_cruda',it='Pizza cruda',en='Uncoo
 recipe('pizza_cruda',local('pizza_cruda'),1,['napuli:impasto','napuli:pomodoro','napuli:mozzarella'])
 recipe('pizza_cottura',local('pizza'),1,['napuli:pizza_cruda'],'OVEN',True,True)
 recipe('caffe_banca',local('cafe'),1,['napuli:chicchi_caffe','sugar','glass_bottle'],'COFFEE')
+recipe('kebab',local('kebab'),1,['bread','cooked_chicken','napuli:pomodoro','carrot'])
 recipe('borsa_fritto',local('borsa_fritto'),1,['leather','paper','string','napuli:fritto_misto'])
 recipe('formaggio_piede_cucina',local('formaggio_piede'),1,['napuli:mozzarella','brown_mushroom','napuli:sale'])
 recipe('forno_legna_portatile',local('forno_legna_portatile'),1,['furnace','brick','brick','iron_ingot'])
@@ -141,6 +142,7 @@ recipe('banca_frittura',local('banca_frittura'),1,['cauldron','furnace','iron_in
 recipe('banca_caffe',local('banca_caffe'),1,['crafting_table','copper_ingot','glass_bottle','cocoa_beans'])
 recipe('enigma_sartu',local('enigma_sartu'),1,['stone_bricks','redstone','book'])
 catalogue['recipes'] = recipes
+catalogue['foods'].append({'id': 'kebab', 'it': 'Panino kebab', 'en': 'Doner kebab', 'nutrition': 7, 'saturation': 0.5, 'seconds': 1.6, 'effect': 'NONE', 'sweet': False, 'fried': False, 'container': None, 'rare': False, 'shape': 'kebab'})
 write(ASSETS / 'kitchen.json', catalogue)
 
 art = []
@@ -148,6 +150,7 @@ all_items = catalogue['ingredients'] + catalogue['foods'] + [
     dict(id='borsa_fritto',it='Borsa del Fritto',en='Regenerating Fry Bag',shape='bag'),
     dict(id='moneta',it='Moneta del Munaciello',en='Munaciello coin',shape='coin')]
 for item in all_items:
+    if item["id"]=="kebab": continue  # Blockbench model
     item_id = item['id']
     item_assets = ECONOMY_ASSETS if item_id == 'moneta' else ASSETS
     write(item_assets / 'items' / (item_id+'.json'), {'model':{'type':'minecraft:model','model':local('item/'+item_id)}})
@@ -198,6 +201,7 @@ for lang in ('it_it','nap_it','en_us'):
     }
     for food in catalogue['foods']:
         translations['napuli.food.'+food['id']] = effects[food['effect']][0 if english else 1]
+    translations['napuli.food.kebab'] = 'Roasted meat, salad and sauce.' if english else 'Carne allo spiedo, insalata e salsa.'
     for item_id, _, _, _, it_note, en_note in drinks:
         translations['napuli.food.'+item_id] = en_note if english else it_note
     translations.update({

@@ -56,7 +56,7 @@ final class NapoliFurniture {
     static final Block KIT_BAGNO = fixture("kit_bagno", HomeFixtureBlock.Action.TOOLS, 6);
     static final Block KIT_PULIZIA = fixture("kit_pulizia", HomeFixtureBlock.Action.TOOLS, 16);
     static final Block KIT_TAVOLA = fixture("kit_tavola", HomeFixtureBlock.Action.TOOLS, 6);
-    static final Block KIT_SCRIVANIA = fixture("kit_scrivania", HomeFixtureBlock.Action.TOOLS, 6);
+    static final Block KIT_SCRIVANIA = fixture("kit_scrivania", HomeFixtureBlock.Action.TOOLS, 11);
     static final Block RACCOLTA = fixture("raccolta", HomeFixtureBlock.Action.WOOD, 11);
     static final Block APPENDIABITI = fixture("appendiabiti", HomeFixtureBlock.Action.WOOD, 14);
     static final Block PLAID = fixture("plaid", HomeFixtureBlock.Action.FABRIC, 3);
@@ -129,8 +129,10 @@ final class NapoliFurniture {
         var id = Napuli.id(name);
         var blockKey = ResourceKey.create(Registries.BLOCK, id);
         var itemKey = ResourceKey.create(Registries.ITEM, id);
+        var properties = BlockBehaviour.Properties.of().setId(blockKey).strength(1.5f).noOcclusion();
+        if (FurnitureSurface.accessory(name)) properties.dynamicShape();
         var block = Registry.register(BuiltInRegistries.BLOCK, blockKey,
-                factory.apply(BlockBehaviour.Properties.of().setId(blockKey).strength(1.5f).noOcclusion()));
+                factory.apply(properties));
         Registry.register(BuiltInRegistries.ITEM, itemKey,
                 new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
         return block;
@@ -183,7 +185,7 @@ final class NapoliFurniture {
         protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
                 net.minecraft.world.level.BlockGetter level, BlockPos pos,
                 net.minecraft.world.phys.shapes.CollisionContext context) {
-            return box(3, 0, 3, 13, 14, 13);
+            return FurnitureSurface.align(this, box(3, 0, 3, 13, 14.5, 13), level, pos);
         }
     }
 }

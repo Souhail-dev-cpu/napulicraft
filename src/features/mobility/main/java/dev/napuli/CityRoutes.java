@@ -26,6 +26,12 @@ final class CityRoutes {
     /** where the feet are in the street at this point */
     static BlockPos street(int x, int z) { return new BlockPos(x, RealNaplesGenerator.street(RealMap.get(), x, z) + 1, z); }
 
+    private static boolean overPitch(int x1, int z1, int x2, int z2) {
+        int steps = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1)) / 2 + 1;
+        for (int i = 0; i <= steps; i++) if (RealGrounds.pitch(x1 + (x2 - x1) * i / steps, z1 + (z2 - z1) * i / steps)) return true;
+        return false;
+    }
+
     private static final class Graph {
         static final short[] X, Z;
         /** edges of node n: first[n] .. first[n + 1] in to / flags / length */
@@ -44,7 +50,7 @@ final class CityRoutes {
                 int[] a = new int[edges], b = new int[edges];
                 var flags = new byte[edges];
                 FIRST = new int[nodes + 1];
-                for (int i = 0; i < edges; i++) { a[i] = in.readInt(); b[i] = in.readInt(); flags[i] = in.readByte(); FIRST[a[i] + 1]++; FIRST[b[i] + 1]++; }
+                for (int i = 0; i < edges; i++) { a[i] = in.readInt(); b[i] = in.readInt(); flags[i] = in.readByte(); if (overPitch(X[a[i]], Z[a[i]], X[b[i]], Z[b[i]])) flags[i] &= ~CAR; FIRST[a[i] + 1]++; FIRST[b[i] + 1]++; }
                 for (int i = 0; i < nodes; i++) FIRST[i + 1] += FIRST[i];
                 TO = new int[edges * 2]; FLAGS = new byte[edges * 2];
                 int[] at = Arrays.copyOf(FIRST, nodes);

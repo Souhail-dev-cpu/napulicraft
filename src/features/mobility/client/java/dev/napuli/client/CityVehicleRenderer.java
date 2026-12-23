@@ -29,7 +29,15 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
         dev.napuli.RealSlope.Lean lean = dev.napuli.RealSlope.Lean.LEVEL;
     }
     private final VehicleMotion motion = new VehicleMotion();
-    CityVehicleRenderer(EntityRendererProvider.Context context){super(context,new Model(context.bakeLayer(LAYER)),1.25f);}
+    CityVehicleRenderer(EntityRendererProvider.Context context){
+        super(context,new Model(context.bakeLayer(LAYER)),1.25f);
+        addLayer(new net.minecraft.client.renderer.entity.layers.RenderLayer<State,Model>(this) {
+            @Override public void submit(PoseStack pose,SubmitNodeCollector out,int light,State state,float yRot,float xRot) {
+                if(state.kind==0 && !state.ambulance && !state.towTruck && !state.isInvisible)
+                    getParentModel().car.submit(pose,out,getTextureLocation(state),light,getOverlayCoords(state,0));
+            }
+        });
+    }
     @Override public State createRenderState(){return new State();}
     @Override public void extractRenderState(CityVehicle vehicle,State state,float delta){
         super.extractRenderState(vehicle,state,delta);state.kind=vehicle.kind();state.police=vehicle.policeVehicle()||vehicle.serviceKind()==2;state.taxi=vehicle.taxi()&&vehicle.serviceKind()==0;state.ambulance=vehicle.ambulance();
@@ -68,22 +76,26 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     }
     private static Identifier texture(String name){return Napuli.id("textures/entity/vehicles/"+name+".png");}
     static LayerDefinition layer(){
-        var mesh=new MeshDefinition();part=0;for(int kind=0;kind<4;kind++)body(mesh.getRoot().addOrReplaceChild("kind"+kind,CubeListBuilder.create(),PartPose.ZERO),kind);
+        var mesh=new MeshDefinition();part=0;for(int kind=1;kind<4;kind++)body(mesh.getRoot().addOrReplaceChild("kind"+kind,CubeListBuilder.create(),PartPose.ZERO),kind);
         AmbulanceModel.build(mesh.getRoot().addOrReplaceChild("ambulance",CubeListBuilder.create(),PartPose.ZERO));
         TowTruckModel.build(mesh.getRoot().addOrReplaceChild("tow_truck",CubeListBuilder.create(),PartPose.ZERO));
         return LayerDefinition.create(mesh,512,512);
     }
-    static final int PAINT=0,GLASS=1,RUBBER=2,FABRIC=3,METAL=4,FLOOR=5,LAMP=6,BLUE=7,RED=8,AMBER=9;
+    static final int PAINT=0,GLASS=1,RUBBER=2,FABRIC=3,METAL=4,FLOOR=5,LAMP=6,BLUE=7,RED=8,AMBER=9,CHROME=10;
     private static int part;
+    static CubeListBuilder material(int id) {
+        if(id==CHROME)return CubeListBuilder.create().texOffs(128,256);
+        return CubeListBuilder.create().texOffs(id>=8?(id-8)*128:id%2*256,id>=8?96:id/2*128);
+    }
     static void box(PartDefinition root,int material,double x,double y,double z,double w,double h,double d){
-        root.addOrReplaceChild("p"+part++,CubeListBuilder.create().texOffs(material>=8?(material-8)*128:material%2*256,material>=8?96:material/2*128).addBox((float)(-(x+w)*16),(float)(24-(y+h)*16),(float)(-(z+d)*16),(float)(w*16),(float)(h*16),(float)(d*16)),PartPose.ZERO);
+        root.addOrReplaceChild("p"+part++,material(material).addBox((float)(-(x+w)*16),(float)(24-(y+h)*16),(float)(-(z+d)*16),(float)(w*16),(float)(h*16),(float)(d*16)),PartPose.ZERO);
     }
     private static void body(PartDefinition root,int kind){
         var l=VehicleCabin.layout(kind);double w=l.width(),half=w/2,front=l.length()/2,back=-front,roof=l.height(),floor=l.floor();
         // Panels are segmented to keep every face inside one material tile.
         for(double z=back;z<front-.01;z+=1.5){double d=Math.min(1.5,front-z);
             box(root,FLOOR,-half,floor-.13,z,w,.13,d);box(root,METAL,-half,.18,z,w,.12,d);
-            if(kind>0){box(root,PAINT,-half,roof-.15,z,w,.15,d);box(root,FABRIC,-half+.12,roof-.19,z,w-.24,.035,d);
+            {box(root,PAINT,-half,roof-.15,z,w,.15,d);box(root,FABRIC,-half+.12,roof-.19,z,w-.24,.035,d);
                 for(int side:new int[]{-1,1}){
                     double x=side<0?-half:half-.08;
                     var cuts=new java.util.TreeSet<Double>();cuts.add(z);cuts.add(z+d);
@@ -95,37 +107,10 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
                 box(root,LAMP,-.05,roof-.205,z,.1,.02,d*.75);
             }
         }
-        if(kind==0){
-            // Engine and boot are solid; the passenger compartment stays hollow.
-            box(root,PAINT,-half,.42,.98,w,.5,front-.98);box(root,PAINT,-half,.42,back,w,.5,.75);
-            box(root,PAINT,-half+.08,1.84,-1.48,w-.16,.11,2.35);box(root,FABRIC,-half+.15,1.79,-1.4,w-.3,.045,2.2);
-            var windshield=root.addOrReplaceChild("windshield",CubeListBuilder.create().texOffs(256,0).addBox((float)(-(w-.24)*8),-11.52f,0,(float)((w-.24)*16),11.52f,.6f),PartPose.offsetAndRotation(0,7.2f,-15.2f,-.3f,0,0));
-            for(int s:new int[]{-1,1})windshield.addOrReplaceChild("pillar"+s,CubeListBuilder.create().texOffs(0,0).addBox((float)(s*(half-.12)*16)-.6f,-12.2f,-.05f,1.2f,12.2f,1.2f),PartPose.ZERO);
-            box(root,GLASS,-half+.12,1.08,-1.5,w-.24,.66,.035);
-            for(int side:new int[]{-1,1}){
-                double x=side<0?-half:half-.09;box(root,PAINT,x,.35,-1.5,.09,.48,2.5);
-                for(double z:new double[]{-1.48,-.36})box(root,PAINT,x,.83,z,.09,1.05,.075);
-                var door=root.addOrReplaceChild("door"+side,CubeListBuilder.create(),PartPose.offset((float)(-side*half*16),0,(float)(-.91*16)));
-                double doorX=side<0?0:-.075;
-                box(door,PAINT,doorX,.5,-1.15,.075,.49,1.15);box(door,GLASS,doorX,1,-1.15,.035,.75,1.1);box(door,METAL,doorX,.91,-.98,.09,.035,.2);
-                box(root,GLASS,x,1,-1.42,.035,.75,.98);
-                box(root,METAL,side<0?-half-.15:half,1.13,.62,.17,.15,.27);box(root,GLASS,side<0?-half-.16:half+.14,1.15,.63,.025,.1,.23);
-            }
-            box(root,METAL,-half+.12,.82,.86,w-.24,.35,.2);box(root,RUBBER,-.8,1.17,.85,.53,.04,.25);
-            box(root,BLUE,-.7,1.213,.86,.12,.012,.11);box(root,LAMP,-.5,1.213,.86,.12,.012,.11);
-            box(root,METAL,-.12,.52,-.55,.24,.25,1.25);box(root,RUBBER,-.09,.79,-.35,.18,.06,.18);
-            box(root,METAL,-.03,.81,-.32,.04,.2,.04);box(root,RUBBER,-.06,1,-.35,.1,.07,.1);steering(root,-.48,1.13,.78);
-            var beacon=root.addOrReplaceChild("beacon",CubeListBuilder.create(),PartPose.ZERO);
-            box(beacon,METAL,-.65,roof,-.3,1.3,.06,.32);
-            for(int side:new int[]{-1,1}) {
-                var bulb=beacon.addOrReplaceChild("lamp"+side,CubeListBuilder.create(),PartPose.ZERO);
-                box(bulb,BLUE,side<0?-.63:.35,roof+.06,-.3,.28,.15,.32);
-            }
-            var taxi=root.addOrReplaceChild("taxi",CubeListBuilder.create(),PartPose.ZERO);box(taxi,LAMP,-.32,roof,-.35,.64,.2,.28);
-        }else{
+        {
             for(double z=back+.2;z<front;z+=1.5)for(int s:new int[]{-1,1}){if(s>0&&(z>front-1.22&&z<front-.29||z>back+.65&&z<back+1.58))continue;box(root,PAINT,s<0?-half:half-.09,.93,z,.09,roof-.93,.075);}
             for(double z:new double[]{back,front-.08}){
-                box(root,PAINT,-half,floor,z,w,.6,.08);box(root,GLASS,-half+.12,1.13,z,w-.24,1.42,.04);box(root,PAINT,-half,2.58,z,w,roof-2.58,.08);
+                box(root,PAINT,-half,floor,z,w,.6,.08);box(root,GLASS,-half+.12,1.13,z,w-.24,1.42,.04);box(root,PAINT,-half,kind==1?2.54:2.58,z,w,kind==1?roof-2.69:roof-2.58,.08);
                 for(double x:new double[]{-half,half-.12})box(root,PAINT,x,1.06,z,.12,1.52,.1);
             }
             for(int i=0;i<2;i++){
@@ -139,22 +124,25 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
             for(int side:new int[]{-1,1})for(double z=back+.5;z<front-1;z+=1.5){double d=Math.min(1.5,front-1-z);box(root,METAL,side*.36-.025,2.65,z,.05,.05,d);}
             if(kind==2){box(root,METAL,-.6,roof,-.5,1.2,.14,1);box(root,METAL,-.48,roof+.14,-.4,.06,.38,.08);box(root,METAL,.42,roof+.14,-.4,.06,.38,.08);box(root,METAL,-.65,roof+.52,-.44,1.3,.06,.15);}
             if(kind==3)for(double z=back+1;z<front-1;z+=2)box(root,METAL,-.65,roof,z,1.3,.18,.7);
-            box(root,RUBBER,-.67,2.64,front+.005,1.34,.26,.03);box(root,LAMP,-.52,2.72,front+.04,1.04,.055,.012);
+            if(kind!=1){box(root,RUBBER,-.67,2.64,front+.005,1.34,.26,.03);box(root,LAMP,-.52,2.72,front+.04,1.04,.055,.012);}
         }
-        for(var at:l.seats())seat(root,at,kind>0);
-        double axle=front-(kind==0?.85:1.6),radius=kind==0?.35:.43;
+        for(var at:l.seats())seat(root,at,true);
+        double axle=front-1.6,radius=.43;
         for(int i=0;i<4;i++){
             double x=(i%2==0?-1:1)*(half-.07),z=i<2?axle:-axle;
             var wheel=root.addOrReplaceChild("wheel"+i,CubeListBuilder.create(),PartPose.offset((float)(-x*16),(float)(24-radius*16),(float)(-z*16)));
             // The wheel pivot is already at its axle rather than the vehicle origin.
             float r=(float)(radius*16);
+            if(kind==1) RoadBody.wheel(wheel,r,2.4f,i%2==0?1:-1);
+            else {
             wheel.addOrReplaceChild("tire",CubeListBuilder.create().texOffs(0,128).addBox(-2.4f,-r*.7f,-r,4.8f,r*1.4f,r*2).addBox(-2.4f,-r,-r*.7f,4.8f,r*2,r*1.4f),PartPose.ZERO);
             wheel.addOrReplaceChild("hub",CubeListBuilder.create().texOffs(0,256).addBox(i%2==0?2.4f:-2.7f,(float)(-radius*10),(float)(-radius*10),.3f,(float)(radius*20),(float)(radius*20)),PartPose.ZERO);
+            }
         }
         box(root,RUBBER,-half,.32,front-.03,w,.16,.13);box(root,RUBBER,-half,.32,back-.08,w,.16,.13);
-        if(kind==0)box(root,RUBBER,-.55,.59,front+.025,1.1,.16,.03);
+        if(kind==1)RoadBody.bus(root,half,front,roof);
         var lamps=root.addOrReplaceChild("headlights",CubeListBuilder.create(),PartPose.ZERO);
-        for(int side:new int[]{-1,1}){double x=side<0?-half+.12:half-.47;box(root,RUBBER,x,.67,front+.01,.35,.18,.035);box(lamps,LAMP,x,.67,front+.05,.35,.18,.02);box(root,RED,x,.72,back-.035,.35,.17,.035);box(root,AMBER,x,.57,front+.015,.35,.07,.035);}
+        for(int side:new int[]{-1,1}){double x=side<0?-half+.12:half-.47;box(root,kind==1?CHROME:RUBBER,x,.67,front+.01,.35,.18,.035);box(lamps,LAMP,x,.67,front+.05,.35,.18,.02);box(root,RED,x,.72,back-.035,.35,.17,.035);box(root,AMBER,x,.57,front+.015,.35,.07,.035);}
         box(root,LAMP,-.24,.48,front+.09,.48,.1,.015);box(root,LAMP,-.24,.48,back-.10,.48,.1,.015);
     }
     private static void seat(PartDefinition root,Vec3 at,boolean coach){
@@ -179,6 +167,8 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
             }
         }
 
+        /** the passenger car is a free-form model, drawn by its own layer */
+        final MeshModel car=new MeshModel("utilitaria",true);
         private final Body[] bodies=new Body[4];
         private final ModelPart ambulance,towTruck,beacon,taxi;
         private ModelPart visibleBody;
@@ -189,10 +179,12 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
             towTruck=root.getChild("tow_truck");
             ambulance.visible=false;
             towTruck.visible=false;
-            for(int kind=0;kind<bodies.length;kind++) {
+            car.root.visible=false;
+            bodies[0]=new Body(car.root,true);
+            for(int kind=1;kind<bodies.length;kind++) {
                 var part=root.getChild("kind"+kind);
                 part.visible=false;
-                bodies[kind]=new Body(part,kind==0);
+                bodies[kind]=new Body(part,false);
             }
             beacon=bodies[0].root().getChild("beacon");
             taxi=bodies[0].root().getChild("taxi");

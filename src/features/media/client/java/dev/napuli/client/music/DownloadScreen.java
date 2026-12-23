@@ -165,7 +165,7 @@ public final class DownloadScreen extends NapoliScreen {
 		paragraph(g, status, left + 12, top + 128, panelWidth - 24, Math.max(1, (panelHeight - 170) / 11), statusColor);
 	}
 	@Override public boolean keyPressed(KeyEvent event) {
-		if (event.key() == 257 && url.isFocused() && go.active) { start(); return true; }
+		if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN && url.isFocused() && go.active) { start(); return true; }
 		return super.keyPressed(event);
 	}
 

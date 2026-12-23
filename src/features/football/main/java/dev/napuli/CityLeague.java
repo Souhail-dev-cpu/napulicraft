@@ -166,7 +166,7 @@ final class CityLeague {
     static List<Standing> standings(Collection<Fixture> fixtures){
         return standings(fixtures,FootballDivisions.group("DL"));
     }
-    private static List<Standing> standings(Collection<Fixture> fixtures, List<FootballDivisions.Club> clubs){
+    static List<Standing> standings(Collection<Fixture> fixtures, List<FootballDivisions.Club> clubs){
         var rows=new ArrayList<Standing>();for(var club:clubs){String team=club.id();int points=0,goals=0,conceded=0,played=0;
             for(var f:fixtures)if(f.state().equals("played")&&(f.home().equals(team)||f.away().equals(team))){int a=f.home().equals(team)?f.homeGoals():f.awayGoals(),b=f.home().equals(team)?f.awayGoals():f.homeGoals();goals+=a;conceded+=b;points+=a>b?3:a==b?1:0;played++;}rows.add(new Standing(team,points,goals,conceded,played));
         }rows.sort(Comparator.comparingInt(Standing::points).reversed().thenComparing(Comparator.comparingInt((Standing r)->r.goals()-r.conceded()).reversed()).thenComparing(Comparator.comparingInt(Standing::goals).reversed()).thenComparing(Standing::team));return rows;
@@ -322,7 +322,12 @@ final class CityLeague {
         if (page == LeaguePage.CALENDARIO) {
             entries.add(new CompanionBoard.Entry("Carte calciatori", "Bronzo, Argento e Oro", "calcio carte"));
             entries.add(new CompanionBoard.Entry("Squadra della Settimana", "20 selezioni dalle quattro serie", "calcio totw"));
-            entries.add(new CompanionBoard.Entry("Basket", "Tiri liberi", "basket"));
+            entries.add(new CompanionBoard.Entry("Basket", "Uno contro uno al campetto più vicino", "basket"));
+            entries.add(new CompanionBoard.Entry("Pallavolo", "Tre contro tre al campo più vicino", "pallavolo"));
+            entries.add(new CompanionBoard.Entry("Tennis", "Due giochi sulla terra rossa", "tennis"));
+            entries.add(new CompanionBoard.Entry("Boxe", "Il ring del centro sportivo", "boxe"));
+            entries.add(new CompanionBoard.Entry("Kickboxing", "Pugni e calci sul ring", "kickboxing"));
+            entries.add(new CompanionBoard.Entry("Judo", "Il tatami del centro sportivo", "judo"));
             entries.add(new CompanionBoard.Entry("Atletica", "Sprint cronometrato", "atletica"));
         }
         return CityCompanion.show(p,"campionato/" + division.name() + "/" + page.command(),FootballDivisions.groupName(group) + " · Giorno " + today + " · Stagione " + season.number(),entries);
@@ -428,7 +433,11 @@ final class CityLeague {
                 .then(shirt).then(nationality)
                 .then(Commands.literal("sport").executes(c -> CityCompanion.show(c.getSource().getPlayerOrException(),
                         "sport", Component.translatable("napuli.football.calendar.sports"), List.of(
-                                new CompanionBoard.Entry("Basket", "Tiri liberi", "basket"),
+                                new CompanionBoard.Entry("Basket", "Uno contro uno al campetto più vicino", "basket"),
+                                new CompanionBoard.Entry("Pallavolo", "Tre contro tre al campo più vicino", "pallavolo"),
+                                new CompanionBoard.Entry("Tennis", "Due giochi sulla terra rossa", "tennis"),
+                                new CompanionBoard.Entry("Boxe", "Il ring del centro sportivo", "boxe"),
+                                new CompanionBoard.Entry("Judo", "Il tatami del centro sportivo", "judo"),
                                 new CompanionBoard.Entry("Atletica", "Sprint cronometrato", "atletica")))))
                 .then(Commands.literal("carte").executes(c -> FootballCardBook.show(c.getSource().getPlayerOrException(), false, null)))
                 .then(Commands.literal("quartiere").then(Commands.argument("nome",StringArgument.word()).suggests(SuggestionProviders.serverOnly((server,c,b)->{for(var division:FootballDivisions.Division.values())for(var team:division.clubs)b.suggest(team.id());return b.buildFuture();})).executes(c->choose(c.getSource().getPlayerOrException(),StringArgument.getString(c,"nome")))))

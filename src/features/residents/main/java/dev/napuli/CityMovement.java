@@ -20,6 +20,9 @@ import net.minecraft.world.phys.*;
 final class CityMovement {
     static final String SEAT="napuli_city_seat";
     private static final AttachmentType<Set<ArmorStand>> SEATS = AttachmentRegistry.create(Napuli.id("active_home_seats"));
+    // A low seat can have its invisible mount in the voxel below the cushion.
+    private static final AttachmentType<BlockPos> ANCHOR = AttachmentRegistry.<BlockPos>builder()
+            .persistent(BlockPos.CODEC).buildAndRegister(Napuli.id("seat_anchor"));
     private static final AttachmentType<Block> FURNITURE = AttachmentRegistry.<Block>builder()
             .persistent(BuiltInRegistries.BLOCK.byNameCodec()).buildAndRegister(Napuli.id("home_seat_furniture"));
     private record Ticket(UUID actor,long seen){}
@@ -108,7 +111,7 @@ final class CityMovement {
 
     static boolean sitAt(LivingEntity rider, BlockPos chair, double height, double depth) {
         if (!(rider.level() instanceof ServerLevel city) || rider.isPassenger()) return false;
-        var occupied = city.getEntitiesOfClass(ArmorStand.class, new AABB(chair).inflate(.1),
+        var occupied = city.getEntitiesOfClass(ArmorStand.class, new AABB(chair).inflate(.1,.5,.1),
                 seat -> isSeat(seat) && !seat.getPassengers().isEmpty());
         if (!occupied.isEmpty()) return false;
         var marker = new ArmorStand(city, chair.getX()+.5, chair.getY()+height, chair.getZ()+depth);
@@ -117,6 +120,7 @@ final class CityMovement {
 
         ((dev.napuli.mixin.SeatMarkerAccessor) marker).napuli$setMarker(true);
         marker.addTag(SEAT);
+        marker.setAttached(ANCHOR,chair.immutable());
         marker.setAttached(FURNITURE,city.getBlockState(chair).getBlock());
         if (!city.addFreshEntity(marker) || !rider.startRiding(marker,true,false)) {
             marker.discard();
@@ -149,7 +153,7 @@ final class CityMovement {
             var seats = level.getAttached(SEATS);
             if (seats == null || seats.isEmpty()) return;
             for (var seat : List.copyOf(seats)) {
-                var existing=level.getBlockState(seat.blockPosition());
+                var existing=level.getBlockState(seat.getAttachedOrElse(ANCHOR,seat.blockPosition()));
                 var expected=seat.getAttached(FURNITURE);
                 if (!seat.getPassengers().isEmpty()&&!existing.isAir()&&(expected==null||existing.is(expected))) continue;
                 for (var passenger : seat.getPassengers()) release(level, passenger.getUUID());

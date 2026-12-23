@@ -97,6 +97,7 @@ public final class NapoliStreet {
     }
 
     static void commands(com.mojang.brigadier.CommandDispatcher<CommandSourceStack> dispatcher) {
+        CafeService.commands(dispatcher);
         dispatcher.register(Commands.literal("portafoglio").executes(c -> {
             var p = c.getSource().getPlayerOrException();
             message(p, "stats", cash(p), p.getAttachedOrElse(FULLNESS, 0));
@@ -126,7 +127,8 @@ public final class NapoliStreet {
             String key=spot.role().id()+":"+spot.pos().asLong();
             if(staff.containsKey(key))continue;
             long time=NapoliBroadcast.time(level);
-            if(spot.role()!=NapoliResident.Role.CARABINIERE&&(time<1000||time>=12600))continue;
+            var front=ShopHours.post(spot.pos());
+            if (front!=null ? !front.open(time) : spot.role()!=NapoliResident.Role.CARABINIERE && (time<1000 || time>=12600)) continue;
             var around = new AABB(spot.pos()).inflate(10, 3, 10);
             var existing=level.getEntitiesOfClass(NapoliResident.class,around,npc->npc.role()==spot.role()&&!VirtualPopulation.managed(npc)&&!staff.containsValue(npc.getUUID()));
             var employee=existing.isEmpty()?NapoliResident.spawn(level,spot.role(),spot.pos(),spot.yaw())

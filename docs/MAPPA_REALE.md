@@ -1,8 +1,8 @@
 # Napoli in scala reale (1:1)
 
-`/napoli reale` porta in una seconda mappa di Napoli, separata dall'Atlante: **un blocco è un metro**.
+`/napoli reale` porta al Plebiscito nella stessa Napoli di gioco: **un blocco è un metro**.
 Strade, piazze, costa e piante degli edifici vengono da OpenStreetMap, le altezze da un rilievo laser (LiDAR), i colori delle facciate da fotografie.
-La mappa giocabile resta l'[Atlante](MAPPA_NAPOLI.md): case, lavori, missioni e trasporti non sono ancora stati spostati qui.
+Le case, i lavori e i trasporti usano questa mappa. I comandi `/napoli esci` e `/napoli reale esci` condividono il punto di ritorno quando Napoli è una dimensione visitabile. Se Napoli è il mondo principale, non è prevista un’uscita.
 
 ## Cosa c'è
 
@@ -28,11 +28,20 @@ La mappa giocabile resta l'[Atlante](MAPPA_NAPOLI.md): case, lavori, missioni e 
 `/napoli reale` arriva al Plebiscito, `/napoli reale esci` riporta al punto di partenza. Le tappe sono 34, per esempio `toledo`, `duomo`, `garibaldi`,
 `centro_direzionale`, `vomero`, `sant_elmo`, `maradona`, `posillipo`, `nisida`, `camaldoli`, `scampia`, `ponticelli`: il gioco le suggerisce mentre scrivi.
 
+## Botteghe e serrande
+
+Quando il negozio apre, fai clic destro sull'insegna oppure sul cassonetto della serranda per entrare nella sala da 13 per 13 blocchi. La sala viene costruita alla prima visita nella dimensione condivisa `napuli:negozi`. Il banco riporta alla bottega, la porta illuminata riporta in strada anche a locale chiuso. I servizi commerciali restano quelli del negozio in città.
+
+Gli orari seguono l'orologio della partita. I bar aprono dalle 7 alle 23, ristoranti, friggitorie e pizzerie dalle 11 a mezzanotte, gli uffici dalle 8 alle 18 e i restanti negozi dalle 8 alle 20. La disponibilità dei singoli addetti dipende anche dai loro turni. Le botteghe di quartiere con un venditore notturno in servizio restano aperte anche oltre questi orari.
+
+Le serrande si aggiornano vicino ai giocatori. Gli addetti delle vetrine secondarie vengono simulati nei dintorni e mantengono lo stesso indirizzo fra le visite. Per la prova serale al Bar Seccia usare `gradlew runRealNaplesTest -Pview=serrande`.
+
 ## Limiti attuali
 
 - Nei quartieri già visitati con una versione precedente il prato resta a scaloni e qualche portone resta murato: i pezzi nuovi si vedono solo nelle zone mai generate. Le strade lisce valgono ovunque.
 - Le prove grafiche facoltative `CityTest`, `LivingCityTest`, `PoliceAITest`, `PoliceTest`, `MobilityClientTest`, `MotionPreview` e `PhoneClientFixture` usano ancora le coordinate della vecchia mappa e non sono state adattate.
-- Nella prova di camminata ai Quartieri Spagnoli si arriva all'ultimo piano in 193 palazzi su 207 e si entra in 40 negozi su 44. Gli altri sono chiusi da vicini, cortili o dislivelli.
+- Nei Quartieri Spagnoli la prova di camminata da via Toledo raggiunge 44 negozi su 44, entra in 207 palazzi su 207 e arriva all'ultimo piano in tutti e 207. Il test esplora anche le deviazioni fino a 60 blocchi fuori dal rettangolo di rilevamento.
+- Per ripetere la verifica su una mappa nuova usare `gradlew runRealNaplesTest -Pview=toledo` e cercare `[REALTEST] WALK` nel log. Con `-Pview=controllo` si verificano separatamente i luoghi registrati, gli arredi, le fermate e le destinazioni di viaggio. I cambiamenti ai blocchi del generatore richiedono chunk nuovi.
 - Viadotti, ponti e gallerie non ci sono: la Tangenziale corre a terra.
 - Un blocco è un metro: cornici, statue e decori più piccoli sono semplificati. Le facciate dei palazzi comuni e tutti gli interni sono verosimili, non copiati dal vero.
 - Il rilievo laser è del 2009–2012: ciò che è cambiato dopo non si vede.

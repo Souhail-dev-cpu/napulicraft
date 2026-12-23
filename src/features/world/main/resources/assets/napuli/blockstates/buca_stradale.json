@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/buca_stradale","y":0},"facing=east":{"model":"napuli:block/buca_stradale","y":90},"facing=south":{"model":"napuli:block/buca_stradale","y":180},"facing=west":{"model":"napuli:block/buca_stradale","y":270}}}

@@ -1,7 +1,7 @@
 package dev.napuli.client;
 
 import dev.napuli.Radio;
-import dev.napuli.Motorino;
+import dev.napuli.RadioVehicle;
 import dev.napuli.client.music.RadioStations;
 import static dev.napuli.CityText.t;
 import java.util.List;
@@ -83,7 +83,7 @@ final class RadioWheelScreen extends Screen {
 			name = st.get(hovered).name();
 			if (RadioStations.channelAt(hovered) == Radio.TALK) {
 				var player = minecraft.player;
-				String live = player != null && player.getVehicle() instanceof Motorino bike && bike.station() == Radio.TALK
+				String live = player != null && player.getVehicle() instanceof RadioVehicle bike && bike.station() == Radio.TALK
 						? RadioTalkClient.onAir(bike) : "";
 				line = live.isEmpty() ? t("radio.talk").getString() : live;
 			} else if (Radio.isLive(RadioStations.channelAt(hovered))) line = st.get(hovered).dj();
@@ -120,15 +120,15 @@ final class RadioWheelScreen extends Screen {
 	}
 	@Override public boolean keyPressed(KeyEvent event) {
 		int key = event.key();
-		if (key >= 262 && key <= 265) {
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT || key == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT || key == com.mojang.blaze3d.platform.InputConstants.KEY_UP || key == com.mojang.blaze3d.platform.InputConstants.KEY_DOWN) {
 			int current = keyboardSelection == -2 ? RadioStations.indexOf(RadioClient.currentStation()) : keyboardSelection;
-			int direction = key == 263 || key == 265 ? -1 : 1;
+			int direction = key == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT || key == com.mojang.blaze3d.platform.InputConstants.KEY_UP ? -1 : 1;
 			keyboardSelection = Math.floorMod(current + 1 + direction, slots()) - 1;
 			hovered = keyboardSelection;
 			triggerImmediateNarration(false);
 			return true;
 		}
-		if (key == 257 || key == 335) { choose(); return true; }
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || key == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) { choose(); return true; }
 		return super.keyPressed(event);
 	}
 	@Override public Component getNarrationMessage() {
@@ -145,7 +145,7 @@ final class RadioWheelScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() != 0) return false;
+		if (!event.isLeftMouse()) return false;
 		int station = pick(event.x(), event.y());
 		if (station == -2) return false;
 		int channel = RadioStations.channelAt(station);

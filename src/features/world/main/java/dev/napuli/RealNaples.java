@@ -16,12 +16,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 
-/** Naples at 1:1, from Nisida to Pietrarsa and up to Scampia: its own dimension, reached with /napoli reale while the old map stays playable. */
+/** Naples at 1:1, from Nisida to Pietrarsa and up to Scampia: shared by both travel commands. */
 public final class RealNaples {
     private RealNaples() {}
 
     public static final ResourceKey<Level> LEVEL = ResourceKey.create(Registries.DIMENSION, Napuli.id("napoli_reale"));
-    private static final AttachmentType<GlobalPos> BACK = AttachmentRegistry.<GlobalPos>builder().persistent(GlobalPos.CODEC)
+    static final AttachmentType<GlobalPos> BACK = AttachmentRegistry.<GlobalPos>builder().persistent(GlobalPos.CODEC)
             .copyOnDeath().buildAndRegister(Napuli.id("napoli_reale_return"));
 
     /** where to arrive (x, z) and which way to look */
@@ -61,53 +61,82 @@ public final class RealNaples {
         STOPS.put("poggioreale", new Stop(3992, -3128, 0));
         STOPS.put("ponticelli", new Stop(6856, -1737, 0));
         STOPS.put("san_giovanni", new Stop(4919, 212, 0));
+        STOPS.put("redazione_golfo",new Stop(248,-306,180));
+        STOPS.put("redazione_vicolo",new Stop(904,-818,180));
+        STOPS.put("porto",new Stop(536,114,0));
+        STOPS.put("sala_giochi", new Stop(GameHall.X + GameHall.WIDE + 6, GameHall.Z + 27, 90));
         STOPS.put("pietrarsa", new Stop(6308, 1714, 0));
+        for (var site : SeniorClubs.SITES)
+            STOPS.put(site.id(), new Stop(site.at().getX(),site.at().getZ()+6,180));
     }
 
     static void register() {
         RealFacadeBlock.register();
         RealGround.register();
         RealDecor.register();
+        ShopHours.register();
+        RoadWorks.register();
+        CityPress.register();
+        HarbourRescue.register();
+        SeniorClubs.register();
+        GameHall.register();
+        DailyLife.register();
+        SalesRooms.register();
         RealNaplesGenerator.register();
         StreetFurniture.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
             var real = Commands.literal("reale").executes(c -> visit(c.getSource().getPlayerOrException(), "plebiscito"))
-                    .then(Commands.literal("esci").executes(c -> leave(c.getSource().getPlayerOrException())));
+                    .then(Commands.literal("esci").executes(c -> NapoliMap.leave(c.getSource().getPlayerOrException())));
             for (var place : STOPS.keySet()) real.then(Commands.literal(place).executes(c -> visit(c.getSource().getPlayerOrException(), place)));
-            dispatcher.register(Commands.literal("napoli").then(real));
+            dispatcher.register(Commands.literal("napoli").then(real)
+                    .then(Commands.literal("giornale").executes(c->CityPress.open(c.getSource().getPlayerOrException(),0)))
+                    .then(Commands.literal("meteo").executes(c->CityPress.open(c.getSource().getPlayerOrException(),2))));
         });
     }
 
     public static int visit(ServerPlayer player, String place) {
+        if (Carabinieri.isJailed(player) || Carabinieri.restrained(player)) {
+            player.sendOverlayMessage(Component.translatable("napuli.prison.custody"));
+            return 0;
+        }
+        if (player.level().dimension()==SalesRooms.LEVEL) return SalesRooms.exit(player,false)?1:0;
+        if (PrisonCampus.inside(player.level())) return PrisonCampus.exitVisitor(player) ? 1 : 0;
         ServerLevel city = player.level().getServer().getLevel(LEVEL);
         var stop = STOPS.get(place);
         if (city == null || stop == null) {
             NapoliNotice.show(player, Component.translatable("napuli.city.unavailable"));
             return 0;
         }
-        if (player.level() != city) player.setAttached(BACK, GlobalPos.of(player.level().dimension(), player.blockPosition()));
-        var at = arrival(stop);
+        var at = landing(city, stop);
+        if (at == null) {
+            NapoliNotice.show(player, Component.translatable("napuli.city.unavailable"));
+            return 0;
+        }
+        var origin = GlobalPos.of(player.level().dimension(), player.blockPosition());
         if (!player.teleportTo(city, at.getX() + .5, at.getY(), at.getZ() + .5, Set.of(), stop.yaw(), 0, true)) return 0;
+        NapoliMap.rememberOrigin(player, origin);
         NapoliNotice.show(player, Component.translatable("napuli.real.welcome", Component.translatable("napuli.real.place." + place)));
         return 1;
     }
 
-    /** the nearest open paving to a stop */
     static BlockPos arrival(Stop stop) {
-        var map = RealMap.get();
-        for (int r = 0; r < 24; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
-            int x = stop.x() + dx, z = stop.z() + dz;
-            if (map.buildingId(x, z) == 0 && map.surface(x, z) != RealMap.SEA) return new BlockPos(x, RealNaplesGenerator.SEA + map.ground(x, z) + 2, z);
-        }
-        return new BlockPos(stop.x(), RealNaplesGenerator.SEA + 60, stop.z());
+        var at = landing(null, stop);
+        if (at == null) throw new IllegalArgumentException("No street near " + stop);
+        return at;
     }
 
-    private static int leave(ServerPlayer player) {
-        var back = player.getAttached(BACK);
-        if (player.level().dimension() != LEVEL || back == null) return 0;
-        var level = player.level().getServer().getLevel(back.dimension());
-        if (level == null) return 0;
-        return player.teleportTo(level, back.pos().getX() + .5, back.pos().getY(), back.pos().getZ() + .5, Set.of(), player.getYRot(), 0, true) ? 1 : 0;
+    // The map cannot see street furniture or edits made after generation.
+    static BlockPos landing(ServerLevel city, Stop stop) {
+        var map = RealMap.get();
+        for (int r = 0; r <= 48; r++) for (int dx = -r; dx <= r; dx++) {
+            int stride = Math.abs(dx) == r ? 1 : 2*r;
+            for (int dz = -r; dz <= r; dz += stride) {
+                int x = stop.x() + dx, z = stop.z() + dz;
+                if (!map.inside(x,z) || map.buildingId(x,z)!=0 || map.surface(x,z)==RealMap.SEA) continue;
+                var at = new BlockPos(x, RealNaplesGenerator.SEA + map.ground(x,z) + 1, z);
+                if (city == null || NapoliMap.safeStanding(city,at)) return at;
+            }
+        }
+        return null;
     }
 }

@@ -13,6 +13,8 @@
   "startingCash": 16,
   "marketPricePercent": 100,
   "nightclubsEnabled": true,
+  "fuelEnabled": true,
+  "speedCamerasEnabled": true,
   "allowLegacyLandmarkRebuilds": false,
   "maximumPopulation": 1280,
   "districtPopulation": 570,

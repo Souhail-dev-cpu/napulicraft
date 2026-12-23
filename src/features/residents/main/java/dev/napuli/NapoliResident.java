@@ -96,6 +96,15 @@ public final class NapoliResident extends PathfinderMob {
     void animate(CityGestures.Gesture gesture,int duration) { setGesture(gesture);gestureUntil=level().getGameTime()+duration; }
     void setExpression(int mood,int vitality) { entityData.set(MOOD,Math.clamp(mood,0,100));entityData.set(VITALITY,Math.clamp(vitality,0,100)); }
     private BlockPos dayPost;
+    ShopHours.Front shopFront;
+    ShopVisit visit;
+    CafeService service;
+    String gatheringLine;
+    public enum Staff { NONE, LINA, GINO, FIRE_CHIEF, FIREFIGHTER, KEBAB, BARISTA, PIZZAIOLO, CUOCO, FRIGGITORE }
+    private static final Staff[] STAFF_VALUES=Staff.values();
+    private static final EntityDataAccessor<Byte> STAFF=SynchedEntityData.defineId(NapoliResident.class,EntityDataSerializers.BYTE);
+    public Staff staff(){return STAFF_VALUES[entityData.get(STAFF)];}
+    void staff(Staff job){entityData.set(STAFF,(byte)job.ordinal());}
     private BlockPos nightPost;
     private boolean returningHome;
     private int commuteTicks;
@@ -149,17 +158,18 @@ public final class NapoliResident extends PathfinderMob {
         builder.define(VARIANT, 0);
         builder.define(ROSTER_LOOK,-1);
         builder.define(ACTIVITY, 0);
+        builder.define(STAFF,(byte)0);
         builder.define(GESTURE, 0);builder.define(MOOD,70);builder.define(VITALITY,80);
     }
 
     public Role role() { return ROLES[entityData.get(ROLE)]; }
-    @Override public boolean isPushable() { return !PrisonEscort.officer(this) && !PrisonRoster.actor(this) && super.isPushable(); }
+    @Override public boolean isPushable() { return (staff()==Staff.NONE || shopFront!=null) && !PrisonEscort.officer(this) && !PrisonRoster.actor(this) && super.isPushable(); }
     BlockPos returnPost(){return dayPost==null?blockPosition():dayPost;}
     @Override public boolean shouldBeSaved() { return persistentResident() && super.shouldBeSaved(); }
     @Override public boolean saveAsPassenger(ValueOutput out) { return persistentResident() && super.saveAsPassenger(out); }
 
     private boolean persistentResident() {
-        return !PrisonRoster.actor(this) && !entityTags().contains(CityDanceFloor.DJ) && !NapoliStreetMemes.actor(this)
+        return gatheringLine == null && service == null && visit == null && shopFront == null && !PrisonRoster.actor(this) && !entityTags().contains(CityDanceFloor.DJ) && !NapoliStreetMemes.actor(this)
                 && !PolicePatrols.managed(this) && !PhoneServices.temporary(this) && !FamilyResidence.temporary(this);
     }
 
@@ -242,6 +252,7 @@ public final class NapoliResident extends PathfinderMob {
     public void aiStep() {
         super.aiStep();
         if (level().isClientSide() || PrisonRoster.actor(this) || Pickpocket.holding(this)) return;
+        if (gatheringLine != null || service != null || visit != null && visit.servedHere) return;
         if (ParadeCustody.hold((ServerLevel)level(), this)) return;
         if (AmbulanceCrew.medic(this)) {
             AmbulanceCrew.tickMedic(this,(ServerLevel)level());
@@ -267,6 +278,8 @@ public final class NapoliResident extends PathfinderMob {
         }
         if (isNoAi() || isPassenger() || role().spirit() || role().fighter()) return;
         if (level() instanceof ServerLevel city) {
+            if (visit != null) { visit.tick(this,city); return; }
+            if (ShopHours.commute(this,city)) return;
             if(CityPublicOrder.tickEntity(this,city))return;
             if (role() == Role.CARABINIERE && Carabinieri.chasing(city, this)) return;
             if(PolicePatrols.tick(this,city))return;
@@ -299,11 +312,19 @@ public final class NapoliResident extends PathfinderMob {
     }
 
     private boolean runResidentialSchedule(ServerLevel city) {
-        if (city.dimension() != NapoliMap.LEVEL || !hasResidentialSchedule()) return false;
+        if (city.dimension() != NapoliMap.LEVEL) return false;
+        var shop = dayPost == null ? null : ShopHours.post(dayPost);
+        if (shop == null && !hasResidentialSchedule()) return false;
         if (dayPost == null) dayPost = (hasHome() ? getHomePosition() : blockPosition()).immutable();
         int offset = Math.floorMod(getUUID().hashCode(), 400);
         long time = Math.floorMod(city.getOverworldClockTime(), 24000);
-        boolean night = time >= 12600 + offset || time < 400 + offset;
+        boolean night = shop != null ? !shop.open(time) : time >= 12600 + offset || time < 400 + offset;
+        if (night && shop != null && blockPosition().distSqr(shop.street()) < 100
+                && (!shop.outside(blockPosition()) || blockPosition().distSqr(shop.street()) < 6
+                && city.hasChunkAt(shop.door()) && city.getBlockState(shop.door()).equals(RealFacadeBlock.WAY))) {
+            if (tickCount % 10 == 0) CityDomestic.move(this,shop.street().relative(shop.out()));
+            return true;
+        }
         if (night != returningHome) {
             returningHome = night;
             nightPost = null;
@@ -313,7 +334,7 @@ public final class NapoliResident extends PathfinderMob {
         }
         if (!night && commuteTicks == 0&&dayPost.distToCenterSqr(position())<=1.6) return false;
         if ((tickCount + getId()) % 20 == 0) {
-            if (night && nightPost == null) nightPost = NapoliResidentHomes.destination(city, dayPost, offset);
+            if (night && nightPost == null) nightPost = shop == null ? NapoliResidentHomes.destination(city, dayPost, offset) : ShopHours.home(shop);
             BlockPos destination = night ? nightPost : dayPost;
             if(destination!=null&&commuteDue==0)commuteDue=city.getGameTime()+(long)Math.ceil(Math.sqrt(destination.distToCenterSqr(position()))/.13);
             if(destination!=null&&!HousingCapacity.canEnter(city,destination,getUUID())) {getNavigation().stop();return true;}
@@ -417,6 +438,27 @@ public final class NapoliResident extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        int pressDesk=staff()==Staff.LINA?0:staff()==Staff.GINO?1:-1;
+        if (pressDesk>=0) {
+            if (player instanceof ServerPlayer p && hand==InteractionHand.MAIN_HAND) CityPress.open(p,pressDesk);
+            return InteractionResult.SUCCESS;
+        }
+        if (gatheringLine != null) {
+            if (player instanceof ServerPlayer p && hand == InteractionHand.MAIN_HAND)
+                NpcSpeech.say(p,this,Component.literal(gatheringLine));
+            return InteractionResult.SUCCESS;
+        }
+        if (service != null && player instanceof ServerPlayer guest && hand==InteractionHand.MAIN_HAND) {
+            CafeService.menu(guest);
+            return InteractionResult.SUCCESS;
+        }
+        if (player instanceof ServerPlayer visitor && level().dimension() == NapoliMap.LEVEL) {
+            var front = shopFront != null ? shopFront : ShopHours.post(returnPost());
+            if (front != null && !front.trading(visitor.level())) {
+                visitor.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("napuli.shops.closed"));
+                return InteractionResult.SUCCESS;
+            }
+        }
         if (PrisonRoster.actor(this)) {
             if (hand==InteractionHand.MAIN_HAND && player instanceof ServerPlayer p) PrisonRoster.talk(p,this);
             return InteractionResult.SUCCESS;

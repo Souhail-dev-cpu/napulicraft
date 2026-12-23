@@ -259,6 +259,15 @@ final class ResidentMotion {
                 f.nod = .35f+.052f*wave; f.tilt = .095f*back; f.bow = .16f;
                 r.set(-.62f,-.27f,.06f,-.91f+.19f*wave,1);
             }
+            case TABLE_MOVE -> {
+                // Reach from the seated hip, extend across the board and withdraw.
+                float reach=beat(t,0,22,44);
+                f.nod=.24f+.16f*reach;
+                f.bow=.08f+.32f*reach;
+                f.twist=-.18f*reach;
+                r.set(-.56f-.56f*reach,-.2f-.18f*reach,.035f,-.76f+.59f*reach,1);
+                l.set(-.47f,.23f,-.07f,-.86f,1);
+            }
             case WRITE -> {
                 float line = t%44/44f;
                 float reset = beat(line,.79f,.91f,1);
@@ -341,6 +350,8 @@ final class ResidentMotion {
             String side = left ? "left_" : "right_";
             split(root.getChild(side+"arm"),40,left ? -1 : -3,-2,left);
             split(root.getChild(side+"leg"),0,-2,0,left);
+            root.getChild(side+"leg").getChild("lower").addOrReplaceChild("toe",CubeListBuilder.create().texOffs(3,30).mirror(left)
+                    .addBox(-2,4.75f,-3,4,1.2f,1), PartPose.ZERO);
         }
     }
     private static void split(PartDefinition limb, int u, int x, int y, boolean mirror) {
@@ -426,7 +437,7 @@ final class ResidentMotion {
                 ponytail.xRot -= .12f*speed*(1+sin(step*2-.55f));
                 bag.zRot -= sway*.45f;
             }
-            FootballActionClient.pose(m,s.footballActor,s.ageInTicks);
+            SportActionClient.pose(m,s.footballActor,s.ageInTicks);
         }
 
         private static void leg(ModelPart thigh, ModelPart knee, float stride, float flight, float speed,

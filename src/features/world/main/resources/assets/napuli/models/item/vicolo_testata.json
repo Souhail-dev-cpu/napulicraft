@@ -1,0 +1,1 @@
+{"textures": {"0": "napuli:item/vicolo_testata", "particle": "napuli:item/vicolo_testata"}, "elements": [{"from": [0.0, 7.0, 7.97], "to": [16.0, 9.0, 8.03], "faces": {"south": {"texture": "#0", "uv": [0, 0, 16, 16]}, "north": {"texture": "#0", "uv": [0, 0, 16, 16]}}}]}

@@ -101,8 +101,8 @@ final class RealMap {
         try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(open("t_" + tx + "_" + tz + ".gz"), 1 << 16), 1 << 16))) {
             if (in.readInt() != 0x4e415033) throw new IllegalStateException("Unknown real map format");
             var json = JsonParser.parseString(new String(in.readNBytes(in.readInt()), StandardCharsets.UTF_8)).getAsJsonObject();
-            for (var e : json.getAsJsonArray("furniture")) add(t.items, e.getAsJsonArray());
-            for (var e : json.getAsJsonArray("shops")) add(t.shops, e.getAsJsonArray());
+            for (var e : json.getAsJsonArray("furniture")) put(t.items, item(e.getAsJsonArray()));
+            for (var e : json.getAsJsonArray("shops")) put(t.shops, streetFront(item(e.getAsJsonArray())));
             t.palette = new int[in.readInt()];
             for (int k = 0; k < t.palette.length; k++) t.palette[k] = in.readInt();
             for (int k = in.readInt(); k > 0; k--) {
@@ -111,6 +111,21 @@ final class RealMap {
             }
             t.surface = in.readNBytes(CELLS); t.low = in.readNBytes(CELLS); t.high = in.readNBytes(CELLS); t.idLow = in.readNBytes(CELLS);
             t.idHigh = in.readNBytes(CELLS); t.wall = in.readNBytes(CELLS); t.inner = in.readNBytes(CELLS); t.roof = in.readNBytes(CELLS);
+            if (tx == -1 && tz == -1) {
+                // Missing street entrances on two footprints with a ladder but no front door.
+                t.wall[at(-279,-479)] = DOOR;
+                t.wall[at(-245,-416)] = DOOR | (2 << 4);
+                // Open a second front where the mapped door only serves an internal courtyard.
+                t.wall[at(-215,-443)] = DOOR | (3 << 4);
+                t.wall[at(-219,-429)] = DOOR | (3 << 4);
+                t.wall[at(-118,-411)] = DOOR | (1 << 4);
+                t.wall[at(-196,-372)] = DOOR;
+                // Preserve ground-floor circulation from the stair to the street.
+                hall(t, -198, -366, "EENNNNN");
+                hall(t, -46, -360, "EEEEEEEEEESSS");
+                hall(t, -166, -504, "SSSSS");
+                hall(t, -36, -414, "SEEEEEEEEEE");
+            }
             t.lines = new RealFacades.Lines(in, tx << 10, tz << 10, t.palette, (x, z) -> { int c = at(x, z); return (t.wall[c] & 15) == 0 ? 0 : t.palette[t.idLow[c] & 255 | (t.idHigh[c] & 255) << 8]; });
         } catch (IOException e) { throw new UncheckedIOException(e); }
         if (RealGrounds.plots(tx << 10, tz << 10, (tx << 10) + 1023, (tz << 10) + 1023)) level(t, tx << 10, tz << 10);
@@ -144,7 +159,31 @@ final class RealMap {
         for (var all : List.of(t.items, t.shops)) for (var list : all.values()) list.removeIf(item -> RealGrounds.plot(item.x, item.z));
     }
 
-    private static void add(Int2ObjectOpenHashMap<List<Item>> to, JsonArray f) { put(to, new Item(f.get(0).getAsString(), n(f, 1), n(f, 2), n(f, 3), f.get(4).getAsString())); }
+    private static void hall(Tile tile, int x, int z, String steps) {
+        for (int i = 0; i < steps.length(); i++) {
+            switch (steps.charAt(i)) {
+                case 'E' -> x++;
+                case 'N' -> z--;
+                case 'S' -> z++;
+                default -> throw new IllegalArgumentException(steps);
+            }
+            int cell = at(x,z);
+            if (tile.wall[cell] == 0) tile.wall[cell] = 16;
+        }
+    }
+
+    private static Item item(JsonArray f) {
+        return new Item(f.get(0).getAsString(), n(f, 1), n(f, 2), n(f, 3), f.get(4).getAsString());
+    }
+
+    // Three POIs snapped to enclosed courtyards. Use the street side of the same building.
+    private static Item streetFront(Item shop) {
+        if (shop.x == -33 && shop.z == -407) return new Item(shop.kind, -33, -415, 0, shop.text);
+        if (shop.x == -35 && shop.z == -388) return new Item(shop.kind, -35, -378, 2, shop.text);
+        if (shop.x == -25 && shop.z == -483) return new Item(shop.kind, -28, -474, 2, shop.text);
+        return shop;
+    }
+
     private static void put(Int2ObjectOpenHashMap<List<Item>> to, Item item) { to.computeIfAbsent((item.z >> 4 & 63) << 6 | item.x >> 4 & 63, k -> new ArrayList<>()).add(item); }
 
     boolean inside(int x, int z) { return x >= x0 && z >= z0 && x < x0 + width && z < z0 + depth; }

@@ -248,6 +248,7 @@ loom {
 			vmArg '-Dnapuli.realtest=true'
 			if (project.hasProperty('planner')) vmArg '-Dnapuli.planner=true'
 			if (project.hasProperty('view')) vmArg "-Dnapuli.realtest.only=${project.property('view')}"
+			if (project.hasProperty('gesti')) vmArg "-Dnapuli.gesti=${project.property('gesti')}"
 			vmArg '-Xmx4G'
 			runDir '.gradle/real-naples-client'
 			programArgs '--width', '1280', '--height', '720'

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/saracinesca_telo"},"facing=east":{"model":"napuli:block/saracinesca_telo","y":90},"facing=south":{"model":"napuli:block/saracinesca_telo","y":180},"facing=west":{"model":"napuli:block/saracinesca_telo","y":270}}}

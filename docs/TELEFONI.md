@@ -2,6 +2,8 @@
 
 ## Servizi cittadini
 
+La scheda **Città** dei Servizi apre i tuoi mezzi parcheggiati, i negozi più vicini, le multe, il Lotto e i record di pesca.
+
 Apri **Servizi** dalla Home oppure **Chiamate → Servizi cittadini**. Puoi anche comporre **081 555 0101** per la pizzeria, **112** per i carabinieri, **118** per l'ambulanza, **081 555 0202** per il taxi e **081 555 0303** per il carroattrezzi. I servizi operano a Napoli e richiedono un telefono carico con modalità aereo disattivata.
 
 - **Pizza a domicilio.** Un ordine alla volta, con almeno **20 minuti dell'orologio di gioco** prima del pagamento. Il fattorino parte dalla pizzeria più vicina, arriva in motorino, parcheggia e prende la pizza dal bauletto. Usa il tasto destro sul fattorino per pagare **10 €** e riceverla. Con denaro o spazio insufficienti puoi riprovare senza addebiti. L'ordine resta dopo un riavvio.

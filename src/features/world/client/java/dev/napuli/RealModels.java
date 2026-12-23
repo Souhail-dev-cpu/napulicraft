@@ -16,6 +16,8 @@ public final class RealModels {
                 for (var t : RealPen.T.values()) t.sprite = sprite(context.baker(), t.file());
                 return new RealFacadeModel(model);
             }
+            int row = RealShutterModel.row(block);
+            if (row >= 0) return new RealShutterModel(model, row);
             if (block == StreetFurniture.BLOCKS.get("targa_via")) return new RealPlateModel(model, false);
             if (block == StreetFurniture.BLOCKS.get("insegna_negozio")) return new RealPlateModel(model, true);
             if (block == RealGround.DOME || block == RealGround.GLASSROOF || block == RealGround.COLUMN) {

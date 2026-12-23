@@ -33,6 +33,10 @@ public final class VehicleMechanics {
     private long lastCrash=Long.MIN_VALUE/2,lastHorn=Long.MIN_VALUE/2,lastLights=Long.MIN_VALUE/2;
     private int lightMode;
     private float observedCondition=1;
+    private float fuel=1;
+    // the last steps of the driver: one packet is one tick on his side, however late it arrives
+    private final double[] pace=new double[5];private int steps;private long lastStep;
+    private long locateUntil;
     public VehicleMechanics(Mob vehicle){this.vehicle=vehicle;}
     private static SoundEvent sound(String key){return net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT,Napuli.id(key),SoundEvent.createVariableRangeEvent(Napuli.id(key)));}
     public static VehicleMechanics of(Entity e){return e instanceof CityVehicle car?car.mechanics():e instanceof Motorino bike?bike.mechanics():null;}
@@ -40,7 +44,22 @@ public final class VehicleMechanics {
     public float condition(){return vehicle.getMaxHealth()==0?1:Math.clamp(vehicle.getHealth()/vehicle.getMaxHealth(),0,1);}
     public boolean disabled(){return condition()<=.1001f;}
     boolean stationary(){return previousMotion.horizontalDistanceSqr()<=.05*.05&&vehicle.getDeltaMovement().horizontalDistanceSqr()<=.05*.05;}
-    public float speedFactor(){return disabled()?0:.35f+.65f*condition();}
+    public float speedFactor(){return disabled()?0:(.35f+.65f*condition())*(dry()?Fuel.DRY_SPEED:1);}
+    /** 0 to 1; vehicles that do not care about petrol are always full */
+    public float fuel(){int shown=flags()>>8&255;return vehicle.level().isClientSide()?shown==0?1:(shown-1)/100f:fuel;}
+    void fuel(float value){fuel=Math.clamp(value,0,1);}
+    public boolean gauge(){return (flags()>>8&255)!=0;}
+    private boolean dry(){return (flags()>>8&255)==1;}
+    /** km/h over the last ticks, the way the dashboard shows it */
+    /** km/h, the same number the driver reads on the dashboard: the middle one of his last five steps */
+    int speed(){
+        if(steps<pace.length||vehicle.level().getGameTime()-lastStep>10)return 0;
+        double[] sorted=pace.clone();java.util.Arrays.sort(sorted);
+        return (int)Math.round(sorted[pace.length/2]*72);
+    }
+    void step(double metres){pace[steps++%pace.length]=metres;if(steps>1000000)steps=pace.length;lastStep=vehicle.level().getGameTime();}
+    /** two beeps and the lights, as with the key */
+    void locate(){if(!(vehicle.level() instanceof ServerLevel city))return;locateUntil=city.getGameTime()+34;soundHorn(4,1.6f,1.3f);}
     public boolean engineRunning(){return (flags()&2)!=0;}
     public boolean headlights(){return (flags()&1)!=0;}
     private long sirenUntil, nextTone;
@@ -55,8 +74,8 @@ public final class VehicleMechanics {
     }
     private int flags(){return vehicle instanceof CityVehicle c?c.mechanicalFlags():((Motorino)vehicle).mechanicalFlags();}
     private void flags(int value){if(vehicle instanceof CityVehicle c)c.setMechanicalFlags(value);else ((Motorino)vehicle).setMechanicalFlags(value);}
-    public void save(net.minecraft.world.level.storage.ValueOutput out){out.putInt("vehicle_lights_mode",lightMode);}
-    public void load(net.minecraft.world.level.storage.ValueInput in){lightMode=Math.clamp(in.getIntOr("vehicle_lights_mode",0),0,2);}
+    public void save(net.minecraft.world.level.storage.ValueOutput out){out.putInt("vehicle_lights_mode",lightMode);out.putFloat("vehicle_fuel",fuel);}
+    public void load(net.minecraft.world.level.storage.ValueInput in){lightMode=Math.clamp(in.getIntOr("vehicle_lights_mode",0),0,2);fuel=Math.clamp(in.getFloatOr("vehicle_fuel",1),0,1);}
     public void tick(){
         if(!(vehicle.level() instanceof ServerLevel city)||!supported(vehicle))return;
         if(!vehicle.isAlive()){flags(0);return;}
@@ -69,11 +88,16 @@ public final class VehicleMechanics {
             else for(var other:city.getEntities(vehicle,box,e->supported(e)&&!e.isPassengerOfSameVehicle(vehicle)&&e.isAlive())){impact(previousMotion.horizontalDistance());var m=of(other);if(m!=null)m.impact(previousMotion.horizontalDistance()*.8);break;}
         }
         previousMotion=motion;
+        boolean thirsty=Fuel.uses(vehicle);
+        if(thirsty&&vehicle.getControllingPassenger() instanceof ServerPlayer driver&&!driver.isCreative()&&motion.horizontalDistanceSqr()>.0004){
+            float before=fuel;fuel=Fuel.after(vehicle,fuel,motion.horizontalDistance());Fuel.drive(driver,vehicle,before,fuel);
+        }
         boolean running=!disabled()&&(vehicle.isVehicle()||motion.horizontalDistanceSqr()>.0004);
         long time=NapoliBroadcast.time(city);boolean dark=time>=12500&&time<=23500||city.isRaining();
         boolean lights=condition()>.15f&&(lightMode==1||lightMode==0&&running&&dark);
         boolean responding=city.getGameTime()<sirenUntil && !disabled() && !VehicleTheft.taken(vehicle);
-        flags((lights?1:0)|(running?2:0)|(responding?4:0));
+        if(city.getGameTime()<locateUntil){lights=condition()>.15f&&(locateUntil-city.getGameTime())/5%2==0;if(locateUntil-city.getGameTime()==22)soundHorn(4,1.6f,1.3f);}
+        flags((lights?1:0)|(running?2:0)|(responding?4:0)|(thirsty?1+(fuel<=0?0:Math.max(1,Math.round(fuel*100)))<<8:0));
         if(condition()<.35f&&vehicle.tickCount%12==0)city.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,vehicle.getX(),vehicle.getY()+.9,vehicle.getZ(),2,.12,.1,.12,.02);
         if(vehicle.tickCount%20==0&&Math.abs(observedCondition-condition())>.001){remember();observedCondition=condition();}
     }
@@ -94,7 +118,7 @@ public final class VehicleMechanics {
         lastCrash=city.getGameTime();double severity=Math.min(.85,Math.pow(normalSpeed-.16,2)*2.3*(vehicle instanceof Motorino?1.3:1));
         float remaining=Math.max(.05f,condition()-(float)severity);vehicle.setHealth(vehicle.getMaxHealth()*remaining);
         vehicle.setDeltaMovement(vehicle.getDeltaMovement().multiply(.15,1,.15));
-        if(vehicle instanceof Motorino m)m.setStation(Radio.OFF);
+        if(vehicle instanceof RadioVehicle set&&(!set.closed()||disabled()))set.setStation(Radio.OFF);
         city.playSound(null,vehicle.getX(),vehicle.getY(),vehicle.getZ(),CRASH,SoundSource.NEUTRAL,(float)Math.min(1.8,.5+normalSpeed),.9f+vehicle.getRandom().nextFloat()*.15f);
         city.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,vehicle.getX(),vehicle.getY()+.65,vehicle.getZ(),8,.5,.2,.5,.08);
         remember();return true;
@@ -110,7 +134,7 @@ public final class VehicleMechanics {
         if(!(p.getVehicle() instanceof Mob mob)||!supported(mob)||mob.getControllingPassenger()!=p||!p.isAlive()||p.isSpectator())return false;
         var m=of(mob);long now=p.level().getGameTime();
         if(action==0)return m.horn();
-        if(action!=1||now-m.lastLights<5)return false;m.lastLights=now;m.lightMode=m.headlights()?2:1;m.flags((m.flags()&2)|(m.lightMode==1&&m.condition()>.15f?1:0));return true;
+        if(action!=1||now-m.lastLights<5)return false;m.lastLights=now;m.lightMode=m.headlights()?2:1;m.flags((m.flags()&~1)|(m.lightMode==1&&m.condition()>.15f?1:0));return true;
     }
     public boolean horn(){
         return soundHorn(12, 1.8f, 1);
@@ -136,6 +160,7 @@ public final class VehicleMechanics {
         return true;
     }
     public static InteractionResult repair(Player p,Mob vehicle,InteractionHand hand){
+        if(supported(vehicle)&&Fuel.pour(p,vehicle,p.getItemInHand(hand)))return InteractionResult.SUCCESS;
         if(!supported(vehicle)||!p.isSecondaryUseActive()||!p.getItemInHand(hand).is(Items.IRON_INGOT))return InteractionResult.PASS;
         if(p.level().isClientSide())return InteractionResult.SUCCESS;
         if(p.distanceToSqr(vehicle)>16||!of(vehicle).repairCondition(.25f))return InteractionResult.FAIL;

@@ -55,7 +55,6 @@ public final class VicoliUsePose {
         if (!state.isUsingItem || state.isVisuallySwimming || state.isFallFlying) return;
         boolean right = (state.useItemHand == InteractionHand.MAIN_HAND) == (state.mainArm == HumanoidArm.RIGHT);
         var arm = right ? model.rightArm : model.leftArm;
-        var sleeve = right ? model.rightSleeve : model.leftSleeve;
         var stack = right ? state.rightHandItemStack : state.leftHandItemStack;
         var form = VicoliItems.form(stack);
         if (form == null) return;
@@ -68,13 +67,11 @@ public final class VicoliUsePose {
         arm.xRot = Mth.lerp(amount, arm.xRot, gesture.armPitch + head + .085f * wrist);
         arm.yRot = Mth.lerp(amount, arm.yRot, gesture.armYaw * side + headTurn);
         arm.zRot = Mth.lerp(amount, arm.zRot, gesture.armRoll * side);
-        sleeve.loadPose(arm.storePose());
         if (form.usesBothArms()) {
             var other = right ? model.leftArm : model.rightArm;
             other.xRot = Mth.lerp(amount, other.xRot, -1.27f);
             other.yRot = Mth.lerp(amount, other.yRot, .48f * side);
             other.zRot = Mth.lerp(amount, other.zRot, .29f * side);
-            (right ? model.leftSleeve : model.rightSleeve).loadPose(other.storePose());
         }
     }
 

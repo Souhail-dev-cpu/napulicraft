@@ -1,5 +1,38 @@
 # Napulicraft 1.2.0
 
+## Sport e movimenti
+
+- Calcio e basket hanno un gesto per ogni azione: passaggio, tiro, tiro a giro, pallonetto, cross, colpo di testa, scivolata, rimessa, tuffo e presa del portiere, palleggio, tiro in sospensione, terzo tempo, stoppata. Il piede o la mano toccano la palla nel momento in cui parte.
+- Centro sportivo di Fuorigrotta e stadio Maradona hanno porte regolamentari da 7,32 × 2,44 m con la rete, bandierine, panchine, tribune, recinzione e tabelloni con marchi inventati.
+- **Arti marziali** al centro sportivo, dal maestro Totonno o con `/boxe`, `/kickboxing` e `/judo`. La visuale resta agganciata all’avversario. Colpi leggeri e pesanti si legano in combinazioni; guardia, parata a tempo e schivata aprono al contrattacco. Nel judo si cerca la presa, si sbilancia a tempo e si proietta. Le vittorie danno le cinture. Un secondo giocatore può prendere il posto dell’avversario.
+- **Pallavolo** tre contro tre su 14 campi e **tennis** su 62 campi, tutti nelle posizioni segnate da OpenStreetMap. Clicca su chi gioca per prenderne il posto, oppure usa `/pallavolo` e `/tennis`. Il cerchio giallo mostra dove arriva la palla e la barra quando colpirla; si mira guardando. La pallavolo va a 15 con tre tocchi, muro, tuffo e battuta; il tennis va a due giochi, con seconda di servizio e doppio fallo. Gli abitanti migliorano con le tue vittorie.
+- Dal benzinaio si vedono tutti i passaggi: sportello, tappo, pistola nel bocchettone, erogazione, tappo richiuso. Alla pompa servita li fa l’addetto, NPC o giocatore di turno; al self service li fai tu.
+
+## Vita quotidiana
+
+- I mezzi personali consumano benzina: 6 litri e circa 9 km per lo scooter, 20 litri e circa 15 km per l’auto. La spia compare sotto il 15%; a secco il mezzo va a passo d’uomo. Il livello resta quando riponi il mezzo. Taxi, polizia e traffico non hanno bisogno di rifornimento.
+- 156 distributori nelle posizioni segnate da OpenStreetMap, con tre marchi inventati, pompe, pensilina e totem dei prezzi. Fermati accanto, clicca la pompa e tieni premuto per erogare, oppure scegli 5 €, 10 € o il pieno. La tanica da 5 litri serve quando resti a secco lontano.
+- <kbd>K</kbd> fa suonare e lampeggiare il tuo mezzo più vicino entro 48 metri. `/mezzi` elenca dove hai lasciato scooter e auto e porta il GPS sul posto.
+- `/vicino` trova il negozio aperto più vicino per tipo, compreso il benzinaio.
+- Otto autovelox arancioni, preceduti dal cartello, controllano il limite di 50 km/h con 5 km/h di tolleranza. La multa riporta la velocità del cruscotto; si paga con `/multe`, con il 30% di sconto entro 5 giorni, e raddoppia dopo 10. Le postazioni sono scelte per il gioco e non corrispondono ad autovelox reali.
+- Nelle tabaccherie si gioca al **Lotto**: dieci ruote, dall’estratto alla cinquina, con le quote vere e l’estrazione ogni sera alle 20:00. La Smorfia dà il nome a tutti i 90 numeri e trova quelli di un sogno. Tre **Gratta e Vinci** si grattano con il mouse. Si usano solo gli euro del gioco.
+- Ogni negozio visitabile ha qualcuno dietro al banco: prima succedeva solo in bar e ristoranti.
+- Dal mare di Napoli escono otto specie del Golfo, con peso, lunghezza, orari e misura minima. Ristoranti, friggitorie, pizzerie e alimentari comprano il pescato; `/pesca` conserva i record.
+- Il telefono raccoglie mezzi, negozi vicini, multe, Lotto e pesca in **Servizi → Città**.
+- Con l’interfaccia grande il cruscotto non copre più fame, igiene e portafoglio.
+- `fuelEnabled` e `speedCamerasEnabled` nella configurazione della città spengono benzina e autovelox.
+
+## Tempo libero, giornale, meteo e autoradio
+
+- In Viale Kennedy, a Fuorigrotta, apre la **Sala giochi Oltremare** (`/napoli reale sala_giochi`): sei piste da bowling, quattro biliardi, due gabbie di battuta all’aperto, due biliardini, due bersagli per le freccette e due macchine del canestro, con bar, bancone delle scarpe e clienti abituali. Bowling, biliardo e freccette si giocano da soli, contro un cliente abituale o con un amico. Il biliardino è a due, battuta e canestro sono individuali.
+- I giochi seguono le misure e le regole vere: dieci turni con strike e spare, palla otto con piene, spezzate e palla in mano dopo il fallo, 301 a chiusura esatta, dieci lanci a 75, 100 o 125 km/h. Il server decide turni, punti e soldi. Chi sta vicino vede gli stessi tiri.
+- I record della sala finiscono sul giornale del giorno dopo.
+- Le due testate hanno cinque pagine: prima, cronaca, sport, meteo e svago. Gli articoli nascono da quello che succede in città e hanno foto, luogo e altre notizie da leggere. La copia comprata resta quella del suo giorno.
+- Il meteo segue il clima di Napoli mese per mese, con temperature, vento, mare, allerta e attendibilità per cinque giorni. Il cielo rispetta le previsioni dei primi giorni. Il bollettino è lo stesso su giornale, telefono, TV e radio.
+- La radio funziona anche nelle auto, con la ruota delle stazioni dello scooter. La stazione si sente fuori dall’abitacolo, attenuata, e resta memorizzata sul mezzo. In taxi può sceglierla il passeggero.
+- Le maniche, i pantaloni e la giacca del giocatore seguono braccia e gambe in tutte le pose della mod: battuta, scooter, telefono, oggetti usati e azioni di calcio.
+- Corretti i tasti delle schermate che usavano i codici delle versioni precedenti di Minecraft: clic, frecce e Invio nella ruota della radio, cambio pagina nelle liste, Esc e frecce nel giornale.
+
 ## Case e generazione di Napoli
 
 - I palazzi dell’Atlante hanno corridoi e porte interne, bagno raggiungibile, zona giorno con divano orientato verso la TV e postazioni per studiare ai piani superiori. Il piano terra delle case compatte usa gli arredi funzionali per cucina, bagno e lavanderia.

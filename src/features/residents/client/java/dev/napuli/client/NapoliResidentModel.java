@@ -51,11 +51,80 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		beret = head.getChild("beret"); bandana = head.getChild("bandana");
 	}
 
+    private static void addStaff(net.minecraft.client.model.geom.builders.PartDefinition head,
+                                 net.minecraft.client.model.geom.builders.PartDefinition torso) {
+        head.addOrReplaceChild("cook_hair",CubeListBuilder.create().texOffs(0,34)
+            .addBox(-4.18f,-8.32f,-4.23f,8.36f,2.1f,8.48f)
+            .addBox(-4.1f,-6.32f,3,8.2f,4.7f,1.3f),PartPose.ZERO);
+        head.addOrReplaceChild("kebab_cap",CubeListBuilder.create().texOffs(0,78)
+            .addBox(-4.55f,-9.4f,-4.51f,9.1f,2.8f,9.02f)
+            .addBox(-4.41f,-6.91f,-6.8f,8.82f,.55f,3.1f)
+            .texOffs(0,96).addBox(-1,-9,-4.65f,2,1.9f,.3f)
+            .texOffs(0,34).addBox(-3,-.74f,-4.12f,6,1.28f,2),PartPose.ZERO);
+        head.addOrReplaceChild("baker_band",CubeListBuilder.create().texOffs(0,96)
+            .addBox(-4.42f,-9.25f,-4.39f,8.84f,2.65f,8.78f)
+            .texOffs(0,78).addBox(-4.5f,-7.55f,-4.46f,9,.72f,8.92f),PartPose.ZERO);
+        head.addOrReplaceChild("chef_hat",CubeListBuilder.create().texOffs(0,96)
+            .addBox(-4.42f,-10.65f,-4.38f,8.84f,4,8.76f)
+            .addBox(-4.95f,-12.11f,-4.88f,9.9f,2.5f,9.76f),PartPose.ZERO);
+        head.addOrReplaceChild("fry_band",CubeListBuilder.create().texOffs(0,78)
+            .addBox(-4.42f,-7.8f,-4.44f,8.84f,1.78f,8.88f)
+            .addBox(1,-7.3f,4.33f,2,4.6f,1.2f),PartPose.ZERO);
+        torso.addOrReplaceChild("bow_tie",CubeListBuilder.create().texOffs(0,78)
+            .addBox(-2,1,-2.62f,4,1.5f,.66f)
+            .texOffs(0,61).addBox(-.5f,.92f,-2.78f,1,1.66f,.42f),PartPose.ZERO);
+        torso.addOrReplaceChild("work_apron",CubeListBuilder.create().texOffs(0,61)
+            .addBox(-4.1f,6,-2.36f,8.2f,6,.45f)
+            .texOffs(0,78).addBox(-4.2f,6,-2.47f,8.4f,.84f,.34f)
+            .addBox(-1.85f,8,-2.55f,3.7f,2.5f,.35f)
+            .texOffs(0,96).addBox(2.51f,6.45f,-2.62f,1.37f,5.75f,.36f),PartPose.ZERO);
+        head.addOrReplaceChild("lina",CubeListBuilder.create().texOffs(0,34)
+            .addBox(-4.34f,-8.65f,-4.32f,8.68f,2.4f,8.64f)
+            .addBox(-4.35f,-6.3f,2.8f,8.7f,8,1.56f)
+            .addBox(-4.6f,-6.35f,-4.21f,1.45f,8,7.3f)
+            .addBox(3.18f,-6.35f,-4.22f,1.42f,8,7.3f)
+            .addBox(-4,-6.5f,-4.4f,3.8f,1,.6f)
+            .texOffs(42,34).addBox(-4.45f,-2,-4.4f,.64f,1,.6f)
+            .addBox(3.8f,-2,-4.4f,.64f,1,.6f),PartPose.ZERO);
+        head.addOrReplaceChild("gino",CubeListBuilder.create().texOffs(0,34)
+            .addBox(-4.2f,-8.44f,-4.12f,8.4f,1.85f,8.4f)
+            .addBox(-3.9f,-8.86f,-4.36f,5.64f,2.64f,3.5f)
+            .addBox(-4.19f,-6.6f,2.9f,8.38f,4.7f,1.25f)
+            .addBox(-4.22f,-6.6f,-3.5f,.52f,3.62f,6.6f)
+            .addBox(3.7f,-6.6f,-3.5f,.52f,3.62f,6.6f)
+            .addBox(-1.61f,-2.62f,-4.22f,3.22f,.55f,.42f),PartPose.ZERO);
+        torso.addOrReplaceChild("press",CubeListBuilder.create().texOffs(0,78)
+            .addBox(.9f,3.7f,-2.43f,2.8f,3,.44f)
+            .texOffs(0,61).addBox(1.13f,3.3f,-2.51f,2.34f,.6f,.46f)
+            .addBox(1.14f,5.65f,-2.51f,2.3f,.33f,.2f),PartPose.ZERO);
+        head.addOrReplaceChild("helmet",CubeListBuilder.create().texOffs(0,34)
+            .addBox(-4.67f,-9.22f,-4.53f,9.34f,3.4f,9.24f)
+            .addBox(-5,-6.4f,-5.36f,10,.64f,10.6f)
+            .addBox(-1.04f,-9.76f,-4,2.08f,.57f,8)
+            .texOffs(0,61).addBox(-4.57f,-5.86f,3.61f,9.14f,6.7f,1.1f)
+            .addBox(-4.94f,-5.94f,-.5f,1,4,3.77f)
+            .addBox(3.94f,-5.94f,-.5f,1,4,3.77f)
+            .addBox(-3.88f,-8.31f,-4.78f,7.76f,1.62f,.34f)
+            .texOffs(0,78).addBox(-1.47f,-8.13f,-4.95f,2.94f,1.2f,.32f),PartPose.ZERO);
+        torso.addOrReplaceChild("air_pack",CubeListBuilder.create().texOffs(0,61)
+            .addBox(-3,1,2,6,9,1.1f)
+            .addBox(-4.14f,8,-2.31f,8.28f,1.2f,4.62f)
+            .texOffs(0,78).addBox(-1.85f,.88f,3,3.7f,9,3.4f)
+            .texOffs(0,61).addBox(-1.95f,3,2.93f,3.9f,1,3.6f)
+            .addBox(-1.95f,7,2.93f,3.9f,1,3.6f),PartPose.ZERO);
+        torso.addOrReplaceChild("nozzle",CubeListBuilder.create().texOffs(0,61)
+            .addBox(-2,4.3f,-15,2,2,12)
+            .addBox(-1.7f,6,-10,1.4f,2,1.8f)
+            .texOffs(0,78).addBox(-2.28f,4,-15.4f,2.56f,2.6f,1.5f)
+            .texOffs(42,34).addBox(-2.22f,4.1f,-13,2.44f,2.4f,2),PartPose.ZERO);
+    }
+
 	static LayerDefinition layer() {
 		var mesh = HumanoidModel.createMesh(CubeDeformation.NONE, 0);
 		ResidentMotion.addJoints(mesh.getRoot());
 		var head = mesh.getRoot().getChild("head");
 		var torso = mesh.getRoot().getChild("body");
+        addStaff(head,torso);
 		var glasses=CubeListBuilder.create().texOffs(0,20);
         for(float left:new float[]{-3.65f,.45f}){
             glasses.addBox(left,-5.1f,-4.28f,3.2f,.35f,.35f).addBox(left,-3.5f,-4.28f,3.2f,.32f,.35f)
@@ -63,10 +132,10 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
         }
         glasses.addBox(-.6f,-4.8f,-4.28f,1.2f,.35f,.35f);
         head.addOrReplaceChild("spectacles",glasses,PartPose.ZERO);
-        head.addOrReplaceChild("roster_nose", CubeListBuilder.create().texOffs(7,8)
-                .addBox(-.65f,-.5f,-1,1.3f,1.4f,1.25f),PartPose.offset(0,-3.3f,-3.95f));
-        head.addOrReplaceChild("roster_ears",CubeListBuilder.create().texOffs(7,8)
-                .addBox(-4.6f,-4.7f,-.65f,.7f,1.9f,1.3f).addBox(3.9f,-4.7f,-.65f,.7f,1.9f,1.3f),PartPose.ZERO);
+        head.addOrReplaceChild("roster_nose", CubeListBuilder.create().texOffs(90,98) // sheet scaled by 8: a crumb of plain skin, clear of eyes and mouth
+                .addBox(-.65f,-.5f,-1,1.3f,1.4f,1.25f,CubeDeformation.NONE,8,8),PartPose.offset(0,-3.3f,-3.95f));
+        head.addOrReplaceChild("roster_ears",CubeListBuilder.create().texOffs(26,99)
+                .addBox(-4.6f,-4.7f,-.65f,.7f,1.9f,1.3f,CubeDeformation.NONE,8,8).addBox(3.9f,-4.7f,-.65f,.7f,1.9f,1.3f,CubeDeformation.NONE,8,8),PartPose.ZERO);
         torso.addOrReplaceChild("service_apron",CubeListBuilder.create().texOffs(18,19)
                 .addBox(-3,2,-2.36f,6,6,.45f).addBox(-4,8,-2.45f,8,5,.5f),PartPose.ZERO);
         torso.addOrReplaceChild("belt_pouch",CubeListBuilder.create().texOffs(0,20)
@@ -77,10 +146,13 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		head.addOrReplaceChild("lid_left",CubeListBuilder.create().texOffs(8,8).addBox(-.9f,0,0,1.8f,1.1f,.08f),PartPose.offset(2,-4.8f,-4.1f));
 		// ---- original parts (UVs unchanged)
 		head.addOrReplaceChild("curls", CubeListBuilder.create().texOffs(0, 34).addBox(-4.3f, -8.9f, -4.3f, 8.6f, 3, 8.6f)
-				.texOffs(0, 47).addBox(-4.2f, -6.0f, 3, 8.4f, 3.5f, 1.5f), PartPose.ZERO);
-		head.addOrReplaceChild("ponytail", CubeListBuilder.create().texOffs(0, 55).addBox(-1.5f, -6.5f, 4, 3, 7, 2), PartPose.ZERO);
+				.texOffs(0, 47).addBox(-4.2f, -6.0f, 3, 8.4f, 3.5f, 1.5f)
+				.texOffs(0, 34).addBox(-3.4f, -9.7f, -3.2f, 3, 1.2f, 3).addBox(.6f, -9.5f, -3.6f, 3, 1.2f, 3).addBox(-1.6f, -9.8f, .2f, 3.4f, 1.2f, 3)
+				.addBox(-4.7f, -6.3f, -1.4f, 1, 3, 4.6f).addBox(3.7f, -6.3f, -1.4f, 1, 3, 4.6f), PartPose.ZERO);
+		head.addOrReplaceChild("ponytail", CubeListBuilder.create().texOffs(0, 55).addBox(-1.5f, -6.5f, 4.4f, 3, 7, 2).addBox(-1, -7.1f, 3.7f, 2, 2, 1.4f), PartPose.ZERO);
 		head.addOrReplaceChild("cap", CubeListBuilder.create().texOffs(0, 34).addBox(-4.3f, -8.7f, -4.2f, 8.6f, 3, 8.4f)
-				.texOffs(0, 47).addBox(-3.7f, -6.1f, -6.7f, 7.4f, 1, 3), PartPose.ZERO);
+				.texOffs(0, 47).addBox(-3.7f, -6.1f, -6.7f, 7.4f, 1, 3)
+				.texOffs(0, 34).addBox(-.5f, -9.1f, -.5f, 1, .6f, 1), PartPose.ZERO);
 		torso.addOrReplaceChild("scarf", CubeListBuilder.create().texOffs(35, 34).addBox(-4.1f, 0.3f, -2.15f, 8.2f, 2, 4.3f)
 				.texOffs(35, 43).addBox(-1, 2, -2.4f, 2, 6, 1), PartPose.ZERO);
 		head.addOrReplaceChild("fringe", CubeListBuilder.create().texOffs(64, 0).addBox(-4.1f, -8.3f, -4.6f, 5, 2, 1)
@@ -89,8 +161,10 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 				.texOffs(64, 5).addBox(3.6f, -7, -3.9f, 1, 6, 8).texOffs(84, 5).addBox(-4.4f, -7, 3.8f, 8.8f, 7, 1), PartPose.ZERO);
 		head.addOrReplaceChild("braid", CubeListBuilder.create().texOffs(64, 23).addBox(2.7f, -5, 3.4f, 2, 5, 2)
 				.texOffs(72, 23).addBox(3, -0.5f, 3.7f, 1.6f, 5, 1.6f), PartPose.ZERO);
-		head.addOrReplaceChild("curls_top", CubeListBuilder.create().texOffs(64, 34).addBox(-4.4f, -9.5f, -2.7f, 3, 2, 4)
-				.texOffs(64, 34).addBox(-1.8f, -10.1f, -4.0f, 4, 3, 5).texOffs(64, 34).addBox(1.8f, -9.3f, -1.6f, 3, 2, 5), PartPose.ZERO);
+		head.addOrReplaceChild("curls_top", CubeListBuilder.create().texOffs(64, 34).addBox(-4.3f, -9.2f, -4.4f, 3, 2, 4)
+				.addBox(-1.5f, -9.7f, -4.6f, 3, 2, 4).addBox(1.3f, -9.3f, -4.3f, 3, 2, 4)
+				.addBox(-4.2f, -9.4f, -.5f, 3, 2, 4).addBox(-1.4f, -9.6f, -.7f, 3, 2, 4).addBox(1.3f, -9.1f, -.4f, 3, 2, 4)
+				.addBox(-4.1f, -7.6f, 1.4f, 3, 2, 3).addBox(-1.4f, -7.8f, 1.5f, 3, 2, 3).addBox(1.2f, -7.5f, 1.4f, 3, 2, 3), PartPose.ZERO); // no box larger than its painted patch
 		head.addOrReplaceChild("earrings", CubeListBuilder.create().texOffs(84, 24).addBox(-5, -2.8f, -1.4f, 1, 1, 1)
 				.texOffs(84, 24).addBox(4, -2.8f, -1.4f, 1, 1, 1), PartPose.ZERO);
 		torso.addOrReplaceChild("hood", CubeListBuilder.create().texOffs(86, 31).addBox(-3.6f, 0.2f, 2, 7, 4, 2), PartPose.ZERO);
@@ -102,20 +176,24 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 				.texOffs(76, 0).addBox(1.0f, -8.0f, -4.5f, 3.4f, 2.2f, 1.2f), PartPose.ZERO);
 		// ---- new parts (all in the lower half of the 128x128 texture)
 		head.addOrReplaceChild("toque", CubeListBuilder.create().texOffs(0, 64).addBox(-3.5f, -14.5f, -3.5f, 7, 6, 7)
-				.texOffs(0, 78).addBox(-4.2f, -9.2f, -4.2f, 8.4f, 1.2f, 8.4f), PartPose.ZERO);               // pizzaiolo hat
+				.texOffs(0, 78).addBox(-4, -8.9f, -4, 8, 1, 8, new CubeDeformation(.25f)).addBox(-4, -14.7f, -4, 8, 1, 8, new CubeDeformation(.25f)), PartPose.ZERO);               // pizzaiolo hat
 		head.addOrReplaceChild("coppola", CubeListBuilder.create().texOffs(36, 64).addBox(-4.4f, -8.9f, -4.4f, 8.8f, 2, 8.8f)
 				.texOffs(36, 76).addBox(-4.0f, -7.3f, -6.8f, 8, 1, 2.4f), PartPose.ZERO);                  // flat cap
 		torso.addOrReplaceChild("mandolin", CubeListBuilder.create().texOffs(74, 64).addBox(-2.5f, 1, 2.2f, 5, 7, 1.5f)
 				.texOffs(74, 74).addBox(-0.5f, -4.5f, 2.4f, 1, 5.5f, 1), PartPose.rotation(0, 0, 0.35f)); // on the back
-		head.addOrReplaceChild("headscarf", CubeListBuilder.create().texOffs(90, 64).addBox(-4.5f, -8.7f, -4.5f, 9, 4.5f, 9), PartPose.ZERO);
-		head.addOrReplaceChild("long_hair", CubeListBuilder.create().texOffs(0, 90).addBox(-4.3f, -8.4f, 3.2f, 8.6f, 10, 1.6f), PartPose.ZERO);
-		head.addOrReplaceChild("bun", CubeListBuilder.create().texOffs(22, 90).addBox(-1.5f, -10.8f, 1.2f, 3, 3, 3), PartPose.ZERO);
+		head.addOrReplaceChild("headscarf", CubeListBuilder.create().texOffs(90, 64).addBox(-4.5f, -8.7f, -4.5f, 9, 2.6f, 9)
+				.addBox(-4.6f, -6.2f, -1.6f, .9f, 5.6f, 6).addBox(3.7f, -6.2f, -1.6f, .9f, 5.6f, 6).addBox(-4.2f, -6.2f, 3.6f, 8.4f, 5.8f, 1).addBox(-1.4f, -.8f, 3.4f, 2.8f, 2.4f, 1), PartPose.ZERO);
+		head.addOrReplaceChild("long_hair", CubeListBuilder.create().texOffs(0, 90).addBox(-4.3f, -8.4f, 3.2f, 8.6f, 10, 1.6f)
+				.addBox(-4.6f, -8, -.6f, .9f, 8.6f, 4).addBox(3.7f, -8, -.6f, .9f, 8.6f, 4), PartPose.ZERO);
+		head.addOrReplaceChild("bun", CubeListBuilder.create().texOffs(22, 90).addBox(-1.5f, -9.8f, 2, 3, 3, 3), PartPose.ZERO);
 		head.addOrReplaceChild("hairband", CubeListBuilder.create().texOffs(36, 90).addBox(-4.4f, -8.3f, -4.4f, 8.8f, 1, 8.8f), PartPose.ZERO);
-		torso.addOrReplaceChild("skirt", CubeListBuilder.create().texOffs(74, 90).addBox(-4.5f, 9, -2.6f, 9, 4, 5.2f), PartPose.ZERO);
+		torso.addOrReplaceChild("skirt", CubeListBuilder.create().texOffs(74, 90).addBox(-4.2f, 8.7f, -2.3f, 8.4f, 2, 4.6f).addBox(-4.5f, 10.5f, -2.6f, 9, 4, 5.2f), PartPose.ZERO);
 		head.addOrReplaceChild("cc_cap", CubeListBuilder.create().texOffs(0, 104).addBox(-4.5f, -10.6f, -4.5f, 9, 3.2f, 9)
-				.texOffs(0, 117).addBox(-3.5f, -7.4f, -6.3f, 7, 0.8f, 2), PartPose.ZERO);                  // carabiniere cap + visor
-		head.addOrReplaceChild("beret", CubeListBuilder.create().texOffs(40, 104).addBox(-4.6f, -9.3f, -4.6f, 9.2f, 1.6f, 9.2f), PartPose.rotation(0, 0, -0.12f));
-		head.addOrReplaceChild("bandana", CubeListBuilder.create().texOffs(80, 104).addBox(-4.4f, -8.7f, -4.4f, 8.8f, 2, 8.8f), PartPose.ZERO);
+				.texOffs(0, 117).addBox(-3.5f, -7.4f, -6.3f, 7, 0.8f, 2)
+				.texOffs(84, 24).addBox(-.5f, -9.7f, -4.9f, 1, 1, 1), PartPose.ZERO);                  // carabiniere cap + visor
+		head.addOrReplaceChild("beret", CubeListBuilder.create().texOffs(40, 104).addBox(-4.6f, -9.3f, -4.6f, 9.2f, 1.6f, 9.2f).addBox(-.3f, -9.9f, -.3f, .6f, .8f, .6f), PartPose.rotation(0, 0, -0.12f));
+		head.addOrReplaceChild("bandana", CubeListBuilder.create().texOffs(80, 104).addBox(-4.4f, -8.7f, -4.4f, 8.8f, 2, 8.8f)
+				.addBox(-1, -7.6f, 4.2f, 2, 1.4f, 1).addBox(-1.3f, -6.4f, 4.3f, 1, 3, .5f).addBox(.3f, -6.4f, 4.3f, 1, 2.4f, .5f), PartPose.ZERO);
 		// A narrower face with double-resolution texels, receding curls and a small raised nose.
 		head.addOrReplaceChild("peppe_portrait", CubeListBuilder.create()
 				.texOffs(0, 64).addBox(-7, -20, -7, 14, 20, 14)
@@ -244,7 +322,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
         boolean streetLook = state.rosterLook >= 0 && dev.napuli.RosterAppearance.group(state.rosterLook) == 0;
         var looks = LOOKS.get(streetLook ? Role.PASSERBY : state.role);
         int outfit = streetLook ? dev.napuli.RosterAppearance.texture(state.rosterLook) : state.variant;
-        Set<String> on = looks.get(Math.floorMod(outfit, looks.size()));
+        Set<String> on = state.staff!=NapoliResident.Staff.NONE?Set.of():looks.get(Math.floorMod(outfit, looks.size()));
 		curls.visible = on.contains("curls"); ponytail.visible = on.contains("ponytail"); cap.visible = on.contains("cap");
 		scarf.visible = on.contains("scarf"); fringe.visible = on.contains("fringe"); bob.visible = on.contains("bob");
 		braid.visible = on.contains("braid"); curlsTop.visible = on.contains("curls_top"); earrings.visible = on.contains("earrings");
@@ -257,7 +335,8 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		float arm = female(state.role, state.variant) ? 0.75f : 1f;
 		rightArm.xScale = arm; leftArm.xScale = arm; rightArm.zScale = arm == 1f ? 1f : 0.9f; leftArm.zScale = rightArm.zScale;
 		spectacles.visible=false;
-        nose.visible=ears.visible=state.rosterLook>=0;
+        nose.visible=!peppe;
+        nose.xScale=nose.yScale=1; nose.zScale=.8f; ears.xScale=ears.yScale=1;
         apron.visible=state.rosterLook>=1000 && state.rosterLook<2000;
         beltPouch.visible=state.rosterLook>=0 && dev.napuli.RosterAppearance.group(state.rosterLook)==2;
         if(state.rosterLook>=0){
@@ -288,7 +367,45 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
             leftArm.xRot=-.9f;
             leftArm.yRot=.32f;
         }
+        if (state.sip>0) {
+            float t=state.sip;
+            rightArm.xRot+=(-.86f-rightArm.xRot)*t;
+            rightArm.yRot+=(-.58f-rightArm.yRot)*t;
+            joints.rightElbow.xRot+=(-1.10f-joints.rightElbow.xRot)*t;
+            head.xRot+=.12f*t;
+        }
+        boolean lina=state.staff==NapoliResident.Staff.LINA, gino=state.staff==NapoliResident.Staff.GINO;
+        boolean fire=state.staff==NapoliResident.Staff.FIRE_CHIEF || state.staff==NapoliResident.Staff.FIREFIGHTER;
+        boolean kitchen=switch(state.staff){
+            case KEBAB, BARISTA, CUOCO, PIZZAIOLO, FRIGGITORE -> true;
+            default -> false;
+        };
+        head.getChild("cook_hair").visible=kitchen;
+        head.getChild("kebab_cap").visible=state.staff==NapoliResident.Staff.KEBAB;
+        head.getChild("chef_hat").visible=state.staff==NapoliResident.Staff.CUOCO;
+        head.getChild("baker_band").visible=state.staff==NapoliResident.Staff.PIZZAIOLO;
+        head.getChild("fry_band").visible=state.staff==NapoliResident.Staff.FRIGGITORE;
+        body.getChild("bow_tie").visible=state.staff==NapoliResident.Staff.BARISTA;
+        body.getChild("work_apron").visible=kitchen;
+        head.getChild("lina").visible=lina;
+        head.getChild("gino").visible=gino;
+        head.getChild("helmet").visible=fire;
+        body.getChild("press").visible=lina||gino;
+        body.getChild("air_pack").visible=body.getChild("nozzle").visible=fire;
+        if(state.staff!=NapoliResident.Staff.NONE){
+            spectacles.visible=gino;
+            rightArm.xScale=leftArm.xScale=lina?.83f:1;
+        }
+        if(fire){
+            browRight.visible=browLeft.visible=false; // their patch has the colour of the helmet
+            rightArm.xRot=leftArm.xRot=-1.24f;
+            rightArm.yRot=-.35f;
+            leftArm.yRot=.53f;
+            joints.rightElbow.xRot=joints.leftElbow.xRot=-.23f;
+        }
+        ears.visible=!peppe && !lina && !fire && !curls.visible && !bob.visible && !longHair.visible && !headscarf.visible;
         SlopeFeet.settle(this, state);
+        state.worn = SportActionClient.wear(this, joints.rightElbow.visible);
 	}
 
     @Override
@@ -305,7 +422,12 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 	// Coprime stride distributes neighbouring census entries across different silhouettes.
     static int shape(int look){return (dev.napuli.RosterAppearance.texture(look)*719+dev.napuli.RosterAppearance.faceShape(look)*457)%3000;}
     static final class State extends HumanoidRenderState {
+        boolean diningChair;
+        float sip;
         final ResidentMotion.Frame motion = new ResidentMotion.Frame();
+        /** the pose just drawn, for the clothes that are a model of their own (shirts, helmets) */
+        SportActionClient.Worn worn;
+        NapoliResident.Staff staff=NapoliResident.Staff.NONE;
         int rosterLook=-1;
 		NpcSpeechBubbles.Bubble speech;
 		Role role = Role.GENNARO;

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/transenna_comunale","y":0},"facing=east":{"model":"napuli:block/transenna_comunale","y":90},"facing=south":{"model":"napuli:block/transenna_comunale","y":180},"facing=west":{"model":"napuli:block/transenna_comunale","y":270}}}

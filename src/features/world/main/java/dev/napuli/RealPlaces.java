@@ -80,6 +80,7 @@ final class RealPlaces {
     private static final boolean PLANNING = Boolean.getBoolean("napuli.planner");
     static BlockPos point(String id) { return PLANNING ? BlockPos.ZERO : found(Table.POINTS.get(id), id); }
     static Unit unit(String id) { return PLANNING ? new Unit(id, 0, 0, 0, 3, 2, 0, 0, new BlockPos(3, 0, -1), BlockPos.ZERO, List.of(BlockPos.ZERO)) : found(Table.UNITS.get(id), id); }
+    static Iterable<Shop> businesses() { return Table.SHOPS.values(); }
     static Shop shop(String id) { return PLANNING ? new Shop(id, id, BlockPos.ZERO, BlockPos.ZERO, BlockPos.ZERO) : found(Table.SHOPS.get(id), id); }
     /** where the corner of a ground built by hand ended up */
     static BlockPos ground(String id) { return PLANNING ? BlockPos.ZERO : found(Table.GROUNDS.get(id), id); }

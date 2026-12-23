@@ -79,6 +79,7 @@ public final class NapoliMap {
 
     public static int visit(ServerPlayer player) {
         if (Carabinieri.isJailed(player) || Carabinieri.restrained(player)) return 0;
+        if (player.level().dimension()==SalesRooms.LEVEL) return SalesRooms.exit(player,false)?1:0;
         if (PrisonCampus.inside(player.level())) return PrisonCampus.exitVisitor(player) ? 1 : 0;
         ServerLevel city = player.level().getServer().getLevel(LEVEL);
         if (city == null) {
@@ -90,10 +91,15 @@ public final class NapoliMap {
             return 1;
         }
         var origin = GlobalPos.of(player.level().dimension(), player.blockPosition());
+        var entrance = safeNearby(city, ENTRANCE);
+        if (entrance == null) {
+            NapoliNotice.show(player, Component.translatable("napuli.city.unavailable"));
+            return 0;
+        }
         Music.stop(player);
-        if (!player.teleportTo(city, ENTRANCE.getX() + 0.5, ENTRANCE.getY(), ENTRANCE.getZ() + 0.5,
+        if (!player.teleportTo(city, entrance.getX() + 0.5, entrance.getY(), entrance.getZ() + 0.5,
                 Set.of(), 0, 0, true)) return 0;
-        player.setAttached(RETURN, origin);
+        rememberOrigin(player, origin);
         NapoliScenes.motorino(player);
         guide(player);
         return 1;
@@ -114,6 +120,8 @@ public final class NapoliMap {
         if (city == null) return ServerPlayer.SavedPosition.EMPTY;
         var home = StarterHomes.choose(city,person);
         var position = home == null ? NapoliMergellina.familyHome().street() : safeHomeSpawn(city,home);
+        if (home == null) position = safeNearby(city, position);
+        if (position == null) return ServerPlayer.SavedPosition.EMPTY;
         return new ServerPlayer.SavedPosition(java.util.Optional.of(LEVEL),
                 java.util.Optional.of(net.minecraft.world.phys.Vec3.atBottomCenterOf(position)),
                 java.util.Optional.of(new net.minecraft.world.phys.Vec2(180, 0)));
@@ -161,15 +169,42 @@ public final class NapoliMap {
                 .filter(house -> player.getUUID().equals(owners.get(house.id()))).findFirst().orElse(null);
         if (home == null && !player.getAttachedOrElse(Situazioni.FIRST_HOME_BOUGHT, false))
             home = StarterHomes.home(player);
-        BlockPos at = home == null ? ENTRANCE : safeHomeSpawn(city, home);
+        BlockPos at = home == null ? safeNearby(city, ENTRANCE) : safeHomeSpawn(city, home);
+        if (at == null) return;
         var origin = GlobalPos.of(player.level().dimension(), player.blockPosition());
         Music.stop(player);
         if (!player.teleportTo(city, at.getX() + .5, at.getY(), at.getZ() + .5, Set.of(), 180, 0, true)) return;
-        if (origin.dimension() != LEVEL) player.setAttached(RETURN, origin);
+        rememberOrigin(player, origin);
         boolean first = !player.getAttachedOrElse(WELCOMED, false);
         player.setAttached(WELCOMED, true);
         if (first && home != null && home.equals(StarterHomes.home(player)))
             NapoliNotice.show(player, Component.translatable("napuli.mamma.welcome",home.address()));
+    }
+
+    static void rememberOrigin(ServerPlayer player, GlobalPos origin) {
+        if (origin.dimension() == LEVEL) return;
+        player.setAttached(RETURN, origin);
+        player.removeAttached(RealNaples.BACK);
+    }
+
+    static boolean safeStanding(ServerLevel city, BlockPos pos) {
+        var floor = pos.below();
+        return city.getWorldBorder().isWithinBounds(pos)
+                && city.getFluidState(pos).isEmpty() && city.getFluidState(pos.above()).isEmpty()
+                && city.getFluidState(floor).isEmpty()
+                && city.getBlockState(pos).getCollisionShape(city,pos).isEmpty()
+                && city.getBlockState(pos.above()).getCollisionShape(city,pos.above()).isEmpty()
+                && city.getBlockState(floor).isFaceSturdy(city,floor,net.minecraft.core.Direction.UP)
+                && !city.getBlockState(floor).is(Blocks.MAGMA_BLOCK)
+                && !city.getBlockState(pos).is(net.minecraft.tags.BlockTags.FIRE)
+                && !city.getBlockState(pos.above()).is(net.minecraft.tags.BlockTags.FIRE);
+    }
+
+    static BlockPos safeNearby(ServerLevel level, BlockPos center) {
+        for (var candidate : BlockPos.withinManhattan(center, 5)) {
+            if (Math.abs(candidate.getY() - center.getY()) <= 2 && safeStanding(level, candidate)) return candidate.immutable();
+        }
+        return null;
     }
 
     private static BlockPos safeHomeSpawn(ServerLevel city, NapoliMergellina.House house) {
@@ -179,17 +214,14 @@ public final class NapoliMap {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
                 var pos = foyer.offset(dx, 0, dz);
                 if (!house.contains(pos)) continue;
-                if (city.getFluidState(pos).isEmpty()
-                        && city.getBlockState(pos).getCollisionShape(city, pos).isEmpty()
-                        && city.getBlockState(pos.above()).getCollisionShape(city, pos.above()).isEmpty()
-                        && city.getBlockState(pos.below()).isFaceSturdy(city, pos.below(), net.minecraft.core.Direction.UP))
-                    return pos;
+                if (safeStanding(city,pos)) return pos;
             }
         }
-        return house.street();
+        return safeNearby(city, house.street());
     }
 
     static int leave(ServerPlayer player) {
+        if (player.level().dimension()==SalesRooms.LEVEL) return SalesRooms.exit(player,false)?1:0;
         if (PrisonCampus.inside(player.level())) return PrisonCampus.exitVisitor(player) ? 1 : 0;
         if (player.level().dimension() != LEVEL) return 0;
         if (Carabinieri.isJailed(player) || Carabinieri.restrained(player)) {
@@ -202,23 +234,22 @@ public final class NapoliMap {
             return 0;
         }
         var origin = player.getAttached(RETURN);
+        if (origin == null) origin = player.getAttached(RealNaples.BACK);
         ServerLevel destination = origin == null ? null : server.getLevel(origin.dimension());
-        BlockPos spawn;
-        if (destination == null || destination == player.level()) {
+        BlockPos spawn = destination == null || destination == player.level() ? null : safeNearby(destination, origin.pos());
+        if (spawn == null) {
             destination = server.overworld();
-            spawn = returnSpawn(destination);
-        } else {
-            spawn = origin.pos();
-            if (!destination.getBlockState(spawn).getCollisionShape(destination, spawn).isEmpty()
-                    || !destination.getBlockState(spawn.above()).getCollisionShape(destination, spawn.above()).isEmpty()) {
-                destination = server.overworld();
-                spawn = returnSpawn(destination);
+            spawn = safeNearby(destination, returnSpawn(destination));
+            if (spawn == null) {
+                NapoliNotice.show(player, Component.translatable("napuli.city.unavailable"));
+                return 0;
             }
         }
         Music.stop(player);
         if (!player.teleportTo(destination, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5,
                 Set.of(), 0, 0, true)) return 0;
         player.removeAttached(RETURN);
+        player.removeAttached(RealNaples.BACK);
         return 1;
     }
 

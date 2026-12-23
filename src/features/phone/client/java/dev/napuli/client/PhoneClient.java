@@ -14,6 +14,7 @@ public final class PhoneClient {
     private static int ringTicks;
     static final KeyMapping OPEN=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.napuli.phone",InputConstants.KEY_P,KeyMapping.Category.register(Napuli.id("phone"))));
     static void register(){
+        PressScreen.register();
         dark=CompanionOptions.current.phoneDark;
         ClientPlayNetworking.registerGlobalReceiver(PhonePacket.TYPE,(p,c)->{
             state=p;PhoneAudio.call(p.call()!=null&&p.call().active()?p.call().id():null);

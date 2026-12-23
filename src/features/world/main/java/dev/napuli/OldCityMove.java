@@ -46,19 +46,41 @@ final class OldCityMove {
         var dimensions = world.resolve("dimensions").resolve("napuli");
         var from = dimensions.resolve("napoli").resolve("data/fabric/attachments.dat");
         var to = dimensions.resolve("napoli_reale").resolve("data/fabric/attachments.dat");
-        if (!Files.exists(from) || Files.exists(to)) return null;
+        var marker = to.resolveSibling("napuli-atlas-migrated");
+        if (!Files.exists(from) || Files.exists(marker)) return null;
+        boolean existing = Files.exists(to);
         var root = NbtIo.readCompressed(from, NbtAccounter.unlimitedHeap());
         var all = root.getCompoundOrEmpty("data").getCompoundOrEmpty(ATTACHMENTS);
         var kept = new ArrayList<String>();
         for (var name : List.copyOf(all.keySet())) if (TIED.contains(name) || hasPosition(all.get(name))) all.remove(name); else kept.add(name);
-        var homes = homes(all.getCompoundOrEmpty("napuli:property_owners"));
+        if (existing) {
+            // A previous sightseeing visit may already have created Fabric attachments.
+            // Never replace a live economy or combine two different populations.
+            var target = NbtIo.readCompressed(to, NbtAccounter.unlimitedHeap());
+            var data = target.getCompoundOrEmpty("data");
+            var current = data.getCompoundOrEmpty(ATTACHMENTS);
+            boolean live = current.contains("napuli:property_owners") || kept.stream()
+                    .anyMatch(key -> key.startsWith("napuli:") && current.contains(key));
+            kept.removeIf(key -> live || !key.startsWith("napuli:") || current.contains(key));
+            for (var key : kept) current.put(key, all.get(key).copy());
+            data.put(ATTACHMENTS,current);
+            target.put("data",data);
+            root = target;
+        }
+        var homes = homes(root.getCompoundOrEmpty("data").getCompoundOrEmpty(ATTACHMENTS)
+                .getCompoundOrEmpty("napuli:property_owners"));
         // the players first: if this stops halfway the next start finds no new file and does it again
         var players = world.resolve("players").resolve("data");
         if (Files.isDirectory(players)) try (var files = Files.list(players)) {
-            for (var file : files.filter(f -> f.toString().endsWith(".dat")).toList()) player(file, homes);
+            for (var file : files.filter(f -> f.toString().endsWith(".dat")).toList()) player(file, homes, existing);
         }
         Files.createDirectories(to.getParent());
-        NbtIo.writeCompressed(root, to);
+        if (!existing || !kept.isEmpty()) {
+            var backup = to.resolveSibling("attachments.dat_pre_atlas");
+            if (existing && !Files.exists(backup)) Files.copy(to,backup);
+            writeSafely(root,to);
+        }
+        Files.writeString(marker,"1");
         Napuli.LOGGER.info("Moved {} records of the old Napoli to the new one", kept.size());
         return kept;
     }
@@ -78,7 +100,17 @@ final class OldCityMove {
         return homes;
     }
 
-    private static void player(Path file, Map<UUID, BlockPos> homes) throws IOException {
+    private static void writeSafely(CompoundTag tag,Path file) throws IOException {
+        var temp = Files.createTempFile(file.getParent(),"napuli-move-", ".tmp");
+        try {
+            NbtIo.writeCompressed(tag,temp);
+            Files.move(temp,file,java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private static void player(Path file, Map<UUID, BlockPos> homes, boolean existing) throws IOException {
         var tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
         boolean changed = false;
         if (tag.getCompoundOrEmpty("respawn").getStringOr("dimension", "").equals(OLD)) { tag.remove("respawn"); changed = true; }
@@ -87,7 +119,9 @@ final class OldCityMove {
             if (!(attachments.get(name) instanceof CompoundTag c) || !c.getStringOr("dimension", "").equals(OLD)) continue;
             attachments.remove(name); changed = true;
         }
-        for (var name : List.of("napuli:custody_cell", "napuli:roadside_tow_bay")) if (attachments.contains(name)) { attachments.remove(name); changed = true; }
+        if (!existing || tag.getStringOr("Dimension","").equals(OLD)) {
+            for (var name : List.of("napuli:custody_cell", "napuli:roadside_tow_bay")) if (attachments.contains(name)) { attachments.remove(name); changed = true; }
+        }
         if (tag.getStringOr("Dimension", "").equals(OLD)) {
             var id = tag.getIntArray("UUID").filter(a -> a.length == 4).map(UUIDUtil::uuidFromIntArray).orElse(null);
             var at = homes.getOrDefault(id, NapoliMap.ENTRANCE);
@@ -100,6 +134,6 @@ final class OldCityMove {
         if (!changed) return;
         var backup = file.resolveSibling(file.getFileName() + "_vecchia_napoli");
         if (!Files.exists(backup)) Files.copy(file, backup);
-        NbtIo.writeCompressed(tag, file);
+        writeSafely(tag,file);
     }
 }

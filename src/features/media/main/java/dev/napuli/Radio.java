@@ -8,9 +8,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * The motorino radio, GTA style: the driver picks a station on the radio wheel (key R), the station is synced on the
- * scooter itself, and every client near the scooter plays that station from the scooter (the sound follows it and
- * dies with it). The songs and station names live in the songs resource pack (assets/napuli/radio/stations.json).
+ * The radio of scooters and cars, GTA style: the driver picks a station on the radio wheel (key R), the station is synced on
+ * the vehicle itself, and every client near it plays that station from there (the sound follows it and dies with it). The songs and station names live in the songs resource pack (assets/napuli/radio/stations.json).
  */
 public final class Radio {
 	private Radio() {}
@@ -40,13 +39,13 @@ public final class Radio {
 	static boolean tune(net.minecraft.server.level.ServerPlayer player, int station) {
 		boolean music = station >= 0 && station < MAX_STATIONS;
 		if (!music && !isLive(station) && station != OFF && station != TALK) return false;
-		if (!(player.getVehicle() instanceof Motorino bike) || bike.getControllingPassenger() != player
-				|| bike.inParade()) return false;
-		if (station == TALK && bike.station() == TALK) {
-			bike.nextTalkCall();
+		if (!(player.getVehicle() instanceof RadioVehicle set) || !set.tunes(player) || set.inParade()) return false;
+		if (station == TALK && set.station() == TALK) {
+			set.nextTalkCall();
 			return true;
 		}
-		bike.setStation(station);
+		if (set instanceof CityVehicle car) car.tune(station);
+		else set.setStation(station);
 		return true;
 	}
 }

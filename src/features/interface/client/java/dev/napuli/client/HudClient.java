@@ -65,10 +65,13 @@ final class HudClient {
 	static Hud.State state() { return state; }
     static Component companionText() { return companion==null?Component.empty():companion.text(); }
 
+	/** during a match only the match is on screen: hunger, work and purse come back afterwards */
+	static boolean playing() { return DuelClient.fighting() || NetClient.playing() || BasketControlsClient.visible(); }
+
 	private static void draw(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
 		Hud.State s = state;
-		if (hidden || s == null || mc.player == null || mc.gui.screen() != null) return;
+		if (hidden || playing() || s == null || mc.player == null || mc.gui.screen() != null) return;
         float scale = CompanionOptions.current.scale() * Math.min(1f, Math.max(.75f, g.guiHeight() / 240f));
         g.pose().pushMatrix();
         g.pose().scale(scale);
@@ -100,6 +103,7 @@ final class HudClient {
 		}
 		y += lh;
 		g.text(f, Component.translatable("napuli.hud.day_clock", Hud.date(s.cityDay()), Hud.clock(s.cityTime())), x, y, 0xffb5dfed, false);
+		if (s.inCity()) g.text(f, "· " + s.degrees() + "°", x + 6 + f.width(Component.translatable("napuli.hud.day_clock", Hud.date(s.cityDay()), Hud.clock(s.cityTime()))), y, 0xffb5dfed, false);
 		y += lh;
 		if (s.stars() > 0) {
 			StringBuilder st = new StringBuilder();

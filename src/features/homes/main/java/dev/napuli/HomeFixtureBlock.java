@@ -88,7 +88,7 @@ final class HomeFixtureBlock extends Block {
     @Override
     protected VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
             net.minecraft.world.phys.shapes.CollisionContext context) {
-        return shapes.get(state.getValue(BlockStateProperties.HORIZONTAL_FACING));
+        return FurnitureSurface.align(this, shapes.get(state.getValue(BlockStateProperties.HORIZONTAL_FACING)), level, pos);
     }
 
     @Override

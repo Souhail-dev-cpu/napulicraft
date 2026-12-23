@@ -41,7 +41,7 @@ Se ti trovi in un’altra dimensione, usa `/napoli` per entrare in città. `/nap
 | Cosa vuoi fare? | Da dove cominciare |
 | --- | --- |
 | [Esplorare Napoli](docs/MAPPA_NAPOLI.md) | Scegli fra 50 mete, da Piazza del Plebiscito al Vesuvio. L’atlante copre 4.096 × 1.360 blocchi. |
-| [Napoli in scala reale](docs/MAPPA_REALE.md) | `/napoli reale` apre tutta la città in scala 1:1, un blocco per metro, con i negozi veri e gli interni arredati. Dati © OpenStreetMap contributors (ODbL). È in costruzione: per ora si visita, non ci sono ancora case e lavori. |
+| [Napoli in scala reale](docs/MAPPA_REALE.md) | `/napoli reale` apre tutta la città in scala 1:1, un blocco per metro, con i negozi veri e gli interni arredati. Dati © OpenStreetMap contributors (ODbL). È in costruzione: case, lavori e trasporti sono disponibili sulla mappa reale. |
 | [Muoversi fra i quartieri](docs/QUARTIERI_E_TRASPORTI.md) | `/trasporti` mostra 10 linee di bus, tram e metro. Il biglietto da **2 €** si paga alla salita e include i cambi per 6.000 tick. |
 | [Conoscere i vicini](docs/NPC_E_CONVERSAZIONI.md) | Scrivi una domanda nel dialogo o scegli **Raccontami di più**. Con `/incarichi` trovi richieste di aiuto, consegne e oggetti smarriti. |
 | [Trovare e arredare casa](docs/NAPOLI_VIVA.md#case-e-arredi) | `/casa` elenca 35 immobili. Dal cartello puoi comprare, affittare o chiedere un mutuo. Usa `/arreda` per spostare mobili e cambiare piastrelle. |
@@ -85,6 +85,8 @@ Sostituisci le parole in maiuscolo con i valori suggeriti in gioco. `UUID` ident
 | Attività | Comandi |
 | --- | --- |
 | Atlante e percorsi | `/napoli mappa` · `/napoli meta ID` · `/napoli annulla` · `/napoli sotterranea` |
+| Mezzi, benzina e multe | <kbd>K</kbd> telecomando · `/mezzi` · `/vicino benzinaio` · `/multe` |
+| Lotto e pesca | `/lotto` · `/pesca` |
 | Servizi e guasti | `/citta` · `/servizi` · `/servizi trasporti` · `/problemi` |
 | Linee e fermate | `/trasporti linea ID` · `/trasporti fermata ID` · `/trasporti cerca ID` · `/trasporti ascensore ID` |
 | Prenotazioni | `/trasporti viaggia DESTINAZIONE` · `/trasporti corsa LINEA DESTINAZIONE` · `/trasporti annulla` |
@@ -96,6 +98,7 @@ Sostituisci le parole in maiuscolo con i valori suggeriti in gioco. `UUID` ident
 | Ospiti e chiavi | `/casa vai ID` · `/casa ospiti ID` · `/casa invita ID NOME` · `/casa revoca ID NOME` · `/casa suona ID` · `/casa chiave ID` |
 | [Cene a casa](docs/NAPOLI_VIVA.md#cene-organizzate-e-reputazione-del-quartiere) | `/cena organizza ID MINUTI` · `/cena invita ID NOME_O_UUID` · `/cena si ID` · `/cena no ID` |
 | Contatti | `/telefono` · `/telefono mio` · `/telefono scambia NOME` · `/telefono accetta NOME` |
+| Altri sport | `/basket` · `/pallavolo` · `/tennis` · `/boxe` · `/kickboxing` · `/judo` (ognuno con `esci`) |
 | Calcio | `/calcio gioca` · `/calcio guarda` · `/calcio campionato` · `/calcio quartiere NOME` · `/calcio premi` |
 
 Una casa ha **5 posti ordinari** per giocatori e NPC, bambini inclusi. In **Casa → Ospiti** puoi autorizzare altri ingressi e gestire separatamente porte, elettrodomestici e contenitori.

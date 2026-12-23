@@ -165,7 +165,7 @@ public final class PublicGym {
         var next = new Workout(machine, pos.immutable(), now, now, 0, p.getLastClientInput().jump(),
                 machine.seated ? p.getVehicle() : null, machine.weighted() ? load(p, SELECTED_LOAD, machine) : 0, coached);
         p.setAttached(ACTIVE, next);
-        if (machine == Machine.PRESS) FootballAction.play(p, FootballAction.Move.BENCH_IDLE, false);
+        if (machine == Machine.PRESS) SportAction.play(p, SportAction.Move.BENCH_IDLE, false);
         NapoliNotice.show(p, machine.help());
         show(p, next);
         return InteractionResult.SUCCESS;
@@ -196,16 +196,16 @@ public final class PublicGym {
             p.setAttached(ACTIVE, w);
         }
         if (w.machine == Machine.PRESS && now - w.last >= 16 && now % 8 == 0)
-            FootballAction.play(p, FootballAction.Move.BENCH_IDLE, false);
+            SportAction.play(p, SportAction.Move.BENCH_IDLE, false);
         if (counting) rep(p, w, now);
         else if (now % 20 == 0) show(p, w);
     }
 
     private static void rep(ServerPlayer p, Workout w, long now) {
         if (now - w.last < w.interval()) return;
-        if (w.machine == Machine.PRESS) FootballAction.play(p, FootballAction.Move.BENCH_PRESS, false);
-        if (w.machine == Machine.CHEST) FootballAction.play(p, FootballAction.Move.CHEST_PRESS, false);
-        if (w.machine == Machine.SHOULDER) FootballAction.play(p, FootballAction.Move.SHOULDER_PRESS, false);
+        if (w.machine == Machine.PRESS) SportAction.play(p, SportAction.Move.BENCH_PRESS, false);
+        if (w.machine == Machine.CHEST) SportAction.play(p, SportAction.Move.CHEST_PRESS, false);
+        if (w.machine == Machine.SHOULDER) SportAction.play(p, SportAction.Move.SHOULDER_PRESS, false);
         CityEffects.sound(p.level(),null, w.pos, SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, .26f, 1.55f);
         CityEffects.particles(p.level(),p, ParticleTypes.CLOUD, false, false,
                 w.pos.getX()+.5, w.pos.getY()+.4, w.pos.getZ()+.5, 3, .17, .1, .17, .02);
@@ -247,7 +247,7 @@ public final class PublicGym {
     private static void end(ServerPlayer p, Workout w) {
         if (w == null) return;
         p.removeAttached(ACTIVE);
-        if (w.machine.weighted()) FootballAction.play(p, FootballAction.Move.BENCH_STOP, false);
+        if (w.machine.weighted()) SportAction.play(p, SportAction.Move.BENCH_STOP, false);
         if (w.seat != null && p.getVehicle() == w.seat) p.stopRiding();
         if (w.seat != null) w.seat.discard();
     }

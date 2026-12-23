@@ -243,6 +243,11 @@ public final class UserMusic {
 			}
 		}
 
+		/** the glass and the doors of a car: outside you only get the bass */
+		private float shut() {
+			var player = net.minecraft.client.Minecraft.getInstance().player;
+			return follow instanceof dev.napuli.RadioVehicle set && set.closed() && (player == null || player.getVehicle() != follow) ? .38f : 1;
+		}
 		private void move() { x = follow.getX(); y = follow.getY() + 0.8; z = follow.getZ(); }
         public void halt() {
             stopped=true;
@@ -253,7 +258,7 @@ public final class UserMusic {
 		@Override
 		public void tick() {
 			age++;
-            if (follow != null) { if (follow.isRemoved()) halt(); else move(); }
+            if (follow != null) { if (follow.isRemoved()) halt(); else { move(); volume = baseVolume * shut(); } }
 			// situations end with a 2-second fade (the stream itself is cut a little later)
 			if (lengthTicks > 0 && age > lengthTicks - 40) volume = baseVolume * Math.max(0, (lengthTicks - age) / 40f);
             if (lengthTicks > 0 && age > lengthTicks + 10) halt();

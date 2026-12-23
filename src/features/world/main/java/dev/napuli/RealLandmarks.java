@@ -247,29 +247,28 @@ final class RealLandmarks {
     }
 
     /** the pitch of the Maradona: its centre (feet), half the length and width of the field of play, and how it lies */
-    static final net.minecraft.core.BlockPos STADIUM = new net.minecraft.core.BlockPos(-4688, 96, 882);
+    static final net.minecraft.core.BlockPos STADIUM = new net.minecraft.core.BlockPos(-4688, 95, 882);
     static final int PITCH_LENGTH = 50, PITCH_WIDTH = 32;
     static final double PITCH_TURN = 1.3711;
 
-    /** white lines and the two goals on the grass of the stadium */
-    static void pitch(Canvas c, int x, int top, int z) {
+    /** the laser map puts a step of a metre round the field: it lies level with the track */
+    static boolean infield(int x, int z) {
+        double dx = x - STADIUM.getX(), dz = z - STADIUM.getZ();
+        if (Math.abs(dx) > 75 || Math.abs(dz) > 75) return false;
+        double cos = Math.cos(PITCH_TURN), sin = Math.sin(PITCH_TURN);
+        return Math.abs(dx * cos + dz * sin) < 63 && Math.abs(-dx * sin + dz * cos) < 41;
+    }
+    /** the mown grass of the stadium, and what stops who runs into a net; goals and lines are models */
+    static void pitch(SportsCentre.Brush c, int x, int top, int z) {
         double dx = x - STADIUM.getX(), dz = z - STADIUM.getZ();
         if (Math.abs(dx) > 70 || Math.abs(dz) > 70) return;
         double cos = Math.cos(PITCH_TURN), sin = Math.sin(PITCH_TURN), u = dx * cos + dz * sin, v = -dx * sin + dz * cos;
         double end = PITCH_LENGTH - Math.abs(u), side = PITCH_WIDTH - Math.abs(v), wide = Math.abs(v);
         boolean in = end > -.5 && side > -.5;
-        boolean line = in && (end < .5 || side < .5 || Math.abs(u) < .5 || Math.abs(Math.hypot(u, v) - 9.15) < .5 || Math.hypot(u, v) < .7
-                || Math.abs(end - 16.5) < .5 && wide < 20.6 || Math.abs(wide - 20.1) < .5 && end < 17
-                || Math.abs(end - 5.5) < .5 && wide < 9.6 || Math.abs(wide - 9.1) < .5 && end < 6 || Math.hypot(end - 11, v) < .6);
-        if (line) c.set(x, top, z, P.WHITE);
-        else if (in && Math.floorMod((int) Math.floor(u + PITCH_LENGTH), 20) < 10) c.set(x, top, z, s("moss_block"));
-        // posts, bar and net
-        if (end <= .5 && end > -3 && wide < 4.5) {
-            boolean post = end > -.5 && wide >= 3.5, net = end <= -2 || wide >= 3.5;
-            if (post) c.fill(x, top + 1, top + 5, z, P.WHITE);
-            else if (end > -.5) c.set(x, top + 5, z, P.WHITE);
-            else if (net) c.fill(x, top + 1, top + 4, z, s("white_stained_glass"));
-        }
+        if (end < -7 || side < -6) return;
+        c.set(x, top, z, !in || Math.floorMod((int) Math.floor((u + PITCH_LENGTH) / 5.5), 2) == 0 ? RealGround.PITCH : RealGround.PITCH_DARK);
+        if (Math.floorMod(x, 6) == 0 && Math.floorMod(z, 6) == 0) c.set(x, top + 5, z, s("light"));
+        if (end <= -.6 && end > -2.4 && wide < 4.6 && (end < -1.4 || wide > 3.8)) for (int y = 1; y < 3; y++) c.set(x, top + y, z, s("barrier"));
     }
 
     /** Stadio Maradona: two tiers of blue seats round the track, concrete ribs outside and the 1990 canopy on its columns */

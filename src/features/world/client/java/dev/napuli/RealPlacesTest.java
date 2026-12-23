@@ -21,6 +21,7 @@ final class RealPlacesTest {
             return true;
         }
         var v = visits.get(next++);
+        if (next % 25 == 0) Napuli.LOGGER.info("[REALTEST] Visit {} of {} ({})",next,visits.size(),v.name);
         for (int x = (v.at.getX() >> 4) - 2; x <= (v.at.getX() >> 4) + 2; x++) for (int z = (v.at.getZ() >> 4) - 2; z <= (v.at.getZ() >> 4) + 2; z++) level.getChunk(x, z);
         for (var u : RealPlaces.units()) if (u.id().equals(v.name)) level.getChunkAt(u.street());
         try { v.check.run(); } catch (RuntimeException e) { wrong(v.name, e.toString()); }
@@ -31,6 +32,11 @@ final class RealPlacesTest {
 
     private static List<Visit> list() {
         var all = new ArrayList<Visit>();
+        RealNaples.STOPS.forEach((name, stop) -> all.add(new Visit(name, RealNaples.arrival(stop), () -> {
+            var at = RealNaples.landing(city,stop);
+            if (at == null) wrong(name,"no safe arrival");
+            else stand(name,"arrival",at);
+        })));
         for (var u : RealPlaces.units()) all.add(new Visit(u.id(), u.at(u.width() / 2, u.depth() / 2), () -> {
             var out = RealRooms.out(u);
             if (RealRooms.home(u) && !(city.getBlockState(u.door()).getBlock() instanceof DoorBlock)) wrong(u.id(), "no front door but " + city.getBlockState(u.door()).getBlock());

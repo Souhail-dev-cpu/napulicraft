@@ -1,6 +1,24 @@
 {
-	"model": {
-		"type": "minecraft:model",
-		"model": "napuli:item/cafe"
-	}
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "thirdperson_righthand",
+          "firstperson_righthand",
+          "thirdperson_lefthand",
+          "firstperson_lefthand"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "napuli:item/espresso"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "napuli:item/cafe"
+    }
+  }
 }

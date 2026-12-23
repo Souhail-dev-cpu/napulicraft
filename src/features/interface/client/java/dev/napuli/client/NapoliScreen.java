@@ -71,7 +71,7 @@ public abstract class NapoliScreen extends Screen {
                         selected ? ACCENT : active ? TEXT : 0xff8199a3, false);
             }
         };
-        button.setTooltip(Tooltip.create(label));
+        if (font.width(label) > w - 10) button.setTooltip(Tooltip.create(label));
         return addRenderableWidget(button);
     }
 

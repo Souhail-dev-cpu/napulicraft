@@ -52,8 +52,8 @@ public final class Music {
 		Playing cur = NOW.get(p.getUUID());
 		boolean busy = cur != null && now < cur.until();
 		if (busy && cur.what().priority >= s.priority && s != Situation.RADIO) return false;
-		// on the scooter with the radio on, the radio is the soundtrack: only the big moments cut in
-		if (p.getVehicle() instanceof Motorino bike && bike.radioOn() && s.priority < 90) return false;
+		// on the road with the radio on, the radio is the soundtrack: only the big moments cut in
+		if (p.getVehicle() instanceof RadioVehicle set && set.radioOn() && s.priority < 90) return false;
 		if (busy && s == Situation.RADIO && cur.what() != Situation.RADIO) return false;
 		var history = LAST.get(p.getUUID());
 		Long last = history == null ? null : history.get(s);

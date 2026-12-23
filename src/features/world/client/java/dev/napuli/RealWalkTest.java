@@ -10,6 +10,8 @@ import net.minecraft.world.level.block.LadderBlock;
 /** Walks the Quartieri Spagnoli like a player (steps, jumps, ladders): which shops and which top floors can be reached from the street? */
 final class RealWalkTest {
     private static final int X0 = -330, X1 = -10, Z0 = -600, Z1 = -330;
+    // A street can bend outside the survey rectangle before reaching a courtyard.
+    private static final int DETOUR = 60;
     private final ServerLevel level;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private RealWalkTest(ServerLevel level) { this.level = level; }
@@ -30,7 +32,7 @@ final class RealWalkTest {
         }
         return true;
     }
-    private static long key(int x, int h, int z) { return (long) (x - X0) << 40 | (long) (z - Z0) << 20 | h; }
+    private static long key(int x, int h, int z) { return (long) (x - X0 + DETOUR) << 40 | (long) (z - Z0 + DETOUR) << 20 | h; }
 
     static void run(ServerLevel level) {
         var map = RealMap.get();
@@ -41,7 +43,7 @@ final class RealWalkTest {
         Set<Long> floor = new HashSet<>();
         var queue = new ArrayDeque<int[]>();
         var start = RealNaples.arrival(new RealNaples.Stop(-70, -560, 0));
-        int h0 = (start.getY() - 1) * 16;
+        int h0 = start.getY() * 16;
         queue.add(new int[] {start.getX(), h0, start.getZ()});
         while (!queue.isEmpty()) {
             var n = queue.poll();
@@ -58,7 +60,7 @@ final class RealWalkTest {
             int[][] next = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0, 0}};
             for (var d : next) {
                 int a = x + d[0], e = z + d[1];
-                if (a < X0 || e < Z0 || a >= X1 || e >= Z1) continue;
+                if (a < X0 - DETOUR || e < Z0 - DETOUR || a >= X1 + DETOUR || e >= Z1 + DETOUR) continue;
                 boolean ladder = level.getBlockState(walk.pos.set(a, h >> 4, e)).getBlock() instanceof LadderBlock;
                 if (d[0] == 0 && d[1] == 0 && ladder && walk.free(a, e, h, h + 48) && seen.add(key(a, h + 16, e))) queue.add(new int[] {a, h + 16, e});
                 if (ladder && d[0] + d[1] != 0 && seen.add(key(a, h, e))) queue.add(new int[] {a, h, e});
@@ -72,7 +74,7 @@ final class RealWalkTest {
                 }
             }
         }
-        int houses = 0, in = 0, up = 0, shops = 0, open = 0;
+        int houses = 0, in = 0, up = 0, shops = 0, open = 0, expanded = 0;
         for (int id = 1; id <= map.buildingCount(); id++) {
             var b = map.byId(id);
             if (b.kind() != 0 || b.way() != RealMap.STAIR && !b.ladder() || b.stairX() < X0 + 25 || b.stairX() > X1 - 25 || b.stairZ() < Z0 + 25 || b.stairZ() > Z1 - 25) continue;
@@ -85,11 +87,14 @@ final class RealWalkTest {
             if (shop.x() < X0 + 12 || shop.x() > X1 - 12 || shop.z() < Z0 + 12 || shop.z() > Z1 - 12) continue;
             shops++;
             var d = RealNaplesGenerator.dir(shop.facing());
+            int fx=shop.x()-d.getStepX(), fz=shop.z()-d.getStepZ();
+            int id=map.buildingId(fx,fz);
+            if (RealShops.depth(map,shop,id,map.byId(id),fx,fz,d.getStepX(),d.getStepZ(),RealNaplesGenerator.SEA+map.ground(shop.x(),shop.z()))>5) expanded++;
             boolean ok = false;
             for (int e = 2; e <= 7; e++) ok |= floor.contains((long) (shop.x() - d.getStepX() * e) << 32 | (shop.z() - d.getStepZ() * e) & 0xffffffffL);
             if (ok) open++; else Napuli.LOGGER.info("[REALTEST] closed shop {} {}", shop, map.ground(shop.x(), shop.z()));
         }
-        Napuli.LOGGER.info("[REALTEST] WALK houses {} entered {} top floor {} shops {} open {}", houses, in, up, shops, open);
-        if (up < houses * .85 || open < shops * .85) throw new IllegalStateException("Too many closed doors in the Quartieri Spagnoli");
+        Napuli.LOGGER.info("[REALTEST] WALK houses {} entered {} top floor {} shops {} open {} enlarged {}", houses, in, up, shops, open, expanded);
+        if (houses < 207 || up < houses || in < houses || shops < 44 || open < shops) throw new IllegalStateException("Too many closed doors in the Quartieri Spagnoli");
     }
 }

@@ -62,8 +62,11 @@ run-autotest/
 !/src/features/mobility/main/resources/assets/napuli/sounds/vehicle/bike_horn.ogg
 !/src/features/mobility/main/resources/assets/napuli/sounds/vehicle/crash.ogg
 !/src/features/weapons/main/resources/assets/napuli/sounds/weapon/*.ogg
+# Games hall noises synthesised by tools/audio/sala.cjs.
+!/src/features/leisure/main/resources/assets/napuli/sounds/sala/*.ogg
 napulicraft/
 canzoni/
 # local logs and previews
+/logs/
 verifica-*.log
 esportazione-*.log

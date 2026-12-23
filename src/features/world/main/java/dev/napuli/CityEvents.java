@@ -30,6 +30,7 @@ final class CityEvents {
             long day=NapoliBroadcast.day(city);
             if(city.getAttachedOrElse(ANNOUNCED,Long.MIN_VALUE)!=day) {
                 city.setAttached(ANNOUNCED,day);
+                CityPress.report(city,"Comune",new net.minecraft.core.BlockPos(10,84,3),label(event(day))+" - avvio delle attivita.");
                 int rep=city.getAttachedOrElse(REPUTATION,50);
                 city.setAttached(REPUTATION,Math.clamp(rep+(danger(city)?-2:1),0,100));
                 for(var p:city.players())NapoliNotice.show(p, Component.literal("Notizie di Napoli: "+label(event(day))+". Le routine e i prezzi si adeguano all'evento."));

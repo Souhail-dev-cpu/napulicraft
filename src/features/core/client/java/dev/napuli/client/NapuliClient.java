@@ -30,8 +30,10 @@ public class NapuliClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		registerRenderer(Napuli.MUNACIELLO, MunacielloRenderer::new);
 		registerRenderer(Napuli.GIGANTE, GiganteRenderer::new);
-		ModelLayerRegistry.registerModelLayer(MotorinoModel.LAYER, MotorinoModel::createLayer);
+		MeshItem.register();
 		registerRenderer(Napuli.MOTORINO, MotorinoRenderer::new);
+		registerRenderer(Napuli.GAME_TABLE, GameTableRenderer::new);
+		GameScreen.register();
 		ModelLayerRegistry.registerModelLayer(CityVehicleRenderer.LAYER,CityVehicleRenderer::layer);
 		registerRenderer(Napuli.CITY_VEHICLE, CityVehicleRenderer::new);
 		registerRenderer(Napuli.CIABATTA, ThrownItemRenderer::new);
@@ -44,6 +46,8 @@ public class NapuliClient implements ClientModInitializer {
 		HudClient.register();
 		CompanionScreen.register();
 		PickpocketScreen.register();
+        CafeScreen.register();
+        dev.napuli.SurfaceModel.register();
 		VicoliInventoryScreen.register();
 		VicoliPerceptionClient.register();
 		PickpocketClientTest.register();
@@ -63,7 +67,10 @@ public class NapuliClient implements ClientModInitializer {
 		FootballCalendarScreen.register();
 		FootballTrainingScreen.register();
 		FootballControlsClient.register();
-		FootballActionClient.register();
+		SportActionClient.register();
+		BasketControlsClient.register();
+		DuelClient.register();
+		NetClient.register();
 		EmploymentScreen.register();
 		TelevisionScreen.register();
 		dev.napuli.LivingCityTest.register();
@@ -166,7 +173,12 @@ public class NapuliClient implements ClientModInitializer {
 			return textures[index] = Napuli.id("textures/entity/" + name + ".png");
 		}
 
-		@Override public Identifier getTextureLocation(NapoliResidentModel.State state) {
+		private static final Identifier[] STAFF_TEXTURES={null,Napuli.id("textures/entity/lina.png"),
+            Napuli.id("textures/entity/gino.png"),Napuli.id("textures/entity/vvf_capo.png"),Napuli.id("textures/entity/vvf_squadra.png"),
+            Napuli.id("textures/entity/kebabbaro.png"),Napuli.id("textures/entity/barista.png"),
+            Napuli.id("textures/entity/pizzaiolo_locale.png"),Napuli.id("textures/entity/cuoco.png"),Napuli.id("textures/entity/friggitore.png")};
+        @Override public Identifier getTextureLocation(NapoliResidentModel.State state) {
+            if(state.staff!=dev.napuli.NapoliResident.Staff.NONE) return STAFF_TEXTURES[state.staff.ordinal()];
 			if (state.rosterLook>=0) {
 				int index = dev.napuli.RosterAppearance.texture(state.rosterLook);
 				var id = ROSTER_TEXTURES[index];
@@ -187,8 +199,11 @@ public class NapuliClient implements ClientModInitializer {
 		@Override public NapoliResidentModel.State createRenderState() { return new NapoliResidentModel.State(); }
 		@Override public void submit(NapoliResidentModel.State state, PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
 				net.minecraft.client.renderer.state.level.CameraRenderState camera) {
-			super.submit(state,pose,collector,camera);
-			NpcSpeechBubbles.submit(state.speech,getFont(),state,pose,collector,camera);
+			pose.pushPose();
+            if (state.diningChair) pose.translate(0,-.58,0);
+            super.submit(state,pose,collector,camera);
+            pose.popPose();
+            NpcSpeechBubbles.submit(state.speech,getFont(),state,pose,collector,camera);
 		}
 		@Override protected net.minecraft.world.phys.AABB getBoundingBoxForCulling(dev.napuli.NapoliResident npc,float partialTick) {
 			var bounds=super.getBoundingBoxForCulling(npc,partialTick);
@@ -213,18 +228,38 @@ public class NapuliClient implements ClientModInitializer {
 		@Override
 		public void extractRenderState(dev.napuli.NapoliResident npc, NapoliResidentModel.State state, float partialTick) {
 			super.extractRenderState(npc, state, partialTick);
-			state.speech=NpcSpeechBubbles.extract(npc,partialTick);
+			state.diningChair=npc.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand seat
+                    && seat.isMarker() && npc.level().dimension().identifier().equals(Napuli.id("negozi"));
+            state.sip=npc.isUsingItem() && npc.getUseItem().is(Napuli.CAFE)
+                    ? Math.min(1f,Math.min(npc.getTicksUsingItem()+partialTick,npc.getUseItemRemainingTicks()-partialTick)/6f) : 0;
+            if (state.diningChair) {
+                var chair=npc.level().getBlockState(npc.getVehicle().blockPosition());
+                var facing=net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+                if (chair.hasProperty(facing)) {
+                    state.bodyRot=chair.getValue(facing).toYRot();
+                    state.yRot=0;
+                }
+            }
+            state.speech=NpcSpeechBubbles.extract(npc,partialTick);
 			state.role = npc.role();
             state.policeProp=state.role==dev.napuli.NapoliResident.Role.CARABINIERE && dev.napuli.PoliceResponse.prop(npc.getMainHandItem());
             state.policeShield=state.role==dev.napuli.NapoliResident.Role.CARABINIERE && npc.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD);
-			state.rosterLook=npc.rosterLook();
+			state.staff=npc.staff();
+            state.rosterLook=npc.rosterLook();
             state.variant = state.rosterLook<0 ? npc.variant() : dev.napuli.RosterAppearance.texture(state.rosterLook) % state.role.variants();
 			state.alternateCivic = (state.role == dev.napuli.NapoliResident.Role.CIVIC_WOMAN || state.role == dev.napuli.NapoliResident.Role.CIVIC_MAN) && (npc.getUUID().hashCode() & 1) == 0;
 			state.footballActor = npc.getId(); state.gesture=npc.gesture();state.mood=npc.mood();state.vitality=npc.vitality();state.animationOffset=Math.floorMod(npc.getUUID().hashCode(),97);
 			state.sleeping=npc.isSleeping();
 			state.activity = npc.activity();
 			motion.extract(npc, state, partialTick);
-			if (npc.getVehicle() instanceof Motorino bike) {
+			if (npc.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand seat
+                    && seat.isMarker() && npc.level().dimension()==dev.napuli.RealNaples.LEVEL
+                    && npc.level().getBlockState(seat.blockPosition().above()).is(
+                            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(Napuli.id("sedia_imbottita")))) {
+                state.bodyRot=npc.getYRot(partialTick);
+                state.yRot=0;
+            }
+            if (npc.getVehicle() instanceof Motorino bike) {
 				state.bodyRot = bike.getYRot(partialTick);
 				state.yRot = 0;
 				state.xRot = 0;
@@ -233,20 +268,30 @@ public class NapuliClient implements ClientModInitializer {
 	}
 
 	static class MotorinoRenderer extends MobRenderer<Motorino, MotorinoModel.State, MotorinoModel> {
-		static final Identifier TEX = Napuli.id("textures/entity/motorino.png");
+		private static final Identifier[] PAINT = java.util.stream.Stream.of("scooter", "scooter_bianco", "scooter_rosso", "scooter_nero")
+				.map(name -> Napuli.id("textures/entity/vehicles/" + name + ".png")).toArray(Identifier[]::new);
+		private static final Identifier POLICE = Napuli.id("textures/entity/vehicles/scooter_cc.png");
 
         private final VehicleMotion motion = new VehicleMotion();
 
-		MotorinoRenderer(EntityRendererProvider.Context ctx) { super(ctx, new MotorinoModel(ctx.bakeLayer(MotorinoModel.LAYER)), 0.5f); }
+		MotorinoRenderer(EntityRendererProvider.Context ctx) {
+			super(ctx, new MotorinoModel(new MeshModel("motorino", true)), 0.5f);
+			addLayer(new net.minecraft.client.renderer.entity.layers.RenderLayer<MotorinoModel.State, MotorinoModel>(this) {
+				@Override public void submit(PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector out, int light, MotorinoModel.State state, float yRot, float xRot) {
+					if (!state.isInvisible) getParentModel().mesh.submit(pose, out, getTextureLocation(state), light, getOverlayCoords(state, 0));
+				}
+			});
+		}
 
-		@Override public Identifier getTextureLocation(MotorinoModel.State s) { return TEX; }
+		@Override public Identifier getTextureLocation(MotorinoModel.State s) { return s.police ? POLICE : PAINT[s.color]; }
         @Override public void extractRenderState(Motorino bike,MotorinoModel.State state,float delta){
             super.extractRenderState(bike,state,delta);
             state.police=bike.policeVehicle();
+            state.color=Math.floorMod(bike.getUUID().hashCode(),PAINT.length);
             state.headlights=bike.mechanics().headlights();
             state.delivery=bike.deliveryScooter();
             state.lidProgress=state.delivery ? VehicleMotion.ease(bike.deliveryLid(delta)) : 0;
-            var dynamics = motion.sample(bike,state,delta,.28f);
+            var dynamics = motion.sample(bike,state,delta,.34f);
             state.rotation = dynamics.rotation;
             state.steering = dynamics.steering;
             state.roll = CompanionOptions.current.reducedMotion ? 0 : dynamics.roll;

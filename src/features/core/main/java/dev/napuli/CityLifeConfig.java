@@ -52,6 +52,8 @@ final class CityLifeConfig {
         boolean nightlifeEnabled = true;
         boolean nightlifeLights = true;
         int nightlifeVolume = 45;
+        boolean fuelEnabled = true;
+        boolean speedCamerasEnabled = true;
         boolean marketEnabled = true;
         int marketStock = 32;
         int marketPriceOffset = 0;

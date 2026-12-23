@@ -1,6 +1,5 @@
 package dev.napuli;
 
-import java.util.BitSet;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
  * Boarding order determines the driver, middle seat and rear seat on both sides.
  * Sneak + right click to pick it up when empty. Riding it turns the radio on.
  */
-public class Motorino extends Mob {
+public class Motorino extends Mob implements RadioVehicle {
     private final Boarding boarding = new Boarding();
     boolean boarding() { return boarding.entering(this); }
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> MECHANICAL=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
@@ -40,7 +39,7 @@ public class Motorino extends Mob {
         mechanics.tick();
         if (deliveryScooter() && level() instanceof ServerLevel city) PizzaDelivery.tick(this, city);
     }
-    @Override public void move(net.minecraft.world.entity.MoverType type,Vec3 requested){var before=position();super.move(type,mechanics==null?requested:mechanics.limitMotion(requested));if(mechanics!=null)mechanics.moved(requested,position().subtract(before));}
+    @Override public void move(net.minecraft.world.entity.MoverType type,Vec3 requested){var before=position();super.move(type,mechanics==null?requested:mechanics.limitMotion(requested));if(mechanics!=null&&type==net.minecraft.world.entity.MoverType.PLAYER&&!level().isClientSide())mechanics.step(position().subtract(before).horizontalDistance());if(mechanics!=null)mechanics.moved(requested,position().subtract(before));}
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> CITIZEN=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> POLICE=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> STOLEN=net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
@@ -77,8 +76,7 @@ public class Motorino extends Mob {
 			net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
 	private static final net.minecraft.network.syncher.EntityDataAccessor<Long> TALK_CUE =
 			net.minecraft.network.syncher.SynchedEntityData.defineId(Motorino.class, net.minecraft.network.syncher.EntityDataSerializers.LONG);
-	private final BitSet remainingCalls = new BitSet();
-	private int previousTalkCall = -1;
+	private final RadioTalk.Round talkRound = new RadioTalk.Round();
 	private int paradeTicks;
 	private net.minecraft.core.BlockPos paradeGoal;
 	private int lastStation = 0;
@@ -103,20 +101,10 @@ public class Motorino extends Mob {
 			else entityData.set(TALK_CUE, (long) RadioTalk.NO_CALL);
 		}
 	}
-	public boolean radioOn() { return station() != Radio.OFF; }
+	@Override public boolean tunes(Entity who) { return who != null && !inParade() && getFirstPassenger() == who; }
 
-	void nextTalkCall() {
-		boolean newRound = remainingCalls.isEmpty();
-		if (newRound) remainingCalls.set(0, RadioTalk.CALLS.size());
-		boolean excludePrevious = newRound && previousTalkCall >= 0;
-		if (excludePrevious) remainingCalls.clear(previousTalkCall);
-		int skip = getRandom().nextInt(remainingCalls.cardinality());
-		int choice = remainingCalls.nextSetBit(0);
-		for (int i = 0; i < skip; i++) choice = remainingCalls.nextSetBit(choice + 1);
-		if (excludePrevious) remainingCalls.set(previousTalkCall);
-		remainingCalls.clear(choice);
-		previousTalkCall = choice;
-		entityData.set(TALK_CUE, RadioTalk.cue(level().getGameTime(), choice));
+	@Override public void nextTalkCall() {
+		entityData.set(TALK_CUE, RadioTalk.cue(level().getGameTime(), talkRound.next(getRandom())));
 	}
 
 	@Override
@@ -164,12 +152,7 @@ public class Motorino extends Mob {
 	public void aiStep() {
 		super.aiStep();
 		if (deliveryScooter()) return;
-		if (!level().isClientSide() && station() == Radio.TALK) {
-			long cue = talkCue();
-			int call = RadioTalk.index(cue);
-			if (call < 0 || level().getGameTime() - RadioTalk.started(cue) >= RadioTalk.CALLS.get(call).length())
-				nextTalkCall();
-		}
+		if (!level().isClientSide() && station() == Radio.TALK && RadioTalk.Round.over(talkCue(), level().getGameTime())) nextTalkCall();
         if(level() instanceof ServerLevel city&&VehicleTheft.tick(this,city))return;
         if(level() instanceof ServerLevel city&&PoliceVehicles.drive(this,city))return;
 		if(level() instanceof ServerLevel city&&CityMobility.drive(this,city))return;

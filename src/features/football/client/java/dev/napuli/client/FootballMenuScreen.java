@@ -18,12 +18,13 @@ final class FootballMenuScreen extends NapoliScreen {
     @Override protected void init() {
         int roleSpace = menu.roleChosen() ? 42 : 0;
         layout(520, (menu.canReturn() ? 226 : 198) - roleSpace);
-        int third = (panelWidth - 28) / 3, half = (panelWidth - 24) / 2;
+        int third = (panelWidth - 28) / 3;
         option("watch_option", "guarda", left + 10, top + 44, third);
         option("play_option", "gioca napoli", left + 14 + third, top + 44, third);
         option("away_option", "gioca ospiti", left + 18 + 2 * third, top + 44, third);
-        option("training_option", "palestra", left + 10, top + 72, half);
-        option("profile_option", "", left + 14 + half, top + 72, half);
+        option("keeper_option", "gioca portiere", left + 10, top + 72, third);
+        option("training_option", "palestra", left + 14 + third, top + 72, third);
+        option("profile_option", "", left + 18 + 2 * third, top + 72, third);
         if (!menu.roleChosen()) {
             option("role.attack", "ruolo attaccante", left + 10, top + 114, third);
             option("role.midfield", "ruolo centrocampista", left + 14 + third, top + 114, third);

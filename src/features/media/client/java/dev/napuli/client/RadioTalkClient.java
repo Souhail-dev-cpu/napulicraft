@@ -1,7 +1,7 @@
 package dev.napuli.client;
 
-import dev.napuli.Motorino;
 import dev.napuli.RadioTalk;
+import dev.napuli.RadioVehicle;
 import dev.napuli.client.music.RadioStations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
@@ -12,7 +12,7 @@ import net.minecraft.sounds.SoundSource;
 
 /** Follows one nearby broadcast. The server chooses the episode and its timing. */
 final class RadioTalkClient {
-    private static Motorino source;
+    private static RadioVehicle source;
     private static long cue = RadioTalk.NO_CALL;
     private static int segmentStart = -1;
     private static SpatialVoice voice;
@@ -32,7 +32,9 @@ final class RadioTalkClient {
         voice = null;
     }
 
-    static void tick(Minecraft mc, Motorino bike) {
+    static boolean speaking(Minecraft mc) { return voice != null && mc.getSoundManager().isActive(voice); }
+
+    static void tick(Minecraft mc, RadioVehicle bike) {
         if (bike == null) {
             if (source != null) stop(mc);
             return;
@@ -48,7 +50,7 @@ final class RadioTalkClient {
             stop(mc);
             source = bike;
             cue = update;
-            if (bike.hasPassenger(mc.player))
+            if (bike.body().hasPassenger(mc.player))
                 RadioClient.showBanner(RadioStations.TALK_NAME, label(call), RadioStations.TALK_COLOR);
         }
         long elapsed = mc.level.getGameTime() - RadioTalk.started(update);
@@ -60,12 +62,12 @@ final class RadioTalkClient {
         segmentStart = next;
         // A listener arriving halfway through a sentence joins at the next clean handoff.
         if (segment != null && elapsed - next <= 14) {
-            voice = new SpatialVoice(segment.sound(), bike);
+            voice = new SpatialVoice(segment.sound(), bike.body());
             mc.getSoundManager().play(voice);
         }
     }
 
-    static String onAir(Motorino bike) {
+    static String onAir(RadioVehicle bike) {
         int index = RadioTalk.index(bike.talkCue());
         return index >= 0 && index < RadioTalk.CALLS.size() ? label(RadioTalk.CALLS.get(index)) : "";
     }
@@ -76,9 +78,9 @@ final class RadioTalkClient {
     }
 
     private static final class SpatialVoice extends AbstractSoundInstance implements TickableSoundInstance {
-        private final Motorino bike;
+        private final net.minecraft.world.entity.Entity bike;
 
-        SpatialVoice(Identifier sound, Motorino bike) {
+        SpatialVoice(Identifier sound, net.minecraft.world.entity.Entity bike) {
             super(sound, SoundSource.RECORDS, SoundInstance.createUnseededRandom());
             this.bike = bike;
             volume = 1.15f;

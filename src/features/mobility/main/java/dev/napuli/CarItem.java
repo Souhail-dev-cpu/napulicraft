@@ -18,7 +18,7 @@ import static dev.napuli.CityText.t;
 
 /** Place a personal car and pack it back into an item with its current condition. */
 final class CarItem extends Item {
-    private static final String CONDITION = "napuli_car_condition";
+    private static final String CONDITION = "napuli_car_condition", FUEL = "napuli_car_fuel";
 
     CarItem(Properties properties) { super(properties); }
 
@@ -35,6 +35,7 @@ final class CarItem extends Item {
         float condition = data.getFloatOr(CONDITION, 1);
         car.configurePersonal(player.getUUID());
         car.setHealth(car.getMaxHealth() * (Float.isFinite(condition) ? Math.clamp(condition, .05f, 1f) : 1f));
+        car.mechanics().fuel(data.getFloatOr(FUEL, 1));
         float yaw = player.getYRot();
         car.snapTo(at.getX()+.5, at.getY(), at.getZ()+.5, yaw, 0);
         car.setYBodyRot(yaw);
@@ -67,14 +68,16 @@ final class CarItem extends Item {
         var data = new CompoundTag();
         float condition = car.mechanics().condition();
         data.putFloat(CONDITION, condition);
+        data.putFloat(FUEL, car.mechanics().fuel());
         item.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-        item.set(DataComponents.LORE, new ItemLore(List.of(t("car.controls"), t("car.condition", Math.round(condition * 100)))));
+        item.set(DataComponents.LORE, new ItemLore(List.of(t("car.controls"), t("car.condition", Math.round(condition * 100)), t("car.fuel", Math.round(car.mechanics().fuel() * 100)))));
         var inventory = PlayerInventoryPlan.copy(player);
         if (!PlayerInventoryPlan.add(inventory, item)) {
             player.sendOverlayMessage(t("scooter.full"));
             return false;
         }
         PlayerInventoryPlan.apply(player, inventory);
+        MyVehicles.forget(player.level(), car.getUUID());
         car.discard();
         return true;
     }

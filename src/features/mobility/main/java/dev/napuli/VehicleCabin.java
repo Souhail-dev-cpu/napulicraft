@@ -11,7 +11,7 @@ public final class VehicleCabin {
         public double aisleEnd(){return length/2.0-1.35;}
     }
     private static final Layout CAR=new Layout(2.15f,4.6f,1.95f,.3,List.of(
-            new Vec3(-.48,-.05,.36),new Vec3(.48,-.05,.36),new Vec3(-.48,-.05,-.85),new Vec3(.48,-.05,-.85)));
+            new Vec3(-.48,-.2,.36),new Vec3(.48,-.2,.36),new Vec3(-.48,-.2,-.85),new Vec3(.48,-.2,-.85)));
     public static final Layout AMBULANCE = new Layout(2.15f, 4.6f, 2.64f, .34, List.of(
             new Vec3(-.48, -.01, .76), new Vec3(.48, -.01, .76),
             new Vec3(-.49, .08, -.95), new Vec3(.49, .08, -.95)));

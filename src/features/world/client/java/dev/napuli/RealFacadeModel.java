@@ -26,6 +26,10 @@ final class RealFacadeModel extends WrapperBlockStateModel {
 
     @Override
     public void emitQuads(QuadEmitter out, BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, Predicate<Direction> cull) {
+        emitFacade(out, level, pos, state);
+    }
+
+    static void emitFacade(QuadEmitter out, BlockAndTintGetter level, BlockPos pos, BlockState state) {
         var map = RealMap.get();
         int x = pos.getX(), y = pos.getY(), z = pos.getZ(), id = map.buildingId(x, z);
         var lines = map.lines(x, z);
@@ -54,8 +58,8 @@ final class RealFacadeModel extends WrapperBlockStateModel {
             var near = pen.level.getBlockState(at.set(nx, y, nz));
             if (other == id) {
                 if (near.isSolidRender() || near.is(RealFacadeBlock.BLOCK) && !open(near)) continue;
-                boolean jamb = near.is(RealFacadeBlock.BLOCK);
-                pen.side(T.INTERNO, tint, x, y, z, d, jamb ? lines.front(first == 0 ? 0 : first) : null, first != 0);
+                boolean jamb = near.is(RealFacadeBlock.BLOCK) || RealShutterModel.row(near.getBlock()) >= 0;
+                pen.side(T.INTERNO, tint, x, y, z, d, jamb && first != 0 ? lines.front(first) : null, first != 0);
             } else if (first == 0 && !near.isSolidRender() && !near.is(RealFacadeBlock.BLOCK) && !drawn(map, id, x, z, d)) {
                 pen.side(T.INTONACO, RealColours.plaster(b, id), x, y, z, d, null, false);        // no real line runs here: a plain wall on the cell itself
             }
@@ -518,23 +522,34 @@ final class RealFacadeModel extends WrapperBlockStateModel {
         private static final int[] SIGN = {0xff5a3420, 0xffa83228, 0xff2f5c3c, 0xffd07a28, 0xff3c7a44, 0xff2c9a50, 0xff2c4c84, 0xff24242a, 0xff1f3f78, 0xff2f8088, 0xff3a7ab0, 0xffc49a3a, 0xff50565c, 0xffb05a80, 0xff6a4a30};
 
         private void shop(float c, float h, int y, int category) {
-            float y1 = y + shopHeight(y), way = .55f;
+            float y1 = y + shopHeight(y), way = Math.min(.55f,h);
             int colour = SIGN[Math.clamp(category, 0, SIGN.length - 1)], r = RealNaplesGenerator.hash(f.id, Math.round(c), 8);
             boolean wooden = r % 3 == 0;
             var t = wooden ? T.LEGNO : look == Look.MODERNO ? T.MARMO : T.PIPERNO;
             int tint = wooden ? RealColours.mix(colour, 0xff8a6a4a, .3f) : look == Look.MODERNO ? 0xffd8cdb8 : 0xffffffff;
+            float base = RealShutterModel.threshold(f,c,h,y);
+            float sill = base + .42f;
             threshold(c, h, y);
+            float doorStep = RealShutterModel.doorway(f,c,h,y);
+            pen.box(T.PIETRA, 0xffc7bfb4, c-way, c+way, y-.61f, doorStep, -.44f, .18f, RealPen.ALL);
+            if (h>way) {
+                pen.box(T.PIETRA, 0xffc7bfb4, c-h, c-way, y-.61f, base, -.44f, .18f, RealPen.ALL);
+                pen.box(T.PIETRA, 0xffc7bfb4, c+way, c+h, y-.61f, base, -.44f, .18f, RealPen.ALL);
+            }
+            for (float edge : new float[]{c-h, c+h}) {
+                pen.box(T.INTERNO, 0xff555960, edge-.05f, edge+.05f, base, y1, -.04f, .115f, RealPen.ALL);
+            }
             hole(c, h, y - .5f, y1, .3f, 0xffb8b2a8);
-            pen.box(t, tint, c - h - .2f, c - h, y - .2f, y1, 0, .1f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT);
-            pen.box(t, tint, c + h, c + h + .2f, y - .2f, y1, 0, .1f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT);
+            pen.box(t, tint, c - h - .2f, c - h, y - .6f, y1, 0, .1f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT);
+            pen.box(t, tint, c + h, c + h + .2f, y - .6f, y1, 0, .1f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT);
             for (int q = -1; q <= 1; q += 2) {               // two windows on a low wooden base, the door open between them
                 float a = q < 0 ? c - h : c + way, e = q < 0 ? c - way : c + h;
                 if (e - a < .15f) continue;
-                pen.box(T.LEGNO, RealColours.mix(colour, 0xff302820, .35f), a, e, y - .2f, y + .42f, -.16f, -.06f, RealPen.FRONT | RealPen.UP | RealPen.LEFT | RealPen.RIGHT | RealPen.BACK);
-                pen.glass(T.VETRINA, 0xffffffff, a, e, y + .42f, y1 - .1f, -.1f);
+                pen.box(T.LEGNO, RealColours.mix(colour, 0xff302820, .35f), a, e, y - .6f, sill, -.16f, -.06f, RealPen.FRONT | RealPen.UP | RealPen.LEFT | RealPen.RIGHT | RealPen.BACK);
+                pen.glass(T.VETRINA, 0xffffffff, a, e, sill, y1 - .1f, -.1f);
                 pen.box(T.INTERNO, 0xff9a9a98, a, e, y1 - .12f, y1, -.16f, -.04f, RealPen.FRONT | RealPen.DOWN | RealPen.BACK);
                 float p = q < 0 ? e - .06f : a;
-                pen.box(T.INTERNO, 0xff9a9a98, p, p + .06f, y - .1f, y1, -.16f, -.04f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT | RealPen.BACK);
+                pen.box(T.INTERNO, 0xff9a9a98, p, p + .06f, y - .6f, y1, -.16f, -.04f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT | RealPen.BACK);
             }
             // the sign board: StreetNameRenderer writes the real name on it
             pen.box(T.INSEGNA, colour, c - h - .2f, c + h + .2f, y1, y1 + .55f, 0, .16f, RealPen.LEFT | RealPen.RIGHT | RealPen.UP | RealPen.DOWN);

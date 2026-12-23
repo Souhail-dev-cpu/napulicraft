@@ -14,14 +14,17 @@ import net.minecraft.network.chat.Component;
 final class FootballControlsClient {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Napuli.id("football"));
     private static final KeyMapping PASS = bind("pass", InputConstants.KEY_G);
-    private static final KeyMapping SHOOT = bind("shoot", InputConstants.KEY_V);
+    static final KeyMapping SHOOT = bind("shoot", InputConstants.KEY_V);
     private static final KeyMapping CURL = bind("curl", InputConstants.KEY_K);
     private static final KeyMapping CHIP = bind("chip", InputConstants.KEY_M);
+    static final KeyMapping CROSS = bind("cross", InputConstants.KEY_C);
     private static final KeyMapping REQUEST = bind("request", InputConstants.KEY_B);
-    private static final KeyMapping INTERCEPT = bind("intercept", InputConstants.KEY_N);
+    static final KeyMapping INTERCEPT = bind("intercept", InputConstants.KEY_N);
     private static final KeyMapping MOVES = bind("moves", InputConstants.KEY_U);
     private static int situation, stamina, remaining;
     private static boolean away;
+    /** the gestures are made to be seen: the match is played from behind, and the view goes back to what it was */
+    private static net.minecraft.client.CameraType before;
 
     private FootballControlsClient() {}
 
@@ -39,8 +42,11 @@ final class FootballControlsClient {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.level == null) remaining = 0;
             else if (remaining > 0) remaining--;
+            if (visible() && before == null) { before = mc.options.getCameraType(); if (before.isFirstPerson()) mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); }
+            else if (!visible() && before != null) { if (mc.level != null) mc.options.setCameraType(before); before = null; }
             handle(mc, PASS, "passa", situation == FootballControls.YOURS);
-            handle(mc, SHOOT, "tira", canShoot());
+            handle(mc, SHOOT, "tira", canShoot() || loose());
+            handle(mc, CROSS, "cross", canShoot());
             handle(mc, CURL, "effetto", canShoot());
             handle(mc, CHIP, "pallonetto", canShoot());
             while (MOVES.consumeClick()) openMoves(mc);
@@ -53,10 +59,11 @@ final class FootballControlsClient {
             var font = Minecraft.getInstance().font;
             var title = Component.translatable(away ? "napuli.football.side_away" : "napuli.football.side_home");
             var labels = switch (situation) {
-                case FootballControls.YOURS -> new Component[]{label(PASS, "pass"), label(SHOOT, "shoot"), label(MOVES, "moves")};
+                case FootballControls.YOURS -> new Component[]{label(PASS, "pass"), label(SHOOT, "shoot"), label(CROSS, "cross"), label(MOVES, "moves")};
                 case FootballControls.TEAM -> new Component[]{label(REQUEST, "request")};
-                case FootballControls.TEAM_PASS -> new Component[0];
-                default -> new Component[]{label(INTERCEPT, "intercept")};
+                case FootballControls.TEAM_PASS -> new Component[]{label(SHOOT, "aerial")};
+                case FootballControls.FREE -> new Component[]{label(SHOOT, "aerial"), label(INTERCEPT, "intercept"), label(INTERCEPT, "slide")};
+                default -> new Component[]{label(INTERCEPT, "intercept"), label(INTERCEPT, "slide")};
             };
             int width = font.width(title);
             for (var label : labels) width = Math.max(width, font.width(label));
@@ -78,6 +85,9 @@ final class FootballControlsClient {
     static boolean visible() { return remaining > 0; }
 
     static boolean canShoot() { return visible() && situation == FootballControls.YOURS; }
+
+    /** nobody has the ball: it can be met with the head or on the volley */
+    private static boolean loose() { return visible() && (situation == FootballControls.FREE || situation == FootballControls.TEAM_PASS); }
 
     private static Component label(KeyMapping mapping, String action) {
         return Component.translatable("napuli.football.hud." + action, mapping.getTranslatedKeyMessage());

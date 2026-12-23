@@ -31,7 +31,7 @@ final class RealRooms {
 
     // Letters of RealInteriors, plus the working ones below in piece(). Column 3 and row 2 stay free: the doors open there.
     private static final String[] LIVING = {"XpP.XX", "......", "......", "DDD...", ".RR.P.", "hHh.lA"},
-            KITCHEN = {"koF.SO", "......", "......", ".v..q.", "ry..X.", "p^...."},
+            KITCHEN = {"koF.SO", "......", "......", ".v..q.", "ty..X.", "^p...."},
             BATH = {"uWS.M?", "......", "......", "....R.", "....R.", "VV..LN"},
             BEDROOM = {"BBl.aA", "bb....", "......", "....R.", "......", "Xp..TP"},
             TWINS = {"BBl.AX", "bb....", "......", "....R.", "....R.", "Xp..PX"},
@@ -42,7 +42,7 @@ final class RealRooms {
             WAIT = {"......", "......", "......", "PPP.PP", "......", "X...pX"},
             DEPOT = {"YYY.YY", "Y....Y", "......", "YY..Y.", "YY..Y.", "Y...YY"},
             STORE = {"ZZZ.ZZ", "......", "......", "ZZZ.ZZ", "......", "ZZZ.ZZ"},
-            TABLES = {"......", "......", "......", "v...v.", "t...t.", "^...^."},
+            TABLES = {"......", "......", "......", "v...v.", "Ut..Ut", ".^...^"},
             CLASS = {"QQQ.E.", "....^.", "......", "dd..dd", "^^..^^", "X....X"},
             WARD = {"BlB.Bl", "b.b.b.", "......", "g.g..L", "G.G..l", "A....p"},
             WASH = {"VWS.MN", "......", "......", "....R.", "......", "L....N"},
@@ -166,9 +166,9 @@ final class RealRooms {
             case 'S' -> c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.SINK.defaultBlockState(), front));
             case 'u' -> { c.set(x, y, z, NapoliShower.tray()); c.set(x, y + 1, z, NapoliShower.column()); }
             case 'e' -> { c.set(x, y, z, NapoliFurniture.WORKTOP.defaultBlockState()); c.set(x, y + 1, z, NapoliFurniture.facing(NapoliFurniture.COMPUTER.defaultBlockState(), front)); }
-            case 'y' -> { c.set(x, y, z, RealDecor.get("tavolo")); c.set(x, y + 1, z, Blocks.OAK_PRESSURE_PLATE.defaultBlockState()); }
+            case 'y' -> { c.set(x, y, z, RealDecor.get("tavolo")); c.set(x, y + 1, z, NapoliFurniture.facing(NapoliFurniture.KIT_TAVOLA.defaultBlockState(), Direction.NORTH)); }
             case 'r' -> c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.SEDIA_IMBOTTITA.defaultBlockState(), Direction.EAST));
-            case 'h', 'H' -> { c.set(x, y, z, RealDecor.get("comodino", front)); c.set(x, y + 1, z, CityBlocks.vanilla("black_concrete").defaultBlockState()); }
+            case 'h', 'H' -> { c.set(x, y, z, NapoliFurniture.WORKTOP.defaultBlockState()); c.set(x, y + 1, z, CityBlocks.vanilla("black_concrete").defaultBlockState()); }
             case 'B', 'b', 'G', 'g' -> {
                 boolean head = k == 'B' || k == 'G';
                 var bed = new String[] {"blu", "rosso", "verde", "sabbia"}[Math.floorMod(unit.id().hashCode() + (plan == TWINS ? 1 : 0), 4)];

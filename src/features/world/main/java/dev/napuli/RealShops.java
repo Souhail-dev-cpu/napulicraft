@@ -45,6 +45,7 @@ final class RealShops {
         if (b == null) return;
         int street = SEA + map.ground(shop.x(), shop.z()), ceiling = SEA + b.base() + (RealNaplesGenerator.groundFloor(b) < b.height() - 3 ? RealNaplesGenerator.groundFloor(b) : b.height());
         if (ceiling < street + 4) return;
+        int depth = depth(map, shop, id, b, fx, fz, nx, nz, street);
         int near = 9;
         for (int a = -3; a <= 3; a++) {
             int start = start(map, id, fx + sx * a, fz + sz * a, nx, nz);
@@ -53,25 +54,79 @@ final class RealShops {
                 near = Math.min(near, start);
                 window(c, look, fx + sx * a - nx * start, fz + sz * a - nz * start, a, street, ceiling);
             }
-            for (int e = 1; e <= 6; e++) {
+            for (int e = 1; e <= depth + 1; e++) {
                 int x = fx + sx * a - nx * (start + e), z = fz + sz * a - nz * (start + e);
                 if (map.buildingId(x, z) != id || map.wall(x, z) != 0) break;
-                if (!c.has(x, z)) continue;
-                boolean wall = Math.abs(a) == 3 || e == 6, way = a == 1 && e == 6;      // the back door behind the counter
+                // Do not rebuild over a shared stairwell or the passage to the flats.
+                if (b.way() == RealMap.STAIR && x >= b.stairX() && x < b.stairX() + 6
+                        && z >= b.stairZ() && z < b.stairZ() + 6) break;
+                if (b.ladder() && x == b.stairX() && z == b.stairZ()) break;
+                if (!c.has(x, z) || map.hall(x, z)) continue;
+                boolean wall = Math.abs(a) == 3 || e == depth + 1, way = a == 1 && e == depth + 1;      // the back door behind the counter
                 c.set(x, street, z, look.floor);
                 for (int y = street + 1; y < ceiling; y++) c.set(x, y, z, wall && !(way && y < street + 3) ? RealGround.PARETE : AIR);
                 if (wall) continue;
-                if (a == 0 && e == 3) c.set(x, ceiling - 1, z, RealDecor.get("plafoniera", front));
-                fitting(c, shop.kind(), look, look.plan[e - 1].charAt(a + 2), x, street + 1, z, front, a, RealNaplesGenerator.hash(x, 5, z), ceiling);
+                if (a == 0 && (e == 3 || e == 7)) c.set(x, ceiling - 1, z, RealDecor.get("plafoniera", front));
+                char fixture = fixture(shop.kind(), look, depth, e, a);
+                fitting(c, shop.kind(), look, fixture, x, street + 1, z, front, a, RealNaplesGenerator.hash(x, 5, z), ceiling);
             }
         }
         // the name hangs in front of the part of the wall that stands out most
         int tx = fx - nx * (near - 1), tz = fz - nz * (near - 1);
         if (near < 9 && c.has(tx, tz)) {
             var state = StreetFurniture.state("insegna_negozio", shop.facing());
-            c.set(tx, street + 3, tz, state);
-            c.chunk.setBlockEntity(new StreetFurniture.Name(new BlockPos(tx, street + 3, tz), state).with(shop.text()));
+            // Keep two full blocks clear even on a raised pavement or a sloping frontage.
+            int signY = Math.max(street + 3, SEA + map.ground(tx,tz) + 3
+                    + (RealNaplesGenerator.halfStep(map,tx,tz,map.surface(tx,tz)) ? 1 : 0));
+            c.set(tx, signY, tz, state);
+            c.chunk.setBlockEntity(new StreetFurniture.Name(new BlockPos(tx, signY, tz), state).with(shop.text()));
         }
+    }
+
+    // Keep the original customer area and counter coordinates. Extend through the
+    // rear of the premises only where a full bay and its enclosing walls fit.
+    static int depth(RealMap map, RealMap.Item shop, int id, RealMap.Building b,
+                     int fx, int fz, int nx, int nz, int street) {
+        if (Math.abs(street - SEA - b.base()) > 1) return 5;
+        int target = switch (shop.kind()) {
+            case "bar", "ristorante", "pizzeria", "abbigliamento", "alimentari" -> 10;
+            default -> 8;
+        };
+        int depth = 5;
+        outer: for (int e = 6; e <= target + 1; e++) {
+            for (int a = -3; a <= 3; a++) {
+                int x = fx - nz * a, z = fz + nx * a;
+                int offset = start(map, id, x, z, nx, nz);
+                if (offset > 3) break outer;
+                x -= nx * (offset + e);
+                z -= nz * (offset + e);
+                if (map.buildingId(x,z) != id || map.wall(x,z) != 0 || map.hall(x,z)) break outer;
+                if (b.way() == RealMap.STAIR && x >= b.stairX()-1 && x <= b.stairX()+6
+                        && z >= b.stairZ()-1 && z <= b.stairZ()+6) break outer;
+                if (b.ladder() && Math.abs(x-b.stairX()) + Math.abs(z-b.stairZ()) <= 2) break outer;
+                var cell = new BlockPos(x,street+1,z);
+                for (var unit : RealPlaces.near(cell)) if (unit.contains(cell)) break outer;
+                for (int dx=-1; dx<=1; dx++) for (int dz=-1; dz<=1; dz++)
+                    for (var other : map.shops((x>>4)+dx,(z>>4)+dz))
+                        if (!other.equals(shop) && Math.abs(other.x()-x)<=7 && Math.abs(other.z()-z)<=7) break outer;
+            }
+            depth = e - 1;
+        }
+        return depth >= 8 ? depth : 5;
+    }
+
+    private static char fixture(String kind, Look look, int depth, int row, int a) {
+        if (depth == 5 || row <= 5 && !(a == 1 && row == 5))
+            return look.plan[row-1].charAt(a+2);
+        // Keep the right-hand aisle clear all the way to the back door.
+        if (a == 1) return '.';
+        if (Math.abs(a) < 2) return '.';
+        return switch (kind) {
+            case "ristorante", "pizzeria", "bar" -> row % 3 == 1 ? 't' : 'c';
+            case "abbigliamento", "barbiere" -> row == depth ? 'M' : row % 3 == 0 ? 'P' : 'h';
+            case "ufficio", "libreria" -> row == depth ? 'e' : row % 2 == 0 ? 'h' : 'P';
+            default -> row == depth ? 'n' : 'h';
+        };
     }
 
     /** depth of the real, possibly slanted, wall at this point of the front */
@@ -82,7 +137,7 @@ final class RealShops {
 
     private static void window(Canvas c, Look look, int x, int z, int a, int street, int ceiling) {
         c.set(x, street, z, RealGround.MARMO);
-        c.fill(x, street + 1, street + 2, z, a == 0 ? RealFacadeBlock.WAY : RealFacadeBlock.WINDOW);
+        c.fill(x, street + 1, street + (a == 0 ? 3 : 2), z, a == 0 ? RealFacadeBlock.WAY : RealFacadeBlock.WINDOW);
     }
 
     private static void fitting(Canvas c, String kind, Look look, char k, int x, int y, int z, Direction front, int a, int seed, int ceiling) {
@@ -113,7 +168,7 @@ final class RealShops {
         }
     }
 
-    private static String goods(String kind, int seed) {
+    static String goods(String kind, int seed) {
         String[] list = switch (kind) {
             case "alimentari" -> new String[] {"scaffale_cibo", "scaffale_frutta", "scaffale_bottiglie", "scaffale_cibo"};
             case "bar", "ristorante", "pizzeria", "friggitoria" -> new String[] {"scaffale_bottiglie"};

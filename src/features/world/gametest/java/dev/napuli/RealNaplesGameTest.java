@@ -60,10 +60,109 @@ public final class RealNaplesGameTest {
         h.succeed();
     }
 
+    @GameTest public void neighbourhoodGames(GameTestHelper h) {
+        h.assertTrue(SeniorClubs.capture(java.util.List.of(1,2,14),5)==4,"An equal card takes priority over a sum");
+        h.assertTrue(SeniorClubs.capture(java.util.List.of(1,12,9),5)==3,"Two and three make five");
+        h.assertTrue(SeniorClubs.capture(java.util.List.of(9,8),3)==0,"No capture above rank");
+        for (var site:SeniorClubs.SITES) {
+            var o=site.at();
+            for(var p:net.minecraft.core.BlockPos.betweenClosed(o.offset(-4,0,-5),o.offset(4,0,5))) {
+                var map=RealMap.get();
+                h.assertTrue(map.buildingId(p.getX(),p.getZ())==0 &&
+                        RealNaplesGenerator.SEA+map.ground(p.getX(),p.getZ())+1==o.getY()
+                        && (p.getX()>>4)==(o.getX()>>4) && (p.getZ()>>4)==(o.getZ()>>4),
+                        "Flat, vacant single-chunk plot for "+site.id());
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest public void golfoNewsroom(GameTestHelper h) {
+        var o=HarbourRescue.OFFICES.getFirst();
+        var plan=new HarbourRescue(h.getLevel(),o).golfo();
+        h.assertTrue(plan.get(o).is(net.minecraft.world.level.block.Blocks.LECTERN),"Reception");
+        for(int i=0;i<4;i++){
+            var step=o.offset(-3,i,2-i);
+            h.assertTrue(plan.get(step).is(RealDecor.get("scala_di_marmo").getBlock()),"Marble staircase");
+            for(int j=1;j<=2;j++) h.assertTrue(!plan.containsKey(step.above(j)),"Stair clearance");
+        }
+        for(int z=-2;z<=2;z++)
+            h.assertTrue(!plan.containsKey(o.offset(-1,4,z)) && !plan.containsKey(o.offset(-1,5,z)),"Office aisle");
+        for(int x:new int[]{0,2}) for(int z:new int[]{-2,2})
+            h.assertTrue(plan.get(o.offset(x,5,z)).is(RealInteriors.own("computer_scrivania",net.minecraft.core.Direction.NORTH).getBlock()),"Workstation");
+        h.succeed();
+    }
+
+    @GameTest public void newsroomAndRescueStaff(GameTestHelper h) {
+        var o=h.absolutePos(new net.minecraft.core.BlockPos(2,1,2));
+        for(var job:NapoliResident.Staff.values()){
+            boolean news=job==NapoliResident.Staff.LINA || job==NapoliResident.Staff.GINO;
+            var role=news?NapoliResident.Role.EMPLOYMENT_CLERK:NapoliResident.Role.SHIFT_WORKER;
+            var npc=NapoliResident.create(h.getLevel(),role,o,0);
+            h.assertTrue(npc.staff()==NapoliResident.Staff.NONE,"Default worker has no special outfit");
+            npc.staff(job);
+            h.assertTrue(npc.staff()==job && npc.role()==role,"Outfit must preserve underlying job");
+            if(job!=NapoliResident.Staff.NONE) h.assertTrue(!npc.isPushable(),"Stay at desk or hose");
+        }
+        h.succeed();
+    }
+
+    @GameTest public void vicoloUpgrade(GameTestHelper h) {
+        var world=h.getLevel();
+        var o=h.absolutePos(new net.minecraft.core.BlockPos(2,42,2));
+        var scene=new HarbourRescue(world,o);
+        var saved=java.util.List.of(o);
+        var sign=o.offset(0,3,4);
+        var air=net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        try {
+            scene.kiosk(1).forEach(world::setBlockAndUpdate);
+            world.setBlockAndUpdate(sign,StreetFurniture.state("insegna_negozio",2));
+            ((StreetFurniture.Name)world.getBlockEntity(sign)).with("Redazione Il Vicolo").setChanged();
+            var ceiling=o.above(6);
+            world.setBlockAndUpdate(ceiling,net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState());
+            scene.office(1,saved);
+            h.assertTrue(!world.isEmptyBlock(ceiling) && !world.isEmptyBlock(sign),"Protect existing edits");
+            world.setBlockAndUpdate(ceiling,air);
+            scene.office(1,saved);
+            h.assertTrue(world.isEmptyBlock(sign) && !world.isEmptyBlock(o.above(7)),"Upgrade original kiosk");
+            for(int i=0;i<4;i++){
+                var step=o.offset(3,i,2-i);
+                h.assertTrue(world.getBlockState(step).is(RealDecor.get("scala_di_marmo").getBlock()),"Stairs");
+                h.assertTrue(world.isEmptyBlock(step.above()) && world.isEmptyBlock(step.above(2)),"Stair clearance");
+            }
+            for(int x=-3;x<=1;x++)
+                h.assertTrue(world.isEmptyBlock(o.offset(x,4,0)) && world.isEmptyBlock(o.offset(x,5,0)),"Copy desk aisle");
+        } finally {
+            world.setBlockAndUpdate(sign,air);
+            for(var p:net.minecraft.core.BlockPos.betweenClosed(o.offset(-4,-1,-3),o.offset(4,8,3)))
+                world.setBlockAndUpdate(p,air);
+        }
+        h.succeed();
+    }
+
+    @GameTest public void pressAndHarbour(GameTestHelper h) {
+        var map=RealMap.get();
+        for (var o:HarbourRescue.OFFICES)
+            for(var p:net.minecraft.core.BlockPos.betweenClosed(o.offset(-4,0,-3),o.offset(4,0,3)))
+                h.assertTrue(map.buildingId(p.getX(),p.getZ())==0 &&
+                        RealNaplesGenerator.SEA+map.ground(p.getX(),p.getZ())+1==o.getY(),"Level newsroom plot");
+        for (var berth:HarbourRescue.BERTHS)
+            h.assertTrue(map.surface(berth.getX(),berth.getZ())==RealMap.SEA,"Mooring in the sea");
+        // the two ships are 70 and 80 metres long: no part of the hull may cut into a quay
+        for (int[] hull:new int[][]{{HarbourRescue.FERRY.getX(),HarbourRescue.FERRY.getZ(),7,35},{HarbourRescue.CARGO.getX(),HarbourRescue.CARGO.getZ(),7,40}})
+            for (int x=-hull[2];x<=hull[2];x++) for (int z=-hull[3];z<=hull[3];z++)
+                h.assertTrue(map.surface(hull[0]+x,hull[1]+z)==RealMap.SEA,"Hull in the water at "+(hull[0]+x)+" "+(hull[1]+z));
+        var edition=CityPress.edition(h.getLevel(),0);
+        h.assertTrue(!edition.stories().isEmpty() && !edition.forecast().isBlank(),"Daily news even without incidents");
+        h.succeed();
+    }
+
     @GameTest public void arrivalsStandOnOpenGround(GameTestHelper h) {
         var map = RealMap.get();
         for (var stop : RealNaples.STOPS.entrySet()) {
             var at = RealNaples.arrival(stop.getValue());
+            h.assertTrue(at.getY() == RealNaplesGenerator.SEA + map.ground(at.getX(),at.getZ()) + 1,
+                    "Stand directly on the pavement at " + stop.getKey());
             h.assertTrue(map.inside(at.getX(), at.getZ()) && map.buildingId(at.getX(), at.getZ()) == 0
                     && map.surface(at.getX(), at.getZ()) != RealMap.SEA, "Street or square at " + stop.getKey());
         }

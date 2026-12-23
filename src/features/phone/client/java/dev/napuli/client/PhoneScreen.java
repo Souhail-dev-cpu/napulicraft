@@ -63,7 +63,7 @@ final class PhoneScreen extends Screen {
     void services(List<PhonePacket.Service> incoming){
         if(activeServices.equals(incoming))return;
         activeServices=incoming;
-        if(app.equals("services")||app.equals("service_activity"))refreshWidgets();
+        if(app.equals("services")||app.equals("service_activity")||app.equals("service_city"))refreshWidgets();
     }
     String app(){return app;}
     PhonePhoto camera(){return camera;}
@@ -149,7 +149,7 @@ final class PhoneScreen extends Screen {
         switch(app){case "thread"->{draft=input.getValue();if(peer!=null)drafts.put(peer,draft);}case "note_edit"->noteDraft=input.getValue();case "calls"->dial=input.getValue();case "add_contact","compose"->numberDraft=input.getValue();case "tor"->browserAddress=input.getValue();default->query=input.getValue();}
     }
     private void refreshWidgets(){boolean focus=input!=null&&input.isFocused();int cursor=input==null?0:input.getCursorPosition();saveInput();rebuildWidgets();if(focus&&input!=null){input.setCursorPosition(Math.min(cursor,input.getValue().length()));setFocused(input);}}
-    private void go(String next){
+    void go(String next){
         pendingTap=null;
         if(flat()) next="discharged";
         saveInput();
@@ -164,7 +164,7 @@ final class PhoneScreen extends Screen {
             refreshBrowser();
             return;
         }
-        go(switch(app){case "thread","compose","confirm_delete"->"messages";case "contact","add_contact","mycard"->"contacts";case "offers"->"share";case "recents","services"->"calls";case "taxi","service_activity"->"services";case "note_edit"->"notes";case "photo"->"photos";case "battery"->"settings";default->"home";});
+        go(switch(app){case "thread","compose","confirm_delete"->"messages";case "contact","add_contact","mycard"->"contacts";case "offers"->"share";case "recents","services"->"calls";case "taxi","service_activity","service_city"->"services";case "note_edit"->"notes";case "photo"->"photos";case "battery"->"settings";default->"home";});
     }
     private void request(String op,String target,String body){PhoneClient.request(state.token(),op,target,body);}
     private void sendMessage(){
@@ -208,6 +208,9 @@ final class PhoneScreen extends Screen {
         if(!app.equals("home"))tap(17,43,26,25,Component.literal("‹"),this::back,0,app.equals("camera"));
         switch(app){
             case "home"->{
+                int wx=iphone()?22:colorOS()?22:124;
+                int wy=iphone()?153:colorOS()?168:78;
+                tap(wx,wy,colorOS()?204:100,iphone()?54:colorOS()?41:57,Component.literal("Edicola e meteo"),()->request("press","",""),0,false,g->{});
                 String[] icons={"gps","contacts","photos","notes","calculator","settings","about","share"};
                 for(int i=0;i<icons.length;i++){String id=icons[i];icon(27+i%4*51,268+i/4*68,id,()->go(id));}
                 icon(28,422,"calls",()->go("calls"));icon(79,422,"messages",()->go("messages"));
@@ -315,6 +318,11 @@ final class PhoneScreen extends Screen {
                 tap(24,236,200,46,t("phone.mechanic.button",PhoneServices.MECHANIC_PRICE),()->request("call",PhoneServices.MECHANIC_NUMBER,""),surface(),false);
                 tap(24,322,200,46,t("phone.service.police_button"),()->request("call","112",""),accent(),true);
                 tap(24,377,200,46,t("phone.service.ambulance_button"),()->request("call","118",""),0xff9f3548,true);
+            }
+            case "service_city"->{
+                serviceTabs();
+                String[] rows={"mezzi","vicino","multe","lotto","pesca"};
+                for(int i=0;i<rows.length;i++){var row=rows[i];int y=122+i*58;tap(24,y,200,50,t("phone.city."+row),()->request("city",row,""),surface(),false,g->{text(g,t("phone.city."+row).getString(),36,y+11,ink(),178);text(g,t("phone.city."+row+".note").getString(),36,y+28,muted(),178);});}
             }
             case "service_activity"->{
                 serviceTabs();
@@ -534,8 +542,9 @@ final class PhoneScreen extends Screen {
     }
     private void tabs(String[] targets,String[] labels){int w=200/targets.length;for(int i=0;i<targets.length;i++){String target=targets[i];tap(24+i*w,82,w-3,25,t(labels[i]),()->go(target),app.equals(target)?accent():surface(),app.equals(target));}}
     private void serviceTabs(){
-        tap(24,82,97,26,t("phone.service.directory"),()->go("services"),app.equals("services")?accent():surface(),app.equals("services"));
-        tap(127,82,97,26,t("phone.service.activity_count",activeServices.size()),()->go("service_activity"),
+        tap(24,82,58,26,t("phone.service.directory"),()->go("services"),app.equals("services")?accent():surface(),app.equals("services"));
+        tap(85,82,46,26,t("phone.service.city"),()->go("service_city"),app.equals("service_city")?accent():surface(),app.equals("service_city"));
+        tap(134,82,90,26,t("phone.service.activity_count",activeServices.size()),()->go("service_activity"),
                 app.equals("service_activity")?accent():surface(),app.equals("service_activity"));
     }
     private void toggleDark(){PhoneClient.dark=!PhoneClient.dark;CompanionOptions.current.phoneDark=PhoneClient.dark;CompanionOptions.current.save();refreshWidgets();}
@@ -741,7 +750,7 @@ final class PhoneScreen extends Screen {
         for(int row=0;row<rows;row++)graphics.text(font,toastLines.get(row),31,top+6+row*10,ink(),false);
         graphics.pose().popMatrix();
     }
-    private String titleKey(){return switch(app){case "tor"->"tor_title";case "contact"->"contact_details";case "note_edit"->"notes";case "photo"->"photos";case "offers"->"share";case "confirm_delete"->"delete_thread";case "service_activity"->"services";default->app;};}
+    private String titleKey(){return switch(app){case "tor"->"tor_title";case "contact"->"contact_details";case "note_edit"->"notes";case "photo"->"photos";case "offers"->"share";case "confirm_delete"->"delete_thread";case "service_activity","service_city"->"services";default->app;};}
     private void drawServices(GuiGraphicsExtractor graphics){
         if(activeServices.isEmpty())empty(graphics,"phone.service.no_activity",144);
         for(int i=0;i<activeServices.size();i++){
@@ -759,7 +768,7 @@ final class PhoneScreen extends Screen {
             center(g,t("phone.game_day",day()).getString(),124,130,0xfffbe6e3,194);
             glass(g,22,153,100,54);
             glass(g,126,153,100,54);
-            text(g,"iOS 27",34,165,0xffffffff,78);
+            text(g,"Edicola >",34,165,0xffffffff,78);
             text(g,weather(),34,184,0xffffe8e4,78);
             text(g,t("phone.battery").getString(),138,165,0xfffbe6e3,76);
             text(g,state.charge()+"%",138,184,0xffffffff,32);
@@ -772,10 +781,10 @@ final class PhoneScreen extends Screen {
             glass(g,19,417,210,66);
         }else if(colorOS()){
             clockGlyphs(g,clock(),30,76,38,62);center(g,t("phone.game_day",day()).getString(),124,147,homeInk(),195);
-            rounded(g,22,168,204,41,15,0x780f1c2b);text(g,t("phone.weather").getString(),34,176,0xffdbe5f0,178);text(g,weather(),34,191,0xfff5f8fc,179);
+            rounded(g,22,168,204,41,15,0x780f1c2b);text(g,"News / Meteo >",34,176,0xffdbe5f0,178);text(g,weather(),34,191,0xfff5f8fc,179);
         }else{
             rounded(g,22,78,95,126,23,0x3bffffff);clockGlyphs(g,clock().substring(0,2),29,88,39,46);clockGlyphs(g,clock().substring(3),29,141,39,46);
-            rounded(g,124,78,102,57,17,0x8c141e2e);text(g,t("phone.weather").getString(),134,89,0xffdbe5f0,82);text(g,weather(),134,111,0xfff5f8fc,82);
+            rounded(g,124,78,102,57,17,0x8c141e2e);text(g,"News / Meteo >",134,89,0xffdbe5f0,82);text(g,weather(),134,111,0xfff5f8fc,82);
             rounded(g,124,143,102,61,17,0x8c141e2e);text(g,t("phone.battery").getString(),134,153,0xffdbe5f0,82);text(g,state.charge()+"% · "+(state.airplane()?"OFF":"5G"),134,177,0xfff5f8fc,83);
         }
         if(!iphone()){
@@ -798,7 +807,12 @@ final class PhoneScreen extends Screen {
     private void clockGlyphs(GuiGraphicsExtractor g,String value,int bx,int by,int width,int height){
         String texture=model()==PhoneModel.VIVO_X500_PRO_MAX?"clock_dark":"clock";for(int i=0;i<value.length();i++){int glyph=value.charAt(i)==':'?10:value.charAt(i)-'0';g.blit(Napuli.id("textures/phone/"+texture+".png"),bx+i*width,by,bx+(i+1)*width,by+height,glyph/11f,(glyph+1)/11f,0,1);}
     }
-    private String weather(){return (minecraft.level!=null&&minecraft.level.dimension()==NapoliMap.LEVEL?"Napoli":t("phone.current_world").getString())+" · "+t(minecraft.level!=null&&minecraft.level.isRaining()?"phone.rain":"phone.clear").getString();}
+    private String weather(){
+        var hud=HudClient.state();
+        if(hud!=null&&hud.inCity())return "Napoli · "+dev.napuli.CityWeather.line(dev.napuli.CityWeather.Sky.values()[Math.clamp(hud.sky(),0,4)],hud.degrees());
+        return classicWeather();
+    }
+    private String classicWeather(){return (minecraft.level!=null&&minecraft.level.dimension()==NapoliMap.LEVEL?"Napoli":t("phone.current_world").getString())+" · "+t(minecraft.level!=null&&minecraft.level.isRaining()?"phone.rain":"phone.clear").getString();}
     private long day(){return minecraft.level==null?1:Math.floorDiv(minecraft.level.getOverworldClockTime(),24000)+1;}
     private String clock(){return minecraft.level==null?"08:30":time(minecraft.level.getOverworldClockTime());}
     private static String time(long tick){

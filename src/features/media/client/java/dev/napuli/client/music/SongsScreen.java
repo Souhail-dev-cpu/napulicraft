@@ -111,7 +111,7 @@ public final class SongsScreen extends NapoliScreen {
         return super.mouseScrolled(x, y, horizontal, vertical);
     }
     @Override public boolean keyPressed(KeyEvent event) {
-        if (!UserMusic.library().isEmpty() && (event.key() == 266 || event.key() == 267)) { changePage(event.key() == 266 ? -1 : 1); return true; }
+        if (!UserMusic.library().isEmpty() && (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEDOWN)) { changePage(event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP ? -1 : 1); return true; }
         return super.keyPressed(event);
     }
     @Override public void onClose() { UserMusic.stopScene(); minecraft.gui.setScreen(parent); }

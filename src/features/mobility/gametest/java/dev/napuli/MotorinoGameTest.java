@@ -61,6 +61,45 @@ public class MotorinoGameTest {
     }
 
     @GameTest
+    public void carsHaveARadioToo(GameTestHelper helper) {
+        withPlayers(helper, 3, players -> {
+            var driver = players.getFirst();
+            CityVehicle car = helper.spawn(Napuli.CITY_VEHICLE, 1, 2, 1);
+            car.configurePersonal(driver.getUUID());
+            check(helper, driver.startRiding(car, true, false) && car.station() == Radio.OFF, "A new car starts silent");
+            check(helper, players.get(1).startRiding(car, true, false), "A friend comes along");
+            check(helper, Radio.tune(driver, 3) && car.station() == 3, "The driver tunes");
+            check(helper, !Radio.tune(players.get(1), 5) && !Radio.tune(players.get(2), 5), "Friends and bystanders do not");
+            check(helper, Radio.tune(driver, Radio.TALK) && RadioTalk.index(car.talkCue()) >= 0, "The talk show is on the air");
+            long call = car.talkCue();
+            check(helper, Radio.tune(driver, Radio.TALK) && RadioTalk.index(car.talkCue()) != RadioTalk.index(call), "The next listener");
+            check(helper, Radio.tune(driver, 7), "Another station");
+            driver.stopRiding();
+            check(helper, car.station() == Radio.OFF && car.rememberedStation() == 7, "Silent when the driver leaves");
+            check(helper, driver.startRiding(car, true, false) && car.station() == 7, "The station is back with the driver");
+            check(helper, Radio.tune(driver, Radio.OFF), "Off by hand");
+            driver.stopRiding();
+            check(helper, driver.startRiding(car, true, false) && car.station() == Radio.OFF, "It stays off after that");
+            driver.stopRiding();
+            car.discard();
+
+            CityVehicle taxi = helper.spawn(Napuli.CITY_VEHICLE, 1, 2, 1);
+            taxi.configureTaxi(taxi.getUUID(), driver.getUUID());
+            check(helper, driver.startRiding(taxi, true, false) && taxi.getControllingPassenger() == null, "The client rides, the taxi driver drives");
+            check(helper, Radio.tune(driver, 2) && taxi.station() == 2, "The client asks for a station");
+            driver.stopRiding();
+            check(helper, taxi.station() == Radio.OFF, "The ride is over");
+            taxi.discard();
+
+            CityVehicle patrol = helper.spawn(Napuli.CITY_VEHICLE, 1, 2, 1);
+            patrol.configurePolice();
+            check(helper, !patrol.tunes(driver), "No music in the patrol car");
+            patrol.discard();
+        });
+        helper.succeed();
+    }
+
+    @GameTest
     public void seatsRotateInTheSameOrder(GameTestHelper helper) {
         withPlayers(helper, 3, players -> {
             Motorino bike = helper.spawn(Napuli.MOTORINO, 1, 2, 1);

@@ -20,7 +20,7 @@ public final class PassengerMotion {
     public static void apply(PlayerModel model, AvatarRenderState state) {
         var world = Minecraft.getInstance().level;
         if (world == null || state.distanceToCameraSq > 48*48 || CompanionOptions.current.reducedMotion
-                || FootballActionClient.active(state.id) || state.isVisuallySwimming || state.isFallFlying
+                || SportActionClient.active(state.id) || state.isVisuallySwimming || state.isFallFlying
                 || !(world.getEntity(state.id) instanceof Player player) || !player.isAlive() || player.isSleeping()) return;
         var vehicle = player.getVehicle();
         boolean bike = vehicle instanceof Motorino;
@@ -53,10 +53,7 @@ public final class PassengerMotion {
         }
         if (state.swingAnimation>0) return;
         if (onFoot) motion.walk(model,player,state,dt,a);
-        if (state.isUsingItem) {
-            copy(model.jacket,model.body);
-            return;
-        }
+        if (state.isUsingItem) return;
         float tilt = motion.turn*(.13f*motion.scooter-.065f*motion.rail);
         model.body.xRot += motion.grip*(.055f+.09f*motion.scooter);
         model.body.zRot += tilt;
@@ -64,11 +61,6 @@ public final class PassengerMotion {
         boolean right = player.getMainArm()==HumanoidArm.RIGHT;
         motion.arm(model.rightArm,1,time,right);
         motion.arm(model.leftArm,-1,time,!right);
-        copy(model.leftSleeve,model.leftArm);
-        copy(model.rightSleeve,model.rightArm);
-        copy(model.leftPants,model.leftLeg);
-        copy(model.rightPants,model.rightLeg);
-        copy(model.jacket,model.body);
     }
 
     private void walk(PlayerModel m, Player p, AvatarRenderState state, float dt, float a) {
@@ -118,8 +110,5 @@ public final class PassengerMotion {
         }
     }
 
-    private static void copy(ModelPart to, ModelPart from) {
-        to.setRotation(from.xRot,from.yRot,from.zRot);
-    }
     private PassengerMotion() {}
 }

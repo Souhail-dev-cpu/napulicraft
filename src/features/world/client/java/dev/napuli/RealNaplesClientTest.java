@@ -13,6 +13,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /** Opt-in photo tour of the 1:1 centre (-Dnapuli.realtest=true): x, height above the sea, z, yaw, pitch, name. */
 public final class RealNaplesClientTest {
+    private static int heard;
     private record View(double x, double y, double z, float yaw, float pitch, String name) {}
     private static final class Tour { static final View[] ALL = java.util.stream.Stream.concat(java.util.Arrays.stream(new View[]{
             new View(3, -2, -92, 90, -4, "n_gambrinus"), new View(-154, -2, -95, -90, -4, "n_brandi"), new View(-26, -2, -371, 160, -4, "n_pintauro"), new View(106, -2, -312, 90, -4, "n_sephora"),
@@ -29,12 +30,12 @@ public final class RealNaplesClientTest {
     private static int titles, step;
     private static volatile int crowds;
     private static boolean starting;
-    private static volatile boolean ready, failed, planned;
+    private static volatile boolean ready, failed, planned, visiting;
 
     public static void register() {
         if (!Boolean.getBoolean("napuli.realtest")) return;
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (failed) { mc.stop(); return; }
+            if (failed || planned) { mc.stop(); return; }
             if (mc.player == null) {
                 if (OLD_WORLD && titles > 80 && ++titles % 100 == 0) Napuli.LOGGER.info("[REALTEST] opening: {}", mc.gui.screen());
                 if (mc.gui.screen() instanceof TitleScreen && ++titles == 80) {
@@ -45,7 +46,11 @@ public final class RealNaplesClientTest {
                 return;
             }
             if (mc.getSingleplayerServer() == null) return;
-            if (mc.gui.screen() != null && !(mc.gui.screen() instanceof TitleScreen)) mc.gui.setScreen(null);
+            if (mc.gui.screen() != null && !(mc.gui.screen() instanceof TitleScreen)
+                    && !(mc.gui.screen() instanceof dev.napuli.client.PressScreen)
+                    && !System.getProperty("napuli.realtest.only", "").equals("giornale")
+                    && !(mc.gui.screen() instanceof dev.napuli.client.GameScreen)
+                    && !(java.util.Set.of("quotidiano", "benzina", "lotta", "pallavolo", "tennis").contains(System.getProperty("napuli.realtest.only", "")) && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen)) && !(mc.gui.screen() instanceof dev.napuli.client.CafeScreen)) mc.gui.setScreen(null);
             if (OLD_WORLD) {
                 // a world of the old city, put in the saves folder of the test beforehand: it must open in the new one with its people
                 if (++step == 1) mc.options.pauseOnLostFocus = false;
@@ -84,12 +89,353 @@ public final class RealNaplesClientTest {
                 return;
             }
             String only = System.getProperty("napuli.realtest.only", "");
-            if (only.equals("vita")) { life(mc); return; }
-            if (only.equals("controllo")) {
-                if (++step > 20 && step % 4 == 0 && !planned) server(mc, p -> {
-                    planned = planned || RealPlacesTest.step(p.level().getServer().getLevel(RealNaples.LEVEL));
-                    if (planned) Napuli.LOGGER.info("[REALTEST] ALL PASSED: places");
+            if (only.equals("mezzi") || only.equals("persone")) {
+                if (ModelPhotoTest.tick(mc, step++, only.equals("persone"))) mc.stop();
+                return;
+            }
+            if (only.equals("cronaca")) {
+                int t=step++;
+                if(t==0 || t==120 || t==220 || t==320 || t==560 || t==800) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    if(t==0) p.teleportTo(city,532,70,113,Set.of(),-20,20,true);
+                    else if(t==120 || t==220) {
+                        var o=HarbourRescue.OFFICES.get(t==120?0:1);
+                        p.teleportTo(city,o.getX()+.5,o.getY(),o.getZ()+12.5,Set.of(),180,-11,true);
+                    } else p.teleportTo(city,-1815.5,67,405,Set.of(),180,t==560?-40:10,true);
                 });
+                if(t==207 || t==214) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    var o=HarbourRescue.OFFICES.getFirst();
+                    p.teleportTo(city,o.getX()+(t==207?.5:-.87),o.getY()+(t==207?0:4.48),o.getZ()+2.85,Set.of(),t==207?180:211,t==207?12:23,true);
+                });
+                if(t==272 || t==286 || t==298) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    var o=HarbourRescue.OFFICES.getLast();
+                    boolean upstairs=t==286;
+                    p.teleportTo(city,o.getX()+(upstairs?1.83:.5),o.getY()+(upstairs?4.44:0),o.getZ()+2.85,Set.of(),upstairs?144:180,upstairs?23:12,true);
+                });
+                if(t==100 || t==200 || t==300) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    Napuli.LOGGER.info("[REALTEST] view {} {}",t,t==100?city.getBlockState(new net.minecraft.core.BlockPos(551,62,131)):city.getBlockState(HarbourRescue.OFFICES.get(t==200?0:1)));
+                });
+                if(t==500) server(mc,p -> {
+                    var team=p.level().getEntitiesOfClass(NapoliResident.class,p.getBoundingBox().inflate(18),
+                            n->n.staff()==NapoliResident.Staff.FIREFIGHTER || n.staff()==NapoliResident.Staff.FIRE_CHIEF);
+                    if(team.size()!=2 || team.getFirst().staff()==team.getLast().staff()) throw new AssertionError("Fire crew");
+                });
+                if(t==520) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    p.teleportTo(city,-1814.25,66,396.75,Set.of(),154,10,true);
+                });
+                if(t==380) server(mc,p -> Napuli.LOGGER.info("[REALTEST] dispatch {}",HarbourRescue.start(p.level().getServer().getLevel(RealNaples.LEVEL),new net.minecraft.core.BlockPos(-1816,66,392),false)));
+                if(t==306) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    var desk=city.getEntitiesOfClass(NapoliResident.class,new net.minecraft.world.phys.AABB(HarbourRescue.OFFICES.get(1)).inflate(3),n->n.staff()==NapoliResident.Staff.GINO);
+                    if(desk.size()!=1 || desk.getFirst().isPushable()) throw new AssertionError("Gino at the counter");
+                    desk.getFirst().mobInteract(p,net.minecraft.world.InteractionHand.MAIN_HAND);
+                });
+                if(t==318){
+                    if(!(mc.gui.screen() instanceof dev.napuli.client.PressScreen)) throw new AssertionError("Reporter");
+                    mc.gui.setScreen(null);
+                }
+                if(t==840) server(mc,p -> {
+                    p.setGameMode(GameType.CREATIVE);
+                    p.getInventory().setItem(0,new net.minecraft.world.item.ItemStack(Phones.ITEMS.get(PhoneModel.IQOO_16)));
+                    Phones.open(p,null);
+                    Phones.action(p,new PhonePacket.Action(p.getAttached(Phones.SESSION).token(),"press","",""));
+                });
+                if(t==884 && !(mc.gui.screen() instanceof dev.napuli.client.PressScreen)) throw new AssertionError("Phone news");
+                if(t==910) server(mc,p -> {
+                    var s=p.level().getServer();
+                    s.setWeatherParameters(0,2400,true,false);
+                    CityPress.open(p,2);
+                });
+                if(t==1010) server(mc,p -> {
+                    var news=CityPress.edition(p.level().getServer().getLevel(RealNaples.LEVEL),0);
+                    Napuli.LOGGER.info("[REALTEST] edition {}",news);
+                    if(!news.weather().equals("Pioggia") || news.stories().stream().noneMatch(s -> s.contains("Rogo spento"))) throw new AssertionError("Weather/incident");
+                });
+                if(t==105 || t==205 || t==213 || t==219 || t==268 || t==282 || t==296 || t==305 || t==515 || t==548 || t==735 || t==885 || t==945)
+                    Screenshot.grab(mc.gameDirectory,"reale-news"+t+".png",mc.gameRenderer.mainRenderTarget(),1,m->{});
+                if(t==1040) {
+                    if(!(mc.gui.screen() instanceof dev.napuli.client.PressScreen)) throw new AssertionError("Edicola");
+                    Napuli.LOGGER.info("[REALTEST] ALL PASSED: cronaca");
+                    mc.stop();
+                }
+                return;
+            }
+            if (only.equals("stampa")) {
+                // the photographs of the newspaper that no other tour takes
+                var spots = new View[] {new View(-150, 13, 690, -72, 2, "press_vesuvio"), new View(-7000, 75, 4400, 20, 16, "press_pontile"), new View(-6800, 60, 4300, 60, 14, "press_pontile2"), new View(18, 22.3, 9, 141, 6, "press_carabinieri"),
+                        new View(-5662 + 11.4, 0, 1686 + 26.5, 158, 6, "press_bowling"), new View(-5662 + 20.6, 0, 1686 + 14.2, 200, 14, "press_biliardo"), new View(-5662 + 4.4, 0, 1686 - 1.2, 205, 8, "press_battuta")};
+                int i = step / 230, f = step++ % 230;
+                if (i >= spots.length) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: stampa"); mc.stop(); return; }
+                var spot = spots[i];
+                if (f == 0) server(mc, p -> {
+                    var city = p.level().getServer().getLevel(RealNaples.LEVEL);
+                    double y = i > 3 ? GameHall.corner().getY() + (i == 6 ? .6 : .9) : RealNaplesGenerator.SEA + spot.y;
+                    p.teleportTo(city, spot.x, y, spot.z, Set.of(), spot.yaw, spot.pitch, true);
+                });
+                if (f == 120 && i == 3) server(mc, p -> {
+                    var city = p.level().getServer().getLevel(RealNaples.LEVEL);
+                    var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+                    car.configureNetwork("", 0);
+                    car.serviceKind(2);
+                    var at = RealNaples.arrival(new RealNaples.Stop(12, 2, 0));
+                    car.snapTo(at.getX() + .5, at.getY(), at.getZ() + .5, 70, 0);
+                    city.addFreshEntity(car);
+                    for (int k = 0; k < 2; k++) { var post = RealNaples.arrival(new RealNaples.Stop(15 - k * 2, 5 - k, 0)); var npc = NapoliResident.create(city, NapoliResident.Role.CARABINIERE, post, 0); npc.setNoAi(true); npc.setYRot(-40); npc.setYHeadRot(-40 + k * 30); npc.setYBodyRot(-40); city.addFreshEntity(npc); }
+                    Napuli.LOGGER.info("[REALTEST] car at {}", at);
+                });
+                if (f == 215) Screenshot.grab(mc.gameDirectory, "reale-" + spot.name + ".png", mc.gameRenderer.mainRenderTarget(), 1, m -> {});
+                return;
+            }
+            if (only.equals("quotidiano")) {
+                try { if (failed) return; if (dev.napuli.client.DailyLifeTour.step(mc, step++, action -> server(mc, action))) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: quotidiano"); mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); }
+                return;
+            }
+            if (only.equals("gesti")) {
+                try { if (failed) return; if (dev.napuli.client.SportTour.gestures(mc, step++, action -> server(mc, action))) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: gesti"); mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); }
+                return;
+            }
+            if (only.equals("benzina")) {
+                try { if (failed) return; if (dev.napuli.client.FuelTour.step(mc, step++, action -> server(mc, action))) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: benzina"); mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); }
+                return;
+            }
+            if (only.equals("pallavolo") || only.equals("tennis")) {
+                try { if (failed) return; if (dev.napuli.client.NetTour.run(mc, step++, action -> server(mc, action), only)) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: " + only); failed = true; mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); mc.stop(); }
+                return;
+            }
+            if (only.equals("lotta")) {
+                try { if (failed) return; if (dev.napuli.client.DuelTour.run(mc, step++, action -> server(mc, action))) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: lotta"); mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); }
+                return;
+            }
+            if (only.equals("campi")) {
+                try { if (failed) return; if (dev.napuli.client.SportTour.grounds(mc, step++, action -> server(mc, action))) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: campi"); mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); }
+                return;
+            }
+            if (only.equals("basket")) {
+                try { if (failed) return; if (dev.napuli.client.SportTour.basket(mc, step++, action -> server(mc, action))) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: basket"); mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); }
+                return;
+            }
+            if (only.equals("calcio")) {
+                try { if (failed) return; if (dev.napuli.client.SportTour.pitch(mc, step++, action -> server(mc, action))) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: calcio"); mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); }
+                return;
+            }
+            if (only.equals("sala")) {
+                try { if (dev.napuli.client.GameHallTour.step(mc, step++, action -> server(mc, action))) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: sala"); mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); }
+                return;
+            }
+            if (only.equals("pose")) {
+                // the player from the front: jacket, sleeves and trousers must stay on the limb in every pose
+                int t = step++;
+                if (t == 0) server(mc, p -> {
+                    p.setGameMode(GameType.CREATIVE);
+                    p.teleportTo(p.level().getServer().getLevel(RealNaples.LEVEL), 10, 70, 57, Set.of(), 0, 0, true);
+                });
+                if (t == 60) server(mc, p -> {
+                    var at = RealNaples.arrival(new RealNaples.Stop(10, 57, 0));
+                    p.teleportTo(p.level(), at.getX() + .5, at.getY(), at.getZ() + .5, Set.of(), 0, 0, true);
+                    p.getAbilities().flying = false; p.onUpdateAbilities();
+                    p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(Phones.ITEMS.values().iterator().next()));
+                });
+                if (t == 65) { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }
+                if (t == 110) server(mc, p -> p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(VicoliItems.forProduct("Sigarette"))));
+                if (t == 120) mc.options.keyUse.setDown(true);
+                if (t == 170) mc.options.keyUse.setDown(false);
+                if (t == 220) server(mc, p -> {
+                    p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                    var bike = Napuli.MOTORINO.create(p.level(), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+                    bike.snapTo(p.getX(), p.getY(), p.getZ(), 0, 0);
+                    p.level().addFreshEntity(bike);
+                    if (!p.startRiding(bike, true, true)) throw new AssertionError("The rider gets on");
+                });
+                if (t == 105 || t == 145 || t == 280) Screenshot.grab(mc.gameDirectory, "reale-pose" + t + ".png", mc.gameRenderer.mainRenderTarget(), 1, m -> {});
+                if (t == 300) { mc.options.setCameraType(CameraType.FIRST_PERSON); Napuli.LOGGER.info("[REALTEST] ALL PASSED: pose"); mc.stop(); }
+                return;
+            }
+            if (only.equals("autoradio")) {
+                // the player at the wheel of his own car: dashboard, wheel of the stations, the talk show on the air
+                int t = step++;
+                if (t == 0) server(mc, p -> {
+                    var city = p.level().getServer().getLevel(RealNaples.LEVEL);
+                    p.setGameMode(GameType.CREATIVE);
+                    p.teleportTo(city, 10, 70, 57, Set.of(), 0, 0, true);
+                });
+                if (t == 60) server(mc, p -> {
+                    var city = p.level().getServer().getLevel(RealNaples.LEVEL);
+                    var at = RealNaples.arrival(new RealNaples.Stop(10, 57, 0));
+                    var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+                    car.configureNetwork("", 0);
+                    car.configurePersonal(p.getUUID());
+                    car.setNoGravity(false);
+                    car.snapTo(at.getX() + .5, at.getY(), at.getZ() + .5, 0, 0);
+                    city.addFreshEntity(car);
+                    p.teleportTo(city, at.getX() + .5, at.getY(), at.getZ() + 2.5, Set.of(), 0, 0, true);
+                    if (!p.startRiding(car, true, true)) throw new AssertionError("The owner gets in");
+                });
+                if (t == 80 && mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+                if (t == 95) mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(.02);
+                if (t == 100) net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new Radio.Tune(Radio.TALK));
+                if (t == 125 || t == 175) Screenshot.grab(mc.gameDirectory, "reale-autoradio" + t + ".png", mc.gameRenderer.mainRenderTarget(), 1, m -> {});
+                if (t == 130) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                if (t > 100 && dev.napuli.client.RadioClient.onAir()) heard++;
+                if (t == 420) {
+                    var car = (CityVehicle) mc.player.getVehicle();
+                    Napuli.LOGGER.info("[REALTEST] radio heard for {} ticks, cue {}, now {}", heard, car.talkCue(), mc.level.getGameTime());
+                    mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(0.);
+                    if (car.station() != Radio.TALK || heard < 60) throw new AssertionError("The car radio must be heard: " + car.station());
+                    mc.options.setCameraType(CameraType.FIRST_PERSON);
+                    Napuli.LOGGER.info("[REALTEST] ALL PASSED: autoradio");
+                    mc.stop();
+                }
+                return;
+            }
+            if (only.equals("giornale")) {
+                // every page of both papers, some stories in full, then the bulletin on television
+                int t = step++;
+                if (t == 0) server(mc, p -> {
+                    var city = p.level().getServer().getLevel(RealNaples.LEVEL);
+                    p.teleportTo(city, 140, 72, -20, Set.of(), 0, 0, true);
+                });
+                if (t == 60) server(mc, p -> {
+                    var city = p.level().getServer().getLevel(RealNaples.LEVEL);
+                    city.getServer().setWeatherParameters(0, 24000, true, true);
+                    CityPress.report(city, "Strade", new net.minecraft.core.BlockPos(124, 66, 42), "Buca sulla carreggiata. Operai al lavoro.");
+                    CityPress.report(city, "Quartieri", new net.minecraft.core.BlockPos(1480, 67, -1272), "Scopa al Mercato - Scopa, Antonio 4 a 2 con Rosa.");
+                    CityPress.report(city, "Cronaca", new net.minecraft.core.BlockPos(2100, 66, -1900), "Fermato Ciro_99: rapina");
+                    CityPress.report(city, "Cronaca", new net.minecraft.core.BlockPos(-1816, 66, 392), "In volo elicottero e Canadair. Squadra a terra sul posto.");
+                    CityPress.open(p, 0);
+                });
+                var shots = new int[][]{{0, 0, -1}, {1, 0, -1}, {0, 1, -1}, {1, 1, -1}, {0, 2, -1}, {1, 2, -1}, {0, 3, -1}, {1, 3, -1}, {0, 4, -1}, {1, 4, -1}, {0, 1, 0}, {1, 1, 0}, {1, 1, 1}, {0, 1, 4}};
+                int i = (t - 90) / 14;
+                if (t >= 90 && i < shots.length) {
+                    var paper = (dev.napuli.client.PressScreen) mc.gui.screen();
+                    if ((t - 90) % 14 == 0) paper.show(shots[i][0], shots[i][1], shots[i][2]);
+                    if ((t - 90) % 14 == 9) Screenshot.grab(mc.gameDirectory, "reale-giornale" + i + ".png", mc.gameRenderer.mainRenderTarget(), 1, m -> {});
+                }
+                if (t == 300) server(mc, p -> NapoliBroadcast.showProgram(p, NapoliBroadcast.Channel.WEATHER));
+                if (t == 340) Screenshot.grab(mc.gameDirectory, "reale-giornale_tv.png", mc.gameRenderer.mainRenderTarget(), 1, m -> {});
+                if (t == 350) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: giornale"); mc.stop(); }
+                return;
+            }
+            if (only.equals("tavoli")) {
+                int index=step/285,frame=step++%285;
+                if(index>=3){ Napuli.LOGGER.info("[REALTEST] ALL PASSED: tavoli"); mc.stop(); return; }
+                var site=SeniorClubs.SITES.get(index==2?2:3+index);
+                if(frame==0 || frame==110 || frame==205 || frame==240) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    var o=site.at();
+                    p.teleportTo(city,o.getX()+.5,o.getY()+(frame==0 || frame==205?0:.45),o.getZ()+(frame==0?6.5:frame==205?10.5:2.55),Set.of(),180,frame==0?5:frame==205?0:28,true);
+                });
+                if(frame==90 || frame==182 || frame==262) server(mc,p -> {
+                    var actors=p.level().getEntitiesOfClass(NapoliResident.class,new net.minecraft.world.phys.AABB(site.at()).inflate(5),n->n.gatheringLine!=null);
+                    Napuli.LOGGER.info("[REALTEST] {} {} {}",site.id(),frame,actors.stream().map(n->n.isPassenger()+" y="+n.getY()+" "+n.getOffhandItem()).toList());
+                    var sign=site.at().offset(0,3,5);
+                    if (!(p.level().getBlockEntity(sign) instanceof StreetFurniture.Name label) || !label.text().contains("|"))
+                        throw new AssertionError("Missing street scoreboard");
+                    if (index==0 && actors.stream().filter(n->!n.getOffhandItem().isEmpty()).count()!=2)
+                        throw new AssertionError("Missing cards");
+                    if (actors.size()!=(index==2?4:3) || actors.stream().anyMatch(n->!n.isPassenger())) throw new AssertionError("Lost a seated player");
+                });
+                if(frame==76 || frame==152 || frame==164 || frame==174 || frame==220 || frame==275)
+                    Screenshot.grab(mc.gameDirectory,"reale-gioco"+index+"-"+frame+".png",mc.gameRenderer.mainRenderTarget(),1,m->{});
+                return;
+            }
+            if (only.equals("ritrovi")) {
+                int index=step/115, frame=step++%115;
+                if(index>=SeniorClubs.SITES.size()) {
+                    int t=step-1-115*SeniorClubs.SITES.size();
+                    var hole=new net.minecraft.core.BlockPos(124,66,42);
+                    if (t==0) server(mc,p -> p.teleportTo(p.level().getServer().getLevel(RealNaples.LEVEL),130,69,46,Set.of(),124,22,true));
+                    if (t==45) server(mc,p -> {
+                        var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                        Napuli.LOGGER.info("[REALTEST] road {} eligible {}",city.getBlockState(hole),RoadWorks.locate(city,124,42,true));
+                        if (city.getBlockState(hole).equals(RealGround.ASPHALT)) city.removeBlock(hole,false);
+                    });
+                    if (t==220 || t==1430) server(mc,p -> {
+                        var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                        long barriers=net.minecraft.core.BlockPos.betweenClosedStream(hole.offset(-2,1,-2),hole.offset(2,1,2))
+                            .filter(b -> city.getBlockState(b).is(RealDecor.get("transenna_comunale").getBlock())).count();
+                        int people=city.getEntitiesOfClass(NapoliResident.class,new net.minecraft.world.phys.AABB(hole).inflate(5),n->n.gatheringLine!=null).size();
+                        boolean repaired=city.getBlockState(hole).equals(RealGround.ASPHALT);
+                        Napuli.LOGGER.info("[REALTEST] barriers {} actors {} repaired {}",barriers,people,repaired);
+                        if (t==220 ? barriers!=2 || people!=5 || repaired : barriers!=0 || people!=0 || !repaired)
+                            throw new AssertionError("Road repair lifecycle");
+                        if(t==1430) Napuli.LOGGER.info("[REALTEST] ALL PASSED: road works and clubs");
+                    });
+                    if(t==225) Screenshot.grab(mc.gameDirectory,"reale-cantiere.png",mc.gameRenderer.mainRenderTarget(),1,m->{});
+                    if(t>1450) mc.stop();
+                    return;
+                }
+                var site=SeniorClubs.SITES.get(index);
+                if(frame==0) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    var o=site.at();
+                    p.teleportTo(city,o.getX()+.5,o.getY()+.5,o.getZ()+6.5,Set.of(),180,12,true);
+                });
+                if(frame==90) server(mc,p -> Napuli.LOGGER.info("[REALTEST] {} floor {} table {}",site.id(),
+                        p.level().getBlockState(site.at().below()),p.level().getBlockState(site.at())));
+                if(frame==105) Screenshot.grab(mc.gameDirectory,"reale-club"+index+".png",mc.gameRenderer.mainRenderTarget(),1,m->{});
+                return;
+            }
+            if (only.equals("mezzi")) {
+                int index=step/85, frame=step++%85;
+                if(index>=6) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: vehicle views"); mc.stop(); return; }
+                if(frame==0) server(mc,p -> {
+                    var city=p.level().getServer().getLevel(RealNaples.LEVEL);
+                    var point=RealNaples.arrival(new RealNaples.Stop(10,3,57));
+                    double x=point.getX()+.5,z=point.getZ()+.5,y=RealSlope.height(x,z);
+                    boolean rear=index>=3;
+                    int kind=index%3;
+                    double d=kind==0?4.6:kind==1?2.65:7.8;
+                    p.teleportTo(city,x-d*.52,y+(kind==2?1.55:kind==1?-.19:.54),z+d*(rear?-.854:.854),Set.of(),rear?-31:-149,14,true);
+                    POSED.forEach(net.minecraft.world.entity.Entity::discard); POSED.clear();
+                    var mob=kind==1 ? Napuli.MOTORINO.create(city,net.minecraft.world.entity.EntitySpawnReason.EVENT)
+                            : Napuli.CITY_VEHICLE.create(city,net.minecraft.world.entity.EntitySpawnReason.EVENT);
+                    if(mob instanceof CityVehicle car) { car.configureNetwork("",kind==2?1:0); car.configurePersonal(p.getUUID()); }
+                    mob.snapTo(x,y,z,0,0); mob.setYRot(0); mob.setYBodyRot(0); mob.setYHeadRot(0);
+                    mob.setNoGravity(true); mob.setNoAi(true);
+                    if(!city.addFreshEntity(mob)) throw new IllegalStateException("Vehicle spawn failed");
+                    POSED.add(mob);
+                });
+                if(frame==75) Screenshot.grab(mc.gameDirectory,"reale-mezzo"+index+".png",mc.gameRenderer.mainRenderTarget(),1,m->{});
+                return;
+            }
+            if (only.equals("vita")) { life(mc); return; }
+            if (only.equals("serrande") || only.equals("caffe") || only.equals("kebab") || only.equals("pizza")) {
+                if (ShopHoursClientTest.capture!=null) {
+                    var shot=ShopHoursClientTest.capture;
+                    ShopHoursClientTest.capture=null;
+                    Screenshot.grab(mc.gameDirectory, "reale-"+shot+".png", mc.gameRenderer.mainRenderTarget(), 1, m -> {});
+                }
+                if (++step % 5 == 0 && !visiting) {
+                    visiting = true;
+                    server(mc, p -> {
+                        planned = ShopHoursClientTest.step(p);
+                        visiting = false;
+                    });
+                }
+                return;
+            }
+            if (only.equals("controllo")) {
+                if (++step > 20 && step % 4 == 0 && !planned && !visiting) {
+                    visiting = true;
+                    server(mc, p -> {
+                        planned = RealPlacesTest.step(p.level().getServer().getLevel(RealNaples.LEVEL));
+                        if (planned) Napuli.LOGGER.info("[REALTEST] ALL PASSED: places");
+                        visiting = false;
+                    });
+                }
                 return;
             }
             int phase = step / 220, local = step % 220;
@@ -124,9 +470,9 @@ public final class RealNaplesClientTest {
                 POSED.forEach(net.minecraft.world.entity.Entity::discard); POSED.clear();
                 if (view.name.startsWith("l_salita")) pose(city, (int) Math.floor(view.x), (int) Math.floor(view.z) - 6);
                 // negative height = eyes above the nearest open street, positive = metres above the sea
-                var street = RealNaples.arrival(new RealNaples.Stop((int) view.x, (int) view.z, 0));
                 boolean street0 = view.y < 0 && !view.name.startsWith("l_");
-                p.teleportTo(city, street0 ? street.getX() + .5 : view.x, street0 ? street.getY() - 2 - view.y : RealNaplesGenerator.SEA + view.y, street0 ? street.getZ() + .5 : view.z, Set.of(), view.yaw, view.pitch, true);
+                var street = street0 ? RealNaples.arrival(new RealNaples.Stop((int) view.x, (int) view.z, 0)) : null;
+                p.teleportTo(city, street0 ? street.getX() + .5 : view.x, street0 ? street.getY() - 1 - view.y : RealNaplesGenerator.SEA + view.y, street0 ? street.getZ() + .5 : view.z, Set.of(), view.yaw, view.pitch, true);
             });
             if (local == 60 && view.name.equals("toledo")) server(mc, p -> RealWalkTest.run(p.level().getServer().getLevel(RealNaples.LEVEL)));
             if (local == 210) Screenshot.grab(mc.gameDirectory, "reale-" + view.name + ".png", mc.gameRenderer.mainRenderTarget(), 1, m -> Napuli.LOGGER.info("[REALTEST] screenshot {} at {} fps", view.name, mc.getFps()));

@@ -109,7 +109,7 @@ public final class FootballRatingsGameTest {
             prepareInterception(game, seat);
             h.assertTrue(FootballPractice.defending(player) == 99 && game.tryInterception(player) == 1 && game.owner == slot,
                     "99 defense wins possession in the same interception");
-            var choices = Map.of(FootballAction.Move.ROULETTE, 20, FootballAction.Move.FEINT, 10, FootballAction.Move.SIDE_STEP, 14);
+            var choices = Map.of(SportAction.Move.ROULETTE, 20, SportAction.Move.FEINT, 10, SportAction.Move.SIDE_STEP, 14);
             for (var entry : choices.entrySet()) {
                 seat.protectedUntil = 0;
                 seat.stamina = 100;
@@ -232,6 +232,9 @@ public final class FootballRatingsGameTest {
         game.setOwner(slot);
         game.playBall();
         if (!game.playerKick(player, FootballPractice.Kick.DRIVE)) throw new IllegalStateException("Shot input was refused");
+        // the ball leaves when the foot arrives, not when the key is pressed
+        if (game.velocity.lengthSqr() > 0) throw new IllegalStateException("The ball left before the foot arrived");
+        for (int step = 0; step < 4 && game.owner >= 0; step++) game.playBall();
         double initial = game.velocity.horizontalDistance();
         for (int step = 0; step < 26; step++) game.playBall();
         return initial;

@@ -11,6 +11,55 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 /** The 1:1 city: table of places, homes, streets and stops. */
 public final class RealCityGameTest {
+    @GameTest public void oldDiningTableGainsTwoIndependentCovers(GameTestHelper h) {
+        var world=h.getLevel();
+        var top=h.absolutePos(new BlockPos(1,1,1));
+        var origin=top.offset(-3,0,-7);
+        var east=net.minecraft.core.Direction.EAST;
+        var west=east.getOpposite();
+        world.setBlock(top,RealDecor.get("tavolo"),2);
+        world.setBlock(top.above(),RealInteriors.own("kit_tavola",net.minecraft.core.Direction.NORTH),2);
+        world.setBlock(top.west(),RealInteriors.own("sedia_imbottita",east),2);
+        world.setBlock(top.east(),RealInteriors.own("sedia_imbottita",west),2);
+        world.setBlock(top.east(2),net.minecraft.world.level.block.Blocks.GOLD_BLOCK.defaultBlockState(),2);
+        DiningTables.layout(origin,world,false);
+        h.assertTrue(world.getBlockState(top.east(2)).is(net.minecraft.world.level.block.Blocks.GOLD_BLOCK), "Custom furniture overwritten");
+        world.setBlock(top.east(2),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),2);
+        var seats=DiningTables.layout(origin,world,false);
+        h.assertTrue(world.getBlockState(top.east()).is(RealDecor.get("tavolo").getBlock()), "Missing second half");
+        for (var seat:seats.subList(0,2)) {
+            h.assertTrue(world.getBlockState(seat.chair())==seat.chairState(), "Missing chair");
+            h.assertTrue(world.getBlockState(seat.cover())==seat.setting(), "Cover facing away");
+        }
+        world.setBlock(top.above(),RealDecor.get("espresso_servito"),2);
+        DiningTables.clear(world,seats.get(1));
+        h.assertTrue(world.getBlockState(top.above())==RealInteriors.own("kit_tavola",west)
+                && world.getBlockState(top.east().above())==RealInteriors.own("kit_tavola",east), "Incorrect reset");
+        h.succeed();
+    }
+
+    @GameTest public void accessoriesFollowTheirSupport(GameTestHelper h) {
+        var world = h.getLevel();
+        var base = h.absolutePos(new BlockPos(1, 1, 1));
+        var pos = base.above();
+        record Pair(String base, String prop, double height) {}
+        for (var pair : List.of(new Pair("tavolo", "kit_tavola", 12.6),
+                new Pair("bancone", "kit_tavola", 15.4), new Pair("bancone", "fiori_in_vaso", 15.4),
+                new Pair("bancone_vetrina", "kit_scrivania", 15.4), new Pair("scrivania", "computer_scrivania", 12),
+                new Pair("banco_scuola", "kit_scrivania", 11.8), new Pair("comodino", "lampada_da_tavolo", 10),
+                new Pair("altare", "candelabro", 15.2), new Pair("altare", "tabernacolo", 15.2))) {
+            var prop = RealInteriors.own(pair.prop(), net.minecraft.core.Direction.NORTH);
+            world.setBlock(base, RealDecor.get(pair.base()), 2);
+            world.setBlock(pos, prop, 2);
+            var axis = net.minecraft.core.Direction.Axis.Y;
+            double bottom = world.getBlockState(pos).getShape(world, pos).min(axis);
+            h.assertTrue(Math.abs(16 + bottom * 16 - pair.height()) < 0.001, "Gap at " + pair);
+            world.setBlock(base, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+            h.assertTrue(world.getBlockState(pos).getShape(world, pos).min(axis) == 0, "Sunk into stone: " + pair);
+        }
+        h.succeed();
+    }
+
     @GameTest public void everyHomeAndWorkplaceOfTheGameHasItsOwnRooms(GameTestHelper h) {
         var cells = new HashSet<Long>();
         for (var unit : RealPlaces.units()) for (int x = 0; x < unit.width(); x++) for (int z = 0; z < unit.depth(); z++)
@@ -103,6 +152,61 @@ public final class RealCityGameTest {
     }
 
     @GameTest public void anOldWorldMovesToTheNewCityOnce(GameTestHelper h) {
+        testMove(h,false);
+    }
+
+    @GameTest public void aPreviewVisitDoesNotPreventTheMove(GameTestHelper h) {
+        testMove(h,true);
+    }
+
+    @GameTest public void livePropertyTitlesSurviveAnOldWorldImport(GameTestHelper h) {
+        try {
+            var world = java.nio.file.Files.createTempDirectory("napuli-live");
+            var dimensions = world.resolve("dimensions/napuli");
+            for (var name : List.of("napoli", "napoli_reale")) {
+                var dir = java.nio.file.Files.createDirectories(dimensions.resolve(name).resolve("data/fabric"));
+                var root = new net.minecraft.nbt.CompoundTag();
+                var data = new net.minecraft.nbt.CompoundTag();
+                var attachments = new net.minecraft.nbt.CompoundTag();
+                var titles = new net.minecraft.nbt.CompoundTag();
+                titles.putIntArray("leone", new int[]{1, 2, 3, name.equals("napoli") ? 4 : 5});
+                attachments.put("napuli:property_owners", titles);
+                data.put("fabric:attachments", attachments);
+                root.put("data", data);
+                net.minecraft.nbt.NbtIo.writeCompressed(root, dir.resolve("attachments.dat"));
+            }
+            var file = dimensions.resolve("napoli_reale/data/fabric/attachments.dat");
+            var before = java.nio.file.Files.readAllBytes(file);
+            h.assertTrue(OldCityMove.move(world).isEmpty(), "Keep the live registry");
+            h.assertTrue(java.util.Arrays.equals(before, java.nio.file.Files.readAllBytes(file)), "No overwrite");
+            h.assertTrue(OldCityMove.move(world) == null, "No repeat import");
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        h.succeed();
+    }
+
+    @GameTest public void travelAvoidsFloodedBlockedAndUnsupportedReturns(GameTestHelper h) {
+        var city = h.getLevel();
+        var at = h.absolutePos(new BlockPos(2, 2, 2));
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        city.setBlock(at.below(), stone, 2);
+        city.setBlock(at, air, 2);
+        city.setBlock(at.above(), air, 2);
+        h.assertTrue(at.equals(NapoliMap.safeNearby(city, at)), "An intact origin is preferred");
+        city.setBlock(at.above(), stone, 2);
+        h.assertTrue(!NapoliMap.safeStanding(city, at), "Head blocked");
+        city.setBlock(at.above(), air, 2);
+        city.setBlock(at, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+        city.setBlock(at.east().below(), stone, 2);
+        var alternate = NapoliMap.safeNearby(city, at);
+        h.assertTrue(alternate != null && !at.equals(alternate) && NapoliMap.safeStanding(city, alternate), "Dry alternative");
+        city.setBlock(at, air, 2);
+        city.setBlock(at.below(), air, 2);
+        h.assertTrue(!NapoliMap.safeStanding(city, at), "No floor");
+        h.succeed();
+    }
+
+    private void testMove(GameTestHelper h, boolean preview) {
         try {
             var world = java.nio.file.Files.createTempDirectory("napuli-move");
             var old = world.resolve("dimensions/napuli/napoli/data/fabric");
@@ -117,11 +221,25 @@ public final class RealCityGameTest {
             var data = new net.minecraft.nbt.CompoundTag(); data.put("fabric:attachments", records);
             var root = new net.minecraft.nbt.CompoundTag(); root.put("data", data);
             net.minecraft.nbt.NbtIo.writeCompressed(root, old.resolve("attachments.dat"));
+            var dest=world.resolve("dimensions/napuli/napoli_reale/data/fabric/attachments.dat");
+            if (preview) {
+                java.nio.file.Files.createDirectories(dest.getParent());
+                var existing = root.copy();
+                var extras = new net.minecraft.nbt.CompoundTag();
+                extras.putInt("other:preview",123);
+                existing.getCompoundOrEmpty("data").put("fabric:attachments",extras);
+                net.minecraft.nbt.NbtIo.writeCompressed(existing,dest);
+            }
             var player = new net.minecraft.nbt.CompoundTag(); player.putString("Dimension", "napuli:napoli"); player.putIntArray("UUID", ids);
             var file = world.resolve("players/data/" + id + ".dat");
             net.minecraft.nbt.NbtIo.writeCompressed(player, file);
             h.assertTrue(List.of("napuli:property_owners").equals(OldCityMove.move(world)), "Families and homes move, old coordinates do not");
             h.assertTrue(OldCityMove.move(world) == null, "The move happens once");
+            if (preview) {
+                var after = net.minecraft.nbt.NbtIo.readCompressed(dest,net.minecraft.nbt.NbtAccounter.unlimitedHeap())
+                        .getCompoundOrEmpty("data").getCompoundOrEmpty("fabric:attachments");
+                h.assertTrue(after.getIntOr("other:preview",0)==123 && after.contains("napuli:property_owners"),"Keep both preview data and old property titles");
+            }
             var moved = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
             h.assertTrue(moved.getStringOr("Dimension", "").equals("napuli:napoli_reale"), "The player wakes up in the new city");
             h.assertTrue(CityLivingHomes.find("leone").contains(BlockPos.containing(moved.getListOrEmpty("Pos").getDoubleOr(0, 0), moved.getListOrEmpty("Pos").getDoubleOr(1, 0), moved.getListOrEmpty("Pos").getDoubleOr(2, 0))), "A home owner is at home");

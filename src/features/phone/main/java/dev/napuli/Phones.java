@@ -153,7 +153,18 @@ public final class Phones {
             case "call" -> {if(!PhoneServices.dial(p,request.target()))dial(p,resolve(p,request.target()));}
             case "taxi" -> PhoneServices.bookTaxi(p,request.target());
             case "tor" -> VicoliMarket.action(p,request.target(),request.text());
+            case "press" -> CityPress.open(p,0);
             case "ultimate" -> UltimateTeam.open(p);
+            case "city" -> {
+                switch(request.target()){
+                    case "mezzi" -> MyVehicles.menu(p);
+                    case "vicino" -> NearMe.menu(p);
+                    case "multe" -> SpeedCameras.menu(p);
+                    case "lotto" -> Lotto.open(p);
+                    case "pesca" -> GulfFishing.menu(p);
+                    default -> {}
+                }
+            }
             case "sport" -> ContinentalFootball.media(p);
             case "cancel_service" -> PhoneServices.cancel(p,request.target());
             case "service_pickup" -> PhoneServices.pinPickup(p,request.target());

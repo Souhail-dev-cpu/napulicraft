@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"napuli:block/piattino_bar"},"facing=east":{"model":"napuli:block/piattino_bar","y":90},"facing=south":{"model":"napuli:block/piattino_bar","y":180},"facing=west":{"model":"napuli:block/piattino_bar","y":270}}}

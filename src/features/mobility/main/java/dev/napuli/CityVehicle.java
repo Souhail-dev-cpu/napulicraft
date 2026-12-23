@@ -17,7 +17,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Low-frequency route decisions, server movement and bounded passenger capacity. */
-public final class CityVehicle extends PathfinderMob {
+public final class CityVehicle extends PathfinderMob implements RadioVehicle {
     @Override public boolean isAttackable() { return false; }
     @Override public boolean canBeHitByProjectile() { return false; }
     @Override public boolean hurtServer(ServerLevel city, net.minecraft.world.damagesource.DamageSource source, float amount) {
@@ -39,6 +39,37 @@ public final class CityVehicle extends PathfinderMob {
     private static final EntityDataAccessor<Optional<EntityReference<LivingEntity>>> PERSONAL_OWNER =
             SynchedEntityData.defineId(CityVehicle.class, EntityDataSerializers.OPTIONAL_LIVING_ENTITY_REFERENCE);
     private static final EntityDataAccessor<Float> WINCH = SynchedEntityData.defineId(CityVehicle.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> STATION = SynchedEntityData.defineId(CityVehicle.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> TALK_CUE = SynchedEntityData.defineId(CityVehicle.class, EntityDataSerializers.LONG);
+    private final RadioTalk.Round talkRound = new RadioTalk.Round();
+    private int rememberedStation = Radio.OFF;
+    @Override public int station() { return entityData.get(STATION); }
+    @Override public long talkCue() { return entityData.get(TALK_CUE); }
+    @Override public void nextTalkCall() { entityData.set(TALK_CUE, RadioTalk.cue(level().getGameTime(), talkRound.next(getRandom()))); }
+    @Override public void setStation(int station) {
+        int previous = station();
+        entityData.set(STATION, station);
+        if (level().isClientSide() || station == previous) return;
+        if (station == Radio.TALK) nextTalkCall();
+        else entityData.set(TALK_CUE, (long) RadioTalk.NO_CALL);
+    }
+    /** the driver of an ordinary car; in a taxi the passenger asks and the driver changes the station */
+    @Override public boolean tunes(Entity who) {
+        if (!(who instanceof Player) || kind() != 0 || policeVehicle() || serviceKind() != 0) return false;
+        return getControllingPassenger() == who || taxi() && hasPassenger(who);
+    }
+    @Override public boolean closed() { return true; }
+    /** the car remembers the station: it comes back when the driver does, and goes silent when nobody is there to hear it */
+    private void radio(Entity moved, boolean boarded) {
+        if (boarded) {
+            if (tunes(moved) && !radioOn() && rememberedStation != Radio.OFF) setStation(rememberedStation);
+        } else if (radioOn() && getPassengers().stream().noneMatch(this::tunes)) {
+            rememberedStation = station();
+            setStation(Radio.OFF);
+        }
+    }
+    int rememberedStation() { return rememberedStation; }
+    void tune(int station) { rememberedStation = station; setStation(station); }
     private final VehicleMechanics mechanics=new VehicleMechanics(this);
     public VehicleMechanics mechanics(){return mechanics;}
     /** how the body lies on the slope of the street: the four wheels on the ground */
@@ -46,7 +77,7 @@ public final class CityVehicle extends PathfinderMob {
     @Override public BlockPos blockPosition(){return RealSlope.feet(this,super.blockPosition());}
     int mechanicalFlags(){return entityData.get(MECHANICAL);}
     void setMechanicalFlags(int flags){entityData.set(MECHANICAL,flags);}
-    @Override public void move(MoverType type,Vec3 requested){var before=position();super.move(type,mechanics==null?requested:mechanics.limitMotion(requested));if(mechanics!=null)mechanics.moved(requested,position().subtract(before));}
+    @Override public void move(MoverType type,Vec3 requested){var before=position();super.move(type,mechanics==null?requested:mechanics.limitMotion(requested));if(mechanics!=null&&type==MoverType.PLAYER&&!level().isClientSide())mechanics.step(position().subtract(before).horizontalDistance());if(mechanics!=null)mechanics.moved(requested,position().subtract(before));}
     @Override public boolean causeFallDamage(double distance,float multiplier,net.minecraft.world.damagesource.DamageSource source){return mechanics.fall(distance);}
     private record Place(int seat,boolean standing,double z,boolean jump){}
     private Map<UUID,Place> places=new HashMap<>();
@@ -176,6 +207,7 @@ public final class CityVehicle extends PathfinderMob {
             doorTicks = 35;
         }
         syncCabin();
+        radio(p, true);
         if (kind() > 0 && p instanceof net.minecraft.server.level.ServerPlayer player)
             player.sendOverlayMessage(Component.literal("Spazio: alzati/siediti · W/S: corridoio · Shift: scendi"));
     }
@@ -200,6 +232,7 @@ public final class CityVehicle extends PathfinderMob {
             }
         }
         syncCabin();
+        radio(p, false);
     }
     private void tickCabin(){
         previousDoorProgress=doorProgress;doorProgress=Math.clamp(doorProgress+(entityData.get(DOORS)?.12f:-.12f),0,1);
@@ -233,6 +266,7 @@ public final class CityVehicle extends PathfinderMob {
     boolean residentOwned(){return entityData.get(CITIZEN);}
     void configureResident(){entityData.set(CITIZEN,true);getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.2);}
     boolean personalCar(){return entityData.get(PERSONAL_OWNER).isPresent();}
+    java.util.UUID personalOwner(){return entityData.get(PERSONAL_OWNER).map(EntityReference::getUUID).orElse(null);}
     boolean isOwner(Entity driver){return entityData.get(PERSONAL_OWNER).map(EntityReference::getUUID).filter(driver.getUUID()::equals).isPresent();}
     void configurePersonal(UUID owner){entityData.set(PERSONAL_OWNER,Optional.of(EntityReference.of(owner)));setNoAi(false);getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1);}
     private int stop;
@@ -275,18 +309,21 @@ public final class CityVehicle extends PathfinderMob {
     public int kind(){return entityData.get(KIND);}
     @Override public boolean isPushable(){return !personalCar()&&!residentOwned()&&!policeVehicle()&&!towTruck()&&super.isPushable();}
     public static AttributeSupplier.Builder attributes(){return createMobAttributes().add(Attributes.MAX_HEALTH,100).add(Attributes.MOVEMENT_SPEED,.16).add(Attributes.FOLLOW_RANGE,48);}
-    @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(KIND,0);b.define(CITIZEN,false);b.define(POLICE,false);b.define(STOLEN,false);b.define(CABIN,"");b.define(DOORS,false);b.define(TAXI,false);b.define(MECHANICAL,0);b.define(SERVICE,0);b.define(PERSONAL_OWNER,Optional.empty());b.define(WINCH,-1f);}
-    @Override protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput out){super.addAdditionalSaveData(out);mechanics.save(out);out.putBoolean("npc_vehicle_stolen",stolenVehicle());out.putBoolean("npc_vehicle_police",policeVehicle());out.putInt("city_kind",kind());out.putInt("city_stop",stop);entityData.get(PERSONAL_OWNER).ifPresent(owner->out.store("personal_car_owner",UUIDUtil.CODEC,owner.getUUID()));if(serviceKind()!=0)out.putInt("city_service",serviceKind());if(towTruck()){out.putBoolean("city_tow_truck",true);out.putFloat("city_winch",winchProgress());}}
-    @Override protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput in){super.readAdditionalSaveData(in);mechanics.load(in);entityData.set(STOLEN,in.getBooleanOr("npc_vehicle_stolen",false));entityData.set(POLICE,in.getBooleanOr("npc_vehicle_police",false));entityData.set(KIND,Math.clamp(in.getIntOr("city_kind",0),0,3));stop=in.getIntOr("city_stop",0);in.read("personal_car_owner",UUIDUtil.CODEC).ifPresent(this::configurePersonal);serviceKind(in.getIntOr("city_service",in.getBooleanOr("city_tow_truck",false)?3:0));if(towTruck())winchProgress(in.getFloatOr("city_winch",-1));}
+    @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(KIND,0);b.define(CITIZEN,false);b.define(POLICE,false);b.define(STOLEN,false);b.define(CABIN,"");b.define(DOORS,false);b.define(TAXI,false);b.define(MECHANICAL,0);b.define(SERVICE,0);b.define(PERSONAL_OWNER,Optional.empty());b.define(WINCH,-1f);b.define(STATION,Radio.OFF);b.define(TALK_CUE,(long)RadioTalk.NO_CALL);}
+    @Override protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput out){super.addAdditionalSaveData(out);mechanics.save(out);out.putBoolean("npc_vehicle_stolen",stolenVehicle());out.putBoolean("npc_vehicle_police",policeVehicle());out.putInt("city_kind",kind());out.putInt("city_stop",stop);out.putInt("napuli_station",radioOn()?station():rememberedStation);entityData.get(PERSONAL_OWNER).ifPresent(owner->out.store("personal_car_owner",UUIDUtil.CODEC,owner.getUUID()));if(serviceKind()!=0)out.putInt("city_service",serviceKind());if(towTruck()){out.putBoolean("city_tow_truck",true);out.putFloat("city_winch",winchProgress());}}
+    @Override protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput in){super.readAdditionalSaveData(in);mechanics.load(in);entityData.set(STOLEN,in.getBooleanOr("npc_vehicle_stolen",false));entityData.set(POLICE,in.getBooleanOr("npc_vehicle_police",false));entityData.set(KIND,Math.clamp(in.getIntOr("city_kind",0),0,3));stop=in.getIntOr("city_stop",0);rememberedStation=in.getIntOr("napuli_station",Radio.OFF);in.read("personal_car_owner",UUIDUtil.CODEC).ifPresent(this::configurePersonal);serviceKind(in.getIntOr("city_service",in.getBooleanOr("city_tow_truck",false)?3:0));if(towTruck())winchProgress(in.getFloatOr("city_winch",-1));}
     private boolean reservesDriverSeat() {
         return kind() == 0 && !personalCar() && !stolenVehicle() && !residentOwned() && !policeVehicle() && !towTruck();
     }
     @Override public void tick(){
-        super.tick();tickCabin();mechanics.tick();if(level().isClientSide()||!(level() instanceof ServerLevel city))return;
+        super.tick();tickCabin();mechanics.tick();
+        if (!level().isClientSide() && station() == Radio.TALK && RadioTalk.Round.over(talkCue(), level().getGameTime())) nextTalkCall();
+        if(level().isClientSide()||!(level() instanceof ServerLevel city))return;
         if(ParadeCustody.patrol(this)){ParadeCustody.removeUnassignedPatrol(city,this);return;}
+        if(entityTags().contains(PumpCustomer.TAG))return;
         if(towTruck()){RoadsideMechanic.tickTruck(this,city);return;}
         if(RoadsideMechanic.onFlatbed(this))return;
-        if(personalCar())return;
+        if(personalCar()){MyVehicles.observe(this);return;}
         if(VehicleTheft.tick(this,city))return;
         if(PoliceVehicles.drive(this,city))return;
         if(CityMobility.drive(this,city))return;

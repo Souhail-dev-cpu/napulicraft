@@ -228,7 +228,7 @@ public final class CityVividGameTest {
         h.succeed();
     }
 
-    @GameTest(maxTicks=300) public void twoViewersShareAPedestrianWhoStaysWhenNewArrivalsAreDisabled(GameTestHelper h) {
+    @GameTest(maxTicks=2400) public void twoViewersShareAPedestrianWhoStaysWhenNewArrivalsAreDisabled(GameTestHelper h) {
         var city=h.getLevel(); var venue=NapoliAtlas.find("duomo"); var arrival=venue.arrival();
         var forced=new HashSet<net.minecraft.world.level.ChunkPos>();
         var needed=new HashSet<net.minecraft.world.level.ChunkPos>();

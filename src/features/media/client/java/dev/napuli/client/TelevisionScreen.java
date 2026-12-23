@@ -18,6 +18,38 @@ final class TelevisionScreen extends NapoliScreen {
         layout(460, 292);
         button(left + 10, bottom - 26, panelWidth - 20, t("screen.tv_back"), this::onClose);
     }
+    /** the map changes from one part of the day to the next while the announcer's text runs below */
+    private void weather(GuiGraphicsExtractor g, int x, int y, int w, int end) {
+        var news = PressScreen.latest();
+        var today = news.days().getFirst();
+        int part = elapsed / 80 % 4, side = 118, mapWidth = w - side - 8, mapHeight = Math.min(end - y - 34, mapWidth * 333 / 460);
+        mapWidth = Math.min(mapWidth, mapHeight * 460 / 333);
+        WeatherPanel.map(g, new WeatherPanel.Text() {
+            @Override public void draw(String text, int tx, int ty, int color, boolean bold) { g.text(font, text, tx, ty - 7, color, false); }
+            @Override public int width(String text, boolean bold) { return font.width(text); }
+        }, today, part, x, y, mapWidth, mapHeight);
+        g.fill(x, y, x + mapWidth, y + 12, 0xc0122630);
+        g.text(font, dev.napuli.CityWeather.PARTS[part], x + 4, y + 2, ACCENT, false);
+        String degrees = "adesso " + news.degrees() + "°";
+        g.text(font, degrees, x + mapWidth - 4 - font.width(degrees), y + 2, TEXT, false);
+        int sx = x + mapWidth + 8, sw = x + w - sx, row = mapHeight / news.days().size();
+        for (int i = 0; i < news.days().size(); i++) {
+            var d = news.days().get(i);
+            int ry = y + i * row;
+            g.fill(sx, ry, sx + sw, ry + row - 2, SURFACE);
+            g.fill(sx, ry, sx + 2, ry + row - 2, d.alert().color);
+            WeatherPanel.icon(g, WeatherPanel.icon(d.sky(), false), sx + 5, ry + (row - 18) / 2, 16);
+            g.text(font, i == 0 ? "Oggi" : WeatherPanel.weekday(d.day(), false), sx + 26, ry + (row - 10) / 2, TEXT, false);
+            String t = d.min() + "° / " + d.max() + "°";
+            g.text(font, t, sx + sw - 4 - font.width(t), ry + (row - 10) / 2, GOLD, false);
+        }
+        g.fill(x, y + mapHeight + 4, x + w, end, SURFACE);
+        String text = program.opponent() + "   +++   ";
+        int width = Math.max(1, font.width(text)), shift = (int) ((elapsed * 1.4) % width);
+        g.enableScissor(x + 4, y + mapHeight + 4, x + w - 4, end);
+        for (int tx = -shift; tx < w; tx += width) g.text(font, text, x + 4 + tx, y + mapHeight + 4 + (end - y - mapHeight - 12) / 2, TEXT, false);
+        g.disableScissor();
+    }
     @Override protected void extractPanel(GuiGraphicsExtractor g, int mx, int my, float delta) {
         int x = left, y = top, w = panelWidth;
         boolean sport = program.channel().equals("SPORT") && !program.opponent().isEmpty();
@@ -42,6 +74,8 @@ final class TelevisionScreen extends NapoliScreen {
             int bx = x + w / 2 + (int)(Math.sin(time * .7) * (w - 80) / 3);
             int by = fieldTop + fieldHeight / 2 + (int)(Math.sin(time * 1.3) * (fieldHeight - 20) / 3);
             g.fill(bx, by, bx + 3, by + 3, 0xffffffff);
+        } else if (program.channel().equals("WEATHER") && PressScreen.latest() != null) {
+            weather(g, x + 12, y + 42, w - 24, bottom - 42);
         } else {
             Component text = switch (program.channel()) {
                 case "NEWS" -> t("screen.tv_news");

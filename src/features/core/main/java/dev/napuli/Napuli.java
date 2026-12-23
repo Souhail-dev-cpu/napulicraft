@@ -78,6 +78,9 @@ public class Napuli implements ModInitializer {
 			EntityType.Builder.<NapoliResident>of(NapoliResident::new, MobCategory.MISC)
 					.noLootTable().sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(10));
 
+	public static final EntityType<GameTable> GAME_TABLE = entity("passatempo",
+			EntityType.Builder.<GameTable>of(GameTable::new, MobCategory.MISC).noLootTable().sized(1f, 1f).clientTrackingRange(5).updateInterval(1));
+
 	private static <T extends net.minecraft.world.entity.Entity> EntityType<T> entity(String name, EntityType.Builder<T> b) {
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
 		return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, b.build(key));
@@ -85,6 +88,7 @@ public class Napuli implements ModInitializer {
 
 	// ------------------------------------------------------------ items
 	public static Item CLUB, SABRE, CROWBAR, REVOLVER, CARBINE, AMMO;
+	public static Item QUOTIDIANO;
 	public static Item CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, MOTORINO_ITEM, CAR_ITEM, KNUCKLES, KNIFE, PISTOL, BATON, BOMBA_CARTA, CASCO, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MUNACIELLO_EGG, GIGANTE_EGG, NAPULETANO_EGG;
 
 	private static Item item(String name, Function<Item.Properties, Item> factory, Item.Properties props) {
@@ -117,6 +121,7 @@ public class Napuli implements ModInitializer {
 				.food(new FoodProperties.Builder().nutrition(1).saturationModifier(0.1f).alwaysEdible().build(),
 						Consumables.defaultDrink().consumeSeconds(0.8f).onConsume(new ApplyStatusEffectsConsumeEffect(List.of(
 								new MobEffectInstance(MobEffects.SPEED, 20 * 90, 0), new MobEffectInstance(MobEffects.HASTE, 20 * 90, 1)))).build()));
+		QUOTIDIANO = item("quotidiano", NewspaperItem::new, new Item.Properties().stacksTo(1));
 		CIABATTA_ITEM = item("ciabatta", CiabattaItem::new, new Item.Properties().stacksTo(16));
 		CALZINI_SPORCHI = item("calzini_sporchi", CalziniSporchiItem::new, new Item.Properties().stacksTo(1)
 				.component(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
@@ -182,12 +187,13 @@ public class Napuli implements ModInitializer {
 				.title(net.minecraft.network.chat.Component.translatable("itemGroup.napuli.napulicraft"))
 				.icon(() -> new net.minecraft.world.item.ItemStack(CORNICELLO))
 				.displayItems((params, out) -> {
-					for (Item i : new Item[] {CORNICELLO, PIZZA, CAFE, CIABATTA_ITEM, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MOTORINO_ITEM, CAR_ITEM, CASCO, KNUCKLES, KNIFE, BATON, CLUB, SABRE, CROWBAR, PISTOL, REVOLVER, CARBINE, AMMO, BOMBA_CARTA,
+					for (Item i : new Item[] {CORNICELLO, QUOTIDIANO, PIZZA, CAFE, CIABATTA_ITEM, CALZINI_SPORCHI, FORMAGGIO_PIEDE, MOTORINO_ITEM, CAR_ITEM, CASCO, KNUCKLES, KNIFE, BATON, CLUB, SABRE, CROWBAR, PISTOL, REVOLVER, CARBINE, AMMO, BOMBA_CARTA,
 							NAPULETANO_EGG, MUNACIELLO_EGG, GIGANTE_EGG}) out.accept(i);
 					NapoliKitchen.ITEMS.values().forEach(out::accept);
 					Phones.ITEMS.values().forEach(out::accept);
 					VicoliItems.all().forEach(out::accept);
 					Pharmacy.items().forEach(out::accept);
+					DailyLife.ITEMS.forEach(out::accept);
 					out.accept(Phones.CHARGER);
 					out.accept(NapoliFurniture.WORKTOP);
 					CityMaterials.ALL.forEach(out::accept);
@@ -273,9 +279,13 @@ public class Napuli implements ModInitializer {
 		HouseGuests.register();
 		NapoliBroadcast.register();
 		FootballPractice.register();
+		SportsGrounds.register();
 		CityLeague.register();
 		UltimateTeam.register();
 		FootballSports.register();
+		BasketCourts.register();
+		Dojo.register();
+		NetCourts.register();
 		CityHeists.register();
 		NapoliCivicLife.register();
 		CitySimulation.register();

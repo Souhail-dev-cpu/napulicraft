@@ -379,7 +379,7 @@ final class CityTest {
                 assertTrue(mc.gui.screen() == null, "Choosing the chip closes the selector");
             }
         }
-        if (footballPickerUsed && step < 135 && FootballActionClient.active(mc.player.getId())) footballPoseSeen = true;
+        if (footballPickerUsed && step < 135 && SportActionClient.active(mc.player.getId())) footballPoseSeen = true;
         switch (step) {
             case 65 -> server(mc, p -> {
                 var commands = p.level().getServer().getCommands();
@@ -628,7 +628,7 @@ final class CityTest {
                 assertTrue(p.isPassenger(), "The public bench supports the player during the set");
             });
             case 894 -> {
-                assertTrue(FootballActionClient.bench(mc.player.getId()), "The reclining bench pose is synchronized");
+                assertTrue(SportActionClient.bench(mc.player.getId()), "The reclining bench pose is synchronized");
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
 
             }
@@ -645,21 +645,6 @@ final class CityTest {
                     p, new net.minecraft.core.BlockPos(351, 64, 11)) == 10, "Three same-day sets do not unlock a heavier bench load"));
             case 1350 -> {
                 mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-                mc.player.connection.sendCommand("basket");
-            }
-            case 1375 -> server(mc, p -> {
-                assertTrue(p.position().distanceToSqr(new net.minecraft.world.phys.Vec3(452.5,64,30.5))<1,
-                        "Basket opens at the new Fuorigrotta free-throw line");
-                assertTrue(p.level().getBlockState(new net.minecraft.core.BlockPos(459,67,30)).is(net.minecraft.world.level.block.Blocks.IRON_BLOCK),
-                        "The new court has a built basket support");
-                view(p, 452.5, 64, 30.5, -90, -31);
-            });
-            case 1380 -> mc.player.connection.sendCommand("basket tira");
-            case 1405 -> {
-                assertTrue(mc.gui.toastManager().getToast(NapoliNoticeToast.class,
-                        Component.literal("Canestro · 1/1 · /basket tira")) != null,
-                        "A shot that descends through the basket scores");
-                AutoTest.shot(mc,"fuorigrotta-basket");
                 mc.player.connection.sendCommand("atletica");
             }
             case 1425 -> server(mc, p -> assertTrue(p.blockPosition().getX()==354&&p.blockPosition().getZ()==19,

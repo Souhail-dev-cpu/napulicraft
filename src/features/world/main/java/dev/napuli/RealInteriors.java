@@ -23,8 +23,8 @@ final class RealInteriors {
     static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
     // Letters: see piece(). The fourth column and the third row are always free, because the doors open there.
-    private static final String[] LIVING = {"XDD.pX", ".T..R.", "......", "P.R.vv", "..R.tt", "lA..^^"},
-            KITCHEN = {"KSO.FK", "......", "......", "vv..M.", "tt..X.", "^^..pA"},
+    private static final String[] LIVING = {"XDD.pX", ".T..R.", "......", "P.R.v.", "..R.Ut", "lA...^"},
+            KITCHEN = {"KSO.FK", "......", "......", "v...M.", "Ut..X.", ".^..pA"},
             BEDROOM = {"lBl.AA", ".b..R.", "......", "E<..R.", "X...RP", "Xp..TP"},
             TWINS = {"BlB.XE", "b.b..^", "......", "A...R.", "A.R.R.", "Xp..PX"},
             BATH = {"VWL.MM", "......", "......", "N...RA", "....R.", "p...LX"},
@@ -155,7 +155,10 @@ final class RealInteriors {
             case 'D' -> c.set(x, y, z, own("divano", front));
             case 'P' -> c.set(x, y, z, own("poltrona", front));
             case 'T' -> c.set(x, y, z, own("tavolino", front));
-            case 't' -> { c.set(x, y, z, RealDecor.get("tavolo")); if ((x + z & 1) == 0) c.set(x, y + 1, z, own("kit_tavola", front)); }
+            case 'U', 't' -> {
+                c.set(x, y, z, RealDecor.get("tavolo"));
+                c.set(x, y + 1, z, own("kit_tavola", k == 'U' ? Direction.NORTH : Direction.SOUTH));
+            }
             case 'd' -> { c.set(x, y, z, RealDecor.get("banco_scuola", Direction.SOUTH)); if ((x + z & 1) == 0) c.set(x, y + 1, z, own("kit_scrivania", front)); }
             case 'v' -> c.set(x, y, z, own("sedia_imbottita", Direction.SOUTH));
             case '^' -> c.set(x, y, z, own("sedia_imbottita", Direction.NORTH));

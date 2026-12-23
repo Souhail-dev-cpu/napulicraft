@@ -20,13 +20,18 @@ public final class VehicleDrivingClient {
     private static final Map<Integer,Engine> ENGINES=new HashMap<>();
     private static int ticks;
     public static void register(){
+        DailyLifeClient.register(CATEGORY);
         ClientTickEvents.END_CLIENT_TICK.register(VehicleDrivingClient::tick);
         HudElementRegistry.addLast(Napuli.id("vehicle_dashboard"),g ->{
             var mc=Minecraft.getInstance();if(mc.player==null||!(mc.player.getVehicle() instanceof Mob vehicle)||!VehicleMechanics.supported(vehicle))return;
-            var m=VehicleMechanics.of(vehicle);int x=g.guiWidth()/2-108,y=8,percent=Math.round(m.condition()*100);double speed=vehicle.position().subtract(vehicle.getPosition(0)).horizontalDistance()*72;
-            g.fill(x,y,x+216,y+37,0xd91a2530);g.text(mc.font,String.format(java.util.Locale.ROOT,"%02.0f km/h   %s   %d%%",Math.min(199,speed),m.disabled()?"MOTORE GUASTO":m.headlights()?"FARI ACCESI":"FARI SPENTI",percent),x+7,y+5,0xffeeeeee,true);
+            var m=VehicleMechanics.of(vehicle);boolean narrow=g.guiWidth()<580;int x=narrow?4:g.guiWidth()/2-108,y=narrow?52:8,percent=Math.round(m.condition()*100);double speed=vehicle.position().subtract(vehicle.getPosition(0)).horizontalDistance()*72;
+            boolean gauge=m.gauge();g.fill(x,y,x+216,y+(gauge?50:37),0xd91a2530);
+            if(gauge){int tank=Math.round(m.fuel()*100);boolean low=tank<=15;int ink=low?(vehicle.tickCount/10%2==0?0xffff9a6b:0xffe9713f):0xffbecbd3;g.text(mc.font,"Benzina",x+7,y+38,ink,false);g.fill(x+54,y+40,x+176,y+44,0xff454e55);g.fill(x+54,y+40,x+54+122*tank/100,y+44,low?0xffe9713f:0xfff0c487);String left=tank+"%";g.text(mc.font,left,x+209-mc.font.width(left),y+38,ink,false);}
+            g.text(mc.font,String.format(java.util.Locale.ROOT,"%02.0f km/h   %s   %d%%",Math.min(199,speed),m.disabled()?"MOTORE GUASTO":m.headlights()?"FARI ACCESI":"FARI SPENTI",percent),x+7,y+5,0xffeeeeee,true);
             g.fill(x+7,y+18,x+209,y+21,0xff454e55);g.fill(x+7,y+18,x+7+202*percent/100,y+21,percent>35?0xff75c796:0xffe99c5f);
             g.text(mc.font,HORN.getTranslatedKeyMessage().getString()+": clacson   "+LIGHTS.getTranslatedKeyMessage().getString()+": fari",x+7,y+25,0xffbecbd3,false);
+            String radio=RadioClient.dashboard();
+            if(radio!=null){radio=NapoliScreen.fit(mc.font,radio,90);g.text(mc.font,radio,x+209-mc.font.width(radio),y+25,0xffffd54f,false);}
         });
     }
     private static void tick(Minecraft mc){

@@ -67,7 +67,12 @@ final class RealGrounds {
     /** metres above the sea here, once the plots have been levelled */
     static int level(int x, int z, int ground) {
         for (var p : Plots.ALL) if (x >= p.x1 && x <= p.x2 && z >= p.z1 && z <= p.z2) return p.ground;
-        return ground;
+        return ground == 33 && RealLandmarks.infield(x, z) ? 32 : ground;
+    }
+    /** the pitch and the lawn of the sports centre were laid over a stretch of road: nobody drives there any more */
+    static boolean pitch(int x, int z) {
+        var g = Ground.CENTRO_SPORTIVO;
+        return !Boolean.getBoolean("napuli.planner") && g.placed() && x >= g.x1 + g.dx() && x <= g.x2 + g.dx() && z >= g.z1 + g.dz() && z <= g.z2 + g.dz();
     }
     static boolean plot(int x, int z) {
         for (var p : Plots.ALL) if (x >= p.x1 && x <= p.x2 && z >= p.z1 && z <= p.z2) return true;
@@ -150,7 +155,8 @@ final class RealGrounds {
                     for (int i = 0; i < 4; i++) lines.add(s.getStringOr("l" + i, ""));
                     signs.put(new BlockPos(s.getIntOr("x", 0), s.getIntOr("y", 0), s.getIntOr("z", 0)), lines);
                 }
-                return new Drawing(palette, tag.getIntArray("cells").orElseThrow(), signs);
+                var cells = tag.getIntArray("cells").orElseThrow();
+                return new Drawing(palette, cells, signs);
             } catch (IOException e) { throw new UncheckedIOException(e); }
         });
     }
@@ -179,6 +185,8 @@ final class RealGrounds {
                     int k = d.cells[((z - dz - g.z1) * w + x - dx - g.x1) * h + y];
                     if (k >= 0) c.set(x, y + g.y1 + dy, z, d.palette[k]);
                 }
+            if (g == Ground.CENTRO_SPORTIVO) for (int x = Math.max(g.x1 + dx, c.x1); x <= Math.min(g.x2 + dx, c.x1 + 15); x++) for (int z = Math.max(g.z1 + dz, c.z1); z <= Math.min(g.z2 + dz, c.z1 + 15); z++)
+                SportsCentre.column(x - dx, z - dz, (a, y, b, s) -> c.set(a + dx, y + dy, b + dz, s));
             d.signs.forEach((p, lines) -> {
                 var at = p.offset(dx, dy, dz);
                 if (!c.has(at.getX(), at.getZ())) return;

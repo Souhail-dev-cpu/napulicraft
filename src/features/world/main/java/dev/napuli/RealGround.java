@@ -55,6 +55,7 @@ final class RealGround {
             SCACCHI = add("marmo_a_scacchi", "@marmo_scacchi", 2, MapColor.QUARTZ), MARMO = add("marmo_bianco", "marmo", 2, MapColor.QUARTZ), PIPERNO = add("piperno_levigato", "piperno", 2, MapColor.STONE),
             BUGNATO = add("piperno_bugnato", "piperno_bugnato", 2, MapColor.STONE), PIETRA = add("pietra_calcarea", "pietra", 2, MapColor.SAND, 0xffece2cc), TUFO = add("blocchi_di_tufo", "tufo", 2, MapColor.SAND),
             CEMENTO = add("cemento_a_vista", "cemento", 2, MapColor.STONE), CHIOSCO = add("parete_di_chiosco", "@chiosco", 2, MapColor.COLOR_GREEN), LAMIERA = add("lastra_di_lega", "lamiera", 2, MapColor.METAL),
+            PITCH = add("prato_campo", "@prato_campo", 2, MapColor.GRASS), PITCH_DARK = add("prato_campo_scuro", "@prato_campo_scuro", 2, MapColor.GRASS), TRACK = add("pista_atletica", "@pista_atletica", 2, MapColor.COLOR_RED),
             CREMA = add("intonaco_crema", "intonaco", 4, MapColor.SAND, 0xffefdcae);
     /** the lawns: grass that lies on the slope instead of climbing it in steps of a metre */
     static final BlockState LAWN = lawn();

@@ -45,18 +45,25 @@ final class RealDecor {
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(BlockStateProperties.HORIZONTAL_FACING); }
         @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, context.getHorizontalDirection().getOpposite()); }
         @Override protected BlockState rotate(BlockState state, Rotation rotation) { return state.setValue(BlockStateProperties.HORIZONTAL_FACING, rotation.rotate(state.getValue(BlockStateProperties.HORIZONTAL_FACING))); }
-        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return shapes.get(state.getValue(BlockStateProperties.HORIZONTAL_FACING)); }
+        @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return FurnitureSurface.align(this, shapes.get(state.getValue(BlockStateProperties.HORIZONTAL_FACING)), level, pos); }
         @Override protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return solid ? getShape(state, level, pos, context) : Shapes.empty(); }
     }
 
     static {
+        for (var part : new String[]{"base", "telo", "testa"})
+            piece("saracinesca_" + part, 0, 0, 6, 16, 16, 10, true, 0, false);
+        piece("saracinesca_aperta", 0, 12, 5, 16, 16, 11, false, 0, false);
         for (var id : new String[] {"libreria", "scaffale_cibo", "scaffale_farmacia", "scaffale_elettronica", "scaffale_bottiglie", "scaffale_vestiti", "scaffale_attrezzi", "scaffale_ceramiche"}) piece(id, 0, 0, 4, 16, 16, 16, true, 0, true);
         piece("armadio", 0, 0, 1, 16, 16, 16, true, 0, true);
         piece("armadio_alto", 0, 0, 1, 16, 14, 16, true, 0, true);
         piece("comodino", 1, 0, 2, 15, 10, 16, true, 0, true);
+        piece("transenna_comunale",0,0,4,16,16,12,true,2,false);
+        piece("buca_stradale",0,0,0,16,10,16,true,0,false);
+        piece("espresso_servito", 4,-3.4,4,12,1,12,false,0,false);
+        piece("piattino_bar", 4,-3.4,4,12,-2.8,12,false,0,false);
         piece("tavolo", 0, 0, 0, 16, 12.6, 16, true, 0, true);
         piece("scrivania", 0, 0, 0, 16, 12, 16, true, 0, true);
-        piece("banco_scuola", 0, 0, 1, 16, 12, 13, true, 0, true);
+        piece("banco_scuola", 0, 0, 1, 16, 11.8, 13, true, 0, true);
         piece("fornelli", 0, 0, 1, 16, 15, 16, true, 0, false);
         piece("lampadario", 2, 5, 2, 14, 16, 14, false, 14, false);
         piece("plafoniera", 1, 14, 4, 15, 16, 12, false, 14, false);
@@ -88,6 +95,7 @@ final class RealDecor {
         piece("stendino", 0, 3, 7, 16, 14, 9, false, 0, true);
         piece("palo_stendino", 6, 0, 6, 10, 16, 10, true, 0, false);
         piece("sedile_stadio", 1, 0, 4, 15, 4.4, 14, true, 0, true);
+        piece("sedile_stadio_bianco", 1, 0, 4, 15, 4.4, 14, true, 0, true);
         piece("sedile_stadio_celeste", 1, 0, 4, 15, 4.4, 14, true, 0, true);
         piece("banco_lavoro", 0, 0, 0, 16, 14, 16, true, 0, true);
         piece("ponte_officina", 0, 0, 2, 16, 11, 15, true, 0, false);
@@ -99,7 +107,7 @@ final class RealDecor {
 
     private static void bed(String colour, DyeColor dye) { keep("letto_" + colour, p -> new BedBlock(dye, p), BlockSoundSets.WOOD, 0); }
     private static void piece(String id, double x1, double y1, double z1, double x2, double y2, double z2, boolean solid, int light, boolean wood) {
-        keep(id, p -> new Piece(p, Block.box(x1, y1, z1, x2, y2, z2), solid), wood ? BlockSoundSets.WOOD : BlockSoundSets.STONE, light);
+        keep(id, p -> new Piece(FurnitureSurface.accessory(id) ? p.dynamicShape() : p, Block.box(x1, y1, z1, x2, y2, z2), solid), wood ? BlockSoundSets.WOOD : BlockSoundSets.STONE, light);
     }
     private static void keep(String id, Function<BlockBehaviour.Properties, Block> factory, ResourceKey<net.minecraft.world.level.block.sounds.BlockSoundSet> sound, int light) {
         var key = ResourceKey.create(Registries.BLOCK, Napuli.id(id));

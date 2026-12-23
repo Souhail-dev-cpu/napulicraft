@@ -113,6 +113,7 @@ public final class RealNaplesGenerator extends ChunkGenerator {
             for (var shop : map.shops(cx + dx, cz + dz)) RealShops.place(c, map, shop);
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
             for (var item : map.items(cx + dx, cz + dz)) RealFurniture.place(c, map, item);
+        QuartieriPassages.build(c);
         RealRooms.signs(c, RealPlaces.near(cx, cz));
         RealGrounds.place(c);
         RealGrounds.yard(c);
@@ -151,8 +152,8 @@ public final class RealNaplesGenerator extends ChunkGenerator {
         if (surface == RealMap.POOL) { c.set(x, top - 2, z, s("light_blue_terracotta")); c.set(x, top - 1, z, Palette.WATER); c.set(x, top, z, Palette.WATER); return; }
         c.set(x, top, z, paving(surface, x, z));
         if (surface == RealMap.GRASS || surface == RealMap.PITCH) c.fill(x, top - 2, top - 1, z, Palette.DIRT);
-        if (surface == RealMap.GRASS) wild(c, x, top + 1, z);
-        if (surface == RealMap.PITCH) RealLandmarks.pitch(c, x, top, z);
+        if (surface == RealMap.GRASS && !RealLandmarks.infield(x, z)) wild(c, x, top + 1, z);
+        if (surface == RealMap.PITCH || surface == RealMap.GRASS && RealLandmarks.infield(x, z)) RealLandmarks.pitch(c::set, x, top, z);
         // half steps on the slopes: streets can be walked and driven without jumping
         if (halfStep(map, x, z, surface)) c.set(x, top + 1, z, half(surface));
         // a parapet along the sea
@@ -218,7 +219,12 @@ public final class RealNaplesGenerator extends ChunkGenerator {
         var d = dir(map.facing(x, z));
         if (map.buildingId(x + d.getStepX(), z + d.getStepZ()) != 0) return;
         int out = SEA + map.ground(x + d.getStepX(), z + d.getStepZ()), base = SEA + b.base(), rise = base - out, high = b.kind() == 1 ? 4 : 3;
-        if (rise > 5 || rise < -2) return;
+        if (rise > 5 || rise < (groundFloor(b) == 5 ? -3 : -2)) return;
+        // On steep descents the first step belongs in the threshold, before the upper floor.
+        if (rise == -3) {
+            out--;
+            rise++;
+        }
         int id = map.buildingId(x, z);
         for (int e = 0; e <= Math.abs(rise); e++) {
             int a = x - d.getStepX() * e, q = z - d.getStepZ() * e, y = out + Integer.signum(rise) * e;
@@ -227,7 +233,7 @@ public final class RealNaplesGenerator extends ChunkGenerator {
             c.set(a, y, q, rise > 0 && e > 0 ? RealDecor.get("scala_di_marmo").setValue(BlockStateProperties.HORIZONTAL_FACING, d.getOpposite())
                     : rise < 0 && e < -rise ? RealGround.MARMO : RealGround.PIETRA);
             if (rise < 0) c.fill(a, Math.min(y, base), y - 1, q, RealGround.MARMO);
-            c.fill(a, y + 1, e == 0 ? y + high : Math.max(y, base) + Math.min(high, groundFloor(b) - 1), q, e == 0 ? RealFacadeBlock.WAY : Palette.AIR);
+            c.fill(a, y + 1, e == 0 ? Math.min(y + high, base + groundFloor(b)) : Math.min(Math.max(y, base) + high, base + groundFloor(b) - 1), q, e == 0 ? RealFacadeBlock.WAY : Palette.AIR);
         }
         // a partition right behind the entrance would make it a door to nowhere
         int a = x - d.getStepX() * (Math.abs(rise) + 1), q = z - d.getStepZ() * (Math.abs(rise) + 1);
@@ -250,13 +256,16 @@ public final class RealNaplesGenerator extends ChunkGenerator {
 
     static void palazzo(Canvas c, RealMap map, RealMap.Building b, int x, int z, int base) {
         int measured = map.roof(x, z), gf = groundFloor(b), top = RealFacades.top(map, b, x, z), wall = map.wall(x, z), seed = map.buildingId(x, z);
+        boolean stairwell = b.way()==RealMap.STAIR && x>=b.stairX() && x<b.stairX()+6
+                && z>=b.stairZ() && z<b.stairZ()+6;
+        if (stairwell) top = Math.max(top, base+b.height());
         boolean church = b.kind() == 1, royal = b.style().equals("reale");
         c.set(x, base, z, church ? RealGround.SCACCHI : RealGround.GRES);
         if (wall == 0) {
             if (church) RealInteriors.church(c, map, b, x, z, base, top);
             else RealInteriors.column(c, map, b, seed, x, z, base, top, gf);
             // where a wing is lower, the taller one shows its own wall
-            if (measured > 0) {
+            if (measured > 0 && !stairwell) {
                 int low = top;
                 for (int f = 0; f < 4; f++) { int nx = x + dir(f).getStepX(), nz = z + dir(f).getStepZ(); if (map.buildingId(nx, nz) == seed && map.roof(nx, nz) > 0) low = Math.min(low, base + Math.max(map.roof(nx, nz), gf + 1)); }
                 for (int y = low; y < top; y++) c.set(x, y, z, RealGround.WALL);

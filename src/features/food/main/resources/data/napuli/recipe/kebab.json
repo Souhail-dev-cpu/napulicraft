@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bread",
+    "minecraft:cooked_chicken",
+    "napuli:pomodoro",
+    "minecraft:carrot"
+  ],
+  "result": {
+    "id": "napuli:kebab",
+    "count": 1
+  }
+}

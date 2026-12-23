@@ -40,14 +40,14 @@ final class ScooterGarage {
     static boolean matches(Bike b,ServerPlayer p,ItemStack item){return b!=null&&b.stored()&&b.owner().equals(p.getUUID())&&b.generation()==item.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getIntOr("napuli_generation",-1);}
     static boolean prepare(ServerPlayer p,ItemStack item,Motorino m){
         if(marked(item)){var id=tokenId(item);var b=id==null?null:get(p.level(),id);if(!matches(b,p,item)){p.sendOverlayMessage(t("scooter.invalid"));return false;}m.setUUID(b.id());m.setAttached(GENERATION,b.generation());m.setStation(b.station());m.setStation(Radio.OFF);}
-        m.setAttached(OWNER,p.getUUID());VehicleMechanics.restore(m);return true;
+        m.setAttached(OWNER,p.getUUID());VehicleMechanics.restore(m);float left=Fuel.take(p.level(),m.getUUID());if(left>=0)m.mechanics().fuel(left);return true;
     }
     static void placed(ServerPlayer p,Motorino m){put(p.level(),new Bike(m.getUUID(),p.getUUID(),dimension(p.level()),m.blockPosition().immutable(),m.getAttachedOrElse(GENERATION,0),false,false,m.savedStation()));p.setAttached(LAST,m.getUUID());}
     static Bike stored(Bike b){return new Bike(b.id(),b.owner(),b.dimension(),b.position(),b.generation()+1,true,false,b.station());}
     static boolean pickup(ServerPlayer p,Motorino m){
         if(!observe(m,p)||!p.getUUID().equals(m.getAttached(OWNER))){p.sendOverlayMessage(t("scooter.owner_only"));return false;}
         if(m.isVehicle()||RoadsideMechanic.onFlatbed(m))return false;var next=stored(get(p.level(),m.getUUID()));var inventory=PlayerInventoryPlan.copy(p);if(!PlayerInventoryPlan.add(inventory,token(next))){p.sendOverlayMessage(t("scooter.full"));return false;}
-        put(p.level(),next);PlayerInventoryPlan.apply(p,inventory);m.discard();return true;
+        Fuel.keep(p.level(),m.getUUID(),m.mechanics().fuel());put(p.level(),next);PlayerInventoryPlan.apply(p,inventory);m.discard();return true;
     }
     static Motorino loaded(ServerLevel level,UUID id){for(var world:level.getServer().getAllLevels()){var entity=world.getEntity(id);if(entity instanceof Motorino m)return m;}return null;}
     static int menu(ServerPlayer p){

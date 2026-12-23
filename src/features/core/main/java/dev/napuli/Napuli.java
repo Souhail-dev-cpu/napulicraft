@@ -279,6 +279,7 @@ public class Napuli implements ModInitializer {
         CityResidentSafety.register();
 		NapoliAtlasGuide.register();
 		RealNaples.register();
+		Androni.register();
 		NapoliStreet.register();
 		NapoliLocalJobs.register();
 		// Detect illegal use of beds before the property access handler rejects the interaction.

@@ -22,22 +22,22 @@ final class RealInteriors {
     private static final int PITCH = 7, ROOM = 6;
     static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
-    // Letters: see piece(). The fourth column and the third row are always free, because the doors open there.
-    private static final String[] LIVING = {"XDD.pX", ".T..R.", "......", "P.R.v.", "..R.Ut", "lA...^"},
-            KITCHEN = {"KSO.FK", "......", "......", "v...M.", "Ut..X.", ".^..pA"},
-            BEDROOM = {"lBl.AA", ".b..R.", "......", "E<..R.", "X...RP", "Xp..TP"},
-            TWINS = {"BlB.XE", "b.b..^", "......", "A...R.", "A.R.R.", "Xp..PX"},
-            BATH = {"VWL.MM", "......", "......", "N...RA", "....R.", "p...LX"},
-            STUDY = {"XXX.XX", "......", "......", "E<..P.", "E<..T.", "X...pX"},
-            OFFICE = {"XEE.EX", ".^^.^.", "......", ".EE.E.", ".^^.^.", "X...pX"},
-            CLASS = {"QQQ.E.", "....^.", "......", "dd..dd", "^^..^^", "X....X"},
-            WARD = {"BlB.Bl", "b.b.b.", "......", "g.g..L", "G.G..l", "A....p"},
-            HOTEL = {"BBl.VW", "bb..L.", "......", "E<..A.", "....PT", "Xp..PX"},
-            DEPOT = {"YYY.YY", "Y....Y", "......", "YY..Y.", "YY..Y.", "Y...YY"},
-            MUSEUM = {"I.I.I.", "......", "......", ".J..J.", "......", "I.I.I."},
-            WAITING = {"PPP.PP", "......", "......", "PPP.PP", "......", "X...pX"},
-            STORE = {"ZZZ.ZZ", "......", "......", "ZZZ.ZZ", "......", "ZZZ.ZZ"},
-            CELLAR = {"Y...p.", "......", "......", "......", "......", "X...Y."};
+    // Letters: see piece(). The fourth column and the third row are free, because the doors open there, and so is the cell on each side of a door.
+    private static final String[] LIVING = {"DD...X", ".T..R.", "......", ".v..R.", "Ut...P", "^^...X"},
+            KITCHEN = {"SO...F", "......", "......", ".v....", "Ut...K", "^^...M"},
+            BEDROOM = {"lB...A", ".b..R.", "......", "....R.", "E<...X", "Xp...P"},
+            TWINS = {"lB...X", ".b..R.", "......", "....R.", ".g...A", "lG...X"},
+            BATH = {"VW...L", "....R.", "......", "......", "N....M", "p....M"},
+            STUDY = {"XX...X", "......", "......", "....P.", "E<..T.", "Xp...X"},
+            OFFICE = {"XE...X", ".^....", "......", "......", "E<...X", "X....p"},
+            CLASS = {"QQ...p", "......", "......", ".dd.d.", ".^^.^.", "X....X"},
+            WARD = {"lB...L", ".b....", "......", "......", ".g...g", "lG...G"},
+            HOTEL = {"lB...A", ".b..R.", "......", "......", "E<...V", "Xp...W"},
+            DEPOT = {"YY...Y", ".Y....", "......", ".YY.Y.", "YYY.Y.", "YY...Y"},
+            MUSEUM = {"I....I", "......", "......", ".J..J.", "......", "I....I"},
+            WAITING = {"PP...P", "......", "......", ".PP.P.", "......", "X....p"},
+            STORE = {"ZZ...Z", "......", "......", ".ZZ.Z.", "......", "ZZ...Z"},
+            CELLAR = {"Y....p", "......", "......", "......", "......", "X....Y"};
     private static final String[][] HOMES = {LIVING, KITCHEN, BEDROOM, BATH, TWINS, LIVING, STUDY, BEDROOM};
 
     private static String[] plan(int use, int i, int j, int storey, int seed) {
@@ -89,6 +89,58 @@ final class RealInteriors {
             c.set(x, y, z, s("ladder").setValue(BlockStateProperties.HORIZONTAL_FACING, RealNaplesGenerator.dir(b.way() - RealMap.LADDER).getOpposite()));
     }
 
+    // ------------------------------------------------------------------ doors one can walk through
+    /** within three metres behind an outer door, as wide as the door and a step more on each side */
+    static boolean behindDoor(RealMap map, int x, int z) {
+        int id = map.buildingId(x, z);
+        for (int f = 0; f < 4; f++) {
+            var d = RealNaplesGenerator.dir(f);
+            for (int e = 1; e <= 3; e++) for (int w = -1; w <= 1; w++) {
+                int a = x + d.getStepX() * e + d.getStepZ() * w, q = z + d.getStepZ() * e + d.getStepX() * w;
+                if (map.wall(a, q) == RealMap.DOOR && map.facing(a, q) == f && map.buildingId(a, q) == id) return true;
+            }
+        }
+        return false;
+    }
+    private static int originX(RealMap.Building b, int id) { return b.way() == RealMap.STAIR ? b.stairX() : hash(id, 1, 0) % PITCH; }
+    private static int originZ(RealMap.Building b, int id) { return b.way() == RealMap.STAIR ? b.stairZ() : hash(id, 2, 0) % PITCH; }
+    /** on the lines where the rooms of this building have their doors */
+    static boolean doorLine(RealMap.Building b, int id, int x, int z) { return Math.floorMod(x - originX(b, id), PITCH) == 3 || Math.floorMod(z - originZ(b, id), PITCH) == 2; }
+    /** ground-floor cells where nothing may stand: behind the outer doors, beside an androne, on the way to somebody's home */
+    private static boolean keepFree(RealMap map, RealMap.Building b, int id, int x, int y, int z) {
+        if (y != RealNaplesGenerator.SEA + b.base() + 1) return false;
+        return Androni.near(x, z) || Androni.way(x, z) || behindDoor(map, x, z);
+    }
+    /** the cells on both sides of a door, inside the room */
+    static boolean besideDoor(int u, int v) { return (v == 0 || v == ROOM - 1) && (u == 2 || u == 4) || (u == 0 || u == ROOM - 1) && (v == 1 || v == 3); }
+    /** takes away what an earlier city left standing in front of the doors, on every floor */
+    static void clearDoorways(Canvas c) {
+        var map = RealMap.get();
+        int cx = c.x1 >> 4, cz = c.z1 >> 4;
+        for (int x = c.x1; x < c.x1 + 16; x++) for (int z = c.z1; z < c.z1 + 16; z++) {
+            var b = map.building(x, z);
+            if (b == null || b.kind() != 0 || !b.style().isEmpty() || map.wall(x, z) != 0) continue;
+            int id = map.buildingId(x, z), base = RealNaplesGenerator.SEA + b.base(), u = Math.floorMod(x - originX(b, id), PITCH), v = Math.floorMod(z - originZ(b, id), PITCH);
+            if (u == ROOM || v == ROOM || b.way() == RealMap.STAIR && x >= b.stairX() && x < b.stairX() + ROOM && z >= b.stairZ() && z < b.stairZ() + ROOM) continue;
+            // the foot of a bed whose head stood beside a door goes with it
+            boolean side = besideDoor(u, v), foot = v == 1 && (u == 2 || u == 4);
+            int top = RealFacades.top(map, b, x, z);
+            for (int f = base, storey = 0; f < top - 2; f = storey == 0 ? base + RealNaplesGenerator.groundFloor(b) : f + 4, storey++) {
+                boolean ground = storey == 0 && keepFree(map, b, id, x, f + 1, z);
+                if (!side && !foot && !ground) continue;
+                var at = new net.minecraft.core.BlockPos(x, f + 1, z);
+                int here = storey;
+                if (RealPlaces.near(at).stream().anyMatch(q -> q.storey() == here && q.contains(at)) || storey == 0 && shop(map, cx, cz, x, z)) continue;
+                boolean bed = c.get(x, f + 1, z).hasProperty(BlockStateProperties.BED_PART);
+                if (side || ground || bed) for (int h = f + 1; h <= f + 3 && h < top; h++) if (RealDecor.furniture(c.get(x, h, z)) && !c.get(x, h, z).is(RealDecor.get("plafoniera").getBlock()) && !c.get(x, h, z).is(RealDecor.get("lampadario").getBlock())) c.set(x, h, z, AIR);
+            }
+        }
+    }
+    private static boolean shop(RealMap map, int cx, int cz, int x, int z) {
+        for (int a = -1; a <= 1; a++) for (int e = -1; e <= 1; e++) for (var s : map.shops(cx + a, cz + e)) if (Math.abs(s.x() - x) < 12 && Math.abs(s.z() - z) < 12) return true;
+        return false;
+    }
+
     private static BlockState floor(RealMap.Building b, int u, int v) {
         return switch (b.use()) {
             case RealMap.HOSPITAL, RealMap.SCHOOL -> RealGround.GRANIGLIA;
@@ -133,7 +185,7 @@ final class RealInteriors {
 
     private static void furnish(Canvas c, RealMap map, int id, int x, int y, int z, int u, int v, String[] plan, int seed, int ceiling) {
         char k = plan[v].charAt(u);
-        if (k == '.') return;
+        if (k == '.' || ceiling - y > 0 && keepFree(map, map.building(x, z), id, x, y, z)) return;
         // whatever stands against a wall looks into the room
         Direction front = v == 0 ? Direction.SOUTH : v == 5 ? Direction.NORTH : u == 0 ? Direction.EAST : u == 5 ? Direction.WEST : Direction.SOUTH;
         if (k == 'B' || k == 'b' || k == 'G' || k == 'g') {

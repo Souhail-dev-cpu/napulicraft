@@ -18,6 +18,8 @@ final class RealFacades {
     static final String[] CATS = {"bar", "pizzeria", "ristorante", "friggitoria", "alimentari", "farmacia", "ufficio", "abbigliamento", "tabacchi", "barbiere", "elettronica", "libreria", "officina", "fiori", "bottega"};
     /** holes on the ground floor: the front door, a shop (SHOP + category), then those invented for the empty bays */
     static final int DOOR = 1, SHOP = 16, SHUTTER = 2, GRATE = 3, BASSO = 4, ARCH = 5;
+    /** the arch of an androne: on the street, with its great doors open, and on the courtyard */
+    static final int ANDRONE = 6, CORTILE = 7;
 
     /** one straight wall; the street is on the side of (nx, nz); s runs from (x, z) along (dx, dz) */
     static final class Front {
@@ -77,6 +79,12 @@ final class RealFacades {
                 int corners = in.readUnsignedByte(), n = in.readUnsignedByte();
                 int[] kind = new int[n]; float[] at = new float[n], half = new float[n];
                 for (int k = 0; k < n; k++) { kind[k] = in.readUnsignedByte(); at[k] = in.readUnsignedShort() / 16f; half[k] = in.readUnsignedByte() / 16f; }
+                var arches = Androni.arches(x1, z1, id);
+                if (!arches.isEmpty()) {
+                    int m = n + arches.size();
+                    kind = java.util.Arrays.copyOf(kind, m); at = java.util.Arrays.copyOf(at, m); half = java.util.Arrays.copyOf(half, m);
+                    for (int k = n; k < m; k++) { var arch = arches.get(k - n); kind[k] = arch.street() ? ANDRONE : CORTILE; at[k] = arch.at(); half[k] = arch.half(); }
+                }
                 var f = fronts[i] = new Front(id, x1, z1, x2, z2, corners, kind, at, half);
                 for (int u = 0; u < f.units; u++) claim(f, i, u, ox, oz, wallOf);
             }
@@ -202,6 +210,8 @@ final class RealFacades {
     static float groundHeight(int type) { return type == ARCH ? 6.4f : type == SHUTTER ? 2.5f : type == BASSO ? 2.3f : 1.3f; }
     static float shopHeight(RealMap.Building b, int floor) { return Math.min(2.75f, level(b, 0) - floor - .35f); }
     static float doorHeight(Look look, int room) { return look == Look.CHIESA ? 4.4f : Math.min( look == Look.POPOLARE || look == Look.MODERNO || look == Look.CAPANNONE ? 2.75f : 3.4f, room - .45f); }
+    /** as tall as the wall is open behind it */
+    static float archHeight(int room) { return Math.min(3.3f, room - 1.05f); }
     static float doorHalf(Look look) { return look == Look.CHIESA ? 1.5f : look == Look.NOBILE || look == Look.REALE ? 1.35f : look == Look.LIBERTY ? 1.1f : .95f; }
 
     /** does daylight come in through this cell of the wall? */

@@ -37,6 +37,27 @@ public final class NovitaTour {
         if (only.isEmpty() || only.equals("matrimonio")) matrimonio();
         if (only.isEmpty() || only.equals("bradisismo")) bradisismo();
         if (only.isEmpty() || only.equals("rifiuti")) rifiuti();
+        if (only.isEmpty() || only.equals("androni")) androni();
+        if (only.equals("cammina")) camminate();
+    }
+    /** follows the navigator of the phone with the keys, as a player would; true on arrival */
+    private static boolean follow() {
+        server.accept(NovitaStage::guide); var to = NovitaStage.next; if (NovitaStage.there || to == null) { mc.options.keyUp.setDown(false); mc.options.keyJump.setDown(false); return NovitaStage.there; }
+        var me = mc.player.position(); mc.player.setYRot((float) Math.toDegrees(Math.atan2(-(to.x - me.x), to.z - me.z))); mc.player.setXRot(4); mc.options.keyUp.setDown(true); mc.options.keyJump.setDown(to.y > me.y + .6 && mc.player.onGround()); return false;
+    }
+    private static void androni() {
+        hud(false); add("prepara", 5, 0, p -> { NovitaStage.date(p, 100, 5200); NovitaStage.money(p, 400); });
+        for (var unit : List.of("corte", "terrazza", "forno")) {
+            add("andr_" + unit + "_cortile", 260, -1, p -> NovitaStage.androne(p, unit, 0)); add("andr_" + unit + "_dentro", 60, -1, p -> NovitaStage.androne(p, unit, 1)); add("andr_" + unit + "_strada", 80, -1, p -> NovitaStage.androne(p, unit, 2));
+        }
+        for (int i : new int[] {300, 700, 1100, 1500}) { add("andr_" + i + "_strada", 280, -1, p -> NovitaStage.androne(p, i, 2)); add("andr_" + i + "_dentro", 50, -1, p -> NovitaStage.androne(p, i, 1)); }
+        camminate();
+    }
+    /** from two homes on a courtyard, and from the office where a player was shut in, to the employment centre */
+    private static void camminate() {
+        hud(true);
+        for (var from : List.of("terrazza", "ufficio", "corte")) { add("carica_" + from, 260, 0, p -> NovitaStage.androne(p, from.equals("ufficio") ? "corte" : from, 0)); add("parte_" + from, 40, 0, p -> NovitaStage.leave(p, from)); until("andr_cammina_" + from, 3600, 60, NovitaTour::follow, () -> {}); add("andr_arrivo_" + from, 20, -1, p -> NovitaStage.arrived(p, from)); }
+        client("ferma", 2, 0, () -> { mc.options.keyUp.setDown(false); mc.options.keyJump.setDown(false); });
     }
     private static void feste() {
         hud(false); add("prepara", 5, 0, p -> { NovitaStage.feast(p, "capodanno"); NovitaStage.money(p, 100); NovitaStage.time(p, 13500); });

@@ -10,6 +10,11 @@ import net.minecraft.core.BlockPos;
 final class RealWay {
     private RealWay() {}
 
+    /** does one get there, or away from there, only through an androne? */
+    static boolean closed(BlockPos p) {
+        var home = unit(p) != null ? unit(p) : stairs(p);
+        return !Androni.out(home == null ? p : home.street()).isEmpty();
+    }
     static Unit unit(BlockPos p) {
         for (var unit : RealPlaces.near(p)) if (unit.contains(p)) return unit;
         return null;
@@ -55,7 +60,24 @@ final class RealWay {
         }
         return outside(at, to == null ? goal : to.street());
     }
+    private static boolean sameYard(List<BlockPos> leave, BlockPos goal) { var other = Androni.out(goal); return !other.isEmpty() && other.getLast().equals(leave.getLast()); }
+    /** the first point of the way that is not yet reached */
+    private static BlockPos next(List<BlockPos> way, BlockPos at) {
+        int near = 0;
+        for (int i = 1; i < way.size(); i++) if (distance(way.get(i), at) <= distance(way.get(near), at)) near = i;
+        return way.get(Math.min(way.size() - 1, distance(way.get(near), at) < 1.6 ? near + 1 : near));
+    }
     private static BlockPos outside(BlockPos at, BlockPos goal) {
+        // out of a closed courtyard one goes through its androne, and into one as well
+        var leave = Androni.out(at);
+        if (!leave.isEmpty() && !leave.getLast().equals(at) && !sameYard(leave, goal)) return next(leave, at);
+        var enter = Androni.out(goal);
+        if (!enter.isEmpty() && leave.isEmpty()) {
+            var in = new ArrayList<>(enter);
+            Collections.reverse(in);
+            if (at.distSqr(in.getFirst()) < 8 * 8) { in.add(goal); return next(in, at); }
+            goal = in.getFirst();
+        }
         if (at.distSqr(goal) < 30 * 30) return goal;
         var route = CityRoutes.between(at, goal);
         // skip the nodes behind one's back
@@ -77,7 +99,16 @@ final class RealWay {
         BlockPos start = from, end = to;
         if (origin != null) { var out = new ArrayList<>(origin.path()); Collections.reverse(out); points.addAll(out); start = origin.street(); }
         if (destination != null) end = destination.street();
-        if (start.distSqr(end) > 20 * 20) points.addAll(CityRoutes.between(start, end));
+        var leave = Androni.out(start);
+        var enter = new ArrayList<>(Androni.out(end));
+        if (leave.isEmpty() || !sameYard(leave, end)) {
+            Collections.reverse(enter);
+            points.addAll(leave);
+            if (!leave.isEmpty()) start = leave.getLast();
+            if (!enter.isEmpty()) end = enter.getFirst();
+            if (start.distSqr(end) > 20 * 20) points.addAll(CityRoutes.between(start, end));
+            points.addAll(enter);
+        }
         if (destination != null) points.addAll(destination.path());
         points.add(to.immutable());
         return List.copyOf(points);

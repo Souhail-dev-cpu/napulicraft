@@ -37,17 +37,17 @@ final class RealRooms {
             TWINS = {"BBl.AX", "bb....", "......", "....R.", "....R.", "Xp..PX"},
             STUDY = {"XXl.XX", "......", "......", "e<..R.", "....R.", "X...P."};
 
-    private static final String[] OFFICE = {"XEE.EX", ".^^.^.", "......", ".EE.E.", ".^^.^.", "X...pX"},
-            DESKS = {"XXX.XX", "......", "......", "E<..P.", "E<..T.", "X...pX"},
+    private static final String[] OFFICE = {"XE...X", ".^....", "......", ".EE.E.", ".^^.^.", "Xp...X"},
+            DESKS = {"XX...X", "......", "......", "E<..P.", "E<..T.", "X...pX"},
             WAIT = {"......", "......", "......", "PPP.PP", "......", "X...pX"},
-            DEPOT = {"YYY.YY", "Y....Y", "......", "YY..Y.", "YY..Y.", "Y...YY"},
+            DEPOT = {"YY...Y", ".Y....", "......", ".Y..Y.", "YY..Y.", "Y...YY"},
             STORE = {"ZZZ.ZZ", "......", "......", "ZZZ.ZZ", "......", "ZZZ.ZZ"},
             TABLES = {"......", "......", "......", "v...v.", "Ut..Ut", ".^...^"},
             CLASS = {"QQQ.E.", "....^.", "......", "dd..dd", "^^..^^", "X....X"},
             WARD = {"BlB.Bl", "b.b.b.", "......", "g.g..L", "G.G..l", "A....p"},
             WASH = {"VWS.MN", "......", "......", "....R.", "......", "L....N"},
             ROOMS = {"BlB.XE", "b.b..^", "......", "A...R.", "A.R.R.", "Xp..PX"},
-            RECORDS = {"XEE.EX", ".^^.^.", "......", "...a..", "......", "X...pX"};
+            RECORDS = {"XE...X", ".^....", "......", "...a..", "......", "X...pX"};
 
     /** three rooms by two, the northern row first; the crossing points (3,4) (10,4) (8,7) (10,7) are where people work */
     private static final Map<String, String[][]> WORK = new HashMap<>();

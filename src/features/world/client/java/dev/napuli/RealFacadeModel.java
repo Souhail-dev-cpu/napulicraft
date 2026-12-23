@@ -161,7 +161,7 @@ final class RealFacadeModel extends WrapperBlockStateModel {
             }
             for (int i = 0; i < f.kind.length; i++) if (mine(f.at[i]) && y == foot(f.at[i])) {
                 int floor = RealFacades.street(map, f, f.at[i]) + 1;
-                if (f.kind[i] == RealFacades.DOOR) door(f.at[i], floor); else shop(f.at[i], f.half[i], floor, f.kind[i] - RealFacades.SHOP);
+                if (f.kind[i] == RealFacades.DOOR) door(f.at[i], floor); else if (f.kind[i] < RealFacades.SHOP) androne(f.at[i], f.half[i], floor, f.kind[i] == RealFacades.ANDRONE); else shop(f.at[i], f.half[i], floor, f.kind[i] - RealFacades.SHOP);
             }
         }
 
@@ -205,7 +205,7 @@ final class RealFacadeModel extends WrapperBlockStateModel {
                 int floor = RealFacades.street(map, f, f.at[i]) + 1;
                 boolean door = f.kind[i] == RealFacades.DOOR;
                 float h = door ? doorHalf(f.at[i]) : f.half[i];
-                cut(f.at[i] - h, f.at[i] + h, floor - .6f, floor + (door ? RealFacades.doorHeight(look, level0 - floor) : shopHeight(floor))); holes = true;
+                cut(f.at[i] - h, f.at[i] + h, floor - .6f, floor + (door ? RealFacades.doorHeight(look, level0 - floor) : f.kind[i] < RealFacades.SHOP ? RealFacades.archHeight(level0 - floor) : shopHeight(floor))); holes = true;
             }
             boolean ground = b.height() >= 9 && y < (look == Look.REALE ? level0 + 3 : level0 - 1);
             var t = ground ? lower : upper;
@@ -469,6 +469,22 @@ final class RealFacadeModel extends WrapperBlockStateModel {
                     surround(c, h, y0, y1, .16f, .07f, look == Look.NOBILE || look == Look.REALE ? T.PIETRA : T.PIPERNO, look == Look.NOBILE || look == Look.REALE ? stone : 0xffffffff, true);
                 }
             }
+        }
+
+        /** the way into the courtyard: an arch of dark piperno, and on the street the two great leaves turned against the walls */
+        private void androne(float c, float h, int y, boolean street) {
+            float y1 = y + RealFacades.archHeight(level0 - y), spring = y1 - Math.min(h, (y1 - y) * .3f);
+            hole(c, h, y - .5f, y1, .5f, 0xffa8a4a0);
+            pen.arch(lower, lowerTint, c, h, spring, h, .5f, .24f, T.PIPERNO, 0xffffffff);
+            for (int q = -1; q <= 1; q += 2) {
+                pen.box(T.PIPERNO, 0xffffffff, q < 0 ? c - h - .24f : c + h, q < 0 ? c - h : c + h + .24f, y - .3f, spring, 0, .08f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT);
+                pen.box(T.PIPERNO, 0xffffffff, q < 0 ? c - h - .32f : c + h - .04f, q < 0 ? c - h + .04f : c + h + .32f, spring - .16f, spring, -.1f, .14f, RealPen.ALL);
+                if (street && h > 1) {
+                    pen.leaf(T.PORTONE, WOOD[seed / 7 % 6], c + q * (h - .02f), -.5f, c + q * (h - .1f), -.5f - h, y, spring);
+                    pen.box(T.PIPERNO, 0xffd8d4ce, c + q * (h + .12f) - .16f, c + q * (h + .12f) + .16f, y - .3f, y + .62f, .06f, .34f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT | RealPen.UP);       // the stone that kept the wheels off the wall
+                }
+            }
+            pen.box(T.PIPERNO, 0xffffffff, c - .17f, c + .17f, y1 - .04f, y1 + .36f, .02f, .16f, RealPen.FRONT | RealPen.LEFT | RealPen.RIGHT | RealPen.UP | RealPen.DOWN);
         }
 
         private void door(float c, int y) {

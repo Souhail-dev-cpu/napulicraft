@@ -1,5 +1,13 @@
 # Napulicraft 1.2.0
 
+## Androni: nessuno resta più chiuso dentro
+
+- **Dai cortili si esce.** La mappa vera non riporta gli androni, quindi molti cortili erano chiusi da ogni lato: due case di famiglia e altri posti del gioco avevano il portone su un cortile senza uscita. Ora circa 1900 androni li collegano alla strada: arco di piperno, basoli per terra, volta, gradini dove c’è dislivello, portone aperto sulla via.
+- **Niente mobili davanti alle porte**: al piano terra restano liberi i tre metri dietro ogni portone e il varco tra una stanza e l’altra.
+- **Il navigatore conosce gli androni**: da un cortile ti porta prima fuori, poi a destinazione. Lo stesso fanno i cittadini a piedi.
+- **Il navigatore non si perde più**: se il riquadro in alto e il telefono portavano a due posti diversi, si cancellavano la strada a vicenda e usciva “nessun passaggio”. Ora ognuno tiene la sua, e se c’è una strada corta non ti fa più fare il giro dell’isolato.
+- **Vale anche per i mondi già creati**: ogni zona viene sistemata la prima volta che si carica. Quello che hai costruito altrove non viene toccato.
+
 ## Feste, mare, amore e tutto il resto
 
 - **Natale e Capodanno**: luminarie nelle strade vere, bancarelle a San Gregorio Armeno, tavolate del cenone in strada con sette portate, tombola con la Smorfia. Il 31 c’è il concerto a Piazza del Plebiscito, il conto alla rovescia, i fuochi sul Golfo e la roba vecchia dalla finestra. Le feste seguono il calendario della città e anche quello del tuo computer (`realHolidays`). `/feste`

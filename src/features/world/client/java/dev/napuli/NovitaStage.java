@@ -90,5 +90,29 @@ public final class NovitaStage {
     public static void where(ServerPlayer p) { Napuli.LOGGER.info("[REALTEST] lorries {}", Raccolta.out().stream().map(l -> l.truck.position() + " gone " + l.gone + " work " + l.work + " over " + l.over + " age " + l.age + " way " + l.way.getFirst() + l.way.getLast() + " bin " + l.bin.at() + " men " + l.people.getFirst().position()).toList()); }
     public static void see(ServerPlayer p, boolean on) { ViaggiStage.command(p, on ? "effect give @a minecraft:night_vision infinite 0 true" : "effect clear @a"); }
     public static void lorry(ServerPlayer p, int i) { var l = Raccolta.send(city(p), Rifiuti.chosen(i)); Napuli.LOGGER.info("[REALTEST] lorry {} length {} halt {}", l != null, l == null ? 0 : l.length, l == null ? 0 : l.halt); }
+    // ---------------------------------------------------------------- the way out of the courtyards
+    private static Androni.Passage passage(String unit) { var last = Androni.out(RealPlaces.unit(unit).street()).getLast(); return Androni.all().stream().filter(a -> a.at(a.length()).equals(last)).findFirst().orElseThrow(); }
+    public static void androne(ServerPlayer p, String unit, int how) { androne(p, passage(unit), how); }
+    public static void androne(ServerPlayer p, int i, int how) { androne(p, Androni.all().get(i), how); }
+    /** 0 the arch from the courtyard, 1 standing inside, 2 the arch from the street */
+    private static void androne(ServerPlayer p, Androni.Passage a, int how) {
+        int n = a.length(); var mouth = Vec3.atBottomCenterOf(a.at(how == 2 ? n : -1)); var next = Vec3.atBottomCenterOf(a.at(how == 2 ? n - 2 : 1));
+        if (how == 1) { var q = Vec3.atBottomCenterOf(a.at(1)); var r = Vec3.atBottomCenterOf(a.at(Math.min(n - 1, 6))); ViaggiStage.look(p, q.x, q.y + 1.6, q.z, r.x, r.y + 1.4, r.z); return; }
+        var out = mouth.subtract(next).multiply(1, 0, 1).normalize(); var map = RealMap.get(); double far = 1; while (far < 9 && map.buildingId((int) Math.floor(mouth.x + out.x * (far + 1.5)), (int) Math.floor(mouth.z + out.z * (far + 1.5))) == 0) far += .5;
+        double side = far > 4 ? 1.6 : 0; ViaggiStage.look(p, mouth.x + out.x * far - out.z * side, mouth.y + 2, mouth.z + out.z * far + out.x * side, next.x, next.y + 1.9, next.z);
+    }
+    public static volatile Vec3 next; public static volatile boolean there; private static long since;
+    /** in survival behind the front door of a home, or in the office where a player was shut in */
+    public static void leave(ServerPlayer p, String from) {
+        var at = from.equals("ufficio") ? new net.minecraft.core.BlockPos(73, 84, -530) : RealPlaces.unit(from).door().relative(RealRooms.out(RealPlaces.unit(from)).getOpposite());
+        there = false; next = null; since = city(p).getGameTime(); p.setGameMode(GameType.SURVIVAL); p.getAbilities().flying = false; p.onUpdateAbilities(); p.setHealth(20); p.teleportTo(city(p), at.getX() + .5, at.getY(), at.getZ() + .5, java.util.Set.of(), 0, 0, true);
+    }
+    public static void guide(ServerPlayer p) {
+        if (there) return; var goal = NapoliEmployment.office(p).target(); if (p.position().distanceTo(Vec3.atBottomCenterOf(goal)) < 3) { there = true; return; } // the clerk himself, where the screen leads
+        var g = PlayerNavigator.guide(p, goal); var step = PlayerNavigator.step(p, goal); next = g.target() == null || step == null ? null : Vec3.atBottomCenterOf(step); p.sendOverlayMessage(g.text()); if (g.target() == null && city(p).getGameTime() % 40 == 0) Napuli.LOGGER.info("[REALTEST] the navigator is lost at {}: {}", p.position(), PlayerNavigator.trouble(p, goal));
+        if ((city(p).getGameTime() - since) % 80 == 0) Napuli.LOGGER.info("[REALTEST] way at {} to {}: {}", p.blockPosition().toShortString(), next, PlayerNavigator.trouble(p, goal));
+        for (var q : net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-1, 0, -1), p.blockPosition().offset(1, 0, 1))) if (city(p).getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock door && !door.isOpen(city(p).getBlockState(q))) door.setOpen(p, city(p), city(p).getBlockState(q), q.immutable(), true);
+    }
+    public static void arrived(ServerPlayer p, String from) { Napuli.LOGGER.info("[REALTEST] {} from {} to the employment centre: at {} after {} s", there ? "WALKED" : "WRONG stuck,", from, p.blockPosition(), (city(p).getGameTime() - since) / 20); if (!there) throw new IllegalStateException("Stuck on the way from " + from); }
     private NovitaStage() {}
 }

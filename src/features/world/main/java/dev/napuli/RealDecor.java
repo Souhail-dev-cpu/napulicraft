@@ -119,6 +119,11 @@ final class RealDecor {
     }
 
     static BlockState get(String id) { var s = ALL.get(id); if (s == null) throw new IllegalArgumentException(id); return s; }
+    /** something of the mod that stands in a room, not the room itself */
+    static boolean furniture(BlockState s) {
+        return !s.isAir() && BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().equals(Napuli.MOD_ID) && !(s.getBlock() instanceof StairBlock)
+                && !s.is(RealFacadeBlock.BLOCK) && !s.is(RealGround.PARETE.getBlock()) && !s.is(RealGround.MARMO.getBlock()) && !s.is(RealGround.PIETRA.getBlock());
+    }
     static BlockState get(String id, Direction front) { return get(id).setValue(BlockStateProperties.HORIZONTAL_FACING, front); }
     static void register() {}
 }

@@ -114,6 +114,8 @@ public final class RealNaplesGenerator extends ChunkGenerator {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
             for (var item : map.items(cx + dx, cz + dz)) RealFurniture.place(c, map, item);
         QuartieriPassages.build(c);
+        Androni.build(c);
+        Androni.done(c.chunk);
         RealRooms.signs(c, RealPlaces.near(cx, cz));
         RealGrounds.place(c);
         RealGrounds.yard(c);

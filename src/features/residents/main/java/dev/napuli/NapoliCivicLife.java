@@ -19,89 +19,92 @@ import net.minecraft.server.level.ServerPlayer;
 
 final class NapoliCivicLife {
     static final int ADULT_AGE = 18;
-    private static final int DAILY_COST = 3, CHILD_RESERVE = 24;
+    private static final int CHILD_RESERVE = 240;
+    /** what a day costs besides food, what a pensioner gets, what a grown-up starts with */
+    static final int LIVING = 22, PENSION = 38, SAVINGS = 90;
 
+    /** euro for a day of work, as a net pay in Naples: a labourer 60, a doctor 145 */
     enum Job {
-        PORTER(10, "facchino_lavoro"), BAKER(12, "fornaio_lavoro"), MERCHANT(11, "mercante_lavoro"),
-        CLEANER(9, "pulizie_lavoro"), GARDENER(10, "aiuole"),
-        FISHER(11, "molo_pesca"), COURIER(10, "corriere_lavoro"), CARPENTER(13, "falegname_lavoro"),
-        PIZZA_MAKER(12, CityProfessions.Category.FOOD),
-        COOK(13, CityProfessions.Category.FOOD),
-        WAITER(14, CityProfessions.Category.FOOD),
-        PASTRY_CHEF(15, CityProfessions.Category.FOOD),
-        ICE_CREAM_MAKER(16, CityProfessions.Category.FOOD),
-        BARISTA(17, CityProfessions.Category.FOOD),
-        BUTCHER(18, CityProfessions.Category.FOOD),
-        FISHMONGER(19, CityProfessions.Category.FOOD),
-        PASTA_MAKER(20, CityProfessions.Category.FOOD),
-        FRY_COOK(21, CityProfessions.Category.FOOD),
-        GROCER(22, CityProfessions.Category.TRADE),
-        SHOP_ASSISTANT(23, CityProfessions.Category.TRADE),
-        CASHIER(24, CityProfessions.Category.TRADE),
-        BOOKSELLER(12, CityProfessions.Category.TRADE),
-        FLORIST(13, CityProfessions.Category.TRADE),
-        NEWSAGENT(14, CityProfessions.Category.TRADE),
-        ANTIQUE_DEALER(15, CityProfessions.Category.TRADE),
-        AIR_SELLER(16, CityProfessions.Category.TRADE),
-        SOUVENIR_SELLER(17, CityProfessions.Category.TRADE),
-        MARKET_TRADER(18, CityProfessions.Category.TRADE),
-        HAIRDRESSER(19, CityProfessions.Category.SERVICES),
-        BARBER(20, CityProfessions.Category.SERVICES),
-        MECHANIC(21, CityProfessions.Category.SERVICES),
-        RECEPTIONIST(22, CityProfessions.Category.SERVICES),
-        CARETAKER(23, CityProfessions.Category.SERVICES),
-        LAUNDERER(24, CityProfessions.Category.SERVICES),
-        TAILOR(12, CityProfessions.Category.SERVICES),
-        COBBLER(13, CityProfessions.Category.SERVICES),
-        BEAUTICIAN(14, CityProfessions.Category.SERVICES),
-        PLUMBER(15, CityProfessions.Category.SERVICES),
-        TEACHER(16, CityProfessions.Category.PUBLIC),
-        LIBRARIAN(17, CityProfessions.Category.PUBLIC),
-        POSTAL_CLERK(18, CityProfessions.Category.PUBLIC),
-        SOCIAL_WORKER(19, CityProfessions.Category.PUBLIC),
-        TOUR_GUIDE(20, CityProfessions.Category.PUBLIC),
-        MUSEUM_KEEPER(21, CityProfessions.Category.PUBLIC),
-        BUS_DRIVER(22, CityProfessions.Category.TRANSPORT),
-        TAXI_DRIVER(23, CityProfessions.Category.TRANSPORT),
-        TRAIN_DRIVER(24, CityProfessions.Category.TRANSPORT),
-        TRAM_DRIVER(12, CityProfessions.Category.TRANSPORT),
-        SAILOR(13, CityProfessions.Category.TRANSPORT),
-        DOCK_WORKER(14, CityProfessions.Category.TRANSPORT),
-        POSTMAN(15, CityProfessions.Category.TRANSPORT),
-        DELIVERY_RIDER(16, CityProfessions.Category.TRANSPORT),
-        NIGHT_DRIVER(17, CityProfessions.Category.TRANSPORT),
-        INFLUENCER(18, CityProfessions.Category.MEDIA),
-        JOURNALIST(19, CityProfessions.Category.MEDIA),
-        MUSICIAN(20, CityProfessions.Category.MEDIA),
-        TATTOO_ARTIST(21, CityProfessions.Category.MEDIA),
-        PHOTOGRAPHER(22, CityProfessions.Category.MEDIA),
-        STREET_ARTIST(23, CityProfessions.Category.MEDIA),
-        ACTOR(24, CityProfessions.Category.MEDIA),
-        RADIO_HOST(12, CityProfessions.Category.MEDIA),
-        BRICKLAYER(13, CityProfessions.Category.BUILDING),
-        ELECTRICIAN(14, CityProfessions.Category.BUILDING),
-        PAINTER(15, CityProfessions.Category.BUILDING),
-        WORKER(16, CityProfessions.Category.BUILDING),
-        ARCHITECT(17, CityProfessions.Category.BUILDING),
-        ENGINEER(18, CityProfessions.Category.BUILDING),
-        CLERK(19, CityProfessions.Category.OFFICE),
-        ACCOUNTANT(20, CityProfessions.Category.OFFICE),
-        LAWYER(21, CityProfessions.Category.OFFICE),
-        SECRETARY(22, CityProfessions.Category.OFFICE),
-        MANAGER(23, CityProfessions.Category.OFFICE),
-        PROGRAMMER(24, CityProfessions.Category.OFFICE),
-        ESTATE_AGENT(12, CityProfessions.Category.OFFICE),
-        DOCTOR(13, CityProfessions.Category.HEALTH),
-        NURSE(14, CityProfessions.Category.HEALTH),
-        PHARMACIST(15, CityProfessions.Category.HEALTH),
-        DENTIST(16, CityProfessions.Category.HEALTH),
-        PHYSIOTHERAPIST(17, CityProfessions.Category.HEALTH),
-        NIGHT_DOCTOR(18, CityProfessions.Category.HEALTH),
-        NIGHT_NURSE(19, CityProfessions.Category.HEALTH),
-        CARABINIERE(20, CityProfessions.Category.SECURITY),
-        TRAFFIC_OFFICER(21, CityProfessions.Category.SECURITY),
-        GUARD(22, CityProfessions.Category.SECURITY),
-        FIREFIGHTER(23, CityProfessions.Category.SECURITY);
+        PORTER(56, "facchino_lavoro"), BAKER(62, "fornaio_lavoro"), MERCHANT(64, "mercante_lavoro"),
+        CLEANER(50, "pulizie_lavoro"), GARDENER(56, "aiuole"),
+        FISHER(62, "molo_pesca"), COURIER(58, "corriere_lavoro"), CARPENTER(68, "falegname_lavoro"),
+        PIZZA_MAKER(68, CityProfessions.Category.FOOD),
+        COOK(66, CityProfessions.Category.FOOD),
+        WAITER(52, CityProfessions.Category.FOOD),
+        PASTRY_CHEF(66, CityProfessions.Category.FOOD),
+        ICE_CREAM_MAKER(58, CityProfessions.Category.FOOD),
+        BARISTA(52, CityProfessions.Category.FOOD),
+        BUTCHER(64, CityProfessions.Category.FOOD),
+        FISHMONGER(62, CityProfessions.Category.FOOD),
+        PASTA_MAKER(60, CityProfessions.Category.FOOD),
+        FRY_COOK(54, CityProfessions.Category.FOOD),
+        GROCER(58, CityProfessions.Category.TRADE),
+        SHOP_ASSISTANT(52, CityProfessions.Category.TRADE),
+        CASHIER(54, CityProfessions.Category.TRADE),
+        BOOKSELLER(56, CityProfessions.Category.TRADE),
+        FLORIST(56, CityProfessions.Category.TRADE),
+        NEWSAGENT(55, CityProfessions.Category.TRADE),
+        ANTIQUE_DEALER(72, CityProfessions.Category.TRADE),
+        AIR_SELLER(40, CityProfessions.Category.TRADE),
+        SOUVENIR_SELLER(48, CityProfessions.Category.TRADE),
+        MARKET_TRADER(55, CityProfessions.Category.TRADE),
+        HAIRDRESSER(56, CityProfessions.Category.SERVICES),
+        BARBER(58, CityProfessions.Category.SERVICES),
+        MECHANIC(68, CityProfessions.Category.SERVICES),
+        RECEPTIONIST(58, CityProfessions.Category.SERVICES),
+        CARETAKER(56, CityProfessions.Category.SERVICES),
+        LAUNDERER(52, CityProfessions.Category.SERVICES),
+        TAILOR(62, CityProfessions.Category.SERVICES),
+        COBBLER(58, CityProfessions.Category.SERVICES),
+        BEAUTICIAN(56, CityProfessions.Category.SERVICES),
+        PLUMBER(78, CityProfessions.Category.SERVICES),
+        TEACHER(74, CityProfessions.Category.PUBLIC),
+        LIBRARIAN(66, CityProfessions.Category.PUBLIC),
+        POSTAL_CLERK(64, CityProfessions.Category.PUBLIC),
+        SOCIAL_WORKER(66, CityProfessions.Category.PUBLIC),
+        TOUR_GUIDE(64, CityProfessions.Category.PUBLIC),
+        MUSEUM_KEEPER(58, CityProfessions.Category.PUBLIC),
+        BUS_DRIVER(70, CityProfessions.Category.TRANSPORT),
+        TAXI_DRIVER(78, CityProfessions.Category.TRANSPORT),
+        TRAIN_DRIVER(98, CityProfessions.Category.TRANSPORT),
+        TRAM_DRIVER(70, CityProfessions.Category.TRANSPORT),
+        SAILOR(74, CityProfessions.Category.TRANSPORT),
+        DOCK_WORKER(76, CityProfessions.Category.TRANSPORT),
+        POSTMAN(62, CityProfessions.Category.TRANSPORT),
+        DELIVERY_RIDER(46, CityProfessions.Category.TRANSPORT),
+        NIGHT_DRIVER(74, CityProfessions.Category.TRANSPORT),
+        INFLUENCER(85, CityProfessions.Category.MEDIA),
+        JOURNALIST(82, CityProfessions.Category.MEDIA),
+        MUSICIAN(54, CityProfessions.Category.MEDIA),
+        TATTOO_ARTIST(72, CityProfessions.Category.MEDIA),
+        PHOTOGRAPHER(66, CityProfessions.Category.MEDIA),
+        STREET_ARTIST(42, CityProfessions.Category.MEDIA),
+        ACTOR(68, CityProfessions.Category.MEDIA),
+        RADIO_HOST(76, CityProfessions.Category.MEDIA),
+        BRICKLAYER(66, CityProfessions.Category.BUILDING),
+        ELECTRICIAN(74, CityProfessions.Category.BUILDING),
+        PAINTER(62, CityProfessions.Category.BUILDING),
+        WORKER(62, CityProfessions.Category.BUILDING),
+        ARCHITECT(98, CityProfessions.Category.BUILDING),
+        ENGINEER(108, CityProfessions.Category.BUILDING),
+        CLERK(66, CityProfessions.Category.OFFICE),
+        ACCOUNTANT(86, CityProfessions.Category.OFFICE),
+        LAWYER(120, CityProfessions.Category.OFFICE),
+        SECRETARY(62, CityProfessions.Category.OFFICE),
+        MANAGER(135, CityProfessions.Category.OFFICE),
+        PROGRAMMER(96, CityProfessions.Category.OFFICE),
+        ESTATE_AGENT(80, CityProfessions.Category.OFFICE),
+        DOCTOR(145, CityProfessions.Category.HEALTH),
+        NURSE(78, CityProfessions.Category.HEALTH),
+        PHARMACIST(88, CityProfessions.Category.HEALTH),
+        DENTIST(150, CityProfessions.Category.HEALTH),
+        PHYSIOTHERAPIST(82, CityProfessions.Category.HEALTH),
+        NIGHT_DOCTOR(155, CityProfessions.Category.HEALTH),
+        NIGHT_NURSE(86, CityProfessions.Category.HEALTH),
+        CARABINIERE(76, CityProfessions.Category.SECURITY),
+        TRAFFIC_OFFICER(70, CityProfessions.Category.SECURITY),
+        GUARD(60, CityProfessions.Category.SECURITY),
+        FIREFIGHTER(74, CityProfessions.Category.SECURITY);
         final CityProfessions.Category category;
         final int wage;
         final BlockPos site;
@@ -226,7 +229,7 @@ final class NapoliCivicLife {
             int job=age>=ADULT_AGE&&age<CityLifeConfig.settings.retirementAge?Math.floorMod(group*3+member+8,Citizen.JOBS.length):-1;
             if(group==0&&member==0)job=Job.INFLUENCER.ordinal();
             if(group==0&&member==1)job=Job.AIR_SELLER.ordinal();
-            people.add(new Citizen(id,name,woman,day-(long)age*CityLifeConfig.settings.daysPerYear,member<2?8:0,job,partner,"public_"+group%28,parents,false));
+            people.add(new Citizen(id,name,woman,day-(long)age*CityLifeConfig.settings.daysPerYear,member<2?SAVINGS:0,job,partner,"public_"+group%28,parents,false));
             if(member>=2)CitySimulation.parentage(city,id,identity("population:"+(n-member)),identity("population:"+(n-member+1)));
         }
         city.setAttached(CENSUS,new Census(day,List.copyOf(people)));
@@ -246,7 +249,7 @@ final class NapoliCivicLife {
     }
 
     private static Citizen founder(String name, boolean woman, long day, Job job) {
-        return new Citizen(identity(name), name, woman, day - 22L * CityLifeConfig.settings.daysPerYear, 8, job.ordinal(), "", "", "", false);
+        return new Citizen(identity(name), name, woman, day - 22L * CityLifeConfig.settings.daysPerYear, SAVINGS, job.ordinal(), "", "", "", false);
     }
 
     private static UUID identity(String key) {
@@ -280,6 +283,9 @@ final class NapoliCivicLife {
     }
 
     private static void payWorkers(ServerLevel city, Map<UUID, Citizen> people, long day) {
+        // the taxes of the city keep the jobs fund alive, never above what it starts with
+        int due = people.values().stream().mapToInt(c -> c.profession() == null ? 0 : c.profession().wage / 8).sum(), fund = WorkEconomy.fund(city);
+        if (fund < 50000) WorkEconomy.revenue(city, Math.min(due, 50000 - fund));
         var filled = new int[Citizen.JOBS.length];
         for (Citizen c : people.values()) if (c.profession() != null) filled[c.job()]++;
         for (var entry : people.entrySet()) {
@@ -296,7 +302,7 @@ final class NapoliCivicLife {
             }
             int pay = index < 0 || c.age(day) >= CityLifeConfig.settings.retirementAge ? 0 : Citizen.JOBS[index].wage;
             Citizen next = CitySimulation.daily(city,c.withMoney(c.balance(), index),day,pay);
-            if(c.age(day)>=CityLifeConfig.settings.retirementAge) next=next.withMoney(Math.min(99999,next.balance()+8),-1);
+            if(c.age(day)>=CityLifeConfig.settings.retirementAge) next=next.withMoney(Math.min(99999,next.balance()+PENSION),-1);
             entry.setValue(next);
         }
     }
@@ -327,7 +333,9 @@ final class NapoliCivicLife {
             Citizen b = people.get(UUID.fromString(a.partner()));
             if (b == null) continue;
             if (a.property().isEmpty() || a.property().startsWith("public_")) {
-                for (var house : NapoliMergellina.PROPERTIES) {
+                // half of the homes, and the cheapest ones, are left to the players
+                if (city.getAttachedOrElse(NapoliProperties.OWNERS, Map.of()).size() < NapoliMergellina.PROPERTIES.size() / 2) for (var house : NapoliMergellina.PROPERTIES) {
+                    if (house.price() < 3000) continue;
                     int cost=house.price();
                     boolean mortgage=a.balance()+b.balance()<cost && a.age(day)>=25;
                     if(mortgage)cost=(cost+4)/5;

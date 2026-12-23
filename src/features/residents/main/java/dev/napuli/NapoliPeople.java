@@ -19,7 +19,7 @@ final class NapoliPeople {
 	private NapoliPeople() {}
 
 	private static final AttachmentType<Long> NONNA_GIFT = AttachmentRegistry.create(Napuli.id("nonna_gift"));
-	static final int PIZZA_PRICE = 5, CORNO_PRICE = 10, PARKING = 2;
+	static final int PIZZA_PRICE = NapoliStreet.PIZZA_PRICE, CORNO_PRICE = 12, PARKING = 2;
 
 	static void talk(ServerPlayer p, NapoliResident npc) {
 		String id = npc.role().id();

@@ -270,13 +270,14 @@ final class CitySimulation {
         if(absence>=4&&job>=0) {if(contract!=null)CityJobCatalogue.suspend(city,c.id(),contract);job=-1;rank=0;memories=memory(l,"Licenziamento per assenze ripetute");}
         int earnings=0;
         if(working) {
-            earnings=contract==null?wage+l.rank()*4:contract.wage();
+            earnings=contract==null?wage+l.rank()*8:contract.wage();
             if(contract!=null) {
                 CityJobCatalogue.paid(city,c.id(),contract,day-1);
                 if(contract.remaining()==1)job=contract.previousJob();
             }
         }
-        int money=Math.clamp(c.balance()+earnings-3,0,99999);
+        // whoever is short saves on everything but the shopping
+        int purse=c.balance()+earnings,money=Math.clamp(Math.max(purse-NapoliCivicLife.LIVING,Math.min(purse,12)),0,99999);
         int food=l.food();
         if(food<6&&money>=2&&CityJourneys.get(city,c.id())==null) {int bought=CityEconomy.buyMeals(city,"mercato",6-food,money);money-=bought*2;food+=bought;}
         int utilities=(l.water()+l.energy())/8;

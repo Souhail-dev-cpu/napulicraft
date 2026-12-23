@@ -144,6 +144,7 @@ public final class PublicGym {
             return InteractionResult.SUCCESS;
         }
         if (p.isPassenger() || !near(p, pos)) return InteractionResult.PASS;
+        if (!coached && !Squads.machine(p, pos)) return InteractionResult.SUCCESS;
         if (machine.weighted() && p.isShiftKeyDown() && !coached) {
             selectNextLoad(p, machine);
             return InteractionResult.SUCCESS;
@@ -222,6 +223,8 @@ public final class PublicGym {
     private static void complete(ServerPlayer p, Workout w) {
         end(p, w);
         if (w.machine.weighted() && !p.isCreative()) trainLoad(p, w);
+        Squads.machineDone(p, w.pos);
+        Physique.exercise(p, w.machine.weighted() ? 70 : 170, w.machine.weighted() ? 3 : .6f);
         var xp = FootballGym.completeMachine(p, w.machine.rating(), w.coached);
         if (w.coached) {
             p.sendOverlayMessage(xp);

@@ -22,12 +22,12 @@ public record DuelView(int[] v, String rival, String said) implements CustomPack
         static final StreamCodec<RegistryFriendlyByteBuf, Gear> CODEC = StreamCodec.of((b, g) -> b.writeVarIntArray(g.worn), b -> new Gear(b.readVarIntArray(64)));
         @Override public Type<Gear> type() { return TYPE; }
         /** the outfits: gloves and shorts in two colours, white jackets by belt, the blue one of the opponent */
-        public static final int RED = 1, BLUE = 2, BLUE_GI = 3, RACKET = 4, WHITE_GI = 10;
+        public static final int RED = 1, BLUE = 2, BLUE_GI = 3, RACKET = 4, AKA = 5, AO = 6, WHITE_GI = 10;
     }
     /** what the coach asks: matches won in each sport, and the belt */
-    public record Menu(int[] won, int belt) implements CustomPacketPayload {
+    public record Menu(int[] won, int belt, int karate) implements CustomPacketPayload {
         public static final Type<Menu> TYPE = new Type<>(Napuli.id("duel_menu"));
-        static final StreamCodec<RegistryFriendlyByteBuf, Menu> CODEC = StreamCodec.of((b, m) -> { b.writeVarIntArray(m.won); b.writeByte(m.belt); }, b -> new Menu(b.readVarIntArray(8), b.readUnsignedByte()));
+        static final StreamCodec<RegistryFriendlyByteBuf, Menu> CODEC = StreamCodec.of((b, m) -> { b.writeVarIntArray(m.won); b.writeByte(m.belt); b.writeByte(m.karate); }, b -> new Menu(b.readVarIntArray(8), b.readUnsignedByte(), b.readUnsignedByte()));
         @Override public Type<Menu> type() { return TYPE; }
     }
     public static final List<String> BELTS = List.of("bianca", "gialla", "arancione", "verde", "blu", "marrone", "nera");

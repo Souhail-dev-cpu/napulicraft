@@ -98,7 +98,11 @@ Sostituisci le parole in maiuscolo con i valori suggeriti in gioco. `UUID` ident
 | Ospiti e chiavi | `/casa vai ID` · `/casa ospiti ID` · `/casa invita ID NOME` · `/casa revoca ID NOME` · `/casa suona ID` · `/casa chiave ID` |
 | [Cene a casa](docs/NAPOLI_VIVA.md#cene-organizzate-e-reputazione-del-quartiere) | `/cena organizza ID MINUTI` · `/cena invita ID NOME_O_UUID` · `/cena si ID` · `/cena no ID` |
 | Contatti | `/telefono` · `/telefono mio` · `/telefono scambia NOME` · `/telefono accetta NOME` |
-| Altri sport | `/basket` · `/pallavolo` · `/tennis` · `/boxe` · `/kickboxing` · `/judo` (ognuno con `esci`) |
+| Altri sport | `/basket` · `/pallavolo` · `/tennis` · `/boxe` · `/kickboxing` · `/judo` · `/karate` · `/kata` (ognuno con `esci`) |
+| Squadre di basket, pallavolo e calcio | `/squadra` · `/squadra provino` · `/squadra allenamento` · `/squadra partita` · `/squadra calendario` · `/squadra classifica` · `/squadra vai` |
+| Peso, muscoli e fisico | `/corpo` · `/corpo scegli` · `/squadra rosa` |
+| Ultimate Team | `/ultimateteam` · `/ultimateteam stagioni` · `/ultimateteam obiettivi` · `/ultimateteam doppioni` |
+| Navi, traghetti e aerei | `/viaggi` (orari e punti da cui guardarli) |
 | Calcio | `/calcio gioca` · `/calcio guarda` · `/calcio campionato` · `/calcio quartiere NOME` · `/calcio premi` |
 
 Una casa ha **5 posti ordinari** per giocatori e NPC, bambini inclusi. In **Casa → Ospiti** puoi autorizzare altri ingressi e gestire separatamente porte, elettrodomestici e contenitori.

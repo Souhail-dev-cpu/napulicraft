@@ -49,7 +49,7 @@ public final class NetCourts {
     static { for (var s : Sport.values()) WON.put(s, AttachmentRegistry.<Integer>builder().persistent(Codec.INT).copyOnDeath().buildAndRegister(Napuli.id(s.id + "_vinte"))); }
     static int won(ServerPlayer p, Sport s) { return p.getAttachedOrElse(WON.get(s), 0); }
     private static final net.minecraft.resources.Identifier VIEW = Napuli.id("net_view");
-    private static void view(ServerPlayer p, boolean far) {
+    static void view(ServerPlayer p, boolean far) {
         var a = p.getAttribute(Attributes.CAMERA_DISTANCE); if (a == null) return;
         if (far) a.addOrUpdateTransientModifier(new AttributeModifier(VIEW, 2.2, AttributeModifier.Operation.ADD_VALUE)); else a.removeModifier(VIEW);
     }
@@ -109,17 +109,6 @@ public final class NetCourts {
             for (var m : game.men) if (m.player == p) { m.player = null; local(m); if (!game.live) game.pause = Math.max(game.pause, 20); }
             if (game.between()) game.skill = .5f;
         }
-        /** no blocks in the net: whoever stood by it would choke in them; it pushes back instead */
-        private void net() {
-            double reach = court.sport == Sport.TENNIS ? 6.4 : 5.1;
-            for (var p : level.players()) {
-                if (p.isSpectator() || court.far(p.blockPosition()) > 9) continue;
-                var l = game.place.local(p.position()); if (Math.abs(l.z) > reach || l.y > 1 || l.y < -1) continue;
-                double s = Math.signum(l.x); for (var m : game.men) if (m.player == p) s = NetGame.sign(m.side);
-                if (l.x * s > .38) continue;
-                var back = game.place.way(new Vec3(s * Math.min(.5, .1 + .38 - l.x * s), 0, 0)); var v = p.getDeltaMovement(); p.setDeltaMovement(back.x, v.y, back.z); p.syncVelocity = true;
-            }
-        }
         private void finished(NetGame.Man m, boolean won) {
             if (m.player == null) return;
             if (won) m.player.setAttached(WON.get(court.sport), won(m.player, court.sport) + 1);
@@ -131,7 +120,7 @@ public final class NetCourts {
                 if (m.player != null && (m.player.isRemoved() || !m.player.isAlive() || m.player.level() != level || m.player.isPassenger() || m.player.isSpectator() || Carabinieri.isJailed(m.player) || court.far(m.player.blockPosition()) > court.length / 2 + 12)) { var p = m.player; leave(p); note(p, "Hai lasciato il campo."); }
                 else if (m.player == null && !m.npc.isAlive()) { people.remove(m.npc); local(m); }
             }
-            game.tick(); net();
+            game.tick(); game.pushBack(court.sport == Sport.TENNIS ? 6.4 : 5.1);
             if (age % 2 == 0) for (var m : game.men) if (m.player != null && ServerPlayNetworking.canSend(m.player, NetView.TYPE)) {
                 String rival = court.sport == Sport.TENNIS ? game.men[1 - m.side].name() : "Loro";
                 ServerPlayNetworking.send(m.player, new NetView(game.view(m), rival, game.ticks - m.saidAt < 30 ? m.said : ""));
@@ -173,7 +162,7 @@ public final class NetCourts {
         return true;
     }
     static int leave(ServerPlayer p) { var o = PLAYING.get(p.getUUID()); if (o == null) return 0; o.leave(p); note(p, "Alla prossima!"); return 1; }
-    static void act(ServerPlayer p, int what, int dir) { var o = PLAYING.get(p.getUUID()); if (o != null && what < 3) for (var m : o.game.men) if (m.player == p) o.game.act(m, what, dir); }
+    static void act(ServerPlayer p, int what, int dir) { if (Squads.act(p, what, dir)) return; var o = PLAYING.get(p.getUUID()); if (o != null && what < 3) for (var m : o.game.men) if (m.player == p) o.game.act(m, what, dir); }
 
     static void register() {
         PayloadTypeRegistry.clientboundPlay().register(NetView.TYPE, NetView.CODEC);

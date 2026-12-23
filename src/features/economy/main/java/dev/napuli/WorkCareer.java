@@ -33,8 +33,9 @@ final class WorkCareer {
     static void put(ServerPlayer p,NapoliEmployment.Contract c,Career next){var all=new HashMap<>(p.getAttachedOrElse(CAREERS,Map.of()));all.put(c.id(),next);p.setAttached(CAREERS,Map.copyOf(all));}
     static String rank(int level){return new String[]{"Apprendista","Qualificato","Specialista","Maestro"}[Math.clamp(level,0,3)];}
     static int threshold(int next){return new int[]{0,60,180,400}[Math.clamp(next,0,3)];}
-    static int hourly(ServerPlayer p,NapoliEmployment.Contract c){return c.hourlyPay+get(p,c).rank()*2+WorkApprenticeship.level(p,c)*2;}
-    static int toolCost(Career career){return career.tier()==0?30:90;}
+    static int hourly(ServerPlayer p,NapoliEmployment.Contract c){return c.hourlyPay+get(p,c).rank()*3+WorkApprenticeship.level(p,c)*2;}
+    static final int REPLACE=15,UPGRADE=80;
+    static int toolCost(Career career){return career.tier()==0?UPGRADE:250;}
     static Item material(Career career){return career.tier()==0?Items.DIAMOND:Items.NETHERITE_INGOT;}
     static Item tool(NapoliEmployment.Contract c,int tier){return switch(c){
         case CARPENTER->tier==0?Items.IRON_AXE:tier==1?Items.DIAMOND_AXE:Items.NETHERITE_AXE;
@@ -81,7 +82,7 @@ final class WorkCareer {
     static boolean near(ServerPlayer p,NapoliEmployment.Contract c){return p.level().dimension()==NapoliMap.LEVEL&&nearAt(p,c);}
     static boolean nearAt(ServerPlayer p,NapoliEmployment.Contract c){return p.isAlive()&&!p.isSpectator()&&!Carabinieri.isJailed(p)&&p.level().getAttachedOrElse(STATIONS,Map.of()).containsKey(c.id())&&p.level().getBlockState(station(p.level(),c)).is(Blocks.SMITHING_TABLE)&&station(p.level(),c).distToCenterSqr(p.position())<=36;}
     static int promote(ServerPlayer p){var c=selected(p);return c==null||!near(p,c)?0:promoteAt(p,c);}
-    static int promoteAt(ServerPlayer p,NapoliEmployment.Contract c){var a=get(p,c);if(a.rank()>=3)return 0;int next=a.rank()+1,cost=next*20;
+    static int promoteAt(ServerPlayer p,NapoliEmployment.Contract c){var a=get(p,c);if(a.rank()>=3)return 0;int next=a.rank()+1,cost=next*60;
         if(a.xp()<threshold(next)||a.shifts()<next*2||NapoliStreet.cash(p)<cost){tell(p,t("career.requirements",t("work.rank."+next),threshold(next),next*2,cost));return 0;}
         NapoliStreet.credit(p,-cost,"career",c.id());WorkEconomy.revenue(p.level(),cost);put(p,c,new Career(a.xp(),next,a.tier(),a.shifts(),a.earned(),a.serial(),a.issued()));tell(p,t("career.promoted",t("work.rank."+next),hourly(p,c)));return 1;
     }
@@ -95,13 +96,13 @@ final class WorkCareer {
         if(!CityEconomy.take(p,material,1))return 0;NapoliStreet.credit(p,-cost,"career",c.id());WorkEconomy.revenue(p.level(),cost);p.getInventory().setItem(slot,upgraded);put(p,c,nextCareer);tell(p,t("career.upgraded",nextCareer.tier()+1));return 1;
     }
     static int recover(ServerPlayer p){var c=selected(p);if(c==null||!near(p,c))return 0;var a=get(p,c);if(!a.issued())return begin(p,c)?1:0;if(toolSlot(p,c)>=0){tell(p,t("career.have_tool"));return 0;}
-        int cost=6+a.tier()*8;if(NapoliStreet.cash(p)<cost)return 0;var next=new Career(a.xp(),a.rank(),a.tier(),a.shifts(),a.earned(),a.serial()+1,true);var tool=equipment(p,c,next);
+        int cost=REPLACE+a.tier()*25;if(NapoliStreet.cash(p)<cost)return 0;var next=new Career(a.xp(),a.rank(),a.tier(),a.shifts(),a.earned(),a.serial()+1,true);var tool=equipment(p,c,next);
         if(!p.getInventory().add(tool))return 0;NapoliStreet.credit(p,-cost,"career",c.id());WorkEconomy.revenue(p.level(),cost);put(p,c,next);tell(p,t("career.replaced",cost));return 1;
     }
     static int timber(ServerPlayer p){var c=selected(p);if(c!=NapoliEmployment.Contract.CARPENTER||!near(p,c)||WorkResources.count(p,Items.OAK_LOG)<1||CityOccupations.supply(p.level(),"timber")>=256||WorkEconomy.fund(p.level())<2)return 0;
         if(!NapoliStreet.canCredit(p,2)){tell(p,t("wallet.full",NapoliStreet.MAX_CASH));return 0;}
         if(!CityEconomy.take(p,Items.OAK_LOG,1))return 0;WorkEconomy.wage(p,2);CityOccupations.supply(p.level(),"timber",CityOccupations.supply(p.level(),"timber")+1);tell(p,t("career.timber"));return 1;}
-    static int repair(ServerPlayer p){var c=selected(p);if(c==null||!near(p,c))return 0;int slot=toolSlot(p,c);if(slot<0)return 0;var stack=p.getInventory().getItem(slot);if(!stack.isDamaged())return 0;int cost=3+get(p,c).tier()*3;
+    static int repair(ServerPlayer p){var c=selected(p);if(c==null||!near(p,c))return 0;int slot=toolSlot(p,c);if(slot<0)return 0;var stack=p.getInventory().getItem(slot);if(!stack.isDamaged())return 0;int cost=5+get(p,c).tier()*8;
         if(NapoliStreet.cash(p)<cost)return 0;NapoliStreet.credit(p,-cost,"career",c.id());WorkEconomy.revenue(p.level(),cost);stack.setDamageValue(0);tell(p,t("career.repaired",cost));return 1;
     }
     static int menu(ServerPlayer p){return CompanionWork.menu(p);}

@@ -31,15 +31,15 @@ final class NapoliLocalJobs {
     private NapoliLocalJobs() {}
 
     enum Job {
-        PIZZA(NapoliResident.Role.PIZZAIOLO, 16, 2),
-        BUCATO(NapoliResident.Role.BUCATO, 7, 0),
-        TOURIST(NapoliResident.Role.TURISTA, 4, 0),
-        FISH(NapoliResident.Role.PESCATORE, 11, 3),
-        TUNNEL(NapoliResident.Role.CUSTODE_TUNNEL, 10, 0),
-        CARDS(NapoliResident.Role.CARTOMANTE, 11, 1),
+        PIZZA(NapoliResident.Role.PIZZAIOLO, 40, 2),
+        BUCATO(NapoliResident.Role.BUCATO, 20, 0),
+        TOURIST(NapoliResident.Role.TURISTA, 12, 0),
+        FISH(NapoliResident.Role.PESCATORE, 30, 3),
+        TUNNEL(NapoliResident.Role.CUSTODE_TUNNEL, 25, 0),
+        CARDS(NapoliResident.Role.CARTOMANTE, 30, 1),
         MARKET(NapoliResident.Role.MERCATANTE, 0, 0),
-        MUSIC(NapoliResident.Role.MUSICISTA, 9, 0),
-        NATIVITY(NapoliResident.Role.GUARDIANO_PRESEPE, 10, 3);
+        MUSIC(NapoliResident.Role.MUSICISTA, 25, 0),
+        NATIVITY(NapoliResident.Role.GUARDIANO_PRESEPE, 28, 3);
 
         final NapoliResident.Role role;
         final int reward;
@@ -315,9 +315,9 @@ final class NapoliLocalJobs {
             case "bread" -> new Offer(Items.BREAD, 2, 2 * NapoliStreet.BREAD_PRICE);
             case "firewood" -> new Offer(Items.OAK_LOG, 4, 5);
             case "beetroot" -> new Offer(Items.BEETROOT, 4, 4);
-            case "milk" -> new Offer(Items.MILK_BUCKET, 1, 5);
+            case "milk" -> new Offer(Items.MILK_BUCKET, 1, 3);
             case "candle" -> new Offer(Items.CANDLE, 3, 5);
-            case "fish" -> new Offer(Items.COOKED_COD, 2, 5);
+            case "fish" -> new Offer(Items.COOKED_COD, 2, 14);
             default -> null;
         };
     }

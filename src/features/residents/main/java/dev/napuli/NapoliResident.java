@@ -100,6 +100,8 @@ public final class NapoliResident extends PathfinderMob {
     ShopVisit visit;
     CafeService service;
     String gatheringLine;
+    /** an actor of a scene that does more than repeat its line */
+    java.util.function.Consumer<ServerPlayer> talk;
     public enum Staff { NONE, LINA, GINO, FIRE_CHIEF, FIREFIGHTER, KEBAB, BARISTA, PIZZAIOLO, CUOCO, FRIGGITORE }
     private static final Staff[] STAFF_VALUES=Staff.values();
     private static final EntityDataAccessor<Byte> STAFF=SynchedEntityData.defineId(NapoliResident.class,EntityDataSerializers.BYTE);
@@ -441,6 +443,10 @@ public final class NapoliResident extends PathfinderMob {
         int pressDesk=staff()==Staff.LINA?0:staff()==Staff.GINO?1:-1;
         if (pressDesk>=0) {
             if (player instanceof ServerPlayer p && hand==InteractionHand.MAIN_HAND) CityPress.open(p,pressDesk);
+            return InteractionResult.SUCCESS;
+        }
+        if (talk != null) {
+            if (player instanceof ServerPlayer p && hand == InteractionHand.MAIN_HAND) talk.accept(p);
             return InteractionResult.SUCCESS;
         }
         if (gatheringLine != null) {

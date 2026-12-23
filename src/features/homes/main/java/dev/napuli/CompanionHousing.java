@@ -10,7 +10,7 @@ final class CompanionHousing {
     record Terms(int deposit,int principal,int installment,int periods) { int total(){return deposit+principal;} }
     record Quote(String token,String house,String action,int charge,String snapshot,long expires) {}
     static final AttachmentType<Quote> QUOTE=AttachmentRegistry.create(Napuli.id("housing_quote"));
-    static Terms terms(NapoliMergellina.House h,boolean rent){int deposit=rent?Math.max(5,h.price()/12):Math.max(1,(h.price()+4)/5);int principal=rent?0:((h.price()-deposit)*110+99)/100;return new Terms(deposit,principal,rent?Math.max(4,h.price()/18):(principal+11)/12,rent?-1:12);}
+    static Terms terms(NapoliMergellina.House h,boolean rent){int deposit=rent?Math.max(20,h.price()/15):Math.max(1,(h.price()+4)/5);int principal=rent?0:((h.price()-deposit)*110+99)/100;return new Terms(deposit,principal,rent?Math.max(10,h.price()/30):(principal+CityHousingFinance.INSTALMENTS-1)/CityHousingFinance.INSTALMENTS,rent?-1:CityHousingFinance.INSTALMENTS);}
     static boolean mine(ServerPlayer p,NapoliMergellina.House h){return NapoliProperties.owns(p,h);}
     static int menu(ServerPlayer p){
         if(!CityCompanion.inCity(p))return CityCompanion.fail(p,t("error.city"));

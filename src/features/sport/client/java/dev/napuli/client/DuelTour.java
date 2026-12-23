@@ -23,6 +23,7 @@ public final class DuelTour {
         for (int i = 0; i < SHOTS.size(); i++) { var s = SHOTS.get(i); if (t >= s[0] && t <= s[1] && (t - s[0]) % s[2] == 0) photo(mc, NAMES.get(i) + "_" + String.format("%03d", t - s[0])); }
         return t > end;
     }
+    private static boolean pressed;
     private static int now;
     private static void then(int after, Runnable what) { now += after; SCRIPT.add(new Act(now, what)); }
     private static void shots(String name, int from, int to, int every) { NAMES.add(name); SHOTS.add(new int[] {now + from, now + to, every}); }
@@ -74,6 +75,25 @@ public final class DuelTour {
                 shots("judo_fine" + d, 90, 90, 1);
                 then(100, () -> server.accept(p -> Napuli.LOGGER.info("[REALTEST] judo {}: {}", d, DuelStage.tell(p)))); then(2, () -> mc.player.connection.sendCommand("judo esci"));
             }
+        }
+        if (only == null || only.equals("karate")) {
+            then(24, () -> mc.player.connection.sendCommand("karate")); shots("karate_saluto", 20, 44, 6);
+            then(50, () -> server.accept(p -> DuelStage.begin(p, 1.6)));
+            for (var s : new String[] {"LL", "H", "LLH", "HH", "LLLL"}) {
+                then(80, () -> server.accept(p -> DuelStage.begin(p, 1.5))); shots("karate_" + s, 6, 14 * s.length() + 30, 2);
+                for (char c : s.toCharArray()) then(c == s.charAt(0) && s.indexOf(c) == 0 ? 8 : 9, () -> click(c == 'L' ? o.keyAttack : o.keyUse));
+                now += 16; then(2, () -> server.accept(p -> Napuli.LOGGER.info("[REALTEST] karate {}: {}", s, DuelStage.tell(p))));
+            }
+            then(90, () -> server.accept(p -> { DuelStage.begin(p, 1.5); DuelStage.hit(p, 0, 0); })); shots("karate_parata", 0, 24, 2); then(1, () -> o.keyShift.setDown(true)); then(8, () -> o.keyShift.setDown(false));
+            then(30, () -> mc.player.connection.sendCommand("karate esci")); then(20, () -> mc.player.connection.sendCommand("karate"));
+            then(40, () -> server.accept(p -> { DuelStage.begin(p, 2.4); DuelStage.free(p); })); shots("karate_vero", 10, 330, 8);
+            for (int i = 0; i < 14; i++) { int k = i; then(24, () -> click(k % 3 == 1 ? o.keyUse : o.keyAttack)); }
+            then(20, () -> server.accept(p -> Napuli.LOGGER.info("[REALTEST] karate: {}", DuelStage.tell(p)))); then(2, () -> mc.player.connection.sendCommand("karate esci"));
+        }
+        if (only == null || only.equals("kata")) {
+            then(24, () -> mc.player.connection.sendCommand("kata")); shots("kata", 90, 760, 10); int from = now;
+            for (int i = 20; i < 760; i++) SCRIPT.add(new Act(from + i, () -> { server.accept(DuelStage::form); int b = DuelStage.beat; if (b < 0) pressed = false; else if (b > 430 && !pressed) { pressed = true; int k = DuelStage.key; if (k == 2) o.keyShift.setDown(true); else click(k == 0 ? o.keyAttack : o.keyUse); } else if (b > 600 || b < 300) o.keyShift.setDown(false); }));
+            now += 760; then(5, () -> server.accept(p -> Napuli.LOGGER.info("[REALTEST] kata: {}", DuelStage.tell(p)))); shots("kata_voto", 0, 0, 1); then(2, () -> { o.keyShift.setDown(false); mc.player.connection.sendCommand("kata esci"); });
         }
         end = now + 20;
     }

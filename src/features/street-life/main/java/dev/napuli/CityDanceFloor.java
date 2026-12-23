@@ -38,10 +38,10 @@ final class CityDanceFloor {
             NapoliNotice.show(p,Component.literal("La pista apre la sera. Raggiungi il DJ nel locale."));return 0;
         }
         if(drink){
-            if(NapoliStreet.cash(p)<2){NapoliNotice.show(p,Component.literal("La bibita costa €2."));return 0;}
+            if(NapoliStreet.cash(p)<6){NapoliNotice.show(p,Component.literal("La bibita costa €6."));return 0;}
             if(CityOccupations.supply(city,"coffee")<1){NapoliNotice.show(p,Component.literal("Il banco ha esaurito le bevande."));return 0;}
             CityOccupations.supply(city,"coffee",CityOccupations.supply(city,"coffee")-1);
-            NapoliStreet.credit(p,-2,"nightclub_drink","Banco del locale");
+            NapoliStreet.credit(p,-6,"nightclub_drink","Banco del locale");
             p.getFoodData().eat(2,.2f);
             CityEffects.sound(city,null,p.blockPosition(),SoundEvents.GENERIC_DRINK.value(),SoundSource.PLAYERS,.6f,1);
         }else{
@@ -49,13 +49,13 @@ final class CityDanceFloor {
             CityEffects.particles(city,ParticleTypes.NOTE,p.getX(),p.getY()+2,p.getZ(),4,.5,.1,.5,0);
             Music.play(p,Music.Situation.NOTTE);
         }
-        NapoliNotice.show(p,Component.literal(drink?"Bibita servita · €2":"Sei in pista!"));return 1;
+        NapoliNotice.show(p,Component.literal(drink?"Bibita servita · €6":"Sei in pista!"));return 1;
     }
     static void register(){
         UseEntityCallback.EVENT.register((player,world,hand,entity,hit)->{
             if(!entity.entityTags().contains(DJ))return InteractionResult.PASS;
             if(hand==InteractionHand.MAIN_HAND && player instanceof ServerPlayer p){
-                NapoliNotice.show(p,Component.literal("Stasera in pista · /napuli locale balla · Bibita €2 con /napuli locale bibita"));
+                NapoliNotice.show(p,Component.literal("Stasera in pista · /napuli locale balla · Bibita €6 con /napuli locale bibita"));
             }
             return InteractionResult.SUCCESS;
         });

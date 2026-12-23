@@ -27,11 +27,11 @@ import net.minecraft.world.level.chunk.LevelChunk;
 final class DistrictShops {
     record Ledger(Map<String,Integer> goods,int till,long delivered){static final Codec<Ledger> CODEC=RecordCodecBuilder.create(i->i.group(Codec.unboundedMap(Codec.STRING,Codec.INT).fieldOf("goods").forGetter(Ledger::goods),Codec.INT.fieldOf("till").forGetter(Ledger::till),Codec.LONG.fieldOf("delivered").forGetter(Ledger::delivered)).apply(i,Ledger::new));}
     record Product(String id,String name,Item item,int price,int initial){}
-    private static List<Product> makeBasics(){return List.of(new Product("pane","Pane",Items.BREAD,NapoliStreet.BREAD_PRICE,24),new Product("caffe","Caffè",Napuli.CAFE,NapoliStreet.COFFEE_PRICE,24),new Product("mele","Mela",Items.APPLE,1,32),new Product("pesce","Pesce cotto",Items.COOKED_COD,5,16),new Product("torce","Torce",Items.TORCH,2,16),new Product("attrezzi","Piccone di ferro",Items.IRON_PICKAXE,24,4));}
+    private static List<Product> makeBasics(){return List.of(new Product("pane","Pane",Items.BREAD,NapoliStreet.BREAD_PRICE,24),new Product("caffe","Caffè",Napuli.CAFE,NapoliStreet.COFFEE_PRICE,24),new Product("mele","Mela",Items.APPLE,1,32),new Product("pesce","Pesce cotto",Items.COOKED_COD,8,16),new Product("torce","Torce",Items.TORCH,2,16),new Product("attrezzi","Piccone di ferro",Items.IRON_PICKAXE,24,4));}
     private static List<Product> makeDrinks(){return List.of(
-            drink("amaro_napoletano",8,8),drink("crema_limone",7,8),drink("liquore_finocchietto",6,8),
-            drink("liquore_liquirizia",6,8),drink("liquore_mandorla",7,8),drink("falanghina",8,8),
-            drink("aglianico",9,8),drink("prosecco",10,6),drink("spumante",10,6),drink("grappa",12,6),drink("champagne",24,4));}
+            drink("amaro_napoletano",14,8),drink("crema_limone",13,8),drink("liquore_finocchietto",12,8),
+            drink("liquore_liquirizia",12,8),drink("liquore_mandorla",11,8),drink("falanghina",10,8),
+            drink("aglianico",12,8),drink("prosecco",11,6),drink("spumante",10,6),drink("grappa",16,6),drink("champagne",45,4));}
     private static Product drink(String id,int price,int stock){return new Product(id,id,NapoliKitchen.item(id),price,stock);}
     private static final class Catalogue {
         static final List<Product> BASICS=makeBasics(),DRINKS=makeDrinks();

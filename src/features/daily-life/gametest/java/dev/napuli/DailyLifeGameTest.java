@@ -81,17 +81,17 @@ public final class DailyLifeGameTest {
     }
     @GameTest public void finesFollowTheSpeed(GameTestHelper h) {
         int noon = 6000, night = 18000;
-        int[][] cases = {{50, 0}, {55, 0}, {56, 10}, {65, 10}, {66, 25}, {95, 25}, {96, 60}};
+        int[][] cases = {{50, 0}, {55, 0}, {56, 42}, {65, 42}, {66, 120}, {95, 120}, {96, 300}};
         for (var c : cases) h.assertTrue(SpeedCameras.amount(c[0], noon) == c[1], c[0] + " km/h: " + SpeedCameras.amount(c[0], noon));
-        h.assertTrue(SpeedCameras.amount(70, night) == 33 && SpeedCameras.amount(52, night) == 0, "A third more at night");
-        var p = player(h, 100);
+        h.assertTrue(SpeedCameras.amount(70, night) == 160 && SpeedCameras.amount(52, night) == 0, "A third more at night");
+        var p = player(h, 1000);
         h.assertTrue(SpeedCameras.fine(p, "Via Prova", 54) == null, "Within the tolerance");
         var f = SpeedCameras.fine(p, "Via Prova", 100);
         h.assertTrue(f != null && f.due(f.day()) == Math.round(f.amount() * .7f) && f.due(f.day() + 6) == f.amount() && f.due(f.day() + 10) == f.amount() * 2, "Discount, full, double");
         SpeedCameras.pay(p, f.id());
-        h.assertTrue(NapoliStreet.cash(p) == 100 - f.due(f.day()) && p.getAttachedOrElse(SpeedCameras.FINES, List.of()).isEmpty(), "Paid once");
+        h.assertTrue(NapoliStreet.cash(p) == 1000 - f.due(f.day()) && p.getAttachedOrElse(SpeedCameras.FINES, List.of()).isEmpty(), "Paid once");
         SpeedCameras.pay(p, f.id());
-        h.assertTrue(NapoliStreet.cash(p) == 100 - f.due(f.day()), "Never twice");
+        h.assertTrue(NapoliStreet.cash(p) == 1000 - f.due(f.day()), "Never twice");
         h.assertTrue(SpeedCameras.all().size() == 8, "Eight cameras");
         h.succeed();
     }

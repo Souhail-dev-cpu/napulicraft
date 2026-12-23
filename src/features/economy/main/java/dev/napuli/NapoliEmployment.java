@@ -40,14 +40,14 @@ public final class NapoliEmployment {
     static final BlockPos CLERK_POST = RealPlaces.unit("impiego").at(9, 9);
     private static final String CLERK = "napuli_employment_clerk";
     enum Contract {
-        BAKER(NapoliCivicLife.Job.BAKER, "fornaio", Items.BREAD, 10),
-        PORTER(NapoliCivicLife.Job.PORTER, "facchino", null, 9),
-        MERCHANT(NapoliCivicLife.Job.MERCHANT, "mercante", Items.WHEAT, 9),
-        CLEANER(NapoliCivicLife.Job.CLEANER, "pulizie", null, 8),
-        GARDENER(NapoliCivicLife.Job.GARDENER, "giardiniere", Items.OAK_SAPLING, 9),
-        FISHER(NapoliCivicLife.Job.FISHER, "pescatore", Items.COD, 11),
-        COURIER(NapoliCivicLife.Job.COURIER, "corriere", null, 10),
-        CARPENTER(NapoliCivicLife.Job.CARPENTER, "falegname", Items.OAK_PLANKS, 12);
+        BAKER(NapoliCivicLife.Job.BAKER, "fornaio", Items.BREAD, 11),
+        PORTER(NapoliCivicLife.Job.PORTER, "facchino", null, 10),
+        MERCHANT(NapoliCivicLife.Job.MERCHANT, "mercante", Items.WHEAT, 10),
+        CLEANER(NapoliCivicLife.Job.CLEANER, "pulizie", null, 9),
+        GARDENER(NapoliCivicLife.Job.GARDENER, "giardiniere", Items.OAK_SAPLING, 10),
+        FISHER(NapoliCivicLife.Job.FISHER, "pescatore", Items.COD, 12),
+        COURIER(NapoliCivicLife.Job.COURIER, "corriere", null, 11),
+        CARPENTER(NapoliCivicLife.Job.CARPENTER, "falegname", Items.OAK_PLANKS, 14);
 
         final NapoliCivicLife.Job job;
         final BlockPos clock, task;

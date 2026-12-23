@@ -27,7 +27,8 @@ import org.joml.Vector3f;
 public final class MeshModel {
     private static final int STRIDE = 8;
     private record Spin(ModelPart part, char axis, float turns) {}
-    private record Drawn(PoseStack.Pose pose, float[] data) {}
+    private record Drawn(PoseStack.Pose pose, float[] data, boolean bright) {}
+    private final java.util.Set<ModelPart> bright = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
     public final ModelPart root;
     private final Map<ModelPart, float[]> solid = new IdentityHashMap<>(), glass = new IdentityHashMap<>();
@@ -103,6 +104,10 @@ public final class MeshModel {
         return out;
     }
 
+    /** lamps and lit windows: always at full light */
+    void bright(String... parts) { for (var name : parts) if (root.hasChild(name)) bright.add(root.getChild(name)); }
+    void show(String part, boolean visible) { if (root.hasChild(part)) root.getChild(part).visible = visible; }
+
     /** rotors and propellers of the scenery turn by themselves */
     void spin() {
         double seconds = System.nanoTime() / 1e9;
@@ -131,8 +136,8 @@ public final class MeshModel {
         stack.pushPose();
         part.translateAndRotate(stack);
         float[] body = solid.get(part), panes = glass.get(part);
-        if (body != null && body.length > 0) opaque.add(new Drawn(stack.last().copy(), body));
-        if (panes != null) clear.add(new Drawn(stack.last().copy(), panes));
+        if (body != null && body.length > 0) opaque.add(new Drawn(stack.last().copy(), body, bright.contains(part)));
+        if (panes != null) clear.add(new Drawn(stack.last().copy(), panes, false));
         for (var child : kids.getOrDefault(part, List.of())) collect(child, stack, opaque, clear);
         stack.popPose();
     }
@@ -147,7 +152,7 @@ public final class MeshModel {
                 int o = k / (4 * STRIDE) * 8 * STRIDE + 3 * STRIDE - k;
                 if (k % (4 * STRIDE) == 0) part.pose.transformNormal(n.set(d[o + 5], d[o + 6], d[o + 7]), n);
                 matrix.transformPosition(d[o], d[o + 1], d[o + 2], p);
-                to.addVertex(p.x, p.y, p.z, -1, d[o + 3], d[o + 4], overlay, light, n.x, n.y, n.z);
+                to.addVertex(p.x, p.y, p.z, -1, d[o + 3], d[o + 4], overlay, part.bright ? 0xf000f0 : light, n.x, n.y, n.z);
             }
         }
     }

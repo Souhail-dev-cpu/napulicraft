@@ -27,7 +27,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
 public final class NapoliStreet {
-    static final int PIZZA_PRICE = 6, BREAD_PRICE = 2, COFFEE_PRICE = 2;
+    static final int PIZZA_PRICE = 6, BREAD_PRICE = 2, COFFEE_PRICE = 1;
     static final int MAX_CASH = 99999;
     private static final AttachmentType<Integer> CASH = saved("cash", Codec.INT);
     private static final AttachmentType<Integer> FULLNESS = saved("fullness", Codec.INT);
@@ -37,7 +37,6 @@ public final class NapoliStreet {
     private static final AttachmentType<Long> NEXT_THIEF = AttachmentRegistry.create(Napuli.id("street_next_thief"));
     private static final AttachmentType<Long> TROUBLE = AttachmentRegistry.create(Napuli.id("street_trouble"));
     private static final AttachmentType<Long> NEXT_CLASH = AttachmentRegistry.create(Napuli.id("street_clash"));
-    private static final net.minecraft.resources.Identifier SIZE = Napuli.id("diet_size");
     private static final net.minecraft.resources.Identifier SPEED = Napuli.id("diet_speed");
     private static final AttachmentType<Long> ALLY_COOLDOWN = AttachmentRegistry.create(Napuli.id("ally_cooldown"));
     private static final AttachmentType<UUID> ALLY_OWNER = AttachmentRegistry.create(Napuli.id("ally_owner"));
@@ -202,6 +201,8 @@ public final class NapoliStreet {
         var nutrition = food.get(DataComponents.FOOD);
         if (nutrition == null || nutrition.nutrition() == 0 || player.isCreative()) return;
         int before = player.getAttachedOrElse(FULLNESS, 0);
+        var dish = NapoliKitchen.food(food);
+        Physique.ate(player, food, dish != null && dish.fried());
         int amount = Math.max(2, nutrition.nutrition() / 2) + KitchenEffects.friedBonus(player, food);
         if (amount == 0) return;
         int after = Math.min(60, before + amount);
@@ -224,12 +225,12 @@ public final class NapoliStreet {
     private static void applyWeight(ServerPlayer player) {
         int load = player.isCreative() || player.isSpectator() ? 0 : fullness(player);
         double excess = Math.max(0, load - 15) / 45.0;
-        modifier(player.getAttribute(Attributes.SCALE), SIZE, excess * 0.16);
+        // a full stomach slows down for a while; what stays on the body is Physique
         modifier(player.getAttribute(Attributes.MOVEMENT_SPEED), SPEED, -excess * 0.18);
     }
 
     static void resetWeightOutside(ServerPlayer player) {
-        if (player.getAttribute(Attributes.SCALE).hasModifier(SIZE)) applyWeight(player);
+        if (player.getAttribute(Attributes.MOVEMENT_SPEED).hasModifier(SPEED)) applyWeight(player);
     }
 
     private static void modifier(net.minecraft.world.entity.ai.attributes.AttributeInstance attribute,

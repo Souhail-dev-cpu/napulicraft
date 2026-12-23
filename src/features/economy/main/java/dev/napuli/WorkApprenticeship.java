@@ -46,7 +46,7 @@ final class WorkApprenticeship {
     }
     static boolean acceptAt(ServerPlayer p,int difficulty){
         var c=WorkCareer.selected(p);if(c==null||difficulty<0||difficulty>2||!WorkCareer.nearAt(p,c)||!tool(p,c)||level(p,c)<difficulty||WorkCareer.get(p,c).tier()<Math.max(0,difficulty-1))return false;var city=p.level();expire(city);var old=order(city,p.getUUID());if(old!=null&&(old.state()==0||old.opened()/24000==city.getGameTime()/24000))return false;
-        int units=(difficulty+1)*4,reward=8+units*2+WorkCareer.get(p,c).tier()*5;if(WorkEconomy.fund(city)<reward||city.getAttachedOrElse(ORDERS,Map.of()).size()>=128&&old==null)return false;
+        int units=(difficulty+1)*4,reward=16+units*4+WorkCareer.get(p,c).tier()*10;if(WorkEconomy.fund(city)<reward||city.getAttachedOrElse(ORDERS,Map.of()).size()>=128&&old==null)return false;
         city.setAttached(WorkEconomy.FUND,WorkEconomy.fund(city)-reward);put(city,new Order(p.getUUID(),c.id(),difficulty,units,reward,city.getGameTime(),city.getGameTime()+6000,0));return true;
     }
     static boolean deliver(ServerPlayer p){

@@ -82,20 +82,20 @@ Il tasto destro apre il riepilogo di rango, XP, turni completati, guadagni e liv
 
 | Promozione | XP complessivi | Turni pagati | Costo |
 | --- | ---: | ---: | ---: |
-| Apprendista → Qualificato | 60 | 2 | 20 € |
-| Qualificato → Specialista | 180 | 4 | 40 € |
-| Specialista → Maestro | 400 | 6 | 60 € |
+| Apprendista → Qualificato | 60 | 2 | 60 € |
+| Qualificato → Specialista | 180 | 4 | 120 € |
+| Specialista → Maestro | 400 | 6 | 180 € |
 
-Ogni turno pagato assegna 20 XP più 5 XP per ora lavorata. Ogni rango aggiunge 4 € alla paga oraria di base. Esperienza e attrezzatura sono separate per mestiere e persistono dopo riavvio e morte del personaggio.
+Ogni turno pagato assegna 20 XP più 5 XP per ora lavorata. Ogni rango aggiunge 3 € alla paga oraria di base, che va da 9 a 14 € secondo il mestiere. Esperienza e attrezzatura sono separate per mestiere e persistono dopo riavvio e morte del personaggio.
 
 | Potenziamento | Rango richiesto | Materiale | Costo |
 | --- | --- | --- | ---: |
-| Livello 1 → 2 | Qualificato | 1 diamante | 30 € |
-| Livello 2 → 3 | Specialista | 1 lingotto di netherite | 90 € |
+| Livello 1 → 2 | Qualificato | 1 diamante | 80 € |
+| Livello 2 → 3 | Specialista | 1 lingotto di netherite | 250 € |
 
 Asce, zappe, pale e stivali passano da ferro a diamante e netherite. Canna e pennello mantengono il proprio tipo e ricevono maggiore durata; il pennello potenziato accelera la pulizia. Un aggiornamento sostituisce l'attrezzo assegnato, conserva gli incantesimi e mantiene proporzionalmente l'usura.
 
-Riparare costa 3, 6 o 9 € secondo il livello. Sostituire un attrezzo perso costa 6, 14 o 22 €: la vecchia assegnazione perde validità per i potenziamenti. Il kit iniziale viene consegnato una sola volta per mestiere.
+Riparare costa 5, 13 o 21 € secondo il livello. Sostituire un attrezzo perso costa 15, 40 o 65 €: la vecchia assegnazione perde validità per i potenziamenti. Il kit iniziale viene consegnato una sola volta per mestiere.
 
 ## Filiera economica e mestieri NPC
 
@@ -109,7 +109,7 @@ Questi flussi collegano le attività del giocatore alle scorte e ai servizi. La 
 
 ## Guasti e introduzione giocabile
 
-`/problemi` elenca gli interventi cittadini disponibili. Un mezzo guasto ferma realmente la propria linea; ripararlo vicino al punto indicato richiede due lingotti di ferro e paga 20 € dal fondo. La riparazione riattiva il servizio e può essere completata una sola volta. Anche i manutentori NPC possono intervenire usando ricambi.
+`/problemi` elenca gli interventi cittadini disponibili. Un mezzo guasto ferma realmente la propria linea; ripararlo vicino al punto indicato richiede due lingotti di ferro e paga 45 € dal fondo. La riparazione riattiva il servizio e può essere completata una sola volta. Anche i manutentori NPC possono intervenire usando ricambi.
 
 `/inizio` propone quattro normali attività: parlare con un vicino, trovare lavoro, salire su un mezzo pubblico e comprare il pranzo. `/inizio segui` attiva la guida; `/inizio pausa` la sospende. I progressi vengono salvati anche se compi queste azioni prima di attivare la guida.
 

@@ -67,7 +67,7 @@ final class CityPersonalGoals {
         if(!g.helper().isEmpty()){
             var helper=city.getServer().getPlayerList().getPlayer(UUID.fromString(g.helper()));
             if(pay||g.contributions()>0)CitySocial.helped(city,c.id(),UUID.fromString(g.helper()),NapoliBroadcast.day(city));
-            if(helper!=null&&pay){int reward=g.kind().equals("oven")?16:8;NapoliStreet.credit(helper,reward,"help_reward",c.name());if(!NpcSpeech.say(helper,c.id(),Component.literal("Grazie! Obiettivo completato, +"+reward+" €.")))helper.sendSystemMessage(Component.literal("Obiettivo completato: +"+reward+" €."));}
+            if(helper!=null&&pay){int reward=g.kind().equals("oven")?45:25;NapoliStreet.credit(helper,reward,"help_reward",c.name());if(!NpcSpeech.say(helper,c.id(),Component.literal("Grazie! Obiettivo completato, +"+reward+" €.")))helper.sendSystemMessage(Component.literal("Obiettivo completato: +"+reward+" €."));}
         }
     }
     static int act(ServerPlayer p,UUID id,String action){

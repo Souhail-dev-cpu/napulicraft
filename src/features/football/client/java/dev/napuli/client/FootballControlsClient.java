@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 
 final class FootballControlsClient {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Napuli.id("football"));
-    private static final KeyMapping PASS = bind("pass", InputConstants.KEY_G);
+    static final KeyMapping PASS = bind("pass", InputConstants.KEY_G);
     static final KeyMapping SHOOT = bind("shoot", InputConstants.KEY_V);
     private static final KeyMapping CURL = bind("curl", InputConstants.KEY_K);
     private static final KeyMapping CHIP = bind("chip", InputConstants.KEY_M);
@@ -67,7 +67,7 @@ final class FootballControlsClient {
             };
             int width = font.width(title);
             for (var label : labels) width = Math.max(width, font.width(label));
-            int x = 6, y = 56;
+            int x = 6, y = 8;
             var staminaText = Component.translatable("napuli.football.stamina", stamina);
             width = Math.max(width, font.width(staminaText));
             graphics.fill(x - 4, y - 4, x + width + 5, y + 33 + 11 * labels.length, 0xee15222e);

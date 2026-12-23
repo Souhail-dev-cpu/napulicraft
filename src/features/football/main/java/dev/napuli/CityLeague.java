@@ -128,6 +128,11 @@ final class CityLeague {
         CityOnboarding.event(p,CityOnboarding.JOB);
         NapoliNotice.show(p,FootballEmployment.summary(p));return 1;
     }
+    /** the clubs that would look at him: the same doors as signing */
+    static boolean mayTry(ServerPlayer p, String team) {
+        var target = FootballDivisions.division(team); var old = p.getAttached(MEMBER); if (target == null || !canSign(p, old, target)) return false;
+        return old == null || !old.team().equals(team) && !(old.season() == season(p.level()).number() && FootballDivisions.division(old.team()) == target);
+    }
     private static boolean canSign(ServerPlayer p,Member current,FootballDivisions.Division target) {
         if (current == null) return target == FootballDivisions.Division.D;
         var division = FootballDivisions.division(current.team());
@@ -179,7 +184,7 @@ final class CityLeague {
             boolean home=participant.side()==0;int a=home?f.homeGoals():f.awayGoals(),b=home?f.awayGoals():f.homeGoals();
             var terms=FootballEmployment.terms(home?f.home():f.away());
             int wage=terms==null?0:terms.appearancePay;
-            int reward=wage+(a>b?8:a==b?4:2);
+            int reward=wage+(a>b?30:a==b?15:8);
             p.setAttached(RECEIPTS,Set.copyOf(receipts));NapoliStreet.credit(p,reward,"league",f.id());FootballPractice.awardLeague(p,participant.goals(),participant.passes(),participant.recoveries());money+=reward;wages+=wage;
         }
         // The receipt and wallet live in the same player save, so replaying a result cannot pay twice.
@@ -309,9 +314,9 @@ final class CityLeague {
                 }
                 if (canSign(p,member,division) && (member == null || current != division || member.season() != season.number()))
                     for (var club : clubs) if (member == null || !club.id().equals(member.team()))
-                        entries.add(new CompanionBoard.Entry(Component.literal("Firma con " + club.name()),
+                        entries.add(new CompanionBoard.Entry(Component.literal("Provino con " + club.name()),
                                 Component.literal(FootballEmployment.terms(club.id()).appearancePay + " € a presenza ufficiale · ")
-                                        .append(FootballTrainingProgram.forClub(club.id()).description()), "calcio quartiere " + club.id()));
+                                        .append(FootballTrainingProgram.forClub(club.id()).description()), "squadra provino calcio " + club.id()));
                 entries.add(new CompanionBoard.Entry("Ritira paga e premi", "Compensi delle partite concluse.", "calcio premi"));
             }
         }
@@ -322,12 +327,16 @@ final class CityLeague {
         if (page == LeaguePage.CALENDARIO) {
             entries.add(new CompanionBoard.Entry("Carte calciatori", "Bronzo, Argento e Oro", "calcio carte"));
             entries.add(new CompanionBoard.Entry("Squadra della Settimana", "20 selezioni dalle quattro serie", "calcio totw"));
+            entries.add(new CompanionBoard.Entry("Squadre di basket", "Serie A e Serie C: provino, allenamenti, campionato", "squadra sport basket"));
+            entries.add(new CompanionBoard.Entry("Squadre di pallavolo", "SuperLega e Serie C: provino, allenamenti, campionato", "squadra sport pallavolo"));
             entries.add(new CompanionBoard.Entry("Basket", "Uno contro uno al campetto più vicino", "basket"));
             entries.add(new CompanionBoard.Entry("Pallavolo", "Tre contro tre al campo più vicino", "pallavolo"));
             entries.add(new CompanionBoard.Entry("Tennis", "Due giochi sulla terra rossa", "tennis"));
             entries.add(new CompanionBoard.Entry("Boxe", "Il ring del centro sportivo", "boxe"));
             entries.add(new CompanionBoard.Entry("Kickboxing", "Pugni e calci sul ring", "kickboxing"));
             entries.add(new CompanionBoard.Entry("Judo", "Il tatami del centro sportivo", "judo"));
+            entries.add(new CompanionBoard.Entry("Karate", "Kumite sul tatami del centro sportivo", "karate"));
+            entries.add(new CompanionBoard.Entry("Kata", "La forma, davanti a cinque giudici", "kata"));
             entries.add(new CompanionBoard.Entry("Atletica", "Sprint cronometrato", "atletica"));
         }
         return CityCompanion.show(p,"campionato/" + division.name() + "/" + page.command(),FootballDivisions.groupName(group) + " · Giorno " + today + " · Stagione " + season.number(),entries);
@@ -433,14 +442,18 @@ final class CityLeague {
                 .then(shirt).then(nationality)
                 .then(Commands.literal("sport").executes(c -> CityCompanion.show(c.getSource().getPlayerOrException(),
                         "sport", Component.translatable("napuli.football.calendar.sports"), List.of(
+                                new CompanionBoard.Entry("Squadre di basket", "Serie A e Serie C: provino, allenamenti, campionato", "squadra sport basket"),
+                                new CompanionBoard.Entry("Squadre di pallavolo", "SuperLega e Serie C: provino, allenamenti, campionato", "squadra sport pallavolo"),
                                 new CompanionBoard.Entry("Basket", "Uno contro uno al campetto più vicino", "basket"),
                                 new CompanionBoard.Entry("Pallavolo", "Tre contro tre al campo più vicino", "pallavolo"),
                                 new CompanionBoard.Entry("Tennis", "Due giochi sulla terra rossa", "tennis"),
                                 new CompanionBoard.Entry("Boxe", "Il ring del centro sportivo", "boxe"),
                                 new CompanionBoard.Entry("Judo", "Il tatami del centro sportivo", "judo"),
+                                new CompanionBoard.Entry("Karate", "Kumite sul tatami del centro sportivo", "karate"),
+                                new CompanionBoard.Entry("Kata", "La forma, davanti a cinque giudici", "kata"),
                                 new CompanionBoard.Entry("Atletica", "Sprint cronometrato", "atletica")))))
                 .then(Commands.literal("carte").executes(c -> FootballCardBook.show(c.getSource().getPlayerOrException(), false, null)))
-                .then(Commands.literal("quartiere").then(Commands.argument("nome",StringArgument.word()).suggests(SuggestionProviders.serverOnly((server,c,b)->{for(var division:FootballDivisions.Division.values())for(var team:division.clubs)b.suggest(team.id());return b.buildFuture();})).executes(c->choose(c.getSource().getPlayerOrException(),StringArgument.getString(c,"nome")))))
+                .then(Commands.literal("quartiere").then(Commands.argument("nome",StringArgument.word()).suggests(SuggestionProviders.serverOnly((server,c,b)->{for(var division:FootballDivisions.Division.values())for(var team:division.clubs)b.suggest(team.id());return b.buildFuture();})).executes(c->Squads.footballTryout(c.getSource().getPlayerOrException(),StringArgument.getString(c,"nome"),-1))))
                 .then(Commands.literal("partita").then(Commands.argument("id",StringArgument.greedyString()).executes(c->start(c.getSource().getPlayerOrException(),StringArgument.getString(c,"id")))))
                 .then(Commands.literal("premi").executes(c->claim(c.getSource().getPlayerOrException()))).then(Commands.literal("nuova_stagione").executes(c->next(c.getSource().getPlayerOrException())))));
     }

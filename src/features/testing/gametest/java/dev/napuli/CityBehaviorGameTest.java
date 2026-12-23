@@ -27,7 +27,7 @@ public final class CityBehaviorGameTest {
             var c=citizen(city,npc.getUUID(),"public_0");String id=c.id().toString();
             city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(NapoliBroadcast.day(city),List.of(c)));
             try {
-                NapoliStreet.credit(owner,100);int initial=NapoliStreet.cash(owner);
+                NapoliStreet.credit(owner,400);int initial=NapoliStreet.cash(owner);
                 var src=owner.createCommandSourceStack();
                 var trade=CityTradesCatalog.trade("fabbrica_bread");
                 CityTrades.assign(city,c,trade);
@@ -43,7 +43,7 @@ public final class CityBehaviorGameTest {
                 var employed=NapoliCivicLife.profile(city,c.id());
                 city.setAttached(CityRoutines.WORK,Map.of(c.id().toString(),new CityRoutines.Work(workDay,3)));
                 var paid=CitySimulation.daily(city,employed,workDay+1,employed.profession().wage);
-                h.assertTrue(CityJobCatalogue.contract(city,c.id()).worked()==1&&paid.balance()==employed.balance()+price-3,"A completed weekday transfers exactly one wage");
+                h.assertTrue(CityJobCatalogue.contract(city,c.id()).worked()==1&&paid.balance()==employed.balance()+price-NapoliCivicLife.LIVING,"A completed weekday transfers exactly one wage");
                 CitySimulation.daily(city,employed,workDay+1,employed.profession().wage);
                 h.assertTrue(CityJobCatalogue.contract(city,c.id()).worked()==1,"Replaying the settlement date leaves the contract unchanged");
                 h.assertTrue(CityJobCatalogue.close(src,city,id)==1&&NapoliStreet.cash(owner)==initial-price,"Unused shifts are refunded once");

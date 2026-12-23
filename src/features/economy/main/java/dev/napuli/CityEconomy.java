@@ -109,7 +109,7 @@ final class CityEconomy {
             p.setAttached(DELIVERY,new Delivery(shop,now,now+6000));p.sendSystemMessage(Component.literal("Incarico accettato: porta 8 grano a "+shop+" ("+site(shop).getX()+", "+site(shop).getZ()+"). Compenso 12 €, oppure 6 € dopo 5 minuti."));return 1;
         }
         if(active==null||!active.shop().equals(shop)||p.blockPosition().distSqr(site(shop))>64||!take(p,Items.WHEAT,8))return 0;
-        supply(p.level(),shop,8);p.removeAttached(DELIVERY);int reward=now<=active.deadline()?12:6;NapoliStreet.credit(p,reward,"delivery",shop);
+        supply(p.level(),shop,8);p.removeAttached(DELIVERY);int reward=now<=active.deadline()?22:12;NapoliStreet.credit(p,reward,"delivery",shop);
         p.sendSystemMessage(Component.literal("Consegna completata: +"+reward+" €. Il grano è nelle scorte della bottega."));return 1;
     }
     static void tick(ServerLevel city){

@@ -191,7 +191,7 @@ public final class NapoliFactions {
             return 0;
         }
         int reputation = switch (p.stage()) { case REPORT_CACHE -> 9; case REPORT_CLASH, REPORT_LEVY -> 7; case REPORT_MINE -> 6; case REPORT_SURVEY -> 5; default -> 4; };
-        int payout = switch (p.stage()) { case REPORT_CACHE -> 32; case REPORT_LEVY -> 25; case REPORT_CLASH -> 20; case REPORT_MINE -> 22; case REPORT_SURVEY -> 18; default -> 16; };
+        int payout = switch (p.stage()) { case REPORT_CACHE -> 80; case REPORT_LEVY -> 62; case REPORT_CLASH -> 50; case REPORT_MINE -> 55; case REPORT_SURVEY -> 45; default -> 40; };
         int lanterns = Math.clamp(p.lanterns() + (side == Side.LANTERNE ? reputation : -2), -100, 100);
         int tides = Math.clamp(p.tides() + (side == Side.MAREE ? reputation : -2), -100, 100);
         player.setAttached(DATA, new Progress(lanterns, tides, -1, 0, player.level().getGameTime() + 20 * 35));

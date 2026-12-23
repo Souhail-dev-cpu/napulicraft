@@ -71,6 +71,8 @@ public class NapuliClient implements ClientModInitializer {
 		BasketControlsClient.register();
 		DuelClient.register();
 		NetClient.register();
+		HoopsClient.register();
+		PhysiqueClient.register();
 		EmploymentScreen.register();
 		TelevisionScreen.register();
 		dev.napuli.LivingCityTest.register();
@@ -95,6 +97,7 @@ public class NapuliClient implements ClientModInitializer {
 		PoliceTest.register();
 		dev.napuli.PrisonWalkClientTest.register();
 		MapTest.register();
+		ViaggiClient.register();
 		RadioTest.register();
 		CentroTest.register();
 		SpawnTest.register();

@@ -126,7 +126,7 @@ final class VirtualPopulation {
             var jobs=n<1000?FoodJobs.INDEX:Sectors.JOBS.get((n-1000)%SECTORS.size());
             occupation=jobs[(n<1000?n:(n-1000)/SECTORS.size())%jobs.length];
         }
-        int savings = random.nextInt(15,301);
+        int savings = random.nextInt(150,4001);
         int appearance = random.nextInt(NapoliResident.Role.PASSERBY.variants()/2)*2+(female ? 1 : 0);
         if (pedestrian) {
             int cohort = random.nextInt(10);

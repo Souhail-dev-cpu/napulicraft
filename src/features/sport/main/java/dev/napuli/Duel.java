@@ -12,9 +12,10 @@ import net.minecraft.world.phys.Vec3;
 /** Two people face to face, players or residents: what every fighting sport has in common. Nobody loses a heart of his own here. */
 abstract class Duel {
     enum Art {
-        BOXE("Boxe"), KICKBOXING("Kickboxing"), JUDO("Judo");
+        BOXE("Boxe"), KICKBOXING("Kickboxing"), JUDO("Judo"), KARATE("Karate"), KATA("Kata");
         final String title;
         Art(String title) { this.title = title; }
+        boolean ring() { return this == BOXE || this == KICKBOXING; }
         String id() { return name().toLowerCase(java.util.Locale.ROOT); }
     }
     /** what a fighter asks for */
@@ -28,6 +29,8 @@ abstract class Duel {
         NapoliResident npc; ServerPlayer player;
         Vec3 at = Vec3.ZERO, motion = Vec3.ZERO, push = Vec3.ZERO, before;
         float skill = .45f;
+        /** the body behind the blow, and how much he likes to come forward */
+        float power = .55f, press;
         double hp = 100, stamina = 100, balance = 100;
         int points, busy, stun, safe, guard = -1, guardTill, counter, combo, comboTill, downs, rise, next, side = 1, sideTill, seen, tired;
         Bout.Strike strike; int landsAt, buffer = -1, bufferDir, chainTill; String chain = "", plan = "";

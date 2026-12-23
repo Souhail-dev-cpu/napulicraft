@@ -23,6 +23,8 @@ final class CityHousingFinance {
     }
     static final AttachmentType<Map<String,Account>> ACCOUNTS=AttachmentRegistry.<Map<String,Account>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING,Account.CODEC)).buildAndRegister(Napuli.id("housing_accounts"));
+    /** what light, water and gas cost every seven days, and how many instalments a mortgage has */
+    static final int BILLS=12,INSTALMENTS=24;
     static final UUID LANDLORD=UUID.nameUUIDFromBytes("napulicraft:landlord".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     static boolean tenant(ServerLevel city,String house,UUID id) { var account=city.getAttachedOrElse(ACCOUNTS,Map.of()).get(house);return account!=null&&account.tenant().equals(id); }
     static void ownOutright(ServerLevel city,String id,UUID owner) {
@@ -41,7 +43,7 @@ final class CityHousingFinance {
             if(NapoliCivicLife.profile(city,a.tenant())!=null)continue;
             if(periods==0)continue;
             int unpaidPrincipal=Math.max(0,a.debt()-a.installment()*a.missed());
-            int charges=2*(int)periods+(a.rental()?(int)periods*a.installment():Math.min(unpaidPrincipal,(int)periods*a.installment()));
+            int charges=BILLS*(int)periods+(a.rental()?(int)periods*a.installment():Math.min(unpaidPrincipal,(int)periods*a.installment()));
             int arrears=Math.min(99999,a.arrears()+charges);
             accounts.put(entry.getKey(),new Account(a.tenant(),a.debt(),a.installment(),a.periods(),arrears,a.missed()+(int)periods,a.billed()+periods*7,a.rental()));
         }
@@ -58,7 +60,7 @@ final class CityHousingFinance {
     static void mortgageForResident(ServerLevel city,NapoliMergellina.House h,UUID resident,long day,int deposit) {
         int principal=((h.price()-deposit)*110+99)/100;
         var copy=new HashMap<>(city.getAttachedOrElse(ACCOUNTS,Map.of()));
-        copy.put(h.id(),new Account(resident,principal,(principal+11)/12,12,0,0,day,false));city.setAttached(ACCOUNTS,Map.copyOf(copy));
+        copy.put(h.id(),new Account(resident,principal,(principal+INSTALMENTS-1)/INSTALMENTS,INSTALMENTS,0,0,day,false));city.setAttached(ACCOUNTS,Map.copyOf(copy));
     }
     static void settleResidents(ServerLevel city,Map<UUID,NapoliCivicLife.Citizen> people,long day) {
         var accounts=new HashMap<>(city.getAttachedOrElse(ACCOUNTS,Map.of()));
@@ -66,7 +68,7 @@ final class CityHousingFinance {
             var a=entry.getValue();var owner=people.get(a.tenant());if(owner==null||day-a.billed()<7)continue;
             var partner=people.values().stream().filter(p->p.id().toString().equals(owner.partner())).findFirst().orElse(null);
             int total=owner.balance()+(partner==null?0:partner.balance());
-            int due=Math.min(a.debt(),a.installment()*(a.missed()+1))+2*(a.missed()+1);
+            int due=Math.min(a.debt(),a.installment()*(a.missed()+1))+BILLS*(a.missed()+1);
             if(total>=due) {
                 int share=Math.min(owner.balance(),due);people.put(owner.id(),owner.withMoney(owner.balance()-share,owner.job()));
                 if(partner!=null)people.put(partner.id(),partner.withMoney(partner.balance()-(due-share),partner.job()));
@@ -95,7 +97,7 @@ final class CityHousingFinance {
         var owners=new HashMap<>(p.level().getAttachedOrElse(NapoliProperties.OWNERS,Map.of()));
         owners.put(id,rental?LANDLORD:p.getUUID());p.level().setAttached(NapoliProperties.OWNERS,Map.copyOf(owners));
         var accounts=new HashMap<>(p.level().getAttachedOrElse(ACCOUNTS,Map.of()));
-        accounts.put(id,new Account(p.getUUID(),principal,installment,rental?-1:12,0,0,NapoliBroadcast.day(p.level()),rental));
+        accounts.put(id,new Account(p.getUUID(),principal,installment,rental?-1:INSTALMENTS,0,0,NapoliBroadcast.day(p.level()),rental));
         p.level().setAttached(ACCOUNTS,Map.copyOf(accounts));
         if (!rental) Situazioni.boughtHome(p);
         p.sendSystemMessage(t("house.acquired",t(rental?"house.rental":"house.mortgage"),h.name(),deposit,installment));return 1;

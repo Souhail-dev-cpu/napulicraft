@@ -123,7 +123,7 @@ public final class FootballGym {
         int percent = FootballTrainingProgram.forPlayer(p).xpPercent(attribute, coached);
         int reward = (baseXp * percent + 50) / 100;
         int remainingSeason = (POINTS_PER_SEASON - pointsGained(season, p, attribute)) * XP_PER_POINT;
-        int remainingCareer = (FootballRatings.MAX - FootballPractice.rating(p, attribute)) * XP_PER_POINT;
+        int remainingCareer = (Physique.cap(p, attribute) - FootballPractice.rating(p, attribute)) * XP_PER_POINT;
         return Math.max(0, Math.min(reward, Math.min(remainingSeason, remainingCareer) - progressXp(p, attribute)));
     }
 
@@ -245,7 +245,7 @@ public final class FootballGym {
     }
 
     private static Component capMessage(ServerPlayer p, String rating, Component label) {
-        return Component.translatable(FootballPractice.rating(p, rating) >= FootballRatings.MAX
+        return Component.translatable(FootballPractice.rating(p, rating) >= Physique.cap(p, rating)
                 ? "napuli.gym.at_cap" : "napuli.gym.season_cap", label);
     }
 
@@ -266,6 +266,7 @@ public final class FootballGym {
         int before = FootballPractice.rating(p, drill.rating);
         int earned = earnXp(p, drill.rating);
         int after = FootballPractice.rating(p, drill.rating);
+        Physique.exercise(p, 70, 0);
         if (earned == 0) {
             p.sendOverlayMessage(capMessage(p, drill.rating, drill.label()));
         } else if (after > before) {

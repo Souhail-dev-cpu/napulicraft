@@ -66,7 +66,7 @@ final class HudClient {
     static Component companionText() { return companion==null?Component.empty():companion.text(); }
 
 	/** during a match only the match is on screen: hunger, work and purse come back afterwards */
-	static boolean playing() { return DuelClient.fighting() || NetClient.playing() || BasketControlsClient.visible(); }
+	static boolean playing() { return DuelClient.fighting() || NetClient.playing() || BasketControlsClient.visible() || HoopsClient.playing() || FootballControlsClient.visible(); }
 
 	private static void draw(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
@@ -189,13 +189,18 @@ final class HudClient {
 	private static void drawKitchen(GuiGraphicsExtractor g, Font font, Hud.State state, float scale) {
 		int x = 6, y = 8, width = Math.clamp((int)(g.guiWidth() / scale) / 4, 85, 108);
 		boolean pizzas = state.pizzas() > 0, hot = state.heat() > 0;
-		int bottom = y + 20 + (pizzas ? 11 : 0) + (hot ? 13 : 0) + (state.inCity() ? 13 : 0);
+		int bottom = y + 31 + (pizzas ? 11 : 0) + (hot ? 13 : 0) + (state.inCity() ? 13 : 0);
 		card(g, x - 4, y - 4, x + width + 5, bottom, 0xffe6b65c);
 		g.text(font, Component.translatable("napuli.kitchen.hunger"), x, y, 0xFFFFD180, true);
 		g.fill(x, y + 10, x + width, y + 14, 0xFF383838);
 		g.fill(x, y + 10, x + Math.clamp(state.fullness(), 0, 60) * width / 60, y + 14,
 				state.fullness() >= 50 ? 0xFFEF5350 : 0xFFFFB74D);
 		y += 17;
+		var body = dev.napuli.Physique.look(Minecraft.getInstance().player);
+		g.text(font, body.kilos() + " kg", x, y, body.rolls() ? 0xFFEF5350 : body.fat() >= 58 ? 0xFFFFB74D : 0xFFFFFFFF, false);
+		g.fill(x + 40, y + 2, x + width, y + 6, 0xFF383838);
+		g.fill(x + 40, y + 2, x + 40 + body.fat() * (width - 40) / 100, y + 6, body.rolls() ? 0xFFEF5350 : body.fat() >= 58 ? 0xFFFFB74D : 0xFF66BB6A);
+		y += 11;
 		if (pizzas) {
 			g.text(font, Component.translatable("napuli.kitchen.pizzas", state.pizzas()), x, y, 0xFFFFFFFF, false);
 			y += 11;

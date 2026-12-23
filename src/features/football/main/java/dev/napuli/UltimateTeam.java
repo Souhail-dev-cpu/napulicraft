@@ -107,6 +107,31 @@ final class UltimateTeam {
             return new Club(credits, collection, next, wins, draws, losses, rewardDay, paidMatches);
         }
 
+        /** every copy but one goes to the bank */
+        Club sellDuplicates() {
+            var next = new HashMap<String, Owned>(); collection.forEach((id, o) -> next.put(id, new Owned(o.edition, 1)));
+            return new Club(credits + duplicateValue(), next, lineup, wins, draws, losses, rewardDay, paidMatches);
+        }
+        int duplicates() { return collection.values().stream().mapToInt(o -> o.copies - 1).sum(); }
+        int duplicateValue() { return collection.values().stream().mapToInt(o -> (o.copies - 1) * worth(o.edition)).sum(); }
+        /** five base cards of one colour that are not in the lineup: copies first, then the weakest */
+        List<Edition> swap(FootballCards.Rarity rarity) {
+            var out = new ArrayList<Edition>(); var spare = new ArrayList<Owned>();
+            for (var o : collection.values()) if (o.edition.style().isEmpty() && o.edition.id().startsWith("base/") && o.edition.card().rarity() == rarity) spare.add(o);
+            spare.sort(Comparator.comparingInt((Owned o) -> o.copies > 1 ? 0 : 1).thenComparingInt(o -> o.edition.card().overall()).thenComparing(o -> o.edition.id()));
+            for (var o : spare) for (int i = lineup.contains(o.edition.id()) || o.copies > 1 ? 1 : 0; i < o.copies && out.size() < SWAP; i++) out.add(o.edition);
+            // singles that nobody fields, once the copies are gone
+            for (var o : spare) if (out.size() < SWAP && o.copies > 1 && !lineup.contains(o.edition.id())) out.add(o.edition);
+            return List.copyOf(out);
+        }
+        Club give(List<Edition> cards, List<Edition> received) {
+            var next = new HashMap<>(collection);
+            for (var c : cards) next.computeIfPresent(c.id(), (id, o) -> o.copies > 1 ? new Owned(o.edition, o.copies - 1) : null);
+            return new Club(credits, collect(next, received), lineup, wins, draws, losses, rewardDay, paidMatches);
+        }
+        Club earn(int much) { return new Club(credits + much, collection, lineup, wins, draws, losses, rewardDay, paidMatches); }
+        Club field(List<String> ids) { return ids.size() == FootballLineup.SIZE && collection.keySet().containsAll(ids) ? new Club(credits, collection, ids, wins, draws, losses, rewardDay, paidMatches) : this; }
+
         List<Edition> squad() {
             return lineup.stream().map(collection::get).map(Owned::edition).toList();
         }
@@ -129,7 +154,9 @@ final class UltimateTeam {
     }
 
     enum Pack {
-        BASE("Pacchetto base", 40, 3), PROMO("Pacchetto promo", 95, 4), WEEKLY("Squadra della settimana", 85, 3);
+        BASE("Pacchetto base", 40, 3), GOLD("Pacchetto oro", 150, 3), PROMO("Pacchetto promo", 95, 4), WEEKLY("Squadra della settimana", 85, 3);
+        /** out of a hundred base cards; written on the pack */
+        static final int GOLDS = 8, SILVERS = 32;
         final String label;
         final int price;
         final int size;
@@ -140,23 +167,33 @@ final class UltimateTeam {
             this.size = size;
         }
 
-        List<Edition> draw(List<Edition> featured, Random random) {
-            if (this != BASE && featured.isEmpty()) return List.of();
+        boolean special() { return this == PROMO || this == WEEKLY; }
+        String odds() { return this == GOLD ? "Tutte oro, da 75 OVR in su" : "Carte base: oro " + GOLDS + "% · argento " + SILVERS + "% · bronzo " + (100 - GOLDS - SILVERS) + "%"; }
+        List<Edition> draw(List<Edition> featured, Random random) { return draw(featured, java.util.Set.of(), random); }
+        /** the special card is never one already owned, as long as there is a new one */
+        List<Edition> draw(List<Edition> all, java.util.Set<String> owned, Random random) {
+            if (special() && all.isEmpty()) return List.of();
+            var fresh = all.stream().filter(e -> !owned.contains(e.id())).toList(); var featured = fresh.isEmpty() ? all : fresh;
             var cards = new ArrayList<Edition>();
             var people = new HashSet<String>();
-            if (this != BASE) {
+            if (special()) {
                 var card = featured.get(random.nextInt(featured.size()));
                 cards.add(card);
                 people.add(card.player());
             }
             while (cards.size() < size) {
-                var base = UltimatePromotions.base();
+                int roll = random.nextInt(100);
+                var base = COLOURS.get(this == GOLD || roll < GOLDS ? FootballCards.Rarity.GOLD : roll < GOLDS + SILVERS ? FootballCards.Rarity.SILVER : FootballCards.Rarity.BRONZE);
                 var card = base.get(random.nextInt(base.size()));
                 if (people.add(card.player())) cards.add(card);
             }
             return List.copyOf(cards);
         }
     }
+
+    private static final int SWAP = 5;
+    private static final Map<FootballCards.Rarity, List<Edition>> COLOURS = UltimatePromotions.base().stream().collect(java.util.stream.Collectors.groupingBy(e -> e.card().rarity()));
+    static int worth(Edition e) { return !e.style().isEmpty() ? 30 : switch (e.card().rarity()) { case GOLD -> 14; case SILVER -> 6; case BRONZE -> 3; }; }
 
     record Published(String name, List<Edition> squad) {
         List<Edition> eleven() {
@@ -245,6 +282,13 @@ final class UltimateTeam {
             case "" -> hub(p, club, promo, launch);
             case "collezione" -> collection(p, club, -1, page(detail));
             case "rosa" -> formation(p, club);
+            case "automatica" -> automatic(p, club);
+            case "stagioni" -> seasons(p, club, today);
+            case "obiettivi" -> goals(p, club, today);
+            case "riscuoti" -> claim(p, club, today);
+            case "doppioni" -> duplicates(p, club, detail);
+            case "scambio" -> swap(p, club, detail);
+            case "campo" -> pitch(p, club, detail);
             case "carriera" -> directory(p, page(detail));
             case "ingaggia" -> recruit(p, club, detail);
             case "club" -> clubCards(p, detail);
@@ -278,26 +322,30 @@ final class UltimateTeam {
     private static int hub(ServerPlayer p, Club club, UltimatePromotions.Release promo, long launch) {
         return CityCompanion.show(p, "ultimate/home", "Ultimate Team", List.of(
                 row("Il tuo club", club.credits + " crediti · " + club.wins + " V / " + club.draws + " N / " + club.losses + " P", ""),
-                row("Rosa titolare", "4-3-3 · " + UltimateMatch.overall(club.squad()) + " OVR", cmd("rosa")),
+                row("Stagioni", division(p), cmd("stagioni")),
+                row("Obiettivi", ready(p, club), cmd("obiettivi")),
+                row("Rosa titolare", "4-3-3 · " + UltimateMatch.overall(club.squad()) + " OVR · Intesa " + UltimateChemistry.total(club.squad()) + "/" + UltimateChemistry.FULL, cmd("rosa")),
                 row("Collezione", club.collection.size() + " edizioni possedute", cmd("collezione")),
                 row("Negozio pacchetti", "Crediti guadagnati in partita", cmd("negozio")),
+                row("Doppioni e scambi", club.duplicates() + " copie in più · 5 carte per una migliore", cmd("doppioni")),
                 row("Carte dei tesserati", "Calciatori della città", cmd("carriera")),
                 row(promo.label(), "20 carte · fino al " + date(p, launch + promo.nextDay() - 1), cmd("promo")),
                 row("Calendario promo", "Uscite ed eventi speciali", cmd("calendario")),
-                row("Simula contro NPC", "Dalla Serie D alla Serie A", cmd("avversari")),
+                row("Amichevole contro NPC", "Dalla Serie D alla Serie A · simulata o in campo", cmd("avversari")),
                 row("Sfida le rose dei giocatori", "Rose pubblicate, anche offline", cmd("avversari player"))));
     }
 
     private static int formation(ServerPlayer p, Club club) {
         var entries = new ArrayList<CompanionBoard.Entry>();
-        var lineup = club.squad();
+        var lineup = club.squad(); var knows = UltimateChemistry.of(lineup);
         for (int i = 0; i < POSITIONS.size(); i++) {
             var player = lineup.get(i);
-            entries.add(row(player.card().name(), POSITIONS.get(i).code() + " · " + player.card().overall() + " OVR · " + player.label(),
+            entries.add(row(player.card().name(), POSITIONS.get(i).code() + " · " + player.card().overall() + " OVR · " + player.card().club() + " · Intesa " + knows[i],
                     cmd("scegli " + i)));
         }
         boolean published = published(p.level()).containsKey(playerKey(p));
-        entries.add(row(published ? "Aggiorna rosa pubblicata" : "Pubblica la rosa", "Consenti agli altri giocatori di sfidare questa formazione",
+        entries.add(row("Migliore", "Schiera da sola la rosa più forte, intesa compresa", cmd("automatica")));
+        entries.add(row(published ? "Aggiorna" : "Pubblica", "Consenti agli altri giocatori di sfidare questa formazione",
                 cmd("pubblica")));
         if (published) entries.add(row("Ritira la rosa pubblicata", "Rimuovila dalla lista degli avversari", cmd("ritira")));
         var starters = lineup.stream().map(Edition::player).collect(java.util.stream.Collectors.toSet());
@@ -306,7 +354,7 @@ final class UltimateTeam {
                 .filter(e -> starters.add(e.player())).limit(7)
                 .forEach(e -> entries.add(row(e.card().name(), e.card().overall() + " OVR · " + e.label(), "")));
         entries.add(row("Indietro", "", ROOT));
-        return CityCompanion.show(p, "ultimate/formation", "Rosa titolare · " + UltimateMatch.overall(lineup) + " OVR", entries);
+        return CityCompanion.show(p, "ultimate/formation", "Rosa titolare · " + UltimateMatch.overall(lineup) + " OVR · Intesa " + java.util.Arrays.stream(knows).sum() + "/" + UltimateChemistry.FULL, entries);
     }
 
     private static int choose(ServerPlayer p, Club club, String detail) {
@@ -339,9 +387,116 @@ final class UltimateTeam {
                 page + 1 < pages ? command + " " + (page + 1) : "", entries);
     }
 
+    private static int automatic(ServerPlayer p, Club club) {
+        var next = club.field(UltimateChemistry.best(club.collection.values().stream().map(Owned::edition).toList()));
+        p.setAttached(CLUB, next);
+        return formation(p, next);
+    }
+
+    // ---------------------------------------------------------------- divisions and goals
+    private static String division(ServerPlayer p) {
+        var g = UltimateDivision.of(p, UltimateSpecials.today(p.level()));
+        return "Divisione " + g.division() + " · " + g.points() + " punti · partita " + (g.played() + 1) + " di " + UltimateDivision.MATCHES;
+    }
+    private static int seasons(ServerPlayer p, Club club, long today) {
+        var g = UltimateDivision.of(p, today); var rival = UltimateDivision.rival(p, g);
+        int strength = UltimateMatch.overall(UltimatePromotions.squad(rival.id()));
+        return board(p, "Divisione " + g.division() + " · Stagione " + g.season(), List.of(
+                row(g.points() + " punti in " + g.played() + " partite", UltimateDivision.UP + " punti per salire, " + UltimateDivision.DOWN + " o meno e si scende · " + UltimateDivision.MATCHES + " partite a stagione", ""),
+                row("Prossima: " + rival.name(), strength + " OVR · Serie " + FootballDivisions.division(rival.id()).name() + " · Vedi formazione", cmd("club " + rival.id())),
+                row("Scendi in campo", "Giochi tu, nei panni di una tua carta · crediti e mezzo", cmd("campo stagione")),
+                row("Simula la partita", "Risultato subito", cmd("partita stagione")),
+                row("Miglior risultato", "Divisione " + g.best(), "")), ROOT);
+    }
+    private static String ready(ServerPlayer p, Club club) {
+        var g = UltimateDivision.of(p, UltimateSpecials.today(p.level()));
+        long n = java.util.Arrays.stream(UltimateDivision.Goal.values()).filter(k -> k.ready(g, club)).count();
+        return n == 0 ? "Ogni giorno e di carriera" : n + (n == 1 ? " premio da riscuotere" : " premi da riscuotere");
+    }
+    private static int goals(ServerPlayer p, Club club, long today) {
+        var g = UltimateDivision.of(p, today); var rows = new ArrayList<CompanionBoard.Entry>();
+        int due = java.util.Arrays.stream(UltimateDivision.Goal.values()).filter(k -> k.ready(g, club)).mapToInt(k -> k.prize).sum();
+        if (due > 0) rows.add(row("Riscuoti " + due + " crediti", "Tutti gli obiettivi completati", cmd("riscuoti")));
+        for (var k : UltimateDivision.Goal.values()) rows.add(row((k.daily ? "Oggi: " : "") + k.label,
+                g.claimed().contains(k.name()) ? "Fatto · " + k.prize + " crediti presi" : k.now(g, club) + "/" + k.target + " · premio " + k.prize + " crediti", ""));
+        return board(p, "Obiettivi", rows, ROOT);
+    }
+    private static int claim(ServerPlayer p, Club club, long today) {
+        var g = UltimateDivision.of(p, today); int due = 0;
+        for (var k : UltimateDivision.Goal.values()) if (k.ready(g, club)) { due += k.prize; g = g.claim(k); }
+        if (due == 0) return CityCompanion.fail(p, "Nessun premio da riscuotere.");
+        var next = club.earn(due); p.setAttached(CLUB, next); p.setAttached(UltimateDivision.PROGRESS, g);
+        return goals(p, next, today);
+    }
+
+    // ---------------------------------------------------------------- copies
+    private static int duplicates(ServerPlayer p, Club club, String detail) {
+        if (detail.equals("vendi") && club.duplicates() > 0) { int earned = club.duplicateValue(); club = club.sellDuplicates(); p.setAttached(CLUB, club); NapoliNotice.show(p, net.minecraft.network.chat.Component.literal("Doppioni venduti: +" + earned + " crediti")); }
+        var rows = new ArrayList<CompanionBoard.Entry>();
+        rows.add(club.duplicates() == 0 ? row("Nessun doppione", "Bronzo 3 · argento 6 · oro 14 · speciale 30 crediti a copia", "")
+                : row("Vendi " + club.duplicates() + " doppioni per " + club.duplicateValue() + " crediti", "Resta una copia di ogni carta", cmd("doppioni vendi")));
+        for (var from : new FootballCards.Rarity[]{FootballCards.Rarity.BRONZE, FootballCards.Rarity.SILVER}) {
+            var cards = club.swap(from); boolean bronze = from == FootballCards.Rarity.BRONZE;
+            rows.add(row(SWAP + (bronze ? " bronzi per un argento" : " argenti per un oro"), cards.size() < SWAP ? "Ne hai " + cards.size() + " fuori rosa: servono " + SWAP
+                    : cards.stream().map(e -> e.card().name()).distinct().collect(java.util.stream.Collectors.joining(", ")), cards.size() < SWAP ? "" : cmd("scambio " + from.key)));
+        }
+        return board(p, "Doppioni e scambi · " + club.credits + " crediti", rows, ROOT);
+    }
+    private static int swap(ServerPlayer p, Club club, String detail) {
+        var from = detail.equals("bronze") ? FootballCards.Rarity.BRONZE : detail.equals("silver") ? FootballCards.Rarity.SILVER : null;
+        var cards = from == null ? List.<Edition>of() : club.swap(from);
+        if (cards.size() < SWAP) return CityCompanion.fail(p, "Non hai abbastanza carte fuori rosa.");
+        var pool = COLOURS.get(from == FootballCards.Rarity.BRONZE ? FootballCards.Rarity.SILVER : FootballCards.Rarity.GOLD);
+        var fresh = pool.stream().filter(e -> !club.collection.containsKey(e.id())).toList(); if (fresh.isEmpty()) fresh = pool;
+        var card = fresh.get(new Random().nextInt(fresh.size())); var next = club.give(cards, List.of(card));
+        p.setAttached(CLUB, next);
+        return gallery(p, "Scambio riuscito", SWAP + " carte date, una ricevuta", cmd("doppioni"), "", "", List.of(entry(card, next.collection.get(card.id()).copies, "")));
+    }
+
+    // ---------------------------------------------------------------- a match on the grass
+    private static int pitch(ServerPlayer p, Club club, String detail) {
+        int cut = detail.lastIndexOf(' '); int slot = cut < 0 ? -1 : number(detail.substring(cut + 1)); String who = slot < 0 ? detail : detail.substring(0, cut);
+        long today = UltimateSpecials.today(p.level());
+        var rival = rival(p, who, today);
+        if (rival == null) return CityCompanion.fail(p, "Rosa avversaria non disponibile.");
+        var lineup = club.squad();
+        if (slot < 0 || slot >= FootballLineup.SIZE) {
+            var rows = new ArrayList<CompanionBoard.Entry>();
+            for (int i = 0; i < POSITIONS.size(); i++) rows.add(row(lineup.get(i).card().name(), POSITIONS.get(i).code() + " · " + lineup.get(i).card().overall() + " OVR · Gioca con lui", cmd("campo " + who + " " + i)));
+            rows.add(row("Indietro", "", who.equals("stagione") ? cmd("stagioni") : ROOT));
+            return CityCompanion.show(p, "ultimate/formation", "Con chi giochi contro " + rival.name + "?", rows);
+        }
+        var mine = UltimateChemistry.together(lineup).stream().map(Edition::card).toList(); var theirs = UltimateChemistry.together(liveSquad(p.level(), rival.eleven(), today)).stream().map(Edition::card).toList();
+        var match = new FootballPractice.Special(p, "La tua rosa", rival.name, mine, theirs, 20 * 150, true, end -> {
+            var now = p.getAttachedOrCreate(CLUB, Club::starter); long day = UltimateSpecials.today(p.level());
+            if (!end.finished()) { NapoliNotice.show(p, net.minecraft.network.chat.Component.literal("Partita abbandonata: vale come sconfitta.")); settle(p, now, day, who, -1, 0, true, 0); return; }
+            int result = Integer.compare(end.home(), end.away());
+            settle(p, now, day, who, result, end.home(), true, club.rewardsUsed(day) >= DAILY_REWARDS ? 0 : result > 0 ? 60 : result == 0 ? 38 : 22);
+            NapoliNotice.show(p, net.minecraft.network.chat.Component.literal("La tua rosa " + end.home() + " – " + end.away() + " " + rival.name + " · i tuoi gol: " + end.goals()));
+        });
+        return FootballPractice.startSpecial(match, slot, mine.get(slot).ratings());
+    }
+    private static Published rival(ServerPlayer p, String who, long today) {
+        String[] args = who.split(" ", 2);
+        if (args[0].equals("stagione")) args = new String[]{"npc", UltimateDivision.rival(p, UltimateDivision.of(p, today)).id()};
+        if (args.length != 2) return null;
+        if (args[0].equals("npc")) { var npc = FootballDivisions.club(args[1]); return npc == null ? null : new Published(npc.name(), UltimatePromotions.squad(args[1])); }
+        return args[0].equals("giocatore") && !args[1].equals(playerKey(p)) ? published(p.level()).get(args[1]) : null;
+    }
+    /** credits, table of the division, daily goals; answers with the news of the division, if there is any */
+    static String settle(ServerPlayer p, Club club, long day, String who, int result, int goals, boolean field, int reward) {
+        var g = UltimateDivision.of(p, day).count("GIOCA", 1).count("GOL", goals); String news = "";
+        if (result > 0) { g = g.count("VINCI", 1); if (field) g = g.wonOnField(); }
+        var next = club.finish(result, reward, day);
+        if (who.startsWith("stagione")) { var step = UltimateDivision.play(g, result); g = step.progress(); next = next.earn(step.credits()); news = step.news() + (step.credits() > 0 ? " · +" + step.credits() + " crediti" : ""); if (!step.news().isEmpty()) NapoliNotice.show(p, net.minecraft.network.chat.Component.literal(news)); }
+        p.setAttached(CLUB, next); p.setAttached(UltimateDivision.PROGRESS, g);
+        return news;
+    }
+
     private static int store(ServerPlayer p, Club club, UltimatePromotions.Release promo, long launch) {
         return board(p, "Pacchetti · " + club.credits + " crediti", List.of(
                 row(Pack.BASE.label, "40 crediti · 3 carte base", cmd("offerta base")),
+                row(Pack.GOLD.label, "150 crediti · 3 carte oro", cmd("offerta gold")),
                 row(Pack.PROMO.label, "95 crediti · 1 " + promo.label() + " + 3 base", cmd("offerta promo")),
                 row(Pack.WEEKLY.label, "85 crediti · 1 carta della settimana + 2 base", cmd("offerta weekly")),
                 row("Sfoglia le 20 carte promo", "Disponibili fino al " + date(p, launch + promo.nextDay() - 1), cmd("promo")),
@@ -377,9 +532,10 @@ final class UltimateTeam {
         boolean affordable = club.credits >= pack.price;
         return board(p, edition, List.of(
                 row(pack.size + " carte", "Costo " + pack.price + " crediti · saldo " + club.credits, ""),
+                row("Cosa può uscire", pack.odds() + (pack.special() ? " · la carta speciale è sempre nuova, finché ne manca una" : ""), ""),
                 row(affordable ? "Compra e apri" : "Crediti insufficienti",
-                        affordable ? "Tutte le carte vanno in collezione. Le copie si accumulano."
-                                : "Guadagna crediti con una partita simulata.", affordable ? purchase : "")), cmd("negozio"));
+                        affordable ? "Le carte vanno in collezione. I doppioni si vendono o si scambiano."
+                                : "Guadagna crediti con partite e obiettivi.", affordable ? purchase : "")), cmd("negozio"));
     }
 
     private static int buy(ServerPlayer p, Club club, UltimatePromotions.Release promo, String detail) {
@@ -389,15 +545,16 @@ final class UltimateTeam {
         if (pack == Pack.PROMO && (args.length != 2 || !args[1].equals(Long.toString(promo.id()))))
             return offer(p, club, promo, pack);
         var featured = switch (pack) {
-            case BASE -> List.<Edition>of();
+            case BASE, GOLD -> List.<Edition>of();
             case PROMO -> promo.cards();
             case WEEKLY -> weekly(p.level());
         };
-        var received = pack.draw(featured, new Random());
+        var received = pack.draw(featured, club.collection.keySet(), new Random());
+        long copies = received.stream().filter(e -> club.collection.containsKey(e.id())).count();
         var next = club.buy(pack.price, received);
         if (next == club) return CityCompanion.fail(p, "Pacchetto non disponibile.");
         p.setAttached(CLUB, next);
-        return gallery(p, pack.label, "Carte aggiunte · saldo " + next.credits + " crediti", cmd("negozio"), "", "",
+        return gallery(p, pack.label, (copies == 0 ? "Tutte nuove" : copies == 1 ? "1 doppione" : copies + " doppioni") + " · saldo " + next.credits + " crediti", cmd("negozio"), "", "",
                 received.stream().map(e -> entry(e, next.collection.get(e.id()).copies, "")).toList());
     }
 
@@ -481,7 +638,7 @@ final class UltimateTeam {
         var drop = UltimateSpecials.find(p.level(), launch, today, key);
         if (drop == null || !drop.window().active(today) || club.credits < Pack.PROMO.price)
             return CityCompanion.fail(p, "Pacchetto evento non disponibile o crediti insufficienti.");
-        var cards = Pack.PROMO.draw(drop.liveCards(today), new Random());
+        var cards = Pack.PROMO.draw(drop.liveCards(today), club.collection.keySet(), new Random());
         var updated = club.buy(Pack.PROMO.price, cards);
         if (updated == club) return CityCompanion.fail(p, "Pacchetto evento non disponibile.");
         p.setAttached(CLUB, updated);
@@ -579,6 +736,7 @@ final class UltimateTeam {
             var card = UltimatePromotions.squad(id).get(slot).card();
             entries.add(row(card.name(), POSITIONS.get(slot).code() + " · " + card.overall() + " OVR · Base", ""));
         }
+        entries.add(row("Gioca", "In campo contro questa squadra", cmd("campo npc " + id)));
         entries.add(row("Simula", "Affronta la formazione 4-3-3", cmd("partita npc " + id)));
         entries.add(row("Carte", "Vedi le statistiche della rosa", cmd("cartellini " + id)));
         var roster = UltimatePromotions.roster(id);
@@ -625,30 +783,23 @@ final class UltimateTeam {
     }
 
     private static int play(ServerPlayer p, Club club, long day, String detail) {
-        String[] args = detail.split(" ", 2);
-        if (args.length != 2) return CityCompanion.fail(p, "Scegli un avversario.");
-        String id = args[1];
-        Published rival = null;
-        if (args[0].equals("npc")) {
-            var npc = FootballDivisions.club(id);
-            if (npc != null) rival = new Published(npc.name(), UltimatePromotions.squad(id));
-        } else if (args[0].equals("giocatore") && !id.equals(playerKey(p))) {
-            rival = published(p.level()).get(id);
-        }
+        boolean season = detail.equals("stagione");
+        var rival = rival(p, detail, day);
         if (rival == null) return CityCompanion.fail(p, "Rosa avversaria non disponibile.");
 
-        var match = UltimateMatch.simulate(club.squad(), liveSquad(p.level(), rival.eleven(), day), new Random());
+        var match = UltimateMatch.simulate(UltimateChemistry.together(club.squad()), UltimateChemistry.together(liveSquad(p.level(), rival.eleven(), day)), new Random());
         int result = Integer.compare(match.home(), match.away());
         int reward = club.rewardsUsed(day) >= DAILY_REWARDS ? 0 : result > 0 ? 40 : result == 0 ? 25 : 15;
-        var next = club.finish(result, reward, day);
-        p.setAttached(CLUB, next);
+        String news = settle(p, club, day, detail, result, match.home(), false, reward);
+        var next = p.getAttached(CLUB);
         var entries = new ArrayList<CompanionBoard.Entry>();
         entries.add(row("La tua rosa " + match.home() + " - " + match.away() + " " + rival.name,
                 match.homeShots() + "–" + match.awayShots() + " tiri · "
                         + (reward == 0 ? "Amichevole · premi giornalieri esauriti" : "+" + reward + " crediti"), ""));
         for (var goal : match.goals()) entries.add(row(goal.minute() + "′ · " + goal.player(), goal.home() ? "La tua rosa" : rival.name, ""));
-        entries.add(row("Scegli un altro avversario", "Saldo " + next.credits + " crediti",
-                cmd(args[0].equals("npc") ? "avversari" : "avversari player")));
+        if (!news.isEmpty()) entries.add(1, row(news, "Comincia una nuova stagione", ""));
+        entries.add(season ? row("Prossima partita", division(p) + " · saldo " + next.credits + " crediti", cmd("stagioni")) : row("Scegli un altro avversario", "Saldo " + next.credits + " crediti",
+                cmd(detail.startsWith("npc") ? "avversari" : "avversari player")));
         return board(p, "Risultato 11 contro 11", entries, ROOT);
     }
 
@@ -706,6 +857,7 @@ final class UltimateTeam {
     private static Pack pack(String key) {
         return switch (key) {
             case "base" -> Pack.BASE;
+            case "gold" -> Pack.GOLD;
             case "promo" -> Pack.PROMO;
             case "weekly" -> Pack.WEEKLY;
             default -> null;

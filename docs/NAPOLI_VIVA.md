@@ -162,7 +162,7 @@ controllati dal server anche in multiplayer. Le case occupate non possono essere
 | `/casa revoca ID NomeGiocatore` | Revoca un invito |
 | `/casa fineospiti ID` | Conclude tutte le ospitalità della casa |
 
-La scadenza finanziaria è ogni sette giorni di gioco. Le rate includono 2 € di bollette; il server prova il
+La scadenza finanziaria è ogni sette giorni di gioco. Le rate includono 12 € di bollette; il server prova il
 pagamento automatico dal portafoglio. Tre scadenze insolute portano alla chiusura del contratto e al rilascio
 della casa per affitti e mutui ancora da estinguere. Gli NPC possono comprare in contanti o aprire un mutuo e usare anche il reddito del partner per pagarlo.
 
@@ -222,9 +222,9 @@ percorso a piedi.
 Parlando con un cittadino puoi conoscere un obiettivo personale: riparare il forno, trovare lavoro o
 risparmiare per una casa. **Aiuta con l'obiettivo** registra l'impegno; `/abitanti` mostra le persone che
 stai aiutando. `/abitanti accetta UUID` e `/abitanti completa UUID` richiedono di essere vicini al cittadino.
-La riparazione consuma quattro lingotti e paga 16 € una volta; il guasto ferma la produzione. Dopo tre
+La riparazione consuma quattro lingotti e paga 45 € una volta; il guasto ferma la produzione. Dopo tre
 giorni il residente può pagare autonomamente 24 € per ripararlo. Per trovare lavoro, accompagna la persona
-al municipio: entrambi dovete essere presenti, deve esserci una posizione disponibile e il premio è 8 €.
+al municipio: entrambi dovete essere presenti, deve esserci una posizione disponibile e il premio è 25 €.
 `/abitanti contribuisci UUID` trasferisce 5 € effettivi alla famiglia che risparmia. Le promesse d'aiuto
 per lavoro o riparazioni scadono dopo tre giorni e possono lasciare un ricordo negativo.
 
@@ -262,8 +262,9 @@ fa entrare nella partita disponibile per quel quartiere. I giocatori possono occ
 schieramenti e le maglie degli NPC seguono i colori delle squadre.
 
 La classifica assegna tre punti per una vittoria e uno per un pareggio, poi confronta differenza reti e
-gol segnati. Una partita dura 3.000 tick. Dopo almeno 600 tick di partecipazione il premio è 12 € per una
-vittoria, 6 € per un pareggio o 3 € per una sconfitta. Il risultato aggiorna anche la carriera calcistica.
+gol segnati. Una partita dura 3.000 tick. Dopo almeno 600 tick di partecipazione il compenso è quello della
+categoria (60 € in Serie D, 110 € in C, 220 € in B, 420 € in A) più 30 € per la vittoria, 15 € per il
+pareggio o 8 € per la sconfitta. Il risultato aggiorna anche la carriera calcistica.
 `/calcio premi` recupera premi rimasti in sospeso; una ricevuta salvata con il giocatore impedisce pagamenti
 ripetuti, anche dopo la riconnessione. I risultati delle ultime otto stagioni restano disponibili per
 ritirare i premi arretrati.
@@ -282,7 +283,7 @@ I rifornimenti ordinari sono registrati una volta per giorno; lo sciopero ne rit
 
 Dal dialogo di un commerciante scegli **Bottega e consegne**. Se manca grano puoi accettare un incarico al
 deposito `-328, 64, 45` con `/quartiere incarico forno` o `/quartiere incarico mercato`. Porta otto grano
-alla bottega e usa `/quartiere consegna forno` oppure `/quartiere consegna mercato`: ricevi 12 €, o 6 €
+alla bottega e usa `/quartiere consegna forno` oppure `/quartiere consegna mercato`: ricevi 22 €, o 12 €
 se superi cinque minuti. Il grano entra nelle scorte; un incarico già completato non può pagare di nuovo.
 
 Le routine usano ripari raggiungibili quando piove e punti intermedi nei chunk caricati. Sul corridoio

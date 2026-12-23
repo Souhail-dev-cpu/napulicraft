@@ -28,8 +28,8 @@ final class CityPrivateWorkshop {
         }
     }
     private record Good(String id,Item item,int price){}
-    private static final List<Good> GOODS=List.of(new Good("pane",Items.BREAD,2),new Good("pizza",Napuli.PIZZA,6),
-            new Good("caffe",Napuli.CAFE,3),new Good("pesce",Items.COD,4),new Good("assi",Items.OAK_PLANKS,3),
+    private static final List<Good> GOODS=List.of(new Good("pane",Items.BREAD,NapoliStreet.BREAD_PRICE),new Good("pizza",Napuli.PIZZA,NapoliStreet.PIZZA_PRICE),
+            new Good("caffe",Napuli.CAFE,NapoliStreet.COFFEE_PRICE),new Good("pesce",Items.COD,4),new Good("assi",Items.OAK_PLANKS,3),
             new Good("fiori",Items.POPPY,2),new Good("carote",Items.CARROT,1),new Good("filo",Items.STRING,2));
     private static final AttachmentType<Map<String,Accounts>> BOOKS=AttachmentRegistry.<Map<String,Accounts>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING,Accounts.CODEC)).buildAndRegister(Napuli.id("private_workshops"));
@@ -51,7 +51,7 @@ final class CityPrivateWorkshop {
     }
     // Each batch covers a shift's wage at retail, with a modest margin if it all sells.
     static int batchSize(Item item,int wage) {
-        return GOODS.stream().filter(g->g.item()==item).findFirst().map(g->Math.clamp((wage+g.price()-1)/g.price()+1,1,32)).orElse(0);
+        return GOODS.stream().filter(g->g.item()==item).findFirst().map(g->Math.clamp((wage+g.price()-1)/g.price()+1,1,96)).orElse(0);
     }
     static boolean production(ServerLevel city,CityJobCatalogue.Contract contract,Item item) {
         var account=account(city,contract.employer());

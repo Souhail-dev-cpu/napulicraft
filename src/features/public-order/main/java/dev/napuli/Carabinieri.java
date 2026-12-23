@@ -54,7 +54,7 @@ public final class Carabinieri {
 	static final List<BlockPos> CELLS = NapoliPrison.CELLS;
 	/** the pavement in front of Poggioreale, in the city */
 	static final BlockPos RELEASE = PrisonCampus.GATE;
-	static final int JAIL_SECONDS = 90, FINE = 15;
+	static final int JAIL_SECONDS = 90, FINE = 42;
 	private static final int YARD_OPEN_LEFT = 52 * 20, YARD_CLOSE_LEFT = 24 * 20;
     private static final int CUSTODY_PICKUP_TICKS = 400, CUSTODY_STALL_TICKS = 240;
 

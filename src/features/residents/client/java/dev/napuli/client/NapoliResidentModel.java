@@ -404,6 +404,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
             joints.rightElbow.xRot=joints.leftElbow.xRot=-.23f;
         }
         ears.visible=!peppe && !lina && !fire && !curls.visible && !bob.visible && !longHair.visible && !headscarf.visible;
+        PhysiqueClient.shape(this, state.footballActor);
         SlopeFeet.settle(this, state);
         state.worn = SportActionClient.wear(this, joints.rightElbow.visible);
 	}

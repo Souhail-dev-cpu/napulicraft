@@ -19,9 +19,9 @@ final class MeshItem implements NoDataSpecialModelRenderer {
     private final MeshModel model;
     private final Identifier texture;
 
-    private MeshItem(String mesh) {
+    private MeshItem(String mesh, String look) {
         model = new MeshModel(mesh, false);
-        texture = Napuli.id("textures/entity/mezzi/" + mesh + ".png");
+        texture = Napuli.id("textures/entity/mezzi/" + look + ".png");
     }
 
     static void register() {
@@ -37,9 +37,9 @@ final class MeshItem implements NoDataSpecialModelRenderer {
     }
     @Override public void getExtents(Consumer<Vector3fc> out) { model.extents(out); }
 
-    record Unbaked(String mesh) implements NoDataSpecialModelRenderer.Unbaked {
-        static final MapCodec<Unbaked> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(Codec.STRING.fieldOf("mesh").forGetter(Unbaked::mesh)).apply(i, Unbaked::new));
-        @Override public MeshItem bake(SpecialModelRenderer.BakingContext context) { return new MeshItem(mesh); }
+    record Unbaked(String mesh, java.util.Optional<String> look) implements NoDataSpecialModelRenderer.Unbaked {
+        static final MapCodec<Unbaked> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(Codec.STRING.fieldOf("mesh").forGetter(Unbaked::mesh), Codec.STRING.optionalFieldOf("look").forGetter(Unbaked::look)).apply(i, Unbaked::new));
+        @Override public MeshItem bake(SpecialModelRenderer.BakingContext context) { return new MeshItem(mesh, look.orElse(mesh)); }
         @Override public MapCodec<Unbaked> type() { return CODEC; }
     }
 }

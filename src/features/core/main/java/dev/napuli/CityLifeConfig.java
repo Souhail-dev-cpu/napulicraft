@@ -30,7 +30,7 @@ final class CityLifeConfig {
         int virtualActivationRadius = 64;
         int virtualResidentsPerChunk = 8;
         int population = 120;
-        int startingCash = 16;
+        int startingCash = 50;
         int marketPricePercent = 100;
         boolean nightclubsEnabled = true;
         int maximumPopulation = 1280;
@@ -138,6 +138,7 @@ final class CityLifeConfig {
         settings.virtualResidentsPerChunk = Math.clamp(settings.virtualResidentsPerChunk, 1, 8);
         settings.maximumPopulation = Math.clamp(settings.maximumPopulation, 24, 2048);
         settings.marketPricePercent = Math.clamp(settings.marketPricePercent,50,200);
+        if (settings.startingCash == 16) settings.startingCash = 50; // the old default, from before prices were the real ones
         settings.startingCash = Math.clamp(settings.startingCash, 8, 1000);
         settings.districtPopulation = Math.clamp(settings.districtPopulation,0,DistrictLife.MAX_DISTRICT_RESIDENTS);
         settings.visibleResidentsPerPlayer = Math.clamp(settings.visibleResidentsPerPlayer,16,160);

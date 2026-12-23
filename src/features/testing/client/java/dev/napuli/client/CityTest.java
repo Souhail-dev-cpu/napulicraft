@@ -652,7 +652,7 @@ final class CityTest {
             case 1445 -> server(mc,p->{
                 dev.napuli.Carabinieri.release(p);
                 view(p,365.5,64,1.5,180,0);
-                p.level().getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(),"calcio quartiere partenope");
+                dev.napuli.Squads.signFootball(p,"partenope");
             });
             case 1455 -> mc.player.connection.sendCommand("compagno obiettivo lavoro");
             case 1485 -> {

@@ -67,7 +67,7 @@ public final class KitchenGameTest {
         helper.assertTrue(NapoliProperties.claimForResident(level, offered, previousOwner), "Reserve an already sold house");
         NapoliCivicLife.advance(level, start + 1);
         var first = NapoliCivicLife.census(level);
-        helper.assertTrue(first.people().getFirst().balance() == 17, "Baker receives daily wages, net of household expenses");
+        helper.assertTrue(first.people().getFirst().balance() == NapoliCivicLife.SAVINGS + NapoliCivicLife.Job.BAKER.wage - NapoliCivicLife.LIVING, "Baker receives daily wages, net of household expenses");
         helper.assertTrue(first.people().getFirst().partner().isEmpty(), "Strangers do not form a couple on their first day");
         NapoliCivicLife.advance(level, start + 1);
         helper.assertTrue(NapoliCivicLife.census(level).equals(first), "A repeated day cannot pay twice");

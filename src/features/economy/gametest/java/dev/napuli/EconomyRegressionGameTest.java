@@ -42,6 +42,31 @@ public final class EconomyRegressionGameTest {
         h.succeed();
     }
 
+    /** two months of the whole city on the new wages and prices: nobody starves, and buying a home is possible but not immediate */
+    @GameTest public void theCityLivesOnItsWages(GameTestHelper h) {
+        var city=h.getLevel();
+        var kept=new java.util.LinkedHashMap<net.fabricmc.fabric.api.attachment.v1.AttachmentType<?>,Object>();
+        for(var type:List.of(NapoliCivicLife.CENSUS,NapoliProperties.OWNERS,CitySimulation.LIFE,CityHousingFinance.ACCOUNTS,CityEconomy.STOCKS,WorkEconomy.FUND)) kept.put(type,city.removeAttached(type));
+        try {
+            city.setAttached(WorkEconomy.FUND,40000);
+            NapoliCivicLife.populate(city);long start=NapoliCivicLife.census(city).day();
+            var line=new StringBuilder();int owners=0;double broke=0,middle=0;
+            for(int day:new int[]{7,14,28,60}) {
+                NapoliCivicLife.advance(city,start+day);if(NapoliCivicLife.census(city).day()<start+day)NapoliCivicLife.advance(city,start+day);
+                var adults=NapoliCivicLife.census(city).people().stream().filter(c->c.age(start+day)>=NapoliCivicLife.ADULT_AGE).mapToInt(NapoliCivicLife.Citizen::balance).sorted().toArray();
+                owners=city.getAttachedOrElse(NapoliProperties.OWNERS,Map.of()).size();broke=Arrays.stream(adults).filter(b->b<20).count()/(double)adults.length;middle=adults[adults.length/2];
+                line.append("day ").append(day).append(": homes ").append(owners).append(", broke ").append(Math.round(broke*100)).append("%, median ").append((int)middle).append(" · ");
+            }
+            Napuli.LOGGER.info("[ECONOMY] {} fund {}",line,WorkEconomy.fund(city));
+            h.assertTrue(broke<.35&&middle>150&&owners>=3&&owners<=NapoliMergellina.PROPERTIES.size()/2,"The families keep up: "+line);
+            h.assertTrue(WorkEconomy.fund(city)==50000,"The taxes fill the jobs fund up to its size: "+WorkEconomy.fund(city));
+        } finally { kept.forEach((type,value)->restore(city,type,value)); }
+        h.succeed();
+    }
+    @SuppressWarnings("unchecked") private static <A> void restore(net.minecraft.server.level.ServerLevel city,net.fabricmc.fabric.api.attachment.v1.AttachmentType<A> type,Object value) {
+        if(value==null)city.removeAttached(type);else city.setAttached(type,(A)value);
+    }
+
     @GameTest public void mortgageSaleQuoteAndPaymentSettleOverduePrincipalOnlyOnce(GameTestHelper h) {
         HousingCapacityGameTest.withPlayers(h,1,players->{
             var p=players.getFirst();var city=p.level();var house=NapoliMergellina.PROPERTIES.getFirst();
@@ -54,12 +79,12 @@ public final class EconomyRegressionGameTest {
                 var at=house.sign();p.snapTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
                 for(int missed:new int[]{0,1,2,13})for(boolean payFirst:List.of(false,true)) {
                     int principalDue=Math.min(terms.principal(),terms.installment()*missed);
-                    var account=new CityHousingFinance.Account(p.getUUID(),terms.principal(),terms.installment(),12,
-                            principalDue+2*missed,missed,7L*missed,false);
+                    var account=new CityHousingFinance.Account(p.getUUID(),terms.principal(),terms.installment(),terms.periods(),
+                            principalDue+CityHousingFinance.BILLS*missed,missed,7L*missed,false);
                     city.setAttached(NapoliProperties.OWNERS,Map.of(house.id(),p.getUUID()));
                     city.setAttached(CityHousingFinance.ACCOUNTS,Map.of(house.id(),account));
-                    NapoliStreet.credit(p,1000-NapoliStreet.cash(p));
-                    int expected=1000+house.price()*80/100-terms.principal()-2*missed;
+                    NapoliStreet.credit(p,20000-NapoliStreet.cash(p));
+                    int expected=20000+house.price()*80/100-terms.principal()-CityHousingFinance.BILLS*missed;
                     if(payFirst&&missed>0)h.assertTrue(CityHousingFinance.pay(p,house)==1,"Overdue installments can be paid before selling");
                     int quoted=-CompanionHousing.charge(p,house,"vendi");
                     int before=NapoliStreet.cash(p);

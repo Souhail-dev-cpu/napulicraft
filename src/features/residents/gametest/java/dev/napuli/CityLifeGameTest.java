@@ -197,14 +197,14 @@ public final class CityLifeGameTest {
             city.setAttached(CityHousingFinance.ACCOUNTS,Map.of("test",account));
             CityHousingFinance.bill(city,7);
             var billed=city.getAttached(CityHousingFinance.ACCOUNTS).get("test");
-            helper.assertTrue(billed.arrears()==13&&billed.missed()==1,"One installment plus utilities is due");
+            helper.assertTrue(billed.arrears()==11+CityHousingFinance.BILLS&&billed.missed()==1,"One installment plus utilities is due");
             CityHousingFinance.bill(city,7);
             helper.assertTrue(city.getAttached(CityHousingFinance.ACCOUNTS).get("test").equals(billed),"Repeated day cannot bill twice");
             var json=CityHousingFinance.Account.CODEC.encodeStart(JsonOps.INSTANCE,billed).getOrThrow();
             helper.assertTrue(CityHousingFinance.Account.CODEC.parse(JsonOps.INSTANCE,json).getOrThrow().equals(billed),"Mortgage survives reload");
             city.setAttached(CityHousingFinance.ACCOUNTS,Map.of("rounded",new CityHousingFinance.Account(UUID.randomUUID(),128,11,12,0,0,0,false)));
             CityHousingFinance.bill(city,84);
-            helper.assertTrue(city.getAttached(CityHousingFinance.ACCOUNTS).get("rounded").arrears()==152,"Final installment never overcharges principal: 128 plus 24 utilities");
+            helper.assertTrue(city.getAttached(CityHousingFinance.ACCOUNTS).get("rounded").arrears()==128+12*CityHousingFinance.BILLS,"Final installment never overcharges principal: 128 plus twelve periods of utilities");
             helper.assertTrue(NapoliBroadcast.match(0)!=null&&NapoliBroadcast.match(1)==null,"Default fixtures follow the game calendar");
             helper.assertTrue(CityEvents.price(city,3)>0,"Dynamic prices remain positive");
         }finally{if(previous==null)city.removeAttached(CityHousingFinance.ACCOUNTS);else city.setAttached(CityHousingFinance.ACCOUNTS,previous);}

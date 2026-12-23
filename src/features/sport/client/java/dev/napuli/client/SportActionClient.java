@@ -185,20 +185,20 @@ public final class SportActionClient {
     }
 
     // ---------------------------------------------------------------- clothes that are a model of their own
-    record Worn(PartPose head, PartPose body, PartPose rightArm, PartPose leftArm, PartPose rightLeg, PartPose leftLeg, float rightElbow, float leftElbow, float rightKnee, float leftKnee) {}
+    record Worn(PartPose head, PartPose body, PartPose rightArm, PartPose leftArm, PartPose rightLeg, PartPose leftLeg, float rightElbow, float leftElbow, float rightKnee, float leftKnee, PartPose belly) {}
     private static float lower(ModelPart limb, boolean articulated) { return articulated ? limb.getChild("lower").xRot : ((Bend) (Object) limb).napuli$angle(); }
     /** what a player wears follows him too: the pose just drawn, by entity */
     private static final Map<Integer, Worn> PLAYERS = new HashMap<>();
     public static void wearing(HumanoidModel<?> m, int id, boolean posed) { if (posed) PLAYERS.put(id, wear(m, false)); else PLAYERS.remove(id); }
     static Worn wear(HumanoidModel<?> m, boolean articulated) {
         return new Worn(m.head.storePose(), m.body.storePose(), m.rightArm.storePose(), m.leftArm.storePose(), m.rightLeg.storePose(), m.leftLeg.storePose(),
-                lower(m.rightArm, articulated), lower(m.leftArm, articulated), lower(m.rightLeg, articulated), lower(m.leftLeg, articulated));
+                lower(m.rightArm, articulated), lower(m.leftArm, articulated), lower(m.rightLeg, articulated), lower(m.leftLeg, articulated), PhysiqueClient.belly(m));
     }
     /** the shirt of a resident follows his chest and his arms, elbows included */
     public static void dress(HumanoidModel<?> clothes, Object state) {
         var w = clothes instanceof NapoliResidentModel || clothes instanceof net.minecraft.client.model.player.PlayerModel ? null : state instanceof NapoliResidentModel.State s ? s.worn : state instanceof AvatarRenderState a ? PLAYERS.get(a.id) : null;
         if (w == null) return;
-        clothes.head.loadPose(w.head); clothes.body.loadPose(w.body);
+        clothes.head.loadPose(w.head); clothes.body.loadPose(w.body); PhysiqueClient.belly(clothes, w.belly);
         clothes.rightArm.loadPose(w.rightArm); clothes.leftArm.loadPose(w.leftArm); clothes.rightLeg.loadPose(w.rightLeg); clothes.leftLeg.loadPose(w.leftLeg);
         bend(clothes.rightArm, w.rightElbow, ELBOW); bend(clothes.leftArm, w.leftElbow, ELBOW);
         bend(clothes.rightLeg, w.rightKnee, KNEE); bend(clothes.leftLeg, w.leftKnee, KNEE);

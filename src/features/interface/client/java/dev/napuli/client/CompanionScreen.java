@@ -41,6 +41,7 @@ public final class CompanionScreen extends NapoliScreen {
     static void register(){
         CompanionOptions.load();CompanionEffectsClient.register();
         ClientPlayNetworking.registerGlobalReceiver(CompanionBoard.TYPE,(packet,ctx)->{
+            if (packet.page().startsWith("squadre/ruolo/")) { ctx.client().gui.setScreen(new RoleScreen(packet)); return; }
             if (packet.page().equals("ultimate/formation")) {
                 ctx.client().gui.setScreen(new UltimateFormationScreen(packet));
                 return;
@@ -135,6 +136,7 @@ public final class CompanionScreen extends NapoliScreen {
     private void back(){
         if(options&&returnTo!=null){minecraft.gui.setScreen(returnTo);return;}
         String id=board.page();
+        if(id.startsWith("squadre")){command(id.equals("squadre")?"compagno":"squadra");return;}
         if(id.startsWith("sport_internazionale/")){command("calcio estero");return;}
         String target=id.startsWith("preventivo/")?"compagno casa "+id.substring(11):id.startsWith("casa/")?"compagno case":id.startsWith("luogo/")?"compagno atlante":id.startsWith("ricetta/")?"compagno ricette":id.startsWith("corse/")?"compagno trasporti":id.startsWith("permessi/")?"compagno casa "+id.substring(9):id.startsWith("scambio")?"compagno scambi":id.startsWith("cooperativa/")?"compagno cooperative":id.equals("parcheggi")||id.equals("recupero")?"compagno motorini":"compagno";command(target);
     }

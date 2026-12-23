@@ -35,7 +35,7 @@ import static dev.napuli.CityText.t;
 
 /** One workshop crew. The empty trip home can yield to another call, a tow cannot. */
 final class RoadsideMechanic {
-    static final int PRICE = 12;
+    static final int PRICE = 40;
     private static final long REQUEST_TICKS = 6000;
     private static final int ROADSIDE_TICKS = 70, WORKSHOP_TICKS = 140, DISPATCH_INTERVAL = 10;
     private static final double EMPTY_SPEED = RoadDriving.TOW_EMPTY_SPEED, LOADED_SPEED = RoadDriving.TOW_LOADED_SPEED;

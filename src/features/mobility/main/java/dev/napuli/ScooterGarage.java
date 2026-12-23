@@ -14,7 +14,7 @@ import static dev.napuli.CityText.t;
 
 /** A saved generation invalidates old entities and copied recovery tokens without loading chunks. */
 final class ScooterGarage {
-    static final int RECOVERY_COST=10;
+    static final int RECOVERY_COST=60;
     record Bike(UUID id,UUID owner,String dimension,BlockPos position,int generation,boolean stored,boolean occupied,int station){
         static final Codec<Bike> CODEC=RecordCodecBuilder.create(i->i.group(UUIDUtil.CODEC.fieldOf("id").forGetter(Bike::id),UUIDUtil.CODEC.fieldOf("owner").forGetter(Bike::owner),Codec.STRING.fieldOf("dimension").forGetter(Bike::dimension),BlockPos.CODEC.fieldOf("position").forGetter(Bike::position),Codec.INT.fieldOf("generation").forGetter(Bike::generation),Codec.BOOL.fieldOf("stored").forGetter(Bike::stored),Codec.BOOL.fieldOf("occupied").forGetter(Bike::occupied),Codec.INT.fieldOf("station").forGetter(Bike::station)).apply(i,Bike::new));
     }

@@ -49,7 +49,7 @@ public final class SpeedCameras {
     static int amount(int speed, long time) {
         int over = speed - LIMIT - TOLERANCE;
         if (over <= 0) return 0;
-        int base = over <= 10 ? 10 : over <= 40 ? 25 : 60;
+        int base = over <= 10 ? 42 : over <= 40 ? 120 : 300;
         int hour = (int) ((Math.floorMod(time, 24000L) / 1000 + 6) % 24);
         return hour >= 22 || hour < 7 ? Math.round(base * 4 / 3f) : base;
     }

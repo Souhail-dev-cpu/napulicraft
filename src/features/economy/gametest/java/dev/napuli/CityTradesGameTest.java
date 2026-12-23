@@ -27,7 +27,7 @@ public final class CityTradesGameTest {
             var oldStock = city.getAttached(CityTrades.DEPOT_STOCK);
             var oldFund = city.getAttached(WorkEconomy.FUND);
             try {
-                city.setAttached(WorkEconomy.FUND, 50_000);
+                city.setAttached(WorkEconomy.FUND, 200_000);
                 city.setAttached(CityTrades.DEPOT_STOCK, Map.of());
                 long day = 0;
                 var operations = new HashSet<String>();

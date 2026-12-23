@@ -75,7 +75,7 @@ public final class CityConvenienceGameTest {
         var q=new CompanionHousing.Quote("token","home","mutuo",20,"snapshot",1200);
         h.assertTrue(CompanionHousing.valid(q,"token",1199,"snapshot"),"An unchanged quote can be confirmed before its deadline");
         h.assertTrue(!CompanionHousing.valid(q,"another",100,"snapshot")&&!CompanionHousing.valid(q,"token",1200,"snapshot")&&!CompanionHousing.valid(q,"token",100,"changed"),"Wrong tokens, expiry and ownership/account changes prevent stale confirmations");
-        for(var house:NapoliMergellina.PROPERTIES){var terms=CompanionHousing.terms(house,false);h.assertTrue(terms.total()==terms.deposit()+terms.principal()&&terms.installment()*12>=terms.principal(),"The displayed mortgage total includes the financed interest and covers its installments");}h.succeed();
+        for(var house:NapoliMergellina.PROPERTIES){var terms=CompanionHousing.terms(house,false);h.assertTrue(terms.total()==terms.deposit()+terms.principal()&&terms.installment()*terms.periods()>=terms.principal(),"The displayed mortgage total includes the financed interest and covers its installments");}h.succeed();
     }
     @GameTest public void aPaidShiftDoesNotDirectThePlayerBackToClockIn(GameTestHelper h){
         var p=h.makeMockServerPlayerInLevel();try{long day=NapoliBroadcast.day(p.level());p.setAttached(NapoliEmployment.WORK,new NapoliEmployment.Work("carpenter",day,0,day));

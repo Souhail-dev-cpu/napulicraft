@@ -35,16 +35,16 @@ import static dev.napuli.VicoliItems.Form.*;
 /** The neighborhood pharmacy shares the clinic's simulated stock. */
 final class Pharmacy {
     enum Medicine {
-        TACHIPIRINA(TABLET, 3, p -> p.heal(4)),
-        ASPIRINA(TABLET, 3, p -> { p.heal(2); p.removeEffect(MobEffects.WEAKNESS); }),
-        MOMENT(TABLET, 4, p -> { p.heal(2); p.removeEffect(MobEffects.MINING_FATIGUE); }),
-        OKI(ORAL, 4, p -> p.heal(5)),
-        GAVISCON(ORAL, 3, p -> p.removeEffect(MobEffects.NAUSEA)),
-        IMODIUM(TABLET, 3, p -> p.removeEffect(MobEffects.HUNGER)),
-        ZIRTEC(TABLET, 4, p -> p.removeEffect(MobEffects.POISON)),
-        BUSCOPAN(TABLET, 4, p -> { p.removeEffect(MobEffects.NAUSEA); p.removeEffect(MobEffects.SLOWNESS); }),
-        RINAZINA(SPRAY, 3, p -> p.removeEffect(MobEffects.BLINDNESS)),
-        VOLTAREN(TOPICAL, 4, p -> p.removeEffect(MobEffects.SLOWNESS));
+        TACHIPIRINA(TABLET, 6, p -> p.heal(4)),
+        ASPIRINA(TABLET, 6, p -> { p.heal(2); p.removeEffect(MobEffects.WEAKNESS); }),
+        MOMENT(TABLET, 9, p -> { p.heal(2); p.removeEffect(MobEffects.MINING_FATIGUE); }),
+        OKI(ORAL, 9, p -> p.heal(5)),
+        GAVISCON(ORAL, 6, p -> p.removeEffect(MobEffects.NAUSEA)),
+        IMODIUM(TABLET, 6, p -> p.removeEffect(MobEffects.HUNGER)),
+        ZIRTEC(TABLET, 9, p -> p.removeEffect(MobEffects.POISON)),
+        BUSCOPAN(TABLET, 9, p -> { p.removeEffect(MobEffects.NAUSEA); p.removeEffect(MobEffects.SLOWNESS); }),
+        RINAZINA(SPRAY, 6, p -> p.removeEffect(MobEffects.BLINDNESS)),
+        VOLTAREN(TOPICAL, 9, p -> p.removeEffect(MobEffects.SLOWNESS));
 
         final VicoliItems.Form form;
         final int price;

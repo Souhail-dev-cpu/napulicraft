@@ -164,6 +164,7 @@ public final class BasketCourts {
         return 1;
     }
     static void act(ServerPlayer p, int what) {
+        if (Squads.act(p, what)) return;
         var open = PLAYING.get(p.getUUID());
         if (open == null) return;
         var g = open.game; int i = g.side[0].player == p ? 0 : 1;

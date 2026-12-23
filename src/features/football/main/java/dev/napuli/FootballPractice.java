@@ -47,6 +47,43 @@ public final class FootballPractice {
     private static final String BALL = "napuli_practice_ball";
     private static final AABB ARENA = AABB.encapsulatingFullBlocks(FootballGround.at(358, 62, -3), FootballGround.at(464, 78, 62));
     private static final WeakHashMap<ServerLevel, Game> GAMES = new WeakHashMap<>();
+    /** whoever plays in the shoes of a card has its legs until the match is over */
+    /** tenths of a point learned on the pitch, by player of a club */
+    private static final net.fabricmc.fabric.api.attachment.v1.AttachmentType<java.util.Map<String, Integer>> LEARNED = net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry.<java.util.Map<String, Integer>>builder().persistent(com.mojang.serialization.Codec.unboundedMap(com.mojang.serialization.Codec.STRING, com.mojang.serialization.Codec.INT)).buildAndRegister(Napuli.id("calcio_crescita"));
+    private static final WeakHashMap<ServerPlayer, FootballStats.Ratings> LOAN = new WeakHashMap<>();
+    /** a match that is not of the championship: the cards of Ultimate Team, or the trial of a club */
+    record Outcome(boolean finished, int home, int away, int goals, int shots, int passes, int recoveries, int assists) {}
+    static final class Special {
+        final ServerPlayer player; final String home, away; final List<FootballCards.Card> homeCards, awayCards; final int length;
+        final java.util.function.Consumer<Outcome> end; final Vec3 back; final float yaw;
+        Special(ServerPlayer player, String home, String away, List<FootballCards.Card> homeCards, List<FootballCards.Card> awayCards, int length, boolean goesBack, java.util.function.Consumer<Outcome> end) {
+            this.player = player; this.home = home; this.away = away; this.homeCards = homeCards; this.awayCards = awayCards; this.length = length; this.end = end;
+            back = goesBack ? player.position() : null; yaw = player.getYRot();
+        }
+        FootballCards.Card card(int slot) { return slot < XI ? homeCards.get(slot) : awayCards.get(slot - XI); }
+        private static String club(List<FootballCards.Card> cards) {
+            return cards.stream().map(FootballCards.Card::clubId).filter(c -> !c.isEmpty()).collect(java.util.stream.Collectors.groupingBy(c -> c, java.util.TreeMap::new, java.util.stream.Collectors.counting()))
+                    .entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse("napoli");
+        }
+    }
+    /** slot = the man of the home side whose place he takes; legs = the ratings he plays with, null for his own */
+    static int startSpecial(Special match, int slot, FootballStats.Ratings legs) {
+        var p = match.player;
+        if (Carabinieri.isJailed(p) || Carabinieri.isWanted(p) || p.isPassenger()) return CityCompanion.fail(p, "Ora non puoi giocare.");
+        if (!arrive(p)) return 0;
+        var city = p.level(); var old = GAMES.get(city);
+        if (old != null && java.util.Arrays.stream(old.players).anyMatch(s -> s != null)) return CityCompanion.fail(p, "Il campo è occupato da un'altra partita. Riprova fra poco.");
+        if (old != null) { old.saveLeague(city); old.removeActors(); GAMES.remove(city); }
+        FootballGym.clear(p);
+        var game = new Game(city, Venue.PRACTICE, match);
+        GAMES.put(city, game);
+        if (legs != null) LOAN.put(p, legs);
+        if (!game.sit(p, slot)) { LOAN.remove(p); return 0; }
+        game.setOwner(KICKOFF_SLOT); game.ball = game.spot(KICKOFF_SLOT).add(.55, 0, 0);
+        say(p, slot == 0 ? "controls_keeper" : "controls");
+        return 1;
+    }
+
     private static final AttachmentType<Career> CAREER = AttachmentRegistry.<Career>builder()
             .persistent(Career.CODEC).copyOnDeath().buildAndRegister(Napuli.id("football_career"));
 
@@ -178,7 +215,7 @@ public final class FootballPractice {
         CommandRegistrationCallback.EVENT.register((dispatcher, context, kind) -> {
             var drills = Commands.literal("esercizio");
             for (var drill : FootballGym.Drill.values())
-                drills.then(Commands.literal(drill.id).executes(c -> FootballGym.start(c.getSource().getPlayerOrException(), drill)));
+                drills.then(Commands.literal(drill.id).executes(c -> Squads.footballDrill(c.getSource().getPlayerOrException(), drill)));
             dispatcher.register(
                 Commands.literal("calcio").executes(c -> profile(c.getSource().getPlayerOrException()))
                         .then(Commands.literal("guarda").executes(c -> enter(c.getSource().getPlayerOrException(), false)))
@@ -207,6 +244,7 @@ public final class FootballPractice {
             if (level.dimension() == NapoliMap.LEVEL && entity instanceof NapoliResident npc)
                 FootballFacilities.updateStaffAppearance(npc);
         });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> LOAN.clear());
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> GAMES.entrySet().removeIf(entry -> {
             if (entry.getKey().getServer() != server) return false;
             entry.getValue().saveLeague(entry.getKey());
@@ -360,6 +398,7 @@ public final class FootballPractice {
         Game game = GAMES.computeIfAbsent(city, Game::new);
         if (play) {
             if(!game.leagueId.isEmpty()){var fixture=CityLeague.fixture(city,game.leagueId);side=fixture==null?-1:CityLeague.side(player,fixture);if(side<0)return 0;}
+            if (game.special != null && !game.controls(player)) return CityCompanion.fail(player, "Il campo è occupato da un'altra partita. Riprova fra poco.");
             if (!game.controls(player) && !game.substitute(player, side, goal)) {
                 say(player, "team_full");
                 return 0;
@@ -452,33 +491,40 @@ public final class FootballPractice {
     }
 
     static int shooting(ServerPlayer p) {
-        return Math.min(99, FootballRatings.trained(position(p).shooting, roleTraining(p), fitness(p), position(p) == Position.ATTACCANTE) + FootballGym.bonus(p, "shooting"));
+        var loan = LOAN.get(p); if (loan != null) return loan.shooting();
+        return Physique.rating(p, "shooting", Math.min(99, FootballRatings.trained(position(p).shooting, roleTraining(p), fitness(p), position(p) == Position.ATTACCANTE) + FootballGym.bonus(p, "shooting")));
     }
 
     public static int pace(ServerPlayer p) {
-        return Math.min(99, FootballRatings.trained(position(p).speed, roleTraining(p), fitness(p), position(p) == Position.CENTROCAMPISTA) + FootballGym.bonus(p, "pace"));
+        var loan = LOAN.get(p); if (loan != null) return loan.pace();
+        return Physique.rating(p, "pace", Math.min(99, FootballRatings.trained(position(p).speed, roleTraining(p), fitness(p), position(p) == Position.CENTROCAMPISTA) + FootballGym.bonus(p, "pace")));
     }
 
     static int defending(ServerPlayer p) {
-        return Math.min(99, FootballRatings.trained(position(p).defense, roleTraining(p), fitness(p), position(p) == Position.DIFENSORE) + FootballGym.bonus(p, "defense"));
+        var loan = LOAN.get(p); if (loan != null) return loan.defense();
+        return Physique.rating(p, "defense", Math.min(99, FootballRatings.trained(position(p).defense, roleTraining(p), fitness(p), position(p) == Position.DIFENSORE) + FootballGym.bonus(p, "defense")));
     }
 
     private static int strength(ServerPlayer p) {
-        return Math.min(99, FootballRatings.trained(position(p).strength, roleTraining(p), fitness(p), position(p) == Position.DIFENSORE) + FootballGym.bonus(p, "strength"));
+        var loan = LOAN.get(p); if (loan != null) return loan.strength();
+        return Physique.rating(p, "strength", Math.min(99, FootballRatings.trained(position(p).strength, roleTraining(p), fitness(p), position(p) == Position.DIFENSORE) + FootballGym.bonus(p, "strength")));
     }
 
     private static int staminaRating(ServerPlayer p) {
-        return Math.min(99, FootballRatings.trained(position(p).stamina, roleTraining(p), fitness(p), position(p) == Position.CENTROCAMPISTA) + FootballGym.bonus(p, "stamina"));
+        var loan = LOAN.get(p); if (loan != null) return loan.stamina();
+        return Physique.rating(p, "stamina", Math.min(99, FootballRatings.trained(position(p).stamina, roleTraining(p), fitness(p), position(p) == Position.CENTROCAMPISTA) + FootballGym.bonus(p, "stamina")));
     }
 
     private static int passing(ServerPlayer p) {
-        return Math.min(99, FootballRatings.trained(position(p).passing, roleTraining(p), fitness(p),
-                position(p) == Position.CENTROCAMPISTA) + FootballGym.bonus(p, "passing"));
+        var loan = LOAN.get(p); if (loan != null) return loan.passing();
+        return Physique.rating(p, "passing", Math.min(99, FootballRatings.trained(position(p).passing, roleTraining(p), fitness(p),
+                position(p) == Position.CENTROCAMPISTA) + FootballGym.bonus(p, "passing")));
     }
 
     private static int dribbling(ServerPlayer p) {
-        return Math.min(99, FootballRatings.trained(position(p).dribbling, roleTraining(p), fitness(p),
-                position(p) == Position.ATTACCANTE) + FootballGym.bonus(p, "dribbling"));
+        var loan = LOAN.get(p); if (loan != null) return loan.dribbling();
+        return Physique.rating(p, "dribbling", Math.min(99, FootballRatings.trained(position(p).dribbling, roleTraining(p), fitness(p),
+                position(p) == Position.ATTACCANTE) + FootballGym.bonus(p, "dribbling")));
     }
 
     static int rating(ServerPlayer p, String rating) {
@@ -529,6 +575,7 @@ public final class FootballPractice {
         if (game == null || !game.venue.arena.inflate(8, 4, 8).contains(viewer.position()) && !game.controls(viewer))
             return new FootballStats("", "", 0, 0, profile, List.of());
         String home = "Napoli", away = "Juventus";
+        if (game.special != null) { home = game.special.home; away = game.special.away; }
         var fixture = game.leagueId.isEmpty() ? null : CityLeague.fixture(viewer.level(), game.leagueId);
         if (fixture != null) {
             home = CityLeague.name(fixture.home());
@@ -706,8 +753,14 @@ public final class FootballPractice {
 
         Game(ServerLevel city) { this(city, Venue.PRACTICE); }
 
-        Game(ServerLevel city, Venue venue) {
-            this.venue = venue;
+        /** not null: the lineups are these cards, and somebody waits for the result */
+        final Special special;
+        final int length;
+
+        Game(ServerLevel city, Venue venue) { this(city, venue, null); }
+        Game(ServerLevel city, Venue venue, Special special) {
+            this.venue = venue; this.special = special; length = special == null ? MATCH_TICKS : special.length;
+            if (special != null) { homeClub = Special.club(special.homeCards); awayClub = Special.club(special.awayCards); }
             ball = spot(KICKOFF_SLOT).add(.55, 0, 0);
             int reach = venue.turn == 0 ? 6 : 6 + (venue.maxX - venue.minX) / 2;
             for (int x = (venue.minX - (venue.turn == 0 ? 6 : 0)) >> 4; x <= (venue.maxX + (venue.turn == 0 ? 6 : 0)) >> 4; x++)
@@ -746,14 +799,16 @@ public final class FootballPractice {
                 team[slot].setCustomName(Component.literal(npcName(slot)));
                 team[slot].setEmploymentAppearance(NapoliResident.Role.FOOTBALL_PLAYER, FootballCardBook.variant(leagueClub(slot), slot % XI));
                 team[slot].setItemSlot(EquipmentSlot.CHEST, matchShirt(slot));
+                shape(slot);
             }
         }
 
         private String leagueClub(int slot) { return slot < XI ? homeClub : awayClub; }
 
         private void refreshKeepers() {
-            keepers[0] = FootballKeeperRatings.forClub(homeClub, FootballCardBook.npcOverall(homeClub, 0));
-            keepers[1] = FootballKeeperRatings.forClub(awayClub, FootballCardBook.npcOverall(awayClub, 0));
+            if (special != null) { keepers[0] = special.card(0).keeperRatings(); keepers[1] = special.card(XI).keeperRatings(); if (keepers[0] != null && keepers[1] != null) return; }
+            keepers[0] = FootballKeeperRatings.forClub(homeClub, FootballCardBook.npcOverall(homeClub, 0) + grown(0));
+            keepers[1] = FootballKeeperRatings.forClub(awayClub, FootballCardBook.npcOverall(awayClub, 0) + grown(XI));
         }
 
         FootballKeeperRatings keeper(int slot) {
@@ -761,8 +816,38 @@ public final class FootballPractice {
         }
 
         private FootballCards.Profile npcProfile(int slot) {
-            return FootballCardBook.npc(leagueClub(slot), slot % XI, npcStats[slot].assists);
+            if (special != null) { var c = special.card(slot); return new FootballCards.Profile(c.name(), c.role(), c.overall(), npcStats[slot].assists, c.identity()); }
+            var who = FootballCardBook.npc(leagueClub(slot), slot % XI, npcStats[slot].assists); int up = grown(slot); if (up == 0) return who;
+            var better = who.identity().ratings().stream().map(r -> Math.min(97, r + up)).toList();
+            return new FootballCards.Profile(who.name(), who.role(), Math.min(97, who.overall() + up), who.assists(), new FootballCards.Identity(who.identity().country(), who.identity().portrait(), better));
         }
+        /** the points a player of the championship has gained by playing: his next card shows them */
+        private int grown(int slot) { return leagueId.isEmpty() || !(marker.level() instanceof ServerLevel city) ? 0 : city.getAttachedOrElse(LEARNED, java.util.Map.of()).getOrDefault(FootballCardBook.npcId(leagueClub(slot), slot % XI), 0) / 10; }
+        /** a match makes better whoever did something in it, as much as his character wants to learn and his body lets him */
+        private void learn(ServerLevel city) {
+            var all = new java.util.HashMap<>(city.getAttachedOrElse(LEARNED, java.util.Map.of()));
+            for (int slot = 0; slot < players.length; slot++) if (players[slot] == null) {
+                var s = npcStats[slot]; int did = Math.min(12, 1 + s.goals * 3 + s.assists * 2 + s.passes / 6 + s.recoveries / 3), most = Math.max(0, Math.min(80, (94 - FootballCardBook.npcOverall(leagueClub(slot), slot % XI)) * 10));
+                all.merge(FootballCardBook.npcId(leagueClub(slot), slot % XI), Math.min(most, Math.round(did * temper(slot).work)), (a, b) -> Math.min(most, a + b));
+            }
+            city.setAttached(LEARNED, java.util.Map.copyOf(all));
+        }
+
+        private int look(int slot) {
+            if (special != null) { var parts = special.card(slot).identity().portrait().split("/"); if (parts.length > 1 && parts[0].equals("football")) return Integer.parseInt(parts[1]); }
+            return FootballCardBook.variant(leagueClub(slot), slot % XI);
+        }
+        /** the cards run as fast as they say, without breaking the balance of the match */
+        private int legs(int slot) { int role = npcPace(slot % XI) + Math.round((build(slot).pace - 91) * .4f + grown(slot) * .35f); return special == null ? role : role + (int) Math.round((special.card(slot).ratings().pace() - 65) * .35); }
+
+        private final Build[] builds = new Build[FootballLineup.TOTAL]; private final Temper[] tempers = new Temper[FootballLineup.TOTAL];
+        /** body from the numbers of his card, character from who he is */
+        private void shape(int slot) {
+            var who = npcProfile(slot); int seed = who.name().hashCode(); builds[slot] = Build.of(FootballStats.Ratings.fromSnapshot(who.identity().ratings()), seed); tempers[slot] = Temper.of(seed * 31 + 5);
+            if (slot % XI == 0 && builds[slot] != Build.POWERFUL) builds[slot] = Build.LANKY; if (team[slot] != null) Physique.dress(team[slot], builds[slot]);
+        }
+        Build build(int slot) { return builds[slot] == null ? Build.ATHLETIC : builds[slot]; }
+        private Temper temper(int slot) { return tempers[slot] == null ? Temper.COOL : tempers[slot]; }
 
         private String npcName(int slot) { return npcProfile(slot).name(); }
 
@@ -774,13 +859,14 @@ public final class FootballPractice {
             if (npcStats[slot] == null) npcStats[slot] = new NpcMatchStats();
             var npc = NapoliResident.spawn(city, NapoliResident.Role.FOOTBALL_PLAYER, BlockPos.containing(venue.world(spot(slot))), faceGoal(slot));
             npc.addTag(ACTOR);
-            npc.setEmploymentAppearance(NapoliResident.Role.FOOTBALL_PLAYER, FootballCardBook.variant(leagueClub(slot), slot % XI));
+            npc.setEmploymentAppearance(NapoliResident.Role.FOOTBALL_PLAYER, look(slot));
             npc.setNoAi(true);
             npc.setPermanentlyInvulnerable(true);
             npc.setCustomName(Component.literal(npcName(slot)));
             npc.setCustomNameVisible(true);
             npc.setItemSlot(EquipmentSlot.CHEST, matchShirt(slot));
             team[slot] = npc;
+            shape(slot);
             motion[slot] = Vec3.ZERO;
         }
 
@@ -805,7 +891,10 @@ public final class FootballPractice {
                 case DIFENSORE -> 1;
             };
             int slot = FootballLineup.available(preferred, side, index -> players[index] != null);
-            if (slot < 0) return false;
+            return slot >= 0 && sit(p, slot);
+        }
+        boolean sit(ServerPlayer p, int slot) {
+            if (players[slot] != null) return false;
             Vec3 at = position(slot);
             Seat seat = new Seat(p);
             players[slot] = seat;
@@ -1033,12 +1122,13 @@ public final class FootballPractice {
                     restoreNpc(city, p);
                 } else {seat.tick(where(p));seat.leagueTicks++;}
             }
+            if (special != null && slotOf(special.player) < 0) { over(new Outcome(false, home, away, 0, 0, 0, 0, 0)); removeActors(); return false; }
             boolean audience = false;
             for (ServerPlayer p : city.players()) if (venue.arena.contains(p.position())) { audience = true; break; }
             unattended = audience ? 0 : unattended + 1;
-            if (unattended > 100 || ticks >= MATCH_TICKS) {
+            if (unattended > 100 || ticks >= length) {
                 saveLeague(city);
-                if (ticks >= MATCH_TICKS) finish(city);
+                if (ticks >= length) finish(city);
                 removeActors();
                 return false;
             }
@@ -1147,7 +1237,7 @@ public final class FootballPractice {
                     speed = owner < 0 && velocity.x * direction < -.45 ? .08 : .21;
                 } else if (!inPossession && slot == (slot < XI ? homePress : awayPress)) {
                     target = projected;
-                    speed = .27;
+                    speed = .27 + .02 * temper(slot).press;
                 } else if (!inPossession && owner >= 0 && slot == (slot < XI ? homeCover : awayCover)) {
                     double depth = Math.max(12, (ball.x - ownGoal(slot)) * direction - 7);
                     double side = Math.clamp((venue.midZ() + .5 - ball.z) * .45, -5, 5);
@@ -1167,7 +1257,7 @@ public final class FootballPractice {
                 target = new Vec3(Math.clamp(target.x, venue.minX + 1.5, venue.maxX - .5),
                         venue.y, Math.clamp(target.z, venue.minZ + 1.5, venue.maxZ - .5));
                 // Sprint speeds for the CPU mirror its positional strengths.
-                speed *= .86 + FootballRatings.paceBonus(keeper == null ? npcPace(role) : keeper.speed());
+                speed *= .86 + FootballRatings.paceBonus(keeper == null ? legs(slot) : keeper.speed());
                 Vec3 delta = flat(target.subtract(pos));
                 Vec3 desired = delta.normalize().scale(Math.min(speed, delta.horizontalDistance() * .22));
                 Vec3 movement = motion[slot].lerp(desired, keeper == null ? .24 : .24 + (keeper.reflexes() - 75) * .003);
@@ -1406,7 +1496,7 @@ public final class FootballPractice {
             int chasingPace = challenger == null ? npcPace(opponent % XI) : pace(challenger.player);
             if (chasingPace < pace(p) && carrier.movement.horizontalDistanceSqr() > .04
                     && carrier.movement.normalize().dot(movement(opponent).normalize()) > .65) return false;
-            int defense = challenger == null ? npcDefense(opponent % XI) : defending(challenger.player);
+            int defense = challenger == null ? npcDefense(opponent % XI) + Math.round((build(opponent).strength - 89) * .5f) : defending(challenger.player);
             double reach = FootballRatings.tackleDistance(defense, strength(p));
             return angle > .48 && delta.lengthSqr() < reach * reach
                     && movingForward > .025;
@@ -1436,11 +1526,12 @@ public final class FootballPractice {
             if (body.busy(owner) || body.striking()) return;
             int sign = owner < XI ? 1 : -1, goal = owner < XI ? venue.maxX + 1 : venue.minX;
             double distance = (goal - ball.x) * sign;
-            if (distance < 25 && Math.abs(ball.z - venue.midZ()) < 13 && owner % XI != 0) {
+            // who thinks only of the goal tries from farther out, who plays for the others goes nearer first
+            if (distance < 25 + temper(owner).shoot * 20 && Math.abs(ball.z - venue.midZ()) < 13 && owner % XI != 0) {
                 var chance = team[owner].getRandom();
                 int slot = owner;
                 // low in the corner, half way up or under the bar; the farther the wilder
-                double wild = .25 + distance * .022;
+                double wild = (.25 + distance * .022) * (1 - temper(slot).calm * (ticks > length * .8 ? .5 : .2));
                 Vec3 target = new Vec3(goal, venue.y, venue.midZ() + .5 + (chance.nextBoolean() ? 1 : -1) * venue.goalHalfWidth * (.35 + chance.nextDouble() * .6) + chance.nextGaussian() * wild);
                 double height = chance.nextInt(3) == 0 ? 0 : Math.max(0, chance.nextDouble() * venue.goalHeight + chance.nextGaussian() * wild * .5), power = .92 + chance.nextDouble() * .2;
                 boolean curl = chance.nextInt(4) == 0;
@@ -1463,6 +1554,7 @@ public final class FootballPractice {
             for (int foe = owner < XI ? XI : 0; foe < (owner < XI ? team.length : XI); foe++) pressed |= flat(position(foe).subtract(ball)).lengthSqr() < 7;
             // with grass in front he carries it on; with a man on him he gives it to whoever is free
             double best = owner % XI == 0 ? -12 : !pressed ? held < 70 ? 5 : 0 : held < 16 ? 1.5 : -7, bestOver = 0;
+            best -= temper(owner).pass * 6;
             for (int i = owner < XI ? 0 : XI; i < (owner < XI ? XI : team.length); i++) {
                 if (i == owner) continue;
                 // a front man gets it in front of him, to run onto
@@ -1548,9 +1640,10 @@ public final class FootballPractice {
         }
 
         private void hud(ServerLevel city) {
-            int seconds = (MATCH_TICKS - ticks + 19) / 20;
+            int seconds = (length - ticks + 19) / 20;
             String clock = seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
             Component score = Component.translatable("napuli.football.score", home, away, clock);
+            if (special != null) score = Component.literal(special.home + " " + home + " – " + away + " " + special.away + " · " + clock);
             if(!leagueId.isEmpty()){var f=CityLeague.fixture(city,leagueId);if(f!=null)score=Component.literal(CityLeague.name(f.home())+" "+home+" – "+away+" "+CityLeague.name(f.away())+" · "+clock);}
             for (ServerPlayer p : city.players()) {
                 if (!venue.arena.contains(p.position())) continue;
@@ -1559,8 +1652,19 @@ public final class FootballPractice {
             }
         }
 
+        private void over(Outcome outcome) {
+            LOAN.remove(special.player);
+            if (special.player.isAlive() && !special.player.isRemoved()) special.end.accept(outcome);
+        }
         private void finish(ServerLevel city) {
-            if(!leagueId.isEmpty()){saveLeague(city);CityLeague.complete(city,leagueId);for(var p:city.players())CityLeague.claim(p);}
+            if (special != null) {
+                var p = special.player; var s = players[slotOf(p)];
+                venue.watchFromStand(p);
+                if (special.back != null) p.teleportTo(city, special.back.x, special.back.y, special.back.z, Set.of(), special.yaw, 0, true);
+                over(new Outcome(true, home, away, s.goals, s.shots, s.completedPasses, s.recoveries, s.assists));
+                return;
+            }
+            if(!leagueId.isEmpty()){saveLeague(city);learn(city);CityLeague.complete(city,leagueId);for(var p:city.players())CityLeague.claim(p);}
             for (Seat seat : players) {
                 if (seat == null) continue;
                 ServerPlayer p = seat.player;

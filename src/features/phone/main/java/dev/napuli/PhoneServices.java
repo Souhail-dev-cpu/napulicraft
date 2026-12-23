@@ -131,7 +131,7 @@ public final class PhoneServices {
         officer.addTag(RESPONDER);officer.addTag(OWNER+p.getUUID());officer.setAttached(OFFICER_UNTIL,now+1200);
         p.setAttached(POLICE_UNTIL,now+1200);Phones.feedback(p,t("phone.service.police_sent"));return true;
     }
-    static int taxiFare(BlockPos from,BlockPos to){return Math.clamp(5+(int)Math.ceil(Math.sqrt(from.distSqr(to))/80),6,100);}
+    static int taxiFare(BlockPos from,BlockPos to){return Math.clamp(4+(int)Math.ceil(Math.sqrt(from.distSqr(to))/140),6,60);}
     static boolean bookTaxi(ServerPlayer p,String destination){
         if(!eligible(p))return false;
         if(p.hasAttached(TAXI)){Phones.feedback(p,t("phone.service.taxi_pending"));return false;}

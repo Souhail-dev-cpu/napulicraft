@@ -286,6 +286,8 @@ public class Napuli implements ModInitializer {
 		BasketCourts.register();
 		Dojo.register();
 		NetCourts.register();
+		Squads.register();
+		Physique.register();
 		CityHeists.register();
 		NapoliCivicLife.register();
 		CitySimulation.register();
@@ -333,6 +335,7 @@ public class Napuli implements ModInitializer {
 		PublicGym.register();
 		NapoliHygiene.register();
 		CityEvents.register();
+		CityTravel.register();
 		NeighbourScenes.register();
 		NeighbourAmbience.register();
 		BakeryStock.register();

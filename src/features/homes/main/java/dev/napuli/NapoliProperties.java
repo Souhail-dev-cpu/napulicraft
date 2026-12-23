@@ -158,8 +158,8 @@ final class NapoliProperties {
                 "/casa " + (owned ? "vai " : "compra ") + house.id());
         var actions=new java.util.ArrayList<ActionButton>();actions.add(action);
         if(!owned) {
-            actions.add(button(Component.literal("Affitta · acconto "+Math.max(5,house.price()/12)+" €"),"/casa affitta "+house.id()));
-            actions.add(button(Component.literal("Mutuo · acconto "+((house.price()+4)/5)+" € · 10% interessi"),"/casa mutuo "+house.id()));
+            actions.add(button(Component.literal("Affitta · acconto "+CompanionHousing.terms(house,true).deposit()+" € · "+CompanionHousing.terms(house,true).installment()+" € ogni 7 giorni"),"/casa affitta "+house.id()));
+            actions.add(button(Component.literal("Mutuo · acconto "+CompanionHousing.terms(house,false).deposit()+" € · "+CityHousingFinance.INSTALMENTS+" rate da "+CompanionHousing.terms(house,false).installment()+" €"),"/casa mutuo "+house.id()));
         } else {
             actions.add(button(Component.literal("Paga rate e bollette"),"/casa paga "+house.id()));
             actions.add(button(Component.translatable("napuli.guest.title"), "/casa ospiti " + house.id()));

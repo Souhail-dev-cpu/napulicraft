@@ -70,3 +70,5 @@ canzoni/
 /logs/
 verifica-*.log
 esportazione-*.log
+# ships and aeroplanes, synthesised by tools/audio/viaggi.cjs
+!/src/features/viaggi/main/resources/assets/napuli/sounds/viaggi/*.ogg

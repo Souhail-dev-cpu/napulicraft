@@ -39,7 +39,9 @@ final class CityResidentSafety {
     static final AttachmentType<Map<String,Return>> RETURNS=AttachmentRegistry.<Map<String,Return>>builder().persistent(Codec.unboundedMap(Codec.STRING,Return.CODEC)).buildAndRegister(Napuli.id("resident_returns"));
     static final AttachmentType<Map<String,Complaint>> CALLS=AttachmentRegistry.<Map<String,Complaint>>builder().persistent(Codec.unboundedMap(Codec.STRING,Complaint.CODEC)).buildAndRegister(Napuli.id("resident_complaints"));
     static boolean human(NapoliResident npc){return !npc.role().spirit()&&!npc.entityTags().contains("napuli_practice_actor");}
-    static boolean absent(ServerLevel city,UUID id){return city.getAttachedOrElse(RETURNS,Map.of()).containsKey(id.toString());}
+    /** in hospital after an attack, not yet back */
+    static boolean returning(ServerLevel city,UUID id){return city.getAttachedOrElse(RETURNS,Map.of()).containsKey(id.toString());}
+    static boolean absent(ServerLevel city,UUID id){return returning(city,id)||Holidays.away(city,id);}
     static void attacked(NapoliResident npc,ServerPlayer attacker){
         var city = attacker.level();
         long now = city.getGameTime();
@@ -133,7 +135,7 @@ final class CityResidentSafety {
     }
     static void killed(NapoliResident npc,ServerLevel city){
         endRetaliation(npc);
-        if(!human(npc)||PhoneServices.temporary(npc)||VirtualPopulation.managed(npc))return;String key=npc.getUUID().toString();if(absent(city,npc.getUUID()))return;
+        if(!human(npc)||PhoneServices.temporary(npc)||VirtualPopulation.managed(npc))return;String key=npc.getUUID().toString();if(returning(city,npc.getUUID()))return;
         var out=TagValueOutput.createWithContext(ProblemReporter.DISCARDING,city.registryAccess());npc.saveWithoutId(out);
         var all=new HashMap<>(city.getAttachedOrElse(RETURNS,Map.of()));all.put(key,new Return(Pickpocket.day(npc)+1,npc.returnPost(),out.buildResult(),NapoliCivicLife.profile(city,npc.getUUID())!=null,PolicePatrols.managed(npc)));city.setAttached(RETURNS,Map.copyOf(all));
         CityMovement.release(city,npc.getUUID());CityNeighborhood.leave(city,npc.getUUID());CityNetwork.npcTicket(city,npc.getUUID(),null);CityMobility.cancel(city,npc.getUUID());CityJourneys.unmaterialized(city,npc.getUUID());

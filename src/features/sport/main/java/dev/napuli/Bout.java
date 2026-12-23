@@ -142,7 +142,7 @@ final class Bout extends Duel {
         landed++;
         s.combo = ticks <= s.comboTill ? s.combo + 1 : 1; s.comboTill = ticks + 24; longest = Math.max(longest, s.combo);
         boolean counter = s.counter > 0; s.counter = 0;
-        double damage = blow.damage * (1 - Math.min(.45, (s.combo - 1) * .1)) * (counter ? 1.45 : 1) * (s.tired == 1 ? .55 : 1) * (s.player == null ? .55 + .45 * s.skill : 1);
+        double damage = blow.damage * (1 - Math.min(.45, (s.combo - 1) * .1)) * (counter ? 1.45 : 1) * (s.tired == 1 ? .55 : 1) * (s.player == null ? .55 + .45 * s.skill : 1) * (.835 + .3 * s.power);
         if (!between()) damage *= .6;
         o.hp -= damage; s.points++; o.combo = 0;
         o.stun = blow.damage > 8.5 || counter ? 12 : 8; o.busy = 0; o.strike = null; o.guard = -1; o.buffer = -1; o.chain = "";
@@ -197,7 +197,7 @@ final class Bout extends Duel {
             else if (r < .26f + .5f * s.skill) { s.guard = random.nextFloat() < .28f * s.skill ? ticks : ticks - 20; s.guardTill = o.landsAt + 6 + random.nextInt(10); }
         }
         if (s.guard < 0 && s.busy == 0) {
-            if (s.plan.isEmpty() && d < 2 && s.stamina > 24 && ticks > s.next && random.nextFloat() < (o.stun > 0 || s.counter > 0 ? .45f : .035f + .06f * s.skill)) {
+            if (s.plan.isEmpty() && d < 2 && s.stamina > 24 && ticks > s.next && random.nextFloat() < (o.stun > 0 || s.counter > 0 ? .45f : (.035f + .06f * s.skill) * (1 + s.press))) {
                 var plans = art == Art.BOXE ? BOX_PLANS : KICK_PLANS;
                 s.plan = plans[random.nextInt(plans.length)];
             }

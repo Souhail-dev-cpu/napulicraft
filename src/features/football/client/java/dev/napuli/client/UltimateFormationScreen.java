@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 final class UltimateFormationScreen extends NapoliScreen {
     private static final int LAWN = 0xff173c35, STRIPE = 0xff1d473e, LINE = 0xff59877a;
-    private static final double[] HEIGHTS = {.89, .71, .43, .43, .14, .71, .71, .71, .52, .23, .23};
+    private static final double[] HEIGHTS = {.89, .72, .39, .39, .1, .72, .72, .72, .555, .22, .22};
     private final CompanionBoard board;
     private int x, y, pitchWidth, pitchHeight;
     private boolean showBench;
@@ -21,7 +21,7 @@ final class UltimateFormationScreen extends NapoliScreen {
     }
 
     @Override protected Component subtitle() {
-        return Component.literal(showBench ? "Panchina · migliori riserve disponibili" : "4-3-3 · Formazione titolare");
+        return Component.literal(showBench ? "Panchina · migliori riserve disponibili" : "4-3-3 · Intesa: stesso club, campionato o paese estero. Ogni punto vale +1 OVR");
     }
 
     @Override protected void init() {
@@ -70,6 +70,7 @@ final class UltimateFormationScreen extends NapoliScreen {
         int fx = x;
         for (var action : actions) {
             String label = action.title().getString().equals("Ritira la rosa pubblicata") ? "Ritira" : action.title().getString();
+            if (label.equals("Pubblica") || label.equals("Aggiorna")) label += " rosa";
             button(fx, footer, cell, Component.literal(label), () -> command(action.command()));
             fx += cell + 4;
         }
@@ -90,6 +91,8 @@ final class UltimateFormationScreen extends NapoliScreen {
         String surname = entry.title().getString();
         surname = surname.substring(surname.lastIndexOf(' ') + 1);
         String playerName = surname;
+        int known = entry.detail().getString().lastIndexOf("Intesa ");
+        int knows = known < 0 ? -1 : entry.detail().getString().charAt(known + 7) - '0';
         var message = entry.title().copy().append(" · ").append(entry.detail());
         var tile = new Button(px, py, width, height, message, clicked -> command(entry.command()), entryText -> entryText.get()) {
             @Override protected void extractContents(GuiGraphicsExtractor g) {
@@ -97,6 +100,8 @@ final class UltimateFormationScreen extends NapoliScreen {
                 g.fill(x + 1, y + 2, x + getWidth() + 1, y + getHeight() + 1, 0x55101a22);
                 g.fill(x, y, x + getWidth(), y + getHeight(), active && (isHovered() || isFocused()) ? HOVER : 0xff152b32);
                 if (active && (isHovered() || isFocused())) border(g, x, y, getWidth(), getHeight(), ACCENT);
+                // chemistry: three lights under the card
+                if (knows >= 0) for (int i = 0; i < 3; i++) g.fill(x + getWidth() / 2 - 8 + i * 6, y + 5, x + getWidth() / 2 - 4 + i * 6, y + 9, i < knows ? knows == 3 ? SUCCESS : GOLD : 0xff3a555e);
                 if (getHeight() >= 20) {
                     g.text(font, rating, x + 4, y + 3, GOLD, false);
                     g.text(font, code, x + getWidth() - font.width(code) - 4, y + 3, ACCENT, false);

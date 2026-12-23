@@ -30,11 +30,14 @@ public final class PlayerImprovementsGameTest {
         var ops = com.mojang.serialization.JsonOps.INSTANCE;
         helper.assertTrue(Situazioni.Meal.CODEC.parse(ops, Situazioni.Meal.CODEC.encodeStart(ops, meal).getOrThrow())
                 .getOrThrow().equals(meal), "Both the call and its delivery state persist");
-        var firstHome = NapoliMergellina.PROPERTIES.getFirst();
+        var homes = NapoliMergellina.PROPERTIES.stream().sorted(java.util.Comparator.comparingInt(NapoliMergellina.House::price)).toList();
+        var firstHome = homes.getFirst();
         int shift = NapoliEmployment.shiftPay(8000, NapoliEmployment.Contract.CLEANER.hourlyPay, true);
-        helper.assertTrue(firstHome.price() > 3 * shift && firstHome.price() <= 4 * shift
-                && CompanionHousing.terms(firstHome, false).deposit() < shift,
-                "Buying requires saving for several shifts, while a mortgage deposit fits within a shift");
+        helper.assertTrue(firstHome.price() > 20 * shift && firstHome.price() <= 30 * shift && homes.getLast().price() > 8 * firstHome.price()
+                && homes.getLast().price() < NapoliStreet.MAX_CASH / 4 && CompanionHousing.terms(firstHome, true).deposit() < 2 * shift
+                && CompanionHousing.terms(firstHome, true).installment() + CityHousingFinance.BILLS < 2 * shift
+                && CompanionHousing.terms(firstHome, false).deposit() < 5 * shift,
+                "A first home takes weeks of work, its rent less than two shifts a week and its mortgage deposit less than five");
         helper.succeed();
     }
 

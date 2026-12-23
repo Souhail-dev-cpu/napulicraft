@@ -296,6 +296,7 @@ window.NapuliFleet = (() => {
     m.bar([0, 3.7, -4.6], [0, 4.3, -4.4], .05, 'scuro'); m.bar([0, 4.25, -4.4], [0, 8.6, 8.8], .025, 'scuro'); m.tube('y', [0, 9.0, 9.6], [.08, .05], .14, 8, 'rosso', 'rosso'); m.bar([.5, 2.2, -8.9], [.52, 2.25, -9.7], .03, 'cromo');
   }
 
+  window.NapuliFleetKit = { curve, span, basics, railing, rail, hull, house, boat };
   const defs = { traghetto: [ferry, 1024, 8], mercantile: [cargo, 1024, 8], gozzo: [gozzo, 512, 36], motoscafo: [speedboat, 512, 36], elicottero_vvf: [helicopter, 1024, 32], canadair: [bomber, 1024, 32], autopompa: [engine, 512, 40] };
   return async (ids = Object.keys(defs), save = true) => { const r = []; for (const id of ids) { const [make, size, dense] = defs[id]; r.push(await build({ id, module: 'world', size, dense, make, liveries: { ['entity/mezzi/' + id]: {} } }, save)); } return r; };
 })();

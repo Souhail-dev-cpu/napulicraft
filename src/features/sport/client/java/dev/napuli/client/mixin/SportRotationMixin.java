@@ -12,5 +12,5 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LivingEntityRenderer.class)
 abstract class SportRotationMixin {
     @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V", at = @At("TAIL"))
-    private void napuli$leap(LivingEntityRenderState state, PoseStack stack, float bodyRot, float scale, CallbackInfo callback) { SportActionClient.rotate(state, stack); }
+    private void napuli$leap(LivingEntityRenderState state, PoseStack stack, float bodyRot, float scale, CallbackInfo callback) { dev.napuli.client.PhysiqueClient.rotate(state, stack); SportActionClient.rotate(state, stack); }
 }

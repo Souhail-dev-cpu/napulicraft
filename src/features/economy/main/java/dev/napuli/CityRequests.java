@@ -26,9 +26,9 @@ final class CityRequests {
     static void put(ServerLevel city,String id,Request request){var all=new HashMap<>(city.getAttachedOrElse(REQUESTS,Map.of()));all.put(id,request);city.setAttached(REQUESTS,Map.copyOf(all));}
     static String detail(Request r){return switch(r.kind()){case "stock"->"La bottega ha poche materie prime: porta 12 unità di grano.";case "care"->"Un vicino non sta bene: porta una bottiglia di miele.";case "meal"->"Il vicino ha finito le provviste: porta due pani.";default->"Cerca l'oggetto smarrito "+CityDialogue.place(r.place())+" e riportalo al proprietario.";};}
     static boolean post(ServerLevel city,NapoliCivicLife.Citizen c,String kind,BlockPos at,String object){
-        long now=city.getGameTime(),day=NapoliBroadcast.day(city);String key=id(c.id(),kind,day);var all=new HashMap<>(city.getAttachedOrElse(REQUESTS,Map.of()));if(all.containsKey(key)||c.balance()<(kind.equals("care")?10:8))return false;
+        long now=city.getGameTime(),day=NapoliBroadcast.day(city);String key=id(c.id(),kind,day);var all=new HashMap<>(city.getAttachedOrElse(REQUESTS,Map.of()));if(all.containsKey(key)||c.balance()<(kind.equals("care")?25:20))return false;
         while(all.size()>=128){var closed=all.entrySet().stream().filter(e->e.getValue().state()>=2&&!e.getKey().equals(id(e.getValue().citizen(),e.getValue().kind(),day))).min(Comparator.comparingLong(e->e.getValue().opened())).orElse(null);if(closed==null)return false;all.remove(closed.getKey());}
-        all.put(key,new Request(c.id(),kind,at.immutable(),now,now+(kind.equals("lost")?4800:24000),"",kind.equals("care")?10:8,0,object));city.setAttached(REQUESTS,Map.copyOf(all));return true;
+        all.put(key,new Request(c.id(),kind,at.immutable(),now,now+(kind.equals("lost")?4800:24000),"",kind.equals("care")?25:20,0,object));city.setAttached(REQUESTS,Map.copyOf(all));return true;
     }
     static boolean accept(ServerPlayer p,String key){return p.level().dimension()==NapoliMap.LEVEL&&acceptAt(p,key);}
     static boolean acceptAt(ServerPlayer p,String key){var city=p.level();var r=city.getAttachedOrElse(REQUESTS,Map.of()).get(key);if(r==null||r.state()!=0||r.due()<city.getGameTime()||CitySocial.withinReach(p,r.citizen())==null)return false;
@@ -48,7 +48,7 @@ final class CityRequests {
         if(changed)city.setAttached(REQUESTS,Map.copyOf(all));
     }
     static boolean lose(ServerLevel city,NapoliResident npc,NapoliCivicLife.Citizen c){
-        String key=id(c.id(),"lost",NapoliBroadcast.day(city));if(city.getAttachedOrElse(REQUESTS,Map.of()).containsKey(key)||c.balance()<8)return false;
+        String key=id(c.id(),"lost",NapoliBroadcast.day(city));if(city.getAttachedOrElse(REQUESTS,Map.of()).containsKey(key)||c.balance()<20)return false;
         for(var slot:Pickpocket.inventory(npc).subList(0,9)){var item=slot.get();if(item.isEmpty())continue;var lost=CityCrimeEvidence.mark(item.copyWithCount(1),npc,null);var entity=new ItemEntity(city,npc.getX(),npc.getY()+.2,npc.getZ(),lost);entity.setPickUpDelay(20);if(!post(city,c,"lost",npc.blockPosition(),CityCrimeEvidence.token(lost)))return false;if(!city.addFreshEntity(entity)){var all=new HashMap<>(city.getAttachedOrElse(REQUESTS,Map.of()));all.remove(key);city.setAttached(REQUESTS,Map.copyOf(all));return false;}var rest=item.copy();rest.shrink(1);slot.set(rest);return true;}return false;
     }
     static void tick(ServerLevel city){

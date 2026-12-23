@@ -20,13 +20,26 @@ abstract class NetGame {
         Vec3 world(Vec3 v) { return middle.add(dx * v.x - dz * v.z, v.y, dz * v.x + dx * v.z); }
         Vec3 way(Vec3 v) { return new Vec3(dx * v.x - dz * v.z, v.y, dz * v.x + dx * v.z); }
         Vec3 local(Vec3 w) { return localWay(w.subtract(middle)); }
-        Vec3 localWay(Vec3 w) { return new Vec3(dx * w.x + dz * w.z, w.y, -dz * w.x + dx * w.z); }
+        /** dx, dz may be shorter than one: a court smaller than the rules say */
+        Vec3 localWay(Vec3 w) { double k = 1 / (dx * dx + dz * dz); return new Vec3((dx * w.x + dz * w.z) * k, w.y, (-dz * w.x + dx * w.z) * k); }
     }
     static final class Man {
         NapoliResident npc; ServerPlayer player; int side, slot;
         Vec3 at = Vec3.ZERO, motion = Vec3.ZERO, before, home = Vec3.ZERO;
         int busy, hitAt = -1, kind; Vec3 aim; Move ready; int readyAt = -99;
         String said = ""; int saidAt = -99;
+        /** a player of a team: how good he is, from 0 to 1; -1 = as good as the street game says */
+        float skill = -1, serve = .5f, receive = .5f, set = .5f, attack = .5f, block = .5f;
+        int points, aces, blocks, bumps, sets, errors;
+        /** a player of a team: body, character, how steady he is when the ball weighs, how eagerly he throws himself */
+        Athletes.Athlete who; float calm, press;
+        void be(Athletes.Athlete a, float shift) {
+            var s = a.skills(); float all = 0; for (int v : s) all += HallTeam.value(v, shift) / 5; skill = all; who = a; calm = a.temper().calm; press = a.temper().press;
+            // the touches count from the middle: what he does better than the rest of his game, and worse
+            serve = .5f + HallTeam.value(s[0], shift) - all; receive = .5f + HallTeam.value(s[1], shift) - all; set = .5f + HallTeam.value(s[2], shift) - all; attack = .5f + HallTeam.value(s[3], shift) - all; block = .5f + (HallTeam.value(s[4], shift) - all) * .7f + (a.spring() - .5f) * .3f;
+        }
+        /** rallies in which nobody looks for somebody who let the ball go by */
+        int cold;
         LivingEntity body() { return player != null ? player : npc; }
         String name() { return player != null ? player.getGameProfile().name() : npc.getName().getString(); }
     }
@@ -181,4 +194,14 @@ abstract class NetGame {
         return best;
     }
     boolean between() { for (var m : men) if (m.player != null) return false; return true; }
+    /** no blocks in the net: whoever stood by it would choke in them; it pushes back instead */
+    void pushBack(double reach) {
+        for (var p : city.players()) {
+            if (p.isSpectator() || Math.hypot(place.middle().x - p.getX(), place.middle().z - p.getZ()) > 9) continue;
+            var l = place.local(p.position()); if (Math.abs(l.z) > reach || l.y > 1 || l.y < -1) continue;
+            double s = Math.signum(l.x); for (var m : men) if (m.player == p) s = sign(m.side);
+            if (l.x * s > .38) continue;
+            var back = place.way(new Vec3(s * Math.min(.5, .1 + .38 - l.x * s), 0, 0)); var v = p.getDeltaMovement(); p.setDeltaMovement(back.x, v.y, back.z); p.syncVelocity = true;
+        }
+    }
 }

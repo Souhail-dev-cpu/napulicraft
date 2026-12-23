@@ -93,8 +93,9 @@ annullando le missioni. La reputazione sopravvive a morte e riavvio ed è visibi
 
 La barra aggiuntiva **Fame Napoletana** rappresenta la sazietà eccessiva, da 0 a 60, e funziona in tutte le dimensioni.
 I fritti consecutivi la fanno salire progressivamente più in fretta; un altro cibo interrompe la serie.
-Da 16 in poi aumenta gradualmente il peso e diminuisce la velocità; da 50 applica una breve Lentezza II e avvisa
+Da 16 in poi diminuisce la velocità; da 50 applica una breve Lentezza II e avvisa
 della sazietà estrema. Digerisci 1 punto ogni 10 secondi. La normale barra di fame continua a funzionare.
+I chili che restano addosso sono un’altra cosa: dipendono da quanto mangi e da quanto ti muovi, e si leggono in `/corpo`.
 
 La barra **Calore** sale nel Nether, nei biomi caldi al sole e quando bruci. Ombra, biomi freschi, acqua e pioggia la
 riducono. Da 80 dà Debolezza finché non ti rinfreschi. L'acqua di cocomero offre un modo rapido per abbassarla.

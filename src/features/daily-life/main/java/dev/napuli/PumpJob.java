@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** The job of the attendant: a player takes the place of the local one and serves whoever stops, other players included. */
 final class PumpJob {
-    static final int PAY = 4;
+    static final int PAY = 8;
     private static final AttachmentType<Integer> SERVED = AttachmentRegistry.<Integer>builder().persistent(Codec.INT).copyOnDeath().buildAndRegister(Napuli.id("benzinaio_serviti"));
     /** station -> who is on shift there */
     static final Map<Integer, Shift> SHIFTS = new HashMap<>();

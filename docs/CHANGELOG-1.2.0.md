@@ -1,5 +1,43 @@
 # Napulicraft 1.2.0
 
+## Squadre, provini e palazzetti
+
+- **Basket e pallavolo hanno i loro campionati**: Serie A e SuperLega con le società della stagione 2026-27, più una Serie C Campania per ciascuno sport, con calendario, risultati e classifica (`/squadra`). Le rose, le squadre di Serie C e le iscritte napoletane alla SuperLega sono inventate.
+- Cinque società hanno una sede vera in cui entrare: PalaBarbuto (Napoli Basketball), la sua ala ovest (Napoli Volley), la palestra dei Camaldoli, Mugnano e Pro Cangiani. Dentro ci sono parquet, canestri o rete, tribune al PalaBarbuto, il mister e gli atleti che si allenano.
+- **Provino**: si sceglie il ruolo sul disegno del campo, poi si gioca una partita di prova con le riserve contro i titolari. Il voto dipende da quello che fai nel tuo ruolo; servono 50 punti, 65 per le squadre di vertice. Vale anche per il calcio.
+- Basket cinque contro cinque a tutto campo, con cronometro, 24 secondi, rimbalzi, stoppate, palle rubate e passaggi intercettati. Le squadre stanno larghe: quattro fuori e uno sotto, un taglio alla volta, difesa a uomo con aiuto. La pallavolo di squadra è sei contro sei con ruoli fissi: palleggiatore, libero, centrali e schiacciatori fanno ciascuno il proprio lavoro. Per battere hai otto secondi, poi il punto va agli altri.
+- Cinque esercizi per sport fanno crescere le abilità, tre sedute al giorno. Esercizi e attrezzi della palestra della squadra sono riservati ai tesserati; lo stesso vale per gli allenamenti di calcio.
+
+## Peso, fisico e carattere
+
+- **Si ingrassa e si vede.** Quello che mangi resta addosso: più tempo passi senza muoverti, più ogni pasto pesa. Pancia, braccia e gambe crescono, con maglie e armature che seguono il corpo; con troppi chili sei più lento e salti meno.
+- **Da 85 di grasso su 100 non cammini più: rotoli.** La palla ha inerzia, prende velocità in discesa e rimbalza sui muri. Camminare, correre, nuotare, giocare, combattere e andare in palestra fanno dimagrire; sotto 79 torni in piedi. I pesi mettono su muscoli, anche questi visibili.
+- Il peso si legge nel riquadro della fame, sulla bilancia di casa e in `/corpo`.
+- **Cinque fisici** (longilineo, scattante, atletico, potente, robusto) decidono fin dove arriva ogni abilità. Lo scegli prima del provino e puoi cambiarlo ogni 30 giorni. Chi non sceglie non ha limiti nel calcio.
+- **Gli atleti sono persone**: ognuno ha fisico, età, carattere e un massimo raggiungibile. Il carattere cambia il gioco: l’accentratore tira, l’altruista passa, il grintoso pressa, chi è freddo sbaglia meno nel finale.
+- Crescono in quello che fanno in campionato, i giovani più in fretta, e calano dai trent’anni. Le rose si guardano con `/squadra rosa`.
+- Anche tu migliori nell’abilità che hai usato di più in partita, fino al limite del tuo fisico.
+- Corretto: sui pendii ripidi il server poteva rimandare indietro chi scendeva, e la visuale in terza persona finiva sotto terra.
+
+## Ultimate Team
+
+- L’intesa conta per club, campionato e nazionalità; **Migliore** trova la formazione più forte. Divisioni a stagioni di otto partite, obiettivi giornalieri e di carriera, vendita dei doppioni e scambio di cinque carte per una di livello superiore.
+- La partita si può simulare oppure giocare in campo nei panni di una propria carta.
+
+## Navi, aerei e turisti
+
+- Navi da crociera, traghetti e aliscafi arrivano e partono dal porto; gli aerei atterrano e decollano a Capodichino. Tabelloni con gli orari al porto e in aeroporto, e in `/viaggi`.
+- Turisti con trolley, guide con l’ombrello e residenti in vacanza salgono e scendono dai mezzi e girano per la città. Il giocatore non può imbarcarsi.
+
+## Karate
+
+- **Kumite** con punti yuko, waza-ari e ippon, senshu, combinazioni, spazzata e cinture; **kata** da ripetere a tempo. Dal maestro oppure con `/karate` e `/kata`.
+
+## Prezzi e guadagni
+
+- Case da 1.710 a 18.200 €, affitto settimanale pari a un trentesimo del prezzo, mutuo con il 20% di anticipo e 24 rate. Si parte con 50 €; la paga oraria va da 9 a 14 €.
+- Caffè 1 €, pizza 6 €, multa della polizia 42 €, autovelox da 42 € in su. Riviste anche le ricompense di consegne, vicini e riparazioni. Le case già acquistate seguono i nuovi prezzi.
+
 ## Sport e movimenti
 
 - Calcio e basket hanno un gesto per ogni azione: passaggio, tiro, tiro a giro, pallonetto, cross, colpo di testa, scivolata, rimessa, tuffo e presa del portiere, palleggio, tiro in sospensione, terzo tempo, stoppata. Il piede o la mano toccano la palla nel momento in cui parte.

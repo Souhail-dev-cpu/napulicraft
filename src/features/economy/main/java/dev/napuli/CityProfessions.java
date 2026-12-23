@@ -32,7 +32,7 @@ final class CityProfessions {
         if(job==NapoliCivicLife.Job.CARABINIERE) return new String[]{"Recluta","Carabiniere","Appuntato","Sergente","Maresciallo","Tenente","Capitano","Comandante"}[Math.clamp(level,0,7)];
         return new String[]{"Apprendista","Addetto","Esperto","Responsabile"}[Math.clamp(level,0,3)];
     }
-    static int wage(NapoliCivicLife.Job job,int rank) { return job.wage+rank*4; }
+    static int wage(NapoliCivicLife.Job job,int rank) { return job.wage+rank*8; }
     static boolean eligible(NapoliCivicLife.Job job,NapoliCivicLife.Citizen citizen,CitySimulation.Life life,long day) {
         return citizen.age(day)>=(job.category==Category.HEALTH?21:18)
                 &&(job.category!=Category.SECURITY||life.reputation()>=40)&&life.health()>=45;

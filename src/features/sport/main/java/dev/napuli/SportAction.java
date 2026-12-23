@@ -31,6 +31,8 @@ public record SportAction(int actor, int move, boolean left) implements CustomPa
         SLIP(10, 0), BACK_STEP(10, 0), HIT_HEAD(10, 0), HIT_BODY(11, 0), STAGGER(24, 0), KNOCKDOWN(24, 0), LYING(20, 0), GET_UP(24, 0),
         // judo
         JUDO_STANCE(16, 0), REACH(12, 5), GRIP(16, 0), PULL(10, 4), SWAY(10, 0), BRACE(12, 0), SEOI(32, 14), FALL_OVER(24, 16), OSOTO(24, 9), FALL_BACK(20, 12), SWEEP(18, 6), FALL_SIDE(20, 11), REI(28, 0),
+        // karate
+        KARATE_STANCE(14, 0), KARATE_GUARD(12, 0), KIZAMI(11, 3), GYAKU(14, 4), DOWN_PUNCH(20, 6), AGE_UKE(14, 3), GEDAN_BARAI(16, 5), SHUTO_UKE(17, 6), OI_ZUKI(16, 5),
         // volleyball
         VOLLEY_READY(14, 0), BUMP(14, 5), VOLLEY_SET(15, 5), SPIKE(24, 8), BUMP_DIVE(34, 6), TOSS(22, 11), SERVE_HIT(14, 2),
         // tennis

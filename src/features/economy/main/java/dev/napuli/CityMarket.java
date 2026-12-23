@@ -68,7 +68,7 @@ final class CityMarket {
             .persistent(Order.CODEC).copyOnDeath().buildAndRegister(Napuli.id("place_market_order"));
     private static final AttachmentType<Map<String,Integer>> STAFF_RANK=AttachmentRegistry.<Map<String,Integer>>builder()
             .persistent(Codec.unboundedMap(Codec.STRING,Codec.INT)).buildAndRegister(Napuli.id("place_market_staff_rank"));
-    private static final int TILL_LIMIT=1000000, OPENING_COST=48;
+    private static final int TILL_LIMIT=1000000, OPENING_COST=900;
     private static final Set<String> TECHNICAL=Set.of("air","bedrock","barrier","light","structure_void","structure_block",
             "jigsaw","debug_stick","spawner","trial_spawner","vault","end_portal_frame","reinforced_deepslate","frogspawn",
             "budding_amethyst","command_block","chain_command_block","repeating_command_block","test_block","test_instance_block");

@@ -142,6 +142,8 @@ final class CityConversation {
         if (citizen == null) { notice(player, npc, "Ciao! Buona giornata."); return; }
         var city = player.level();
         CitySocial.meet(city, citizen.id(), player.getUUID(), NapoliBroadcast.day(city));
+        var holiday = Holidays.story(city, citizen.id());
+        if (holiday != null) NpcSpeech.say(player, npc, Component.literal(holiday));
         show(player, citizen, reply(player, citizen, Topic.GREETING, "ciao", false));
     }
 

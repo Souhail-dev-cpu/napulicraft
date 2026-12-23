@@ -23,6 +23,8 @@ public final class Dojo {
     private static final Map<Duel.Art, AttachmentType<Integer>> WON = new EnumMap<>(Duel.Art.class);
     static { for (var a : Duel.Art.values()) WON.put(a, AttachmentRegistry.<Integer>builder().persistent(Codec.INT).copyOnDeath().buildAndRegister(Napuli.id("vinte_" + a.id()))); }
     static int won(ServerPlayer p, Duel.Art a) { return p.getAttachedOrElse(WON.get(a), 0); }
+    /** kumite and kata count together for the belt */
+    static int karate(ServerPlayer p) { return won(p, Duel.Art.KARATE) + won(p, Duel.Art.KATA); }
     private static final int[] BELT = {0, 1, 3, 6, 10, 15, 21};
     /** the belt after so many matches won: 0 white .. 6 black */
     static int belt(int won) { int b = 0; while (b < 6 && won >= BELT[b + 1]) b++; return b; }
@@ -30,13 +32,13 @@ public final class Dojo {
     static float skill(int won) { return Math.min(.95f, .2f + won * .06f); }
 
     static final class Open extends NeighbourGroup {
-        Bout ring; JudoMatch mat; final NapoliResident coach;
-        private static final String[] NAMES = {"Ciro", "Gennaro", "Pasquale", "Assunta"}, LINES = {"Boxe? Trase 'ncopp' 'o ring e famme vedé.", "Kickboxing: pugni e calci, guagliò. Vuo' pruvà?", "Judo: primma 'a presa, po' 'o squilibrio, po' vola.", "'O judo è dolce… finché nun vuole pe' terra."};
+        Bout ring; Duel mat; final NapoliResident coach;
+        private static final String[] NAMES = {"Ciro", "Gennaro", "Pasquale", "Assunta"}, LINES = {"Boxe? Trase 'ncopp' 'o ring e famme vedé.", "Kickboxing: pugni e calci, guagliò. Vuo' pruvà?", "Judo: primma 'a presa, po' 'o squilibrio, po' vola.", "Karate: vuoto è 'a mano, no 'a capa. Kumite o kata?"};
         Open(ServerLevel city) {
             super(city, place());
             put("ring_boxe", ring()); put("sacco_boxe", Vec3.atBottomCenterOf(FootballGround.at(347, 64, 43))); put("sacco_boxe", Vec3.atBottomCenterOf(FootballGround.at(357, 64, 43)));
             put("tatami", mat());
-            coach = actor(FootballGround.at(358, 64, 50), 0, NapoliResident.Role.PASSERBY, 9, "Maestro Totonno", "Boxe, kickboxing o judo? Ccà se cumbatte cu 'e regole.");
+            coach = actor(FootballGround.at(358, 64, 50), 0, NapoliResident.Role.PASSERBY, 9, "Maestro Totonno", "Boxe, kickboxing, judo o karate? Ccà se cumbatte cu 'e regole.");
             coach.setRosterLook(RosterAppearance.look(0, 58));
             spar(true); spar(false);
         }
@@ -47,35 +49,41 @@ public final class Dojo {
             npc.setPos(w);
             return npc;
         }
+        /** each of the four has his own body and his own way of fighting */
+        private static final Build[] BODIES = {Build.QUICK, Build.POWERFUL, Build.STOCKY, Build.LANKY};
+        private static final Temper[] TEMPERS = {Temper.HOTHEAD, Temper.FIERCE, Temper.COOL, Temper.WORKER};
+        private static void shape(Duel.Fighter f, int who) { Physique.dress(f.npc, BODIES[who]); f.power = Math.clamp((BODIES[who].strength - 70) / 30f, 0, 1); f.press = TEMPERS[who].press * .6f; }
         private void drop(NapoliResident n) { if (n == null) return; people.remove(n); n.discard(); }
         private void clear(Duel d) { if (d != null) for (var s : d.f) { drop(s.npc); if (s.player != null) { FIGHTING.remove(s.player.getUUID()); Duel.pace(s.player, 1); } } }
         /** two locals train where nobody else fights */
         void spar(boolean up) {
             clear(up ? ring : mat);
             Duel d;
-            if (up) d = ring = new Bout(level, ring(), RING, level.getRandom().nextBoolean() ? Duel.Art.BOXE : Duel.Art.KICKBOXING); else d = mat = new JudoMatch(level, mat(), MAT);
-            for (int i = 0; i < 2; i++) { d.f[i].npc = local((up ? 0 : 2) + i, d.corner(i)); d.f[i].skill = .5f; d.place(i, d.corner(i)); }
+            if (up) d = ring = new Bout(level, ring(), RING, level.getRandom().nextBoolean() ? Duel.Art.BOXE : Duel.Art.KICKBOXING); else d = mat = level.getRandom().nextBoolean() ? new JudoMatch(level, mat(), MAT) : new KarateMatch(level, mat(), MAT);
+            for (int i = 0; i < 2; i++) { d.f[i].npc = local((up ? 0 : 2) + i, d.corner(i)); shape(d.f[i], (up ? 0 : 2) + i); d.f[i].skill = .5f; d.place(i, d.corner(i)); }
         }
         /** the player against the local he spoke to; a second player takes the place of the local */
         boolean join(ServerPlayer p, Duel.Art art) {
-            boolean up = art != Duel.Art.JUDO; Duel now = up ? ring : mat;
+            boolean up = art.ring(); Duel now = up ? ring : mat;
             var host = now.f[1].player;
-            if (host != null && now.f[0].player != null) return false;
+            if (host != null && (now.f[0].player != null || now.art == Duel.Art.KATA || art == Duel.Art.KATA)) return false;
             clear(now);
             Duel d;
-            if (up) d = ring = new Bout(level, ring(), RING, host != null ? now.art : art); else d = mat = new JudoMatch(level, mat(), MAT);
+            if (up) d = ring = new Bout(level, ring(), RING, host != null ? now.art : art); else { var kind = host != null ? now.art : art; int belt = belt(karate(p)); d = mat = kind == Duel.Art.JUDO ? new JudoMatch(level, mat(), MAT) : kind == Duel.Art.KARATE ? new KarateMatch(level, mat(), MAT) : new Kata(level, mat(), MAT, Kata.Form.of(belt), 7 + belt * .25); }
+            if (art == Duel.Art.KATA) { d.f[1].player = p; d.place(1, d.centre); FIGHTING.put(p.getUUID(), this); d.finished = (s, w) -> finished(d, s, w); return true; }
             if (host != null) d.f[0].player = p;
-            else { int who = up ? art.ordinal() : 2 + level.getRandom().nextInt(2); d.f[0].npc = local(who, d.corner(0)); d.f[0].skill = skill(won(p, d.art)); }
+            else { int who = up ? art.ordinal() : 2 + level.getRandom().nextInt(2); d.f[0].npc = local(who, d.corner(0)); shape(d.f[0], who); d.f[0].skill = skill(won(p, d.art)); }
             d.f[1].player = host != null ? host : p;
-            for (int i = 0; i < 2; i++) { d.place(i, d.corner(i)); if (d.f[i].player != null) FIGHTING.put(d.f[i].player.getUUID(), this); }
+            for (int i = 0; i < 2; i++) { if (d.f[i].player != null) d.f[i].power = Physique.power(d.f[i].player); d.place(i, d.corner(i)); if (d.f[i].player != null) FIGHTING.put(d.f[i].player.getUUID(), this); }
             d.finished = (s, w) -> finished(d, s, w);
             return true;
         }
         private void finished(Duel d, Duel.Fighter s, boolean won) {
             if (s.player == null || !won) return;
-            int before = won(s.player, d.art); s.player.setAttached(WON.get(d.art), before + 1);
-            if (d.art == Duel.Art.JUDO && belt(before + 1) > belt(before)) note(s.player, "Nuova cintura: " + DuelView.BELTS.get(belt(before + 1)) + "!");
-            else note(s.player, d.art.title + ": vittorie " + (before + 1));
+            boolean karate = d.art == Duel.Art.KARATE || d.art == Duel.Art.KATA;
+            int before = karate ? karate(s.player) : won(s.player, d.art); s.player.setAttached(WON.get(d.art), won(s.player, d.art) + 1);
+            if (!d.art.ring() && belt(before + 1) > belt(before)) note(s.player, "Nuova cintura: " + DuelView.BELTS.get(belt(before + 1)) + "!");
+            else note(s.player, d.art.title + (d.art == Duel.Art.KATA ? ": superati " : ": vittorie ") + won(s.player, d.art));
         }
         Duel of(ServerPlayer p) { for (var d : new Duel[] {ring, mat}) for (var s : d.f) if (s.player == p) return d; return null; }
         void leave(ServerPlayer p) {
@@ -107,7 +115,7 @@ public final class Dojo {
         private void dress() {
             var worn = new ArrayList<Integer>();
             for (int i = 0; i < 2; i++) { var s = ring.f[i]; if (s.body() != null) { worn.add(s.body().getId()); worn.add(i == 0 ? DuelView.Gear.BLUE : DuelView.Gear.RED); } }
-            for (int i = 0; i < 2; i++) { var s = mat.f[i]; if (s.body() != null) { worn.add(s.body().getId()); worn.add(i == 0 ? DuelView.Gear.BLUE_GI : DuelView.Gear.WHITE_GI + (s.player != null ? belt(won(s.player, Duel.Art.JUDO)) : 6)); } }
+            for (int i = 0; i < 2; i++) { var s = mat.f[i]; if (s.body() != null) { worn.add(s.body().getId()); worn.add(mat.art == Duel.Art.KARATE ? i == 0 ? DuelView.Gear.AO : DuelView.Gear.AKA : mat.art == Duel.Art.KATA ? DuelView.Gear.WHITE_GI + belt(s.player == null ? 21 : karate(s.player)) : i == 0 ? DuelView.Gear.BLUE_GI : DuelView.Gear.WHITE_GI + (s.player != null ? belt(won(s.player, Duel.Art.JUDO)) : 6)); } }
             var gear = new DuelView.Gear(worn.stream().mapToInt(i -> i).toArray());
             for (var p : level.players()) if (p.blockPosition().distSqr(at) < 90 * 90 && ServerPlayNetworking.canSend(p, DuelView.Gear.TYPE)) ServerPlayNetworking.send(p, gear);
         }
@@ -136,10 +144,12 @@ public final class Dojo {
         if (p.isSpectator() || !p.isAlive() || Carabinieri.isJailed(p) || FootballPractice.isPlaying(p) || BasketCourts.isPlaying(p) || isFighting(p)) return false;
         if (!open.join(p, art)) { note(p, "Stanno combattendo: aspetta il tuo turno."); return false; }
         note(p, art == Duel.Art.JUDO ? "Judo: prima la presa, poi tira a tempo, poi proietta."
+                : art == Duel.Art.KARATE ? "Karate: pugno 1, calcio al corpo 2, calcio alla testa 3. A +8 finisce."
+                : art == Duel.Art.KATA ? "Kata: la tecnica scritta, quando il segno è al centro."
                 : art.title + ": i colpi uno dopo l'altro fanno le combo.");
         return true;
     }
-    static void ask(ServerPlayer p) { if (ServerPlayNetworking.canSend(p, DuelView.Menu.TYPE)) ServerPlayNetworking.send(p, new DuelView.Menu(new int[] {won(p, Duel.Art.BOXE), won(p, Duel.Art.KICKBOXING), won(p, Duel.Art.JUDO)}, belt(won(p, Duel.Art.JUDO)))); }
+    static void ask(ServerPlayer p) { if (ServerPlayNetworking.canSend(p, DuelView.Menu.TYPE)) ServerPlayNetworking.send(p, new DuelView.Menu(new int[] {won(p, Duel.Art.BOXE), won(p, Duel.Art.KICKBOXING), won(p, Duel.Art.JUDO), won(p, Duel.Art.KARATE), won(p, Duel.Art.KATA)}, belt(won(p, Duel.Art.JUDO)), belt(karate(p)))); }
     static int leave(ServerPlayer p) { var o = FIGHTING.get(p.getUUID()); if (o == null) return 0; o.leave(p); note(p, "Alla prossima!"); return 1; }
     static void act(ServerPlayer p, int what, int dir) {
         var o = FIGHTING.get(p.getUUID()); var d = o == null ? null : o.of(p);
@@ -159,7 +169,7 @@ public final class Dojo {
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer p) || open == null || !(entity instanceof NapoliResident n) || !open.people.contains(n)) return InteractionResult.PASS;
             if (n == open.coach) { if (!isFighting(p)) ask(p); return InteractionResult.SUCCESS; }
-            if (!isFighting(p)) enter(p, open.mat.f[0].npc == n || open.mat.f[1].npc == n ? Duel.Art.JUDO : n.getName().getString().equals("Ciro") ? Duel.Art.BOXE : Duel.Art.KICKBOXING);
+            if (!isFighting(p)) enter(p, open.mat.f[0].npc == n || open.mat.f[1].npc == n ? open.mat.art : n.getName().getString().equals("Ciro") ? Duel.Art.BOXE : Duel.Art.KICKBOXING);
             return InteractionResult.SUCCESS;
         });
         // the blows of a match are not an assault

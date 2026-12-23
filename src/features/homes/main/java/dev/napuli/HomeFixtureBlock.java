@@ -189,8 +189,7 @@ final class HomeFixtureBlock extends Block {
                 user.sendOverlayMessage(Component.translatable("napuli.home.vacuumed"));
             }
             case SCALE -> {
-                int size = (int) Math.round(user.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE) * 100);
-                user.sendOverlayMessage(Component.translatable("napuli.home.scale_reading", NapoliStreet.fullness(user), size));
+                user.sendOverlayMessage(Component.translatable("napuli.home.scale_reading", Physique.kilos(user), NapoliStreet.fullness(user)));
             }
             default -> {}
         }

@@ -69,7 +69,7 @@ Il reato usa le stesse regole del furto: intervengono i carabinieri che possono 
 in assenza di testimoni diretti può arrivare la normale segnalazione dei residenti. Il nome del reato viene mostrato
 nell'avviso e al momento della sanzione.
 
-Per una violazione lieve, se hai almeno 15 €, ricevi una multa di **15 €**; altrimenti si applica la detenzione
+Per una violazione lieve, se hai almeno 42 €, ricevi una multa di **42 €**; altrimenti si applica la detenzione
 standard di **90 secondi**. Reati più gravi già commessi continuano a prevalere.
 
 Rimuovere blocchi piazzati dai giocatori non conta come vandalismo degli arredi originali. Il tracciamento dei

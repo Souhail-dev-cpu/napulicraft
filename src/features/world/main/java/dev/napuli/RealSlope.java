@@ -210,6 +210,11 @@ public final class RealSlope {
         while (all.hasNext()) if (!all.next()) return true;
         return false;
     }
+    /** moved there, does it touch nothing but the ground it is walking on? */
+    public static boolean onlyGround(Entity entity, double x, double y, double z) {
+        var level = entity.level(); if (!LEVELS.contains(level.dimension()) || Double.isNaN(ground(level, x, z, y, .3))) return false;
+        var box = entity.getBoundingBox().move(x - entity.getX(), y - entity.getY(), z - entity.getZ()).deflate(1e-5); return !blocked(level, entity, box) && level.getEntityCollisions(entity, box).isEmpty();
+    }
     /** part of a slope that meets the foot of the box; ground that stands up beside it as a wall is not */
     private static boolean terrain(RealMap map, int x, int y, int z, AABB box) {
         if (Float.isNaN(corner(x, z, 0)) || y > top(map, x, z)) return false;

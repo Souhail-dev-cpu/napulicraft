@@ -25,7 +25,7 @@ final class NearMe {
         int cx = here.getX() >> 4, cz = here.getZ() >> 4;
         for (int x = cx - REACH; x <= cx + REACH; x++) for (int z = cz - REACH; z <= cz + REACH; z++) for (var s : RealMap.get().shops(x, z)) {
             if (!KINDS.containsKey(s.kind())) continue;
-            var spot = new Spot(s.kind(), s.text(), DailyLife.ground(s.x(), s.z()), ShopHours.isOpen(s.kind(), time));
+            var spot = new Spot(s.kind(), ShopHours.name(s), DailyLife.ground(s.x(), s.z()), ShopHours.isOpen(s.kind(), time));
             best.merge(s.kind(), spot, (a, b) -> better(here, a, b));
         }
         var pump = PetrolStations.nearest(here);

@@ -35,6 +35,8 @@
   "nightlifeEnabled": true,
   "nightlifeLights": true,
   "nightlifeVolume": 45,
+  "realHolidays": true,
+  "earthquakes": true,
   "marketEnabled": true,
   "marketStock": 32,
   "marketPriceOffset": 0,

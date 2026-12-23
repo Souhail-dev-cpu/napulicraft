@@ -372,6 +372,10 @@ final class ResidentMotion {
             rightElbow=m.rightArm.getChild("lower"); leftElbow=m.leftArm.getChild("lower");
             rightKnee=m.rightLeg.getChild("lower"); leftKnee=m.leftLeg.getChild("lower");
         }
+        /** straight knees, and elbows bent only when the hands are behind the head */
+        void rest(boolean behind) {
+            rightKnee.xRot = leftKnee.xRot = 0; rightElbow.xRot = leftElbow.xRot = behind ? -1.5f : -.15f; rightThigh.yRot = leftThigh.yRot = rightThigh.zRot = leftThigh.zRot = 0;
+        }
         private static void enable(ModelPart limb, ModelPart upper, ModelPart lower, boolean enabled) {
             limb.skipDraw = enabled;
             upper.visible = lower.visible = enabled;

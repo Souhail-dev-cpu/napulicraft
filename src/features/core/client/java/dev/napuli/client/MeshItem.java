@@ -21,6 +21,7 @@ final class MeshItem implements NoDataSpecialModelRenderer {
 
     private MeshItem(String mesh, String look) {
         model = new MeshModel(mesh, false);
+        model.bright("luci", "notte");
         texture = Napuli.id("textures/entity/mezzi/" + look + ".png");
     }
 
@@ -32,6 +33,9 @@ final class MeshItem implements NoDataSpecialModelRenderer {
         pose.pushPose();
         pose.translate(.5f, .5f, .5f);
         model.spin();
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        // garlands and flood lights are drawn only when somebody would switch them on
+        if (level != null) { long t = Math.floorMod(level.getOverworldClockTime(), 24000); model.show("notte", t > 11400 && t < 23600); }
         model.submit(pose, out, texture, light, overlay);
         pose.popPose();
     }

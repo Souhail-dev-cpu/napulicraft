@@ -50,7 +50,7 @@ public final class RealNaplesClientTest {
                     && !(mc.gui.screen() instanceof dev.napuli.client.PressScreen)
                     && !System.getProperty("napuli.realtest.only", "").equals("giornale")
                     && !(mc.gui.screen() instanceof dev.napuli.client.GameScreen)
-                    && !(java.util.Set.of("quotidiano", "benzina", "lotta", "pallavolo", "tennis", "squadre", "ultimate").contains(System.getProperty("napuli.realtest.only", "")) && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen)) && !(mc.gui.screen() instanceof dev.napuli.client.CafeScreen)) mc.gui.setScreen(null);
+                    && !((java.util.Set.of("quotidiano", "benzina", "lotta", "pallavolo", "tennis", "squadre", "ultimate").contains(System.getProperty("napuli.realtest.only", "")) || System.getProperty("napuli.realtest.only", "").startsWith("novita")) && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen)) && !(mc.gui.screen() instanceof dev.napuli.client.CafeScreen)) mc.gui.setScreen(null);
             if (OLD_WORLD) {
                 // a world of the old city, put in the saves folder of the test beforehand: it must open in the new one with its people
                 if (++step == 1) mc.options.pauseOnLostFocus = false;
@@ -207,6 +207,11 @@ public final class RealNaplesClientTest {
             }
             if (only.equals("pallavolo") || only.equals("tennis")) {
                 try { if (failed) return; if (dev.napuli.client.NetTour.run(mc, step++, action -> server(mc, action), only)) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: " + only); failed = true; mc.stop(); } }
+                catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); mc.stop(); }
+                return;
+            }
+            if (only.startsWith("novita")) {
+                try { if (failed) return; if (dev.napuli.client.NovitaTour.run(mc, step++, action -> server(mc, action), only)) { Napuli.LOGGER.info("[REALTEST] ALL PASSED: " + only); failed = true; mc.stop(); } }
                 catch (Throwable e) { failed = true; Napuli.LOGGER.error("[REALTEST] FAILED", e); mc.stop(); }
                 return;
             }

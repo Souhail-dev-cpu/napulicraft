@@ -161,9 +161,25 @@ final class NapoliDialogue {
                 day, used | bit, old.dating() || choice == Choice.ACCEPT);
         save(player, npc, updated);
         if (choice == Choice.ACCEPT) Music.play(player, Music.Situation.AMORE);
+        if (choice == Choice.ACCEPT || choice == Choice.COMPLIMENT || choice == Choice.WALK) Amore.jealous(player, npc.role());
         show(player, npc, updated, Component.translatable("napuli.dialog.reply." + response));
         return 1;
     }
+
+    /** the one he is going out with; the dearest, if there are more */
+    static NapoliResident.Role beloved(ServerPlayer player) {
+        NapoliResident.Role best = null; int most = -1;
+        for (var role : NapoliResident.Role.values()) if (role.social()) { Bond b = bond(player, role); if (b.dating() && b.interest() > most) { best = role; most = b.interest(); } }
+        return best;
+    }
+    static void warm(ServerPlayer player, NapoliResident.Role role, int interest, int passion) {
+        Bond b = bond(player, role); put(player, role, new Bond(b.points() + Math.max(0, interest + passion), Math.clamp(b.interest() + interest, 0, MAX_SCORE), Math.clamp(b.passion() + passion, 0, MAX_SCORE), b.day(), b.choices(), b.dating()));
+    }
+    /** it is over: she needs time before anything can start again */
+    static void cold(ServerPlayer player, NapoliResident.Role role) { Bond b = bond(player, role); put(player, role, new Bond(b.points(), 5, 0, b.day(), b.choices(), false)); }
+    /** for the tests and the photographs */
+    static void together(ServerPlayer player, NapoliResident.Role role, int interest) { put(player, role, new Bond(100, interest, 60, NapoliBroadcast.day(player.level()), 0, true)); }
+    private static void put(ServerPlayer player, NapoliResident.Role role, Bond bond) { var bonds = new HashMap<>(player.getAttachedOrElse(BONDS, Map.of())); bonds.put(role.id(), bond); player.setAttached(BONDS, Map.copyOf(bonds)); }
 
     private static void save(ServerPlayer player, NapoliResident npc, Bond updated) {
         var bonds = new HashMap<>(player.getAttachedOrElse(BONDS, Map.of()));

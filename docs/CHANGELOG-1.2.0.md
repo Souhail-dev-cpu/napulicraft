@@ -1,5 +1,20 @@
 # Napulicraft 1.2.0
 
+## Feste, mare, amore e tutto il resto
+
+- **Natale e Capodanno**: luminarie nelle strade vere, bancarelle a San Gregorio Armeno, tavolate del cenone in strada con sette portate, tombola con la Smorfia. Il 31 c’è il concerto a Piazza del Plebiscito, il conto alla rovescia, i fuochi sul Golfo e la roba vecchia dalla finestra. Le feste seguono il calendario della città e anche quello del tuo computer (`realHolidays`). `/feste`
+- **Mare**: nove spiagge con ombrelloni, cabine e bagnino, pedalò e gozzo a noleggio, tuffi dagli scogli di Marechiaro con il voto. La pelle si abbronza o si scotta: serve la crema. `/mare`
+- **Cani e gatti**: randagi da avvicinare con calma, canile, adozione, nome, guinzaglio, bastone da riportare, veterinario. I gatti dormono sui motorini. `/animali`
+- **Patente**: quiz da dieci domande, esame di guida con l’ingegnere a fianco, venti punti, assicurazione con bonus malus, carro attrezzi e deposito per la doppia fila. Con la sola teoria si guida il motorino: è una semplificazione del gioco. `/patente`
+- **Barbiere**: taglio, barba, colore e tatuaggi che si vedono sul personaggio. La barba ricresce.
+- **Amore e matrimonio**: con una delle cinque ragazze della città si esce in quattro posti veri, si parla, si regalano fiori. L’anello si compra al Borgo degli Orefici. Ci si sposa a San Francesco di Paola o al Duomo, con corteo, organo, riso e, volendo, il ricevimento sul mare con il neomelodico. Poi si vive insieme: chi trascura la cena resta solo. `/amore`
+- **Malanni**: raffreddore, influenza, indigestione e scottature si prendono per un motivo e passano da soli. Il medico di base visita gratis, in farmacia con la ricetta si paga il ticket. `/salute`
+- **Bradisismo**: dai Campi Flegrei arrivano scosse di intensità diversa, quasi tutte leggere. Più sei vicino, più le senti: trema la visuale, oscillano i lampadari, la gente scende in strada e il giornale ne parla. Se è forte bisogna ripararsi. Non si rompe niente. `/bradisismo`
+- **Rifiuti**: oltre 400 postazioni della differenziata lungo le strade, un materiale per ogni sera, sacchetti da portare giù dalle 20 alle 23, multe per chi sbaglia, camion con due netturbini in divisa arancione di notte. I quartieri si sporcano e si puliscono; si può fare il turno con la ramazza. Calendario e colori sono del gioco. `/rifiuti`
+- **Bici e monopattini**: 129 rastrelliere, sblocco e tariffa a minuti, batteria che si scarica, salite che si sentono. `/bici`
+- Tutte le pagine si aprono dal menu cittadino (<kbd>O</kbd>) e quasi tutte da **Telefono → Servizi → Città**.
+- `earthquakes` e `realHolidays` nella configurazione della città spengono scosse e feste legate alla data reale.
+
 ## Squadre, provini e palazzetti
 
 - **Basket e pallavolo hanno i loro campionati**: Serie A e SuperLega con le società della stagione 2026-27, più una Serie C Campania per ciascuno sport, con calendario, risultati e classifica (`/squadra`). Le rose, le squadre di Serie C e le iscritte napoletane alla SuperLega sono inventate.
@@ -105,6 +120,7 @@
 
 ## Verifiche
 
+- Al 23 dicembre 2026 passano **545 GameTest** su Minecraft 26.4, compresi quelli di feste, mare, animali, bici, patente, barbiere, salute, matrimonio, bradisismo e rifiuti. Ogni novità ha anche un giro fotografico in gioco (`-Pview=novita_<nome>`).
 - Passati **400 GameTest** su Minecraft 26.4, inclusi la migrazione degli ingressi, l’uso degli arredi, l’interazione con i servizi e il passaggio dei pedoni fuori dallo spazio della curva del tram.
 - I test server del carroattrezzi verificano il trasporto in officina di automobile e motorino, la riparazione sul posto quando la rampa non può raggiungere il veicolo e un solo addebito a lavoro finito.
 - A Municipio la prima prova grafica si è conclusa con la riparazione sul posto. Alla seconda, con Bloop su Vulkan, sono passati il caricamento sulla rampa, il trasporto e lo scarico dell’auto originale in officina, con un solo addebito.

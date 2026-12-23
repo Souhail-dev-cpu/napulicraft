@@ -121,7 +121,7 @@ public final class VehicleMechanics {
         if(vehicle instanceof RadioVehicle set&&(!set.closed()||disabled()))set.setStation(Radio.OFF);
         city.playSound(null,vehicle.getX(),vehicle.getY(),vehicle.getZ(),CRASH,SoundSource.NEUTRAL,(float)Math.min(1.8,.5+normalSpeed),.9f+vehicle.getRandom().nextFloat()*.15f);
         city.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,vehicle.getX(),vehicle.getY()+.65,vehicle.getZ(),8,.5,.2,.5,.08);
-        remember();return true;
+        remember();Patente.crash(vehicle,normalSpeed);return true;
     }
     public boolean fall(double distance){if(distance>3)impact(Math.min(1,Math.sqrt((distance-3)*.08)));return false;}
     private void remember(){

@@ -49,12 +49,15 @@ final class CarItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
+    /** a car back from the pound, as it was */
+    static ItemStack packed(float condition, float fuel) { var item = new ItemStack(Napuli.CAR_ITEM); var data = new CompoundTag(); data.putFloat(CONDITION, condition); data.putFloat(FUEL, fuel); item.set(DataComponents.CUSTOM_DATA, CustomData.of(data)); item.set(DataComponents.LORE, new ItemLore(List.of(t("car.controls"), t("car.condition", Math.round(condition * 100)), t("car.fuel", Math.round(fuel * 100))))); return item; }
+
     static boolean canUse(ServerPlayer player) {
         return player.isAlive() && !player.isSpectator() && !Carabinieri.isJailed(player) && !Carabinieri.restrained(player);
     }
 
     static boolean pack(ServerPlayer player, CityVehicle car) {
-        if (!canUse(player) || car.level() != player.level() || !car.isAlive() || player.distanceToSqr(car)>16) return false;
+        if (car.hasAttached(Patente.SCHOOL) || !canUse(player) || car.level() != player.level() || !car.isAlive() || player.distanceToSqr(car)>16) return false;
         if (!car.isOwner(player)) {
             player.sendOverlayMessage(t("car.owner_only"));
             return false;

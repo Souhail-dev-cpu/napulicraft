@@ -23,7 +23,9 @@ public final class MyVehicles {
 
     static Map<String, Car> cars(ServerLevel level) { return level.getServer().overworld().getAttachedOrElse(CARS, Map.of()); }
     static void observe(CityVehicle car) {
-        if (car.tickCount % 40 != 0 || !(car.level() instanceof ServerLevel level) || car.personalOwner() == null) return;
+        if (car.tickCount % 40 != 0 || !(car.level() instanceof ServerLevel level) || car.personalOwner() == null || car.hasAttached(Patente.SCHOOL)) return;
+        Patente.parked(car);
+        if (!car.isAlive() || car.hasAttached(Patente.SCHOOL)) return;
         var now = new Car(car.getUUID(), car.personalOwner(), ScooterGarage.dimension(level), car.blockPosition().immutable(), Math.round(car.mechanics().fuel() * 100) / 100f);
         if (now.equals(cars(level).get(car.getUUID().toString()))) return;
         var all = new HashMap<>(cars(level));

@@ -23,11 +23,12 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     private static final Identifier POLICE_TEXTURE=texture("police"),TAXI_TEXTURE=texture("taxi");
     private static final Identifier AMBULANCE_TEXTURE=texture("ambulance"),TOW_TEXTURE=texture("tow_truck");
     static final class State extends LivingEntityRenderState {
-        boolean siren;
+        boolean siren,school;
         int kind,color;boolean police,taxi,ambulance,towTruck,headlights;float doors,steering,winch,rotation,roll,pitch;
         NpcSpeechBubbles.Bubble speech;
         dev.napuli.RealSlope.Lean lean = dev.napuli.RealSlope.Lean.LEVEL;
     }
+    private static final MeshModel school=new MeshModel("insegna_scuolaguida",true);
     private final VehicleMotion motion = new VehicleMotion();
     CityVehicleRenderer(EntityRendererProvider.Context context){
         super(context,new Model(context.bakeLayer(LAYER)),1.25f);
@@ -35,6 +36,7 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
             @Override public void submit(PoseStack pose,SubmitNodeCollector out,int light,State state,float yRot,float xRot) {
                 if(state.kind==0 && !state.ambulance && !state.towTruck && !state.isInvisible)
                     getParentModel().car.submit(pose,out,getTextureLocation(state),light,getOverlayCoords(state,0));
+                if(state.school && !state.isInvisible){pose.pushPose();pose.translate(0,-1.9,.1);school.submit(pose,out,Napuli.id("textures/entity/mezzi/insegna_scuolaguida.png"),light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);pose.popPose();}
             }
         });
     }
@@ -42,7 +44,7 @@ final class CityVehicleRenderer extends MobRenderer<CityVehicle,CityVehicleRende
     @Override public void extractRenderState(CityVehicle vehicle,State state,float delta){
         super.extractRenderState(vehicle,state,delta);state.kind=vehicle.kind();state.police=vehicle.policeVehicle()||vehicle.serviceKind()==2;state.taxi=vehicle.taxi()&&vehicle.serviceKind()==0;state.ambulance=vehicle.ambulance();
         state.headlights=vehicle.mechanics().headlights();state.towTruck=vehicle.towTruck();state.winch=vehicle.winchProgress();
-        state.siren=vehicle.mechanics().siren();
+        state.siren=vehicle.mechanics().siren();state.school=vehicle.hasAttached(dev.napuli.Patente.SCHOOL)&&vehicle.serviceKind()==0&&!vehicle.isPassenger();
         state.color=Math.floorMod(vehicle.getUUID().hashCode(),CAR_TEXTURES.length);state.doors=VehicleMotion.ease(vehicle.doorOpening(delta));
         float radius = state.towTruck ? .41f : state.ambulance ? 5.7f/16 : state.kind==0 ? .35f : .43f;
         var dynamics = motion.sample(vehicle,state,delta,radius);

@@ -48,6 +48,7 @@ Se ti trovi in un’altra dimensione, usa `/napoli` per entrare in città. `/nap
 | [Fare carriera](docs/LAVORI_E_CARRIERE.md) | Scegli fra 8 contratti a ore, impara al banco con `/apprendistato` o esplora i 1.000 mestieri con `/mestieri`. |
 | [Cucinare](docs/CUCINA.md) | `/compagno ricette` confronta l’inventario con gli ingredienti delle [82 ricette](docs/CUCINA_RICETTE.md). Per le scorte cerca una bottega con `/negozio`. |
 | [Usare il telefono](docs/TELEFONI.md) | Porta un telefono con te e premi <kbd>P</kbd>. Da **Chiamate → Servizi cittadini** puoi ordinare una pizza, chiamare un taxi o chiedere soccorso. |
+| [Vivere la città tutto l’anno](docs/CHANGELOG-1.2.0.md#feste-mare-amore-e-tutto-il-resto) | `/feste`, `/mare`, `/animali`, `/patente`, `/amore`, `/salute`, `/bici`, `/rifiuti` e `/bradisismo` aprono le pagine di Natale e Capodanno, spiagge, randagi, scuola guida, matrimonio, malanni, noleggio, differenziata e scosse. |
 | [Giocare a calcio](docs/NAPOLI_VIVA.md#torneo-dei-quartieri) | `/calcio` permette di giocare o assistere alle partite. Scegli una squadra per il torneo o segui gli eventi in TV. |
 
 Con `/quartiere` trovi mercati e feste locali. Le [routine domestiche](docs/ROUTINE_DOMESTICHE.md), i ricordi e i legami familiari danno continuità alla [vita dei cittadini](docs/NAPOLI_VIVA.md). Le tue scelte influenzano la reputazione e possono comportare [sanzioni in gioco](docs/IA_POLIZIA.md).

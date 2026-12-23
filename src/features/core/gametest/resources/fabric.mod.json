@@ -73,6 +73,8 @@
       "dev.napuli.RegisteredCityGameTest",
       "dev.napuli.CityTradesGameTest",
       "dev.napuli.RealNaplesGameTest",
+      "dev.napuli.FesteGameTest", "dev.napuli.MareGameTest", "dev.napuli.AnimaliGameTest", "dev.napuli.BiciGameTest", "dev.napuli.PatenteGameTest", "dev.napuli.BradisismoGameTest", "dev.napuli.RifiutiGameTest",
+      "dev.napuli.MatrimonioGameTest",
       "dev.napuli.PressAndWeatherTest"
     ]
   },

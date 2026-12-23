@@ -72,3 +72,6 @@ verifica-*.log
 esportazione-*.log
 # ships and aeroplanes, synthesised by tools/audio/viaggi.cjs
 !/src/features/viaggi/main/resources/assets/napuli/sounds/viaggi/*.ogg
+
+# organ, bells, earthquake and waste press, synthesised by tools/audio/citta.cjs
+!/src/features/*/main/resources/assets/napuli/sounds/citta/*.ogg

@@ -68,7 +68,7 @@ final class Pharmacy {
                     .component(DataComponents.LORE, new ItemLore(List.of(medicine.lore())));
             medicine.item = Registry.register(BuiltInRegistries.ITEM, key, new VicoliItems.TimedSupply(
                     properties, medicine.form, 120, "medicine_use") {
-                @Override void apply(ServerPlayer player) { medicine.effect.accept(player); }
+                @Override void apply(ServerPlayer player) { medicine.effect.accept(player); Salute.medicine(player, medicine.id()); }
             });
         }
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> {

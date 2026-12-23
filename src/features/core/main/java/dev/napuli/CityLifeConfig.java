@@ -54,6 +54,10 @@ final class CityLifeConfig {
         int nightlifeVolume = 45;
         boolean fuelEnabled = true;
         boolean speedCamerasEnabled = true;
+        /** Christmas and New Year also when they come on the player's own calendar */
+        boolean realHolidays = true;
+        /** shocks of the Campi Flegrei: the screen shakes, nothing breaks */
+        boolean earthquakes = true;
         boolean marketEnabled = true;
         int marketStock = 32;
         int marketPriceOffset = 0;

@@ -157,7 +157,7 @@ public final class DailyLifeGameTest {
         for (var l : List.of("it_it", "en_us", "nap_it")) try (var in = new InputStreamReader(DailyLifeGameTest.class.getResourceAsStream("/assets/napuli/lang/" + l + ".json"), StandardCharsets.UTF_8)) {
             var o = JsonParser.parseReader(in).getAsJsonObject();
             for (var item : DailyLife.ITEMS) h.assertTrue(o.has(item.getDescriptionId()), l + " " + item.getDescriptionId());
-            for (var k : List.of("mezzi", "vicino", "multe", "lotto", "pesca")) h.assertTrue(o.has("napuli.ui.phone.city." + k) && o.has("napuli.ui.phone.city." + k + ".note"), l + " " + k);
+            for (var k : Phones.CITY) h.assertTrue(o.has("napuli.ui.phone.city." + k) && o.has("napuli.ui.phone.city." + k + ".note"), l + " " + k);
         } catch (IOException e) { throw new UncheckedIOException(e); }
         h.succeed();
     }

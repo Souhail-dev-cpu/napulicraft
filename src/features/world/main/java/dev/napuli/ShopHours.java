@@ -60,7 +60,12 @@ final class ShopHours {
     static Front front(RealMap.Item item) {
         var map = RealMap.get();
         return new Front(new BlockPos(item.x(), RealNaplesGenerator.SEA + map.ground(item.x(),item.z()) + 1,item.z()),
-                RealNaplesGenerator.dir(item.facing()),item.kind(),item.text());
+                RealNaplesGenerator.dir(item.facing()),item.kind(),name(item));
+    }
+    /** some offices have a trade the map did not know */
+    static String name(RealMap.Item item) {
+        var office = item.kind().equals("ufficio") ? Uffici.at(item.x(), item.z()) : null;
+        return office == null ? item.text() : office.name();
     }
 
     static Front business(RealPlaces.Shop shop) {

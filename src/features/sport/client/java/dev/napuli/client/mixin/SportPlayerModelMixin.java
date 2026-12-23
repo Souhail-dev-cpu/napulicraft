@@ -22,6 +22,8 @@ abstract class SportPlayerModelMixin {
         // sleeves, trousers and jacket hang on their limb and follow it by themselves
         boolean posed = SportActionClient.pose((PlayerModel) (Object) this, state.id, state.ageInTicks), shaped = PhysiqueClient.shape((PlayerModel) (Object) this, state);
         SportActionClient.wearing((PlayerModel) (Object) this, state.id, posed || shaped);
+        dev.napuli.client.ReclineClient.pose((PlayerModel) (Object) this, state.id);
+        dev.napuli.client.BiciClient.pose((PlayerModel) (Object) this, state.id, state.ageInTicks);
     }
     @Inject(method = "createMesh", at = @At("RETURN"))
     private static void napuli$jacket(CubeDeformation size, boolean slim, CallbackInfoReturnable<MeshDefinition> made) { PhysiqueClient.belly(made.getReturnValue(), PhysiqueClient.JACKET, 36, size.extend(.25f)); }

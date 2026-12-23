@@ -19,7 +19,7 @@ final class ShopKeepers {
             this.shop = shop;
             int seed = Math.floorMod(shop.street().hashCode(), 9973);
             var place = place(rooms, at);
-            if (place != null) actor(place, 180, NapoliResident.Role.PASSERBY, seed, NAMES[seed % NAMES.length], line(shop.kind())).setRosterLook(RosterAppearance.look(0, look(seed)));
+            if (place != null) actor(place, 180, NapoliResident.Role.PASSERBY, seed, NAMES[seed % NAMES.length], Uffici.line(shop)).setRosterLook(RosterAppearance.look(0, look(seed)));
         }
     }
     private static final Map<BlockPos, Counter> OPEN = new HashMap<>();
@@ -74,6 +74,16 @@ final class ShopKeepers {
             Lotto.open(p);
             return InteractionResult.SUCCESS;
         });
+        // whoever offers something more than goods
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (hand != InteractionHand.MAIN_HAND || level.dimension() != SalesRooms.LEVEL || !(player instanceof ServerPlayer p)) return InteractionResult.PASS;
+            for (var c : OPEN.values()) if (c.people.contains(entity) && service(p, c.shop)) return InteractionResult.SUCCESS;
+            return InteractionResult.PASS;
+        });
+    }
+    private static boolean service(ServerPlayer p, ShopHours.Front shop) {
+        if (Animali.shop(shop.name())) return Animali.vet(p) > 0;
+        return switch (shop.kind()) { case "barbiere" -> Aspetto.open(p) > 0; case "farmacia" -> Salute.pharmacy(p) > 0; case "fiori" -> Amore.flowers(p); case "ufficio" -> Uffici.open(p, shop); default -> false; };
     }
     private ShopKeepers() {}
 }

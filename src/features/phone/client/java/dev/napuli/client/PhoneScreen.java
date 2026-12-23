@@ -321,8 +321,8 @@ final class PhoneScreen extends Screen {
             }
             case "service_city"->{
                 serviceTabs();
-                String[] rows={"mezzi","vicino","multe","lotto","pesca"};
-                for(int i=0;i<rows.length;i++){var row=rows[i];int y=122+i*58;tap(24,y,200,50,t("phone.city."+row),()->request("city",row,""),surface(),false,g->{text(g,t("phone.city."+row).getString(),36,y+11,ink(),178);text(g,t("phone.city."+row+".note").getString(),36,y+28,muted(),178);});}
+                String[] rows=dev.napuli.Phones.CITY;int start=pageStart(rows.length,5);paging(rows.length,5,438);
+                for(int i=start;i<Math.min(start+5,rows.length);i++){var row=rows[i];int y=122+(i-start)*58;tap(24,y,200,50,t("phone.city."+row),()->request("city",row,""),surface(),false,g->{text(g,t("phone.city."+row).getString(),36,y+11,ink(),178);text(g,t("phone.city."+row+".note").getString(),36,y+28,muted(),178);});}
             }
             case "service_activity"->{
                 serviceTabs();

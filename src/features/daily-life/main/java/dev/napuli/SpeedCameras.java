@@ -64,13 +64,18 @@ public final class SpeedCameras {
         NapoliNotice.show(p, DailyLife.line("Flash! Autovelox di " + place + ": " + speed + " km/h con limite " + LIMIT + ". Multa di " + amount + " €, " + fine.due(fine.day()) + " € se paghi entro " + DISCOUNT_DAYS + " giorni."));
         return fine;
     }
+    /** any other fine of the road: no speed on the sheet */
+    static Fine ticket(ServerPlayer p, String what, int amount) {
+        var all = new ArrayList<>(p.getAttachedOrElse(FINES, List.of())); var fine = new Fine(all.stream().mapToInt(Fine::id).max().orElse(0) + 1, Patente.today(p), what, 0, amount); all.add(fine); while (all.size() > 24) all.removeFirst(); p.setAttached(FINES, List.copyOf(all));
+        p.sendSystemMessage(DailyLife.line("Multa: " + what + ", " + amount + " €. Entro " + DISCOUNT_DAYS + " giorni paghi " + fine.due(fine.day()) + " €: /multe.")); return fine;
+    }
     static int menu(ServerPlayer p) {
         long today = NapoliBroadcast.day(p.level());
         var rows = new ArrayList<CompanionBoard.Entry>();
         for (var f : p.getAttachedOrElse(FINES, List.of()).reversed()) {
             long age = today - f.day();
             String state = age < DISCOUNT_DAYS ? "Sconto del 30% ancora per " + (DISCOUNT_DAYS - age) + (DISCOUNT_DAYS - age == 1 ? " giorno" : " giorni") : age < OVERDUE_DAYS ? "Importo pieno, raddoppia tra " + (OVERDUE_DAYS - age) + " giorni" : "Scaduta: importo doppio";
-            rows.add(new CompanionBoard.Entry(f.place() + " · " + f.speed() + " km/h · paga " + f.due(today) + " €", Hud.date(f.day()) + " · " + state, "multe paga/" + f.id()));
+            rows.add(new CompanionBoard.Entry(f.place() + (f.speed() > 0 ? " · " + f.speed() + " km/h" : "") + " · paga " + f.due(today) + " €", Hud.date(f.day()) + " · " + state, "multe paga/" + f.id()));
         }
         if (rows.isEmpty()) rows.add(new CompanionBoard.Entry("Nessuna multa da pagare", "Il limite in città è " + LIMIT + " km/h. Gli autovelox sono arancioni e segnalati da un cartello.", ""));
         return CityCompanion.show(p, "multe", "Multe", rows);
@@ -130,6 +135,7 @@ public final class SpeedCameras {
         p.level().sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xffffffff), c.at().getX() + .5, c.at().getY() + 1.5, c.at().getZ() + .5, 1, 0, 0, 0, 0);
         p.level().playSound(null, c.at(), SoundEvents.SPYGLASS_USE, SoundSource.BLOCKS, 1.4f, 1.6f);
         fine(p, c.place(), speed);
+        Patente.lose(p, Patente.points(speed - LIMIT - TOLERANCE), speed + " km/h con limite " + LIMIT);
         return true;
     }
     static void register() {

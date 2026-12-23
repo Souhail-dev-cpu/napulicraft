@@ -203,6 +203,7 @@ public final class NapoliStreet {
         int before = player.getAttachedOrElse(FULLNESS, 0);
         var dish = NapoliKitchen.food(food);
         Physique.ate(player, food, dish != null && dish.fried());
+        Salute.ate(player, food);
         int amount = Math.max(2, nutrition.nutrition() / 2) + KitchenEffects.friedBonus(player, food);
         if (amount == 0) return;
         int after = Math.min(60, before + amount);

@@ -79,7 +79,7 @@ final class RealShops {
             int signY = Math.max(street + 3, SEA + map.ground(tx,tz) + 3
                     + (RealNaplesGenerator.halfStep(map,tx,tz,map.surface(tx,tz)) ? 1 : 0));
             c.set(tx, signY, tz, state);
-            c.chunk.setBlockEntity(new StreetFurniture.Name(new BlockPos(tx, signY, tz), state).with(shop.text()));
+            c.chunk.setBlockEntity(new StreetFurniture.Name(new BlockPos(tx, signY, tz), state).with(ShopHours.name(shop)));
         }
     }
 

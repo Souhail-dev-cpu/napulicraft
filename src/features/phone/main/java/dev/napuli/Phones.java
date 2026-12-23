@@ -27,6 +27,8 @@ import net.minecraft.world.level.Level;
 
 /** Server-owned SIM accounts and private mail. A stolen handset never transfers its owner's conversations. */
 public final class Phones {
+    /** the pages of the city that open from the phone */
+    public static final String[] CITY={"bici","mezzi","patente","vicino","salute","animali","amore","rifiuti","bradisismo","multe","lotto","mare","feste","pesca"};
     public static final Map<PhoneModel,Item> ITEMS=new EnumMap<>(PhoneModel.class);
     public static Item CHARGER;
     static final int MAIL_LIMIT=64, RING_TICKS=600;
@@ -158,6 +160,15 @@ public final class Phones {
             case "city" -> {
                 switch(request.target()){
                     case "mezzi" -> MyVehicles.menu(p);
+                    case "bici" -> Biciclette.menu(p);
+                    case "patente" -> Patente.menu(p);
+                    case "animali" -> Animali.menu(p);
+                    case "salute" -> Salute.page(p);
+                    case "amore" -> Amore.page(p);
+                    case "rifiuti" -> Rifiuti.page(p);
+                    case "bradisismo" -> Bradisismo.page(p);
+                    case "mare" -> Mare.menu(p);
+                    case "feste" -> Feste.page(p);
                     case "vicino" -> NearMe.menu(p);
                     case "multe" -> SpeedCameras.menu(p);
                     case "lotto" -> Lotto.open(p);

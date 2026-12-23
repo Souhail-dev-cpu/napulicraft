@@ -384,7 +384,7 @@ public final class CityVehicle extends PathfinderMob implements RadioVehicle {
     @Override public LivingEntity getControllingPassenger(){return getFirstPassenger() instanceof Player p&&(stolenVehicle()||isOwner(p))?p:null;}
     @Override protected void tickRidden(Player driver,Vec3 input){super.tickRidden(driver,input);setRot(driver.getYRot(),driver.getXRot()*.25f);yRotO=yBodyRot=yHeadRot=getYRot();}
     @Override protected Vec3 getRiddenInput(Player driver,Vec3 input){return mechanics.disabled()?Vec3.ZERO:new Vec3(0,0,driver.zza<0?driver.zza*.3:driver.zza);}
-    @Override protected float getRiddenSpeed(Player driver){return .52f*mechanics.speedFactor();}
+    @Override protected float getRiddenSpeed(Player driver){return .52f*mechanics.speedFactor()*(hasAttached(Patente.SCHOOL)?.68f:1);}
     @Override protected void positionRider(Entity p,Entity.MoveFunction move){
         if(towTruck()&&VehicleMechanics.supported(p)){
             var at=RoadsideMechanic.rampPosition(this,winchProgress());

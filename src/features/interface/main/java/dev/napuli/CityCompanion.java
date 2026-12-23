@@ -47,6 +47,12 @@ final class CityCompanion {
         var entries=new ArrayList<CompanionBoard.Entry>();
         entries.add(CityCompanionship.row("Squadre e campionati","Calcio, basket, pallavolo: provino, allenamenti, partite.","squadra"));
         entries.add(CityCompanionship.row("Il tuo corpo","Peso, muscoli e fisico: quanto mangi e quanto ti muovi.","corpo"));
+        entries.add(CityCompanionship.row("Bici e monopattini","Le rastrelliere vicine, la corsa, l'abbonamento.","bici"));
+        entries.add(CityCompanionship.row("Amore e matrimonio","Appuntamenti, anello, nozze e vita in due.","amore"));
+        entries.add(CityCompanionship.row("Patente e assicurazione","Punti, scuola guida, multe e deposito.","patente"));
+        entries.add(CityCompanionship.row("Rifiuti e differenziata","Cosa si butta stasera, bidoni, turno da netturbino.","rifiuti"));
+        entries.add(CityCompanionship.row("Bradisismo","Le scosse dei Campi Flegrei e dove mettersi al riparo.","bradisismo"));
+        entries.add(CityCompanionship.row("I miei animali","Randagi adottati, fame, veterinario.","animali"));
         entries.add(CityCompanionship.row("Navi e aerei","Orari del porto e dell'aeroporto.","viaggi"));
         entries.add(CityCompanionship.row("Richieste dei vicini","Scorte, aiuti e oggetti smarriti con un compenso reale.","incarichi"));
         entries.add(CityCompanionship.row("Arreda casa","Acquista mobili, spostali e rinnova i pavimenti.","arreda"));
@@ -102,6 +108,8 @@ final class CityCompanion {
         if(id.startsWith("bottega/"))entries.add(new CompanionBoard.Entry(t("menu.shop"),t("menu.shop_help"),"negozio apri "+id.substring(8)));
         return show(p,"luogo/"+id,d.name(),entries);
     }
+    /** takes the pin away if it is still the one of this errand */
+    static void unpin(ServerPlayer p,String name){var g=p.getAttached(GOAL);if(g!=null&&g.name().equals(name))p.removeAttached(GOAL);}
     static void pin(ServerPlayer p,Goal goal){p.setAttached(GOAL,goal);p.setAttached(TRACK,"meta");p.removeAttached(NapoliAtlasGuide.TARGET);p.removeAttached(CityNetwork.WAYPOINT);}
     static int follow(ServerPlayer p,String id){if(!inCity(p))return fail(p,t("error.city"));var d=destinations(p).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(d==null)return fail(p,t("atlas.unavailable"));pin(p,new Goal(d.name().getString(),d.position(),d.name()));NapoliNotice.show(p,t("nav.follow",d.name()));return 1;}
     static int trackers(ServerPlayer p){var selected=p.getAttachedOrElse(TRACK,"auto");var entries=new ArrayList<CompanionBoard.Entry>();for(var id:TRACKERS)entries.add(new CompanionBoard.Entry(t("tracker.option",selected.equals(id)?"✓":"○",t("tracker."+id)),t("tracker.saved"),"compagno obiettivo "+id));return show(p,"obiettivi",t("tracker.title"),entries);}

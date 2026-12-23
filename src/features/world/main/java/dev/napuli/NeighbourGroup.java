@@ -17,6 +17,7 @@ class NeighbourGroup {
     final List<NapoliResident> people = new ArrayList<>();
     final List<Display.ItemDisplay> props = new ArrayList<>();
     int age;
+    private final List<BlockPos> lamps = new ArrayList<>();
 
     NeighbourGroup(ServerLevel level, BlockPos at) {
         this.level = level;
@@ -66,6 +67,15 @@ class NeighbourGroup {
         return item;
     }
 
+    /** invisible light, as strong as the bulbs that are drawn there */
+    void lamp(double x, double y, double z, int strength) {
+        var p = BlockPos.containing(x, y, z);
+        if (!level.getBlockState(p).isAir()) return;
+        level.setBlock(p, net.minecraft.world.level.block.Blocks.LIGHT.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LEVEL, strength), 2 | 16);
+        lamps.add(p);
+    }
+    void darken() { for (var p : lamps) if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LIGHT)) level.removeBlock(p, false); lamps.clear(); }
+
     void clearProps() {
         props.forEach(Display.ItemDisplay::discard);
         props.clear();
@@ -77,5 +87,6 @@ class NeighbourGroup {
             npc.discard();
         }
         clearProps();
+        darken();
     }
 }

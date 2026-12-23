@@ -29,7 +29,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 	private final ModelPart curls, ponytail, cap, scarf, fringe, bob, braid, curlsTop, earrings, hood, bag, waves, sidePart;
 	private final ModelPart peppePortrait, nose, ears, apron, beltPouch, spectacles;
 	private final ModelPart browRight,browLeft,lidRight,lidLeft;
-	private final ModelPart toque, coppola, mandolin, headscarf, longHair, bun, hairband, skirt, ccCap, beret, bandana;
+	private final ModelPart toque, coppola, mandolin, headscarf, longHair, bun, hairband, skirt, ccCap, beret, bandana, gown, veil;
 
 	NapoliResidentModel(ModelPart root) {
 		super(root);
@@ -47,7 +47,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		hood = body.getChild("hood"); bag = body.getChild("bag"); waves = head.getChild("waves"); sidePart = head.getChild("side_part");
 		toque = head.getChild("toque"); coppola = head.getChild("coppola"); mandolin = body.getChild("mandolin");
 		headscarf = head.getChild("headscarf"); longHair = head.getChild("long_hair"); bun = head.getChild("bun");
-		hairband = head.getChild("hairband"); skirt = body.getChild("skirt"); ccCap = head.getChild("cc_cap");
+		hairband = head.getChild("hairband"); skirt = body.getChild("skirt"); gown = body.getChild("gown"); veil = head.getChild("veil"); ccCap = head.getChild("cc_cap");
 		beret = head.getChild("beret"); bandana = head.getChild("bandana");
 	}
 
@@ -188,6 +188,9 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		head.addOrReplaceChild("bun", CubeListBuilder.create().texOffs(22, 90).addBox(-1.5f, -9.8f, 2, 3, 3, 3), PartPose.ZERO);
 		head.addOrReplaceChild("hairband", CubeListBuilder.create().texOffs(36, 90).addBox(-4.4f, -8.3f, -4.4f, 8.8f, 1, 8.8f), PartPose.ZERO);
 		torso.addOrReplaceChild("skirt", CubeListBuilder.create().texOffs(74, 90).addBox(-4.2f, 8.7f, -2.3f, 8.4f, 2, 4.6f).addBox(-4.5f, 10.5f, -2.6f, 9, 4, 5.2f), PartPose.ZERO);
+		// the bride: two tiers of skirt down to the shoes, a comb of flowers and the veil on her back (they use the room of hats she never wears)
+		torso.addOrReplaceChild("gown", CubeListBuilder.create().texOffs(40, 104).addBox(-5, 9.6f, -3, 10, 5, 6).texOffs(0, 104).addBox(-5.5f, 14.4f, -3.5f, 11, 9, 7), PartPose.ZERO);
+		head.addOrReplaceChild("veil", CubeListBuilder.create().texOffs(36, 90).addBox(-5, -9.1f, -2.4f, 10, 1, 7).texOffs(80, 104).addBox(-5, -8.9f, 4.7f, 10, 18, .4f), PartPose.ZERO);
 		head.addOrReplaceChild("cc_cap", CubeListBuilder.create().texOffs(0, 104).addBox(-4.5f, -10.6f, -4.5f, 9, 3.2f, 9)
 				.texOffs(0, 117).addBox(-3.5f, -7.4f, -6.3f, 7, 0.8f, 2)
 				.texOffs(84, 24).addBox(-.5f, -9.7f, -4.9f, 1, 1, 1), PartPose.ZERO);                  // carabiniere cap + visor
@@ -331,6 +334,7 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 		mandolin.visible = on.contains("mandolin"); headscarf.visible = on.contains("headscarf"); longHair.visible = on.contains("long_hair");
 		bun.visible = on.contains("bun"); hairband.visible = on.contains("hairband"); skirt.visible = on.contains("skirt");
 		ccCap.visible = on.contains("cc_cap"); beret.visible = on.contains("beret"); bandana.visible = on.contains("bandana");
+		gown.visible = veil.visible = state.bride; if (state.bride) hairband.visible = skirt.visible = bag.visible = false;
 		// girls: slimmer arms (scaled around the shoulder, they stay attached to the body)
 		float arm = female(state.role, state.variant) ? 0.75f : 1f;
 		rightArm.xScale = arm; leftArm.xScale = arm; rightArm.zScale = arm == 1f ? 1f : 0.9f; leftArm.zScale = rightArm.zScale;
@@ -404,7 +408,9 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
             joints.rightElbow.xRot=joints.leftElbow.xRot=-.23f;
         }
         ears.visible=!peppe && !lina && !fire && !curls.visible && !bob.visible && !longHair.visible && !headscarf.visible;
+        if (state.bride && !state.isPassenger && !state.sleeping) { rightLeg.xRot *= .3f; leftLeg.xRot *= .3f; joints.rightKnee.xRot = joints.leftKnee.xRot = 0; } // small steps: the gown is long
         PhysiqueClient.shape(this, state.footballActor);
+        if (ReclineClient.pose(this, state.footballActor)) joints.rest(state.footballActor % 3 == 0);
         SlopeFeet.settle(this, state);
         state.worn = SportActionClient.wear(this, joints.rightElbow.visible);
 	}
@@ -423,7 +429,8 @@ final class NapoliResidentModel extends HumanoidModel<NapoliResidentModel.State>
 	// Coprime stride distributes neighbouring census entries across different silhouettes.
     static int shape(int look){return (dev.napuli.RosterAppearance.texture(look)*719+dev.napuli.RosterAppearance.faceShape(look)*457)%3000;}
     static final class State extends HumanoidRenderState {
-        boolean diningChair;
+        boolean diningChair, bride;
+        int vest;
         float sip;
         final ResidentMotion.Frame motion = new ResidentMotion.Frame();
         /** the pose just drawn, for the clothes that are a model of their own (shirts, helmets) */

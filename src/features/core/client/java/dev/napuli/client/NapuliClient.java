@@ -73,6 +73,17 @@ public class NapuliClient implements ClientModInitializer {
 		NetClient.register();
 		HoopsClient.register();
 		PhysiqueClient.register();
+		FesteClient.register();
+		AspettoClient.register();
+		PatenteClient.register();
+		BradisismoClient.register();
+		MatrimonioClient.register();
+		registerRenderer(Napuli.BICI, MezzoRenderer::new);
+		registerRenderer(Napuli.CANE, CaneRenderer::new);
+		net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry.registerModelLayer(CaneRenderer.LAYER, CaneRenderer.Shape::layer);
+		registerRenderer(Napuli.GATTO, ctx -> (net.minecraft.client.renderer.entity.EntityRenderer) new net.minecraft.client.renderer.entity.CatRenderer(ctx));
+		registerRenderer(Napuli.PEDALO, MezzoRenderer::new);
+		registerRenderer(Napuli.GOZZO, MezzoRenderer::new);
 		EmploymentScreen.register();
 		TelevisionScreen.register();
 		dev.napuli.LivingCityTest.register();
@@ -181,6 +192,8 @@ public class NapuliClient implements ClientModInitializer {
             Napuli.id("textures/entity/kebabbaro.png"),Napuli.id("textures/entity/barista.png"),
             Napuli.id("textures/entity/pizzaiolo_locale.png"),Napuli.id("textures/entity/cuoco.png"),Napuli.id("textures/entity/friggitore.png")};
         @Override public Identifier getTextureLocation(NapoliResidentModel.State state) {
+            if(state.vest>0) return Napuli.id("textures/entity/rifiuti/netturbino_"+(state.vest-1)+".png");
+            if(state.bride) return Napuli.id("textures/entity/nozze/sposa_"+state.role.id()+".png");
             if(state.staff!=dev.napuli.NapoliResident.Staff.NONE) return STAFF_TEXTURES[state.staff.ordinal()];
 			if (state.rosterLook>=0) {
 				int index = dev.napuli.RosterAppearance.texture(state.rosterLook);
@@ -245,6 +258,8 @@ public class NapuliClient implements ClientModInitializer {
             }
             state.speech=NpcSpeechBubbles.extract(npc,partialTick);
 			state.role = npc.role();
+			state.vest = npc.getAttachedOrElse(dev.napuli.Raccolta.VEST, 0);
+			state.bride = state.role.social() && npc.getAttachedOrElse(dev.napuli.Amore.WHITE, false);
             state.policeProp=state.role==dev.napuli.NapoliResident.Role.CARABINIERE && dev.napuli.PoliceResponse.prop(npc.getMainHandItem());
             state.policeShield=state.role==dev.napuli.NapoliResident.Role.CARABINIERE && npc.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD);
 			state.staff=npc.staff();

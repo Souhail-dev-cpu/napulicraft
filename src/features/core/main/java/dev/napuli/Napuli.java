@@ -81,6 +81,12 @@ public class Napuli implements ModInitializer {
 	public static final EntityType<GameTable> GAME_TABLE = entity("passatempo",
 			EntityType.Builder.<GameTable>of(GameTable::new, MobCategory.MISC).noLootTable().sized(1f, 1f).clientTrackingRange(5).updateInterval(1));
 
+	public static final EntityType<Bicicletta> BICI = entity("bici", EntityType.Builder.<Bicicletta>of(Bicicletta::new, MobCategory.MISC).noLootTable().sized(.7f, 1.15f).clientTrackingRange(10).updateInterval(2));
+	public static final EntityType<Cane> CANE = entity("cane", EntityType.Builder.<Cane>of(Cane::new, MobCategory.MISC).noLootTable().sized(.6f, .8f).eyeHeight(.68f).clientTrackingRange(10));
+	public static final EntityType<Gatto> GATTO = entity("gatto", EntityType.Builder.<Gatto>of(Gatto::new, MobCategory.MISC).noLootTable().sized(.6f, .7f).eyeHeight(.35f).clientTrackingRange(8));
+	public static final EntityType<Barca> PEDALO = entity("pedalo", EntityType.Builder.<Barca>of(Barca::new, MobCategory.MISC).noLootTable().sized(1.7f, .62f).clientTrackingRange(10));
+	public static final EntityType<Barca> GOZZO = entity("gozzo", EntityType.Builder.<Barca>of(Barca::new, MobCategory.MISC).noLootTable().sized(2f, .62f).clientTrackingRange(12));
+
 	private static <T extends net.minecraft.world.entity.Entity> EntityType<T> entity(String name, EntityType.Builder<T> b) {
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
 		return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, b.build(key));
@@ -253,6 +259,9 @@ public class Napuli implements ModInitializer {
 		FabricDefaultAttributeRegistry.register(MUNACIELLO, Munaciello.attributes());
 		FabricDefaultAttributeRegistry.register(GIGANTE, MunacielloGigante.attributes());
 		FabricDefaultAttributeRegistry.register(MOTORINO, Motorino.attributes());
+		FabricDefaultAttributeRegistry.register(BICI, Bicicletta.attributes());
+		FabricDefaultAttributeRegistry.register(CANE, net.minecraft.world.entity.animal.wolf.Wolf.createAttributes());
+		FabricDefaultAttributeRegistry.register(GATTO, net.minecraft.world.entity.animal.feline.Cat.createAttributes());
 		FabricDefaultAttributeRegistry.register(CITY_VEHICLE, CityVehicle.attributes());
 		CityVehicle.register();
 		ServerTickEvents.END_SERVER_TICK.register(Spawner::tick);
@@ -288,6 +297,18 @@ public class Napuli implements ModInitializer {
 		NetCourts.register();
 		Squads.register();
 		Physique.register();
+		CityScenes.register();
+		Feste.register();
+		Aspetto.register();
+		Salute.register();
+		Mare.register();
+		Sdraiati.register();
+		Animali.register();
+		Biciclette.register();
+		Patente.register();
+		Bradisismo.register();
+		Rifiuti.register();
+		Amore.register();
 		CityHeists.register();
 		NapoliCivicLife.register();
 		CitySimulation.register();

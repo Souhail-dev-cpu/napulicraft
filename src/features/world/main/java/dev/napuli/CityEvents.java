@@ -15,8 +15,14 @@ final class CityEvents {
     private static final AttachmentType<Long> ANNOUNCED=AttachmentRegistry.<Long>builder().persistent(Codec.LONG).buildAndRegister(Napuli.id("city_event_day"));
     private static final AttachmentType<Integer> REPUTATION=AttachmentRegistry.<Integer>builder().persistent(Codec.INT).buildAndRegister(Napuli.id("city_reputation"));
     static Event event(long day) { return Event.values()[Math.floorMod(day,Event.values().length)]; }
-    static boolean active(ServerLevel city) { return NapoliBroadcast.time(city)>=8500&&NapoliBroadcast.time(city)<11500; }
-    static boolean danger(ServerLevel city) { return active(city)&&(event(NapoliBroadcast.day(city))==Event.FIRE_DRILL||event(NapoliBroadcast.day(city))==Event.FLOOD_ALERT); }
+    private static boolean active(long time) { return time>=8500&&time<11500; }
+    static boolean active(ServerLevel city) { return active(NapoliBroadcast.time(city)); }
+    static boolean danger(ServerLevel city) { return danger(city,NapoliBroadcast.time(city)); }
+    static boolean danger(ServerLevel city,long time) {
+        if (!active(time)) return false;
+        var today = event(NapoliBroadcast.day(city));
+        return today==Event.FIRE_DRILL || today==Event.FLOOD_ALERT;
+    }
     static boolean celebrating(ServerLevel city) { var match=NapoliBroadcast.match(NapoliBroadcast.day(city));return match!=null&&match.win()&&NapoliBroadcast.time(city)>=NapoliBroadcast.finalTime(NapoliBroadcast.day(city))&&NapoliBroadcast.time(city)<19000; }
     static int price(ServerLevel city,int base) { return Math.max(1,(base*(celebrating(city)?120:active(city)&&event(NapoliBroadcast.day(city))==Event.MARKET?85:100)+99)/100); }
     static String label(Event e) {return switch(e){case MARKET->"Mercato di quartiere";case CONCERT->"Concerto in piazza";case FESTIVAL->"Festa patronale";case CHARITY->"Raccolta di beneficenza";case STRIKE->"Sciopero dei trasporti";case PROTEST->"Assemblea cittadina";case FIRE_DRILL->"Esercitazione antincendio";case FLOOD_ALERT->"Allerta pioggia e allagamenti";case ROAD_WORKS->"Lavori stradali";case OPENING->"Inaugurazione negozi";};}

@@ -1,21 +1,29 @@
 // The real street network as a graph, for buses, scooters, residents on foot and the navigator.
 // Usage: node roads.mjs <work dir> <out dir>    Reads osm/*.json.gz, writes strade.gz
-// Format: int magic, int nodes, int edges, nodes (short x, short z), edges (int a, int b, byte flags: 1 = cars, 2 = wide, 4 = steps)
+// Format: int magic, int nodes, int edges, nodes (short x, short z), edges (int a, int b,
+// byte flags: 1 = cars, 2 = wide, 4 = steps, 8 = no foot traffic, 16 = bridge, 32 = tunnel)
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { X, Z, x0, x1, z0, z1 } from './area.mjs';
+import { align } from './clearance.mjs';
 const [work, out] = process.argv.slice(2), dir = path.join(work, 'osm');
-const CARS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'primary_link', 'secondary_link', 'tertiary_link']), WIDE = new Set(['primary', 'secondary', 'tertiary']);
+const CARS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'primary_link', 'secondary_link', 'tertiary_link', 'service', 'motorway', 'motorway_link', 'trunk', 'trunk_link']);
+const WIDE = new Set(['primary', 'secondary', 'tertiary', 'motorway', 'trunk']);
 const FEET = new Set(['pedestrian', 'footway', 'path', 'steps', 'service', 'track']);
 const at = new Map(), ways = new Map();
 for (const f of fs.readdirSync(dir).filter(f => /^-?\d+_-?\d+\.json\.gz$/.test(f))) for (const e of JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, f))))) {
   if (e.type === 'node') { if (!at.has(e.id)) at.set(e.id, [X(e.lon), Z(e.lat)]); }
   else if (e.type === 'way' && e.tags?.highway && !ways.has(e.id)) {
-    const t = e.tags, cars = CARS.has(t.highway) && t.access !== 'private' && t.access !== 'no';
-    // no tunnels, bridges below or above the ground the map knows, indoor passages, private yards
-    if (!cars && !FEET.has(t.highway) || t.tunnel && t.tunnel !== 'building_passage' && t.tunnel !== 'no' || +t.layer < 0 || t.indoor === 'yes' || t.area === 'yes' || ['private', 'no'].includes(t.access)) continue;
-    ways.set(e.id, { n: e.nodes, f: (cars ? 1 : 0) | (WIDE.has(t.highway) ? 2 : 0) | (t.highway === 'steps' ? 4 : 0) });
+    const t = e.tags, express = /^(motorway|trunk)/.test(t.highway);
+    const bridge = /^(yes|viaduct|boardwalk)$/.test(t.bridge), tunnel = /^(yes|1|covered)$/.test(t.tunnel);
+    const cars = CARS.has(t.highway) && !['no','private','agricultural','forestry'].includes(t.motorcar ?? t.motor_vehicle ?? t.vehicle)
+      && t.service !== 'emergency_access' && t.tunnel !== 'building_passage';
+    const walk = !express && !tunnel && t.foot !== 'no' && (FEET.has(t.highway) || CARS.has(t.highway));
+    if (!cars && !walk || t.indoor === 'yes' || t.area === 'yes' || ['private', 'no'].includes(t.access)
+      || t.location === 'underground' || +t.layer < 0 && !tunnel) continue;
+    ways.set(e.id, { n: e.nodes, f: (cars ? 1 : 0) | (WIDE.has(t.highway) ? 2 : 0) | (t.highway === 'steps' ? 4 : 0)
+      | (walk ? 0 : 8) | (bridge ? 16 : tunnel ? 32 : 0) });
   }
 }
 const used = new Map(); for (const w of ways.values()) w.n.forEach((id, i) => used.set(id, (used.get(id) || 0) + (i && i < w.n.length - 1 ? 1 : 2)));
@@ -37,11 +45,21 @@ for (const w of ways.values()) {
   });
 }
 // long stretches get points every 30 m, so that a route can be joined anywhere
-const list = [];
+let list = [];
 for (const [k, f] of edges) {
   const [a, b] = k.split(',').map(Number), p = nodes[a], q = nodes[b], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 30);
   let last = a; for (let i = 1; i < n; i++) { nodes.push([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]); list.push([last, nodes.length - 1, f]); last = nodes.length - 1; }
   list.push([last, b, f]);
+}
+for (const p of nodes) { p[0]=Math.floor(p[0]); p[1]=Math.floor(p[1]); }
+list = align(nodes,list);
+// The game's prison has a driveway from Via Francesco Lauria across
+// the green (RealGrounds.access). Join it above the crossing underpass.
+const spur = ([x,z]) => nodes.findIndex(([a,b])=>x===a && z===b);
+const street=spur([2559,-2533]), gate=spur([2567,-2508]);
+if (street>=0 && gate>=0) {
+  const turn=nodes.push([2564,-2532])-1, forecourt=nodes.push([2564,-2511])-1;
+  list.push([street,turn,1],[turn,forecourt,1],[forecourt,gate,1]);
 }
 // the biggest connected net; cars that end up in a separate yard become paths
 const part = test => { const p = nodes.map((_, i) => i), find = i => { while (p[i] !== i) i = p[i] = p[p[i]]; return i; }; for (const [a, b, f] of list) if (test(f)) p[find(a)] = find(b); const n = new Map(); nodes.forEach((_, i) => n.set(find(i), (n.get(find(i)) || 0) + 1)); const top = [...n].sort((a, b) => b[1] - a[1])[0][0]; return i => find(i) === top; };

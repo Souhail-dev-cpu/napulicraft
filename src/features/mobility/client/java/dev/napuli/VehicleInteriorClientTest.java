@@ -36,7 +36,7 @@ public final class VehicleInteriorClientTest {
             if(++age>400)throw new IllegalStateException("Deadline phase="+phase+" kind="+kind);
             // The old fixed Y=64 is underground on the 1:1 city. Use the open square at street level.
             var square=RealNaples.arrival(new RealNaples.Stop(10,3,57));
-            double x=square.getX()+.5,z=square.getZ()+.5,y=RealSlope.height(x,z);
+            double x=square.getX()+.5,z=square.getZ()+.5,y=RealSlope.streetHeight(x,z);
             switch(phase){
                 case 0->{if(age<35)return;CityLifeConfig.settings.policePatrolLimit=0;CityLifeConfig.settings.nightThieves=0;var remove=new ArrayList<NapoliResident>();for(var e:city.getAllEntities())if(e instanceof NapoliResident n)remove.add(n);remove.forEach(NapoliResident::discard);p.setPermanentlyInvulnerable(true);server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set 5000");p.teleportTo(city,x+5,y+.3,z-6,Set.of(),45,8,true);next(1);}
                 case 1->{if(age<40)return;vehicle=Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);check(vehicle!=null,"Vehicle created");vehicle.configureNetwork("",kind);vehicle.addTag(VehicleTheft.TAG);vehicle.snapTo(x,y,z,0,0);city.addFreshEntity(vehicle);next(2);}

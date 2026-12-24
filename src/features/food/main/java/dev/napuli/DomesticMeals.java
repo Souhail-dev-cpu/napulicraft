@@ -76,7 +76,7 @@ final class DomesticMeals {
         var fixture = switch (step) {
             case FRIDGE -> CityLivingHomes.use(house, CityLivingHomes.Furniture.FRIDGE);
             case COOK -> CityLivingHomes.use(house, CityLivingHomes.Furniture.STOVE);
-            case DISHES -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SINK);
+            case DISHES -> ApartmentPlan.of(house.unit()).kitchenSink();
             case TABLE, EAT -> null;
         };
         BlockPos target = fixture == null ? RealRooms.table(house.unit()).stand() : fixture.stand();
@@ -85,7 +85,7 @@ final class DomesticMeals {
         if (step == Step.COOK && meal.performed() < 0 && !city.getEntitiesOfClass(NapoliResident.class,
                 new net.minecraft.world.phys.AABB(target).inflate(.6), other -> other != npc
                         && other.activity() == NapoliHouseholds.Activity.COOK).isEmpty()) {
-            BlockPos spare = table.below().north();
+            BlockPos spare = ApartmentPlan.of(house.unit()).meal(1);
             var path = npc.getNavigation().createPath(spare, 0);
             if (path != null && path.canReach()) {
                 npc.setActivity(NapoliHouseholds.Activity.SET_TABLE);

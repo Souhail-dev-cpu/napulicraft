@@ -54,22 +54,30 @@ final class CityNeighborhood {
         }
         CityEffects.sound(city,null,npc.blockPosition(),SoundEvents.VILLAGER_AMBIENT,SoundSource.NEUTRAL,.25f,1);
     }
-    static BlockPos schoolEscort(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c){
-        long time=NapoliBroadcast.time(city),day=NapoliBroadcast.day(city);
-        if(time<2200||time>4000||Math.floorMod(day,7)>=5)return null;
-        var school=CityProfessions.Category.PUBLIC.site().offset(8,0,7);
-        if(c.age(day)<12&&!c.parents().isEmpty()){
-            var parent=city.getEntity(CityRelationships.carer(city,c));
-            if(parent instanceof NapoliResident)return parent.distanceToSqr(npc)>16?parent.blockPosition():school;
-        }else if(c.age(day)>=18){
-            var census=NapoliCivicLife.census(city);if(census==null)return null;
-            for(var child:census.people())if(!child.parents().isEmpty()&&CityRelationships.carer(city,child).equals(c.id())&&child.age(day)>=3&&child.age(day)<12){
-                var entity=city.getEntity(child.id());if(entity==null||school.distToCenterSqr(entity.position())<36)continue;
-                npc.setActivity(NapoliHouseholds.Activity.SCHOOL);
-                if(entity.distanceToSqr(npc)>16){npc.getNavigation().stop();return npc.blockPosition();}
-                return school;
+    /** Stay together on the way to the child's own school, while both actors are nearby. */
+    static boolean schoolEscort(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c) {
+        long time = NapoliBroadcast.time(city), day = NapoliBroadcast.day(city);
+        if (time < 2200 || time > 4000 || Math.floorMod(day,7) >= 5) return false;
+        int age = c.age(day);
+        if (age >= NapoliCivicLife.ADULT_AGE) {
+            var child = CityRelationships.escortedChild(city,c,time);
+            if (child == null) return false;
+            var target = CityRelationships.school(city,child);
+            var pupil = city.getEntity(child.id());
+            if (pupil instanceof NapoliResident && pupil.distanceToSqr(npc) > 16 && pupil.distanceToSqr(npc) < 16*16) {
+                npc.getNavigation().stop();
+            } else {
+                CityDomestic.move(npc,CityRoutines.localGoal(city,npc,target));
             }
-        }return null;
+            return true;
+        }
+        if (age < 3 || age >= 12 || c.parents().isEmpty()) return false;
+        var carer = city.getEntity(CityRelationships.carer(city,c));
+        if (!(carer instanceof NapoliResident adult) || adult.activity() != NapoliHouseholds.Activity.SCHOOL
+                || adult.distanceToSqr(npc) <= 16 || adult.distanceToSqr(npc) >= 16*16
+                || CityJourneys.at(city,c,CityRelationships.school(city,c),7)) return false;
+        CityDomestic.move(npc,CityRoutines.localGoal(city,npc,adult.blockPosition()));
+        return true;
     }
     static boolean tick(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity wanted){
         var scenes=SCENES.computeIfAbsent(city,k->new HashMap<>());var scene=scenes.get(c.id());long now=city.getGameTime();

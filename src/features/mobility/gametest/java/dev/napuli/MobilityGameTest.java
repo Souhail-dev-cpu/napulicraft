@@ -392,7 +392,8 @@ public final class MobilityGameTest {
         var prison = Carabinieri.RELEASE;
         var route = CityRoutes.streets(coast,prison,null);
         h.assertTrue(route.size()>20 && route.getLast().distSqr(prison)<96*96
-                && route.stream().allMatch(at -> CityStreets.open(at.getX(),at.getZ())),"One drive along real streets joins the waterfront and the prison");
+                && route.stream().allMatch(CityStreets::open),"One drive along real streets joins the waterfront and the prison. Blocked at "
+                + route.stream().filter(p -> !CityStreets.open(p)).limit(4).toList());
         var closed = new HashSet<>(route.subList(route.size()/2-2,route.size()/2+2));
         var bypass = CityRoutes.streets(coast,prison,(a,b) -> closed.contains(a) && closed.contains(b) ? 100_000 : 0);
         h.assertTrue(!bypass.isEmpty() && bypass.getLast().equals(route.getLast()) && !bypass.containsAll(closed),
@@ -411,7 +412,7 @@ public final class MobilityGameTest {
             van.setPos(Vec3.atBottomCenterOf(start));
             var route=RoadDriving.serviceStreets(city,van,goal,RoadDriving.AMBULANCE_SPEED,null);
             h.assertTrue(route.size()>2 && route.getFirst().distSqr(start)<96*96 && route.getLast().distSqr(goal)<96*96
-                    && route.stream().allMatch(at -> CityStreets.open(at.getX(),at.getZ())),
+                    && route.stream().allMatch(CityStreets::open),
                     "The clinic has a real route in both directions");
         }
         h.succeed();
@@ -548,7 +549,7 @@ public final class MobilityGameTest {
             try{var before=vehicle.position();CityMobility.drive(vehicle,city);h.assertTrue(vehicle.position().distanceToSqr(before)<.0001,"A pedestrian ahead stops the car");pedestrian.discard();
                 for(int i=0;i<65;i++)CityMobility.drive(vehicle,city);
                 h.assertTrue(vehicle.position().distanceToSqr(before)>25&&npc.getVehicle()==null&&!CityMobility.inTransit(city,c.id()),"The real car moves, parks, and releases its passenger");h.assertTrue(city.getAttached(CityMobility.OWNED).get(c.id().toString()).parked().distSqr(end)<4,"The registry records where the vehicle was actually parked");
-                h.assertTrue(vehicle.isRemoved() && city.getEntity(vehicle.getUUID()) == null, "Parking clears the physical car from the road");
+                h.assertTrue(vehicle.isRemoved() ? ResidentArrival.unobserved(city,vehicle.blockPosition()) : !vehicle.isVehicle() && vehicle.blockPosition().distSqr(end)<4, "An observed car remains parked where its driver got out");
             }finally{pedestrian.discard();npc.stopRiding();npc.discard();vehicle.discard();}
         }));h.succeed();
     }

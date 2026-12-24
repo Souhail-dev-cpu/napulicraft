@@ -29,7 +29,7 @@ Metti [Bloop-1.7.0.zip.txt](tools/shaders/Bloop-1.7.0.zip.txt) in `shaderpacks/`
 
 ## Primi passi
 
-1. **Trova casa.** Al primo ingresso puoi alloggiare a Mergellina con Mammà e Papà. Finché vivi con loro puoi usare i contenitori di entrambi i piani. La scala per le camere è in fondo alla cucina. `/casa famiglia` mostra la strada o riprova l’assegnazione se tutte le case erano occupate.
+1. **Trova casa.** Al primo ingresso puoi alloggiare con Mammà e Papà. Finché vivi con loro puoi usare i contenitori dell’appartamento, dalla cucina alla camera da letto. `/casa famiglia` mostra la strada o riprova l’assegnazione se tutte le case erano occupate.
 2. **Apri il menu** con <kbd>O</kbd>, `/compagno` o `/citta menu`. Con <kbd>Ctrl</kbd> + <kbd>F</kbd> cerca un luogo o un servizio. `/napoli luoghi` apre direttamente l’atlante.
 3. **Segui la guida** con `/inizio`. Fai clic destro su un vicino per parlargli, scegli un lavoro, prendi un mezzo e compra il pranzo. Usa `/inizio pausa` per sospendere la guida senza perdere i progressi.
 4. **Raggiungi il collocamento** con `/lavoro segui`. Al primo turno ricevi l’attrezzo del mestiere. Controlla il saldo con `/portafoglio` e le spese con `/compagno spese`.
@@ -40,8 +40,8 @@ Se ti trovi in un’altra dimensione, usa `/napoli` per entrare in città. `/nap
 
 | Cosa vuoi fare? | Da dove cominciare |
 | --- | --- |
-| [Esplorare Napoli](docs/MAPPA_NAPOLI.md) | Scegli fra 50 mete, da Piazza del Plebiscito al Vesuvio. L’atlante copre 4.096 × 1.360 blocchi. |
-| [Napoli in scala reale](docs/MAPPA_REALE.md) | `/napoli reale` apre tutta la città in scala 1:1, un blocco per metro, con i negozi veri e gli interni arredati. Dati © OpenStreetMap contributors (ODbL). È in costruzione: case, lavori e trasporti sono disponibili sulla mappa reale. |
+| [Esplorare Napoli](docs/MAPPA_NAPOLI.md) | Apri l’atlante con `/napoli luoghi` e scegli la tua meta, dal Duomo a Pietrarsa. |
+| [Napoli in scala reale](docs/MAPPA_REALE.md) | Usa `/napoli reale` per raggiungere Piazza del Plebiscito. Sulla mappa 1:1, un blocco per metro, trovi case arredate, negozi reali, scuole, lavori e trasporti. Dati © OpenStreetMap contributors (ODbL). |
 | [Muoversi fra i quartieri](docs/QUARTIERI_E_TRASPORTI.md) | `/trasporti` mostra 10 linee di bus, tram e metro. Il biglietto da **2 €** si paga alla salita e include i cambi per 6.000 tick. |
 | [Conoscere i vicini](docs/NPC_E_CONVERSAZIONI.md) | Scrivi una domanda nel dialogo o scegli **Raccontami di più**. Con `/incarichi` trovi richieste di aiuto, consegne e oggetti smarriti. |
 | [Trovare e arredare casa](docs/NAPOLI_VIVA.md#case-e-arredi) | `/casa` elenca 35 immobili. Dal cartello puoi comprare, affittare o chiedere un mutuo. Usa `/arreda` per spostare mobili e cambiare piastrelle. |
@@ -124,7 +124,7 @@ Una casa ha **5 posti ordinari** per giocatori e NPC, bambini inclusi. In **Casa
 ## Server e salvataggi
 
 - **Nuovo server dedicato.** Napoli è il mondo principale. Il server non genera Overworld, Nether ed End. Con `level-name=world` e una cartella vuota o assente, il salvataggio va in `napoli/`. Se imposti un altro nome, il server lo mantiene. Il primo avvio richiede più tempo per costruire la città.
-- **Mondo esistente.** Il server riapre il salvataggio e ripristina la posizione dei giocatori. I nuovi quartieri si completano durante l’esplorazione. Per una mappa importata, consulta [Attività negli edifici esistenti](docs/MAPPA_NAPOLI.md#attività-negli-edifici-esistenti).
+- **Mondo esistente.** Prima del passaggio alla [mappa 1:1](docs/MAPPA_REALE.md) fai una copia del mondo. La migrazione conserva anagrafe, proprietà e saldi. I tragitti ripartono sulla nuova rete. Le costruzioni e le casse della vecchia città restano nella dimensione di origine.
 - **Configurazione.** Al primo avvio la mod crea `config/napulicraft-city.json`. Parti dal file generato per la tua versione e consulta l’[esempio](docs/napulicraft-city.example.json) per personalizzarlo. Dopo le modifiche usa `/napuli reload` come operatore o riavvia il server. Se il file è illeggibile, restano attive le impostazioni precedenti.
 
 <details>

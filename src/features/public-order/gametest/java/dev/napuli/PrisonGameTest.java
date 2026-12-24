@@ -94,7 +94,7 @@ public final class PrisonGameTest {
                 if (previous == null) startedDriving.set(patrol.position());
                 else if (patrol.distanceToSqr(previous) > 70 * 70) movedTogether.set(true);
             }
-            if (movedTogether.get() && patrol.isRemoved() && patrol.blockPosition().distSqr(Carabinieri.RELEASE) <= 15 * 15)
+            if (movedTogether.get() && ServiceReturn.active(patrol) && patrol.passengerCount()==0 && patrol.serviceDriver()!=null && patrol.blockPosition().distSqr(Carabinieri.RELEASE) <= 15 * 15)
                 reachedStation.set(true);
         });
         h.succeedWhen(() -> {

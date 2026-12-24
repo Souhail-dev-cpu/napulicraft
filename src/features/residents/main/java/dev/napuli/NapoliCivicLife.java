@@ -249,7 +249,9 @@ final class NapoliCivicLife {
     }
 
     private static Citizen founder(String name, boolean woman, long day, Job job) {
-        return new Citizen(identity(name), name, woman, day - 22L * CityLifeConfig.settings.daysPerYear, SAVINGS, job.ordinal(), "", "", "", false);
+        // The eight founders have distinct jobs and share the spare places in eight public flats.
+        var home = CityLivingHomes.PUBLIC_HOMES.get(job.ordinal());
+        return new Citizen(identity(name), name, woman, day - 22L * CityLifeConfig.settings.daysPerYear, SAVINGS, job.ordinal(), "", home.id(), "", false);
     }
 
     private static UUID identity(String key) {
@@ -482,7 +484,7 @@ final class NapoliCivicLife {
             Citizen parent = profile(player.level(), UUID.fromString(c.parents()));
             if (parent != null) NpcSpeech.say(player,npc, Component.translatable("napuli.civic.parent", parent.name()));
         }
-        for (var house : NapoliMergellina.PROPERTIES) if (house.id().equals(c.property()))
-            NpcSpeech.say(player,npc, Component.translatable("napuli.civic.house", house.name()));
+        var house = CityLivingHomes.find(c.property());
+        if (house != null) NpcSpeech.say(player,npc, Component.translatable("napuli.civic.house", house.name()));
     }
 }

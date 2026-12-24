@@ -42,12 +42,12 @@ final class CityLivingHomes {
     static UsePoint use(NapoliMergellina.House h, Furniture f) {
         return points(h).stream().filter(p -> p.furniture() == f).findFirst().orElseThrow();
     }
-    static BlockPos bed(NapoliMergellina.House h, Room room) {
-        return points(h).stream().filter(p -> p.furniture() == Furniture.BED && p.room() == room).findFirst().orElseThrow().block();
+    static BlockPos bed(NapoliMergellina.House h, Room room) { return bed(h,room,0).block(); }
+    static UsePoint bed(NapoliMergellina.House h, Room room,int index) {
+        return points(h).stream().filter(p -> p.furniture() == Furniture.BED && p.room() == room).skip(index).findFirst().orElseThrow();
     }
 
     static net.minecraft.world.level.block.state.BlockState facing(UsePoint point, net.minecraft.world.level.block.state.BlockState state) {
-        if (point.furniture() == Furniture.SOFA) return NapoliFurniture.facing(state, Direction.SOUTH);
         int dx = point.stand().getX() - point.block().getX(), dz = point.stand().getZ() - point.block().getZ();
         if (dx == 0 && dz == 0) return state;
         var front = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);

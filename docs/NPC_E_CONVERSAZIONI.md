@@ -16,6 +16,14 @@ Le 55 conversazioni cambiano in base all’età, all’ora e alla pioggia. Si pa
 
 Gli incontri rispettano scuola, lavoro, riposo e bisogni urgenti. Le chiacchierate completate migliorano socialità e divertimento dei residenti. Se ti rivolgi a un interlocutore, la conversazione di gruppo gli lascia la parola.
 
+## Conoscere un vicino
+
+Per presentarti a un passante, accovacciati e fai clic destro. Se c’è un alloggio libero e il censimento ha spazio, il passante diventa un residente. Conserva nome, età e risparmi. Puoi chiedergli come sta per sentirgli raccontare del trasloco.
+
+Ogni giorno il centro e ciascun quartiere possono organizzare un incontro tra due amici o familiari. Chiedi «Che programmi hai?» per sapere chi stanno andando a trovare. Se entrambi raggiungono il punto di ritrovo in tempo, il ricordo compare nelle risposte a «Come stai?». Una visita medica o un bisogno urgente possono cambiare il programma.
+
+Nei giorni di scuola un adulto può accompagnare un bambino dai 3 agli 11 anni e riprendere la giornata all’arrivo. Chi ha bisogno di cure va in ambulatorio. Le lezioni richiedono un docente presente e le visite consumano una medicina. Il server verifica le presenze anche quando nessun giocatore vede la scena.
+
 ## Parlare con un residente
 
 Il clic destro apre un dialogo con campo di testo e argomenti suggeriti. Le domande vengono interpretate localmente in italiano, con risposte basate sulla simulazione: salute, programmi, lavoro, famiglia, preferenze, aiuto, quartiere e indicazioni. «Perché?» e «Raccontami di più» mantengono l'argomento precedente. La memoria persistente è distinta per cittadino e giocatore. I mestieri conservano la traduzione del client nelle nuvolette e nel dialogo.

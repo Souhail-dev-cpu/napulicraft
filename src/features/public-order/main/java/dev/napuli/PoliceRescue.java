@@ -102,7 +102,7 @@ final class PoliceRescue {
             team.lastCloser=now;
         }
         boolean yielding=car!=null && RoadDriving.resolvingTraffic(car,now);
-        if (!yielding && now-team.lastProgress>600 || team.closest<Double.POSITIVE_INFINITY && now-team.lastCloser>1800
+        if (!yielding && now-team.lastProgress>600 || !yielding && now-team.lastProgress>200 && team.closest<Double.POSITIVE_INFINITY && now-team.lastCloser>1800
                 || car!=null && car.mechanics().disabled()) {
             PhoneServices.endService(p,PhoneServices.MEDICAL);
             team.clearMedic();
@@ -135,12 +135,12 @@ final class PoliceRescue {
             team.aboard=true;
             team.closest=Double.POSITIVE_INFINITY;
         }
-        LongRide.tick(city,car,p,PhoneServices.clinicEntrance());
         if (!AmbulanceCrew.transport(car,city,PhoneServices.clinicEntrance(),6)) return;
         RoadDriving.stop(car);
         var medic = AmbulanceCrew.responder(car);
         if (medic == null || !VehicleAccess.leaveTogether(car,medic,p,PhoneServices.clinicEntrance())) return;
         team.responder=AmbulanceCrew.release(car);
+        ServiceReturn.afterDuty(car, team.responder);
         team.responder.setGesture(CityGestures.Gesture.NONE);
         PhoneServices.endService(p,PhoneServices.MEDICAL);
         p.setAttached(ADMITTED,true);
@@ -195,7 +195,7 @@ final class PoliceRescue {
     }
 
     private void clearMedic() {
-        if (responder!=null) responder.discard();
+        if (responder!=null && !ServiceReturn.recall(responder)) responder.discard();
         responder=null;
     }
 

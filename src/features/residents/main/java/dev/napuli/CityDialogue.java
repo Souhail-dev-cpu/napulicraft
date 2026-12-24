@@ -50,9 +50,15 @@ final class CityDialogue {
     }
     static String answer(ServerLevel city,NapoliCivicLife.Citizen c,String topic){
         var life=CitySimulation.life(city,c.id());var needs=life.needs();
-        if(topic.equals("stai")){var grief=CityRelationships.recent(city,c.id(),"grief");if(!grief.isEmpty())return grief;var birthday=CityRelationships.recent(city,c.id(),"birthday");if(!birthday.isEmpty())return birthday;var separation=CityRelationships.recent(city,c.id(),"separation");if(!separation.isEmpty())return separation;}
+        if (topic.equals("stai") && life.health() >= 45) {
+            for (var kind : List.of("grief","birthday","separation","home","meeting")) {
+                var recent = CityRelationships.recent(city,c.id(),kind);
+                if (!recent.isEmpty()) return recent;
+            }
+        }
         if(topic.equals("stai"))return life.health()<45?"Non mi sento bene, ho bisogno dell'ambulatorio.":needs.sleep()<35?"Sono stanco, oggi cerco di riposare.":needs.hunger()<35?"Ho fame, devo preparare qualcosa.":needs.social()<35?"Mi farebbe piacere un po' di compagnia.":needs.mood()<40?"Non è una bella giornata. Ho bisogno di un po' di tempo.":"Sto bene, grazie di avermelo chiesto!";
         if(topic.equals("chiuso")){
+            if(c.age(NapoliBroadcast.day(city))>=CityLifeConfig.settings.retirementAge)return "Sono in pensione. Ora posso organizzarmi la giornata come voglio.";
             if(c.profession()==null)return "In questo periodo cerco un impiego.";
             if(life.health()<45)return "Oggi sono malato: ho dovuto lasciare il lavoro.";
             if(CityNightlife.vendor(c))return CityHabits.working(c,NapoliBroadcast.time(city),NapoliBroadcast.day(city))?"Tengo aperta la bottega per chi esce la sera. Puoi comprare finché ci sono scorte.":"Faccio il turno serale: apro alle 18:00 e chiudo alle 04:30.";
@@ -92,20 +98,20 @@ final class CityDialogue {
                 if (context.getSource().entity() instanceof ServerPlayer player) {
                     for (var npc : player.level().getEntitiesOfClass(NapoliResident.class, player.getBoundingBox().inflate(6))) {
                         var citizen = CitySocial.nearby(player, npc.getUUID());
-                        if (citizen != null) builder.suggest(com.mojang.brigadier.arguments.StringArgumentType.escapeIfRequired(citizen.name()));
+                        if (CityConversation.reachable(player,npc)) builder.suggest(com.mojang.brigadier.arguments.StringArgumentType.escapeIfRequired(citizen==null ? npc.getName().getString() : citizen.name()));
                     }
                 }
                 return builder.buildFuture();
             }))
                     .executes(c->command(c.getSource().getPlayerOrException(),StringArgument.getString(c,"persona"),"vicino"));
             person.then(Commands.argument("messaggio",StringArgument.greedyString()).executes(c->command(c.getSource().getPlayerOrException(),StringArgument.getString(c,"persona"),StringArgument.getString(c,"messaggio"))));
-            d.register(Commands.literal("parla").executes(c->{var p=c.getSource().getPlayerOrException();var npc=p.level().getEntitiesOfClass(NapoliResident.class,p.getBoundingBox().inflate(6),n->CitySocial.nearby(p,n.getUUID())!=null&&n.hasLineOfSight(p)).stream().min(Comparator.comparingDouble(p::distanceToSqr)).orElse(null);return npc==null?0:command(p,npc.getUUID().toString(),"vicino");}).then(person));
+            d.register(Commands.literal("parla").executes(c->{var p=c.getSource().getPlayerOrException();var npc=p.level().getEntitiesOfClass(NapoliResident.class,p.getBoundingBox().inflate(6),n->CityConversation.reachable(p,n)).stream().min(Comparator.comparingDouble(p::distanceToSqr)).orElse(null);return npc==null?0:command(p,npc.getUUID().toString(),"vicino");}).then(person));
         });
     }
     private static int command(ServerPlayer p,String id,String message){
         UUID target;
-        try{target=UUID.fromString(id);}catch(IllegalArgumentException invalid){var matches=p.level().getEntitiesOfClass(NapoliResident.class,p.getBoundingBox().inflate(6),n->n.getName().getString().equalsIgnoreCase(id)&&CitySocial.nearby(p,n.getUUID())!=null);if(matches.size()!=1){p.sendSystemMessage(Component.literal("Avvicinati alla persona e usa /parla, oppure scegli un nome univoco dai suggerimenti."));return 0;}target=matches.getFirst().getUUID();}
-        if(message.equals("vicino")){var c=CitySocial.nearby(p,target);if(c==null||!(p.level().getEntity(target) instanceof NapoliResident npc)||!npc.hasLineOfSight(p))return 0;CitySocial.open(p,c);return 1;}
+        try{target=UUID.fromString(id);}catch(IllegalArgumentException invalid){var matches=p.level().getEntitiesOfClass(NapoliResident.class,p.getBoundingBox().inflate(6),n->n.getName().getString().equalsIgnoreCase(id)&&CityConversation.reachable(p,n));if(matches.size()!=1){p.sendSystemMessage(Component.literal("Avvicinati alla persona e usa /parla, oppure scegli un nome univoco dai suggerimenti."));return 0;}target=matches.getFirst().getUUID();}
+        if(message.equals("vicino")){var c=CitySocial.nearby(p,target);if(!(p.level().getEntity(target) instanceof NapoliResident npc)||!CityConversation.reachable(p,npc))return 0;if(c==null)CityConversation.open(p,npc);else CitySocial.open(p,c);return 1;}
         if(message.startsWith("visto "))try{return ask(p,target,"visto",UUID.fromString(message.substring(6).trim()));}catch(IllegalArgumentException invalid){return 0;}
         if(message.startsWith("dice "))message=message.substring(5);
         return CityConversation.talk(p,target,message);

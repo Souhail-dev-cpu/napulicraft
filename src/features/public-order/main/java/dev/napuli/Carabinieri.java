@@ -403,7 +403,7 @@ public final class Carabinieri {
         }
         long timeout = aboard ? CUSTODY_STALL_TICKS : CUSTODY_PICKUP_TICKS;
         if ((now - progress.lastAdvance >= timeout && !yielding)
-                || now - progress.lastCloser >= 1200) {
+                || !yielding && now - progress.lastAdvance >= 200 && now - progress.lastCloser >= 1200) {
             if (PrisonCampus.gatehouse(city) && PrisonCampus.ENTRANCE.distToCenterSqr(p.position()) > 32*32) {
                 var officer=PhoneServices.dismountEscort(p);
                 if (p.isPassenger()) p.stopRiding();

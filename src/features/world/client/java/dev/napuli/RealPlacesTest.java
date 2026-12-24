@@ -48,6 +48,21 @@ final class RealPlacesTest {
                 stand(u.id(), p.furniture().toString(), p.stand());
                 if (!CityAccessibility.connected(city, inside, p.stand())) wrong(u.id(), p.furniture() + " at " + p.stand().toShortString() + " cannot be reached from " + inside.toShortString());
             }
+            if (RealRooms.home(u)) {
+                var layout=ApartmentPlan.of(u);
+                for (var point:java.util.List.of(layout.worktop(),layout.table(),layout.kitchenSink()))
+                    if (!CityAccessibility.connected(city,inside,point.stand())) wrong(u.id(),"unreachable kitchen station "+point.stand());
+                for (int x=0; x<u.width(); x++) for (int z=0; z<u.depth(); z++) {
+                    var cell=layout.cell(x,z);
+                    if ("FkKoOSM?Wi".indexOf(cell.piece())<0) continue;
+                    var at=u.at(x,z);
+                    var block=city.getBlockState(at);
+                    var rear=at.relative(cell.front().getOpposite());
+                    if (block.isAir() || NapoliFurniture.facing(block,cell.front())!=block || city.getBlockState(rear).isAir()
+                            || !CityAccessibility.connected(city,inside,at.relative(cell.front())))
+                        wrong(u.id(),"blocked or reversed appliance "+cell.piece()+" at "+at);
+                }
+            }
             for (int i = 1; i < u.path().size(); i++) if (u.path().get(i).distManhattan(u.path().get(i - 1)) > 40) wrong(u.id(), "gap in the way up");
             var way = RealWay.whole(u.street(), inside);
             if (way.isEmpty()) wrong(u.id(), "no way in");

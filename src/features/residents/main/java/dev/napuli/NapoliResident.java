@@ -66,6 +66,11 @@ public final class NapoliResident extends PathfinderMob {
         var scale = getAttribute(Attributes.SCALE);
         if (scale != null) scale.setBaseValue(0.55 + 0.45 * Math.clamp(age, 0, NapoliCivicLife.ADULT_AGE) / NapoliCivicLife.ADULT_AGE);
         if (role().civic()) {
+            int original = VirtualPopulation.originalLook(getUUID());
+            if (original >= 0) {
+                setRosterLook(original);
+                return;
+            }
             int look = Math.floorMod(getUUID().hashCode(), RosterAppearance.CIVILIANS / 2) * 2 + (role().female() ? 1 : 0);
             if (age < NapoliCivicLife.ADULT_AGE) setRosterLook(RosterAppearance.look(0, look));
             else if (rosterLook() == RosterAppearance.look(0, look)) setRosterLook(-1);
@@ -109,8 +114,6 @@ public final class NapoliResident extends PathfinderMob {
     void staff(Staff job){entityData.set(STAFF,(byte)job.ordinal());}
     private BlockPos nightPost;
     private boolean returningHome;
-    private int commuteTicks;
-    private long commuteDue;
 
     private static final EntityDataAccessor<Integer> ROSTER_LOOK =
             SynchedEntityData.defineId(NapoliResident.class, EntityDataSerializers.INT);
@@ -185,7 +188,6 @@ public final class NapoliResident extends PathfinderMob {
         out.putBoolean("napuli_passers_v2", true);
         if (dayPost != null) out.store("napuli_day_post", BlockPos.CODEC, dayPost);
         out.putBoolean("napuli_return_home", returningHome);
-        out.putLong("napuli_commute_due",commuteDue);
     }
 
     @Override
@@ -195,7 +197,6 @@ public final class NapoliResident extends PathfinderMob {
         spiritLife = in.getIntOr("napuli_spirit_life", 160);
         dayPost = in.read("napuli_day_post", BlockPos.CODEC).orElse(null);
         returningHome = in.getBooleanOr("napuli_return_home", false);
-        commuteDue=in.getLongOr("napuli_commute_due",0);
         // old saves had no variant: give passers-by a random look instead of all the same one
         setRosterLook(in.getIntOr("napuli_roster_look",-1));
         int v = in.getIntOr("napuli_variant", -1);
@@ -256,6 +257,7 @@ public final class NapoliResident extends PathfinderMob {
         if (level().isClientSide() || PrisonRoster.actor(this) || Pickpocket.holding(this)) return;
         if (gatheringLine != null || service != null || visit != null && visit.servedHere) return;
         if (ParadeCustody.hold((ServerLevel)level(), this)) return;
+        if (ServiceReturn.returning(this)) return;
         if (AmbulanceCrew.medic(this)) {
             AmbulanceCrew.tickMedic(this,(ServerLevel)level());
             return;
@@ -330,37 +332,24 @@ public final class NapoliResident extends PathfinderMob {
         if (night != returningHome) {
             returningHome = night;
             nightPost = null;
-            commuteTicks = 160;
-            commuteDue=0;
             getNavigation().stop();
         }
-        if (!night && commuteTicks == 0&&dayPost.distToCenterSqr(position())<=1.6) return false;
-        if ((tickCount + getId()) % 20 == 0) {
-            if (night && nightPost == null) nightPost = shop == null ? NapoliResidentHomes.destination(city, dayPost, offset) : ShopHours.home(shop);
-            BlockPos destination = night ? nightPost : dayPost;
-            if(destination!=null&&commuteDue==0)commuteDue=city.getGameTime()+(long)Math.ceil(Math.sqrt(destination.distToCenterSqr(position()))/.13);
-            if(destination!=null&&!HousingCapacity.canEnter(city,destination,getUUID())) {getNavigation().stop();return true;}
-            if (destination != null && destination.distToCenterSqr(position()) > 1.6) {
-                if (commuteTicks > 0) {
-                    if (getNavigation() instanceof ResidentNavigation nav) nav.moveSmart(destination,.85);
-                    commuteTicks = Math.max(0, commuteTicks - 20);
-                } else {
-                    getNavigation().stop();
-                    if (NapoliResidentHomes.walkable(city, destination)&&city.getGameTime()>=commuteDue&&city.players().stream().noneMatch(p->p.distanceToSqr(this)<96*96))
-                        snapTo(destination.getX() + .5, destination.getY(), destination.getZ() + .5, getYRot(), 0);
-                    else CityDomestic.move(this,CityRoutines.localGoal(city,this,destination));
-                }
-            } else {
-                getNavigation().stop();
-                commuteTicks = 0;
-                commuteDue=0;
-            }
-        }
-        // On the tick after the final path attempt, finish the dawn journey if needed.
-        if (!night && commuteTicks == 0 && dayPost.distToCenterSqr(position()) > 1.6
-                && NapoliResidentHomes.walkable(city, dayPost)&&city.getGameTime()>=commuteDue&&city.players().stream().noneMatch(p->p.distanceToSqr(this)<96*96)) {
+        if (!night && dayPost.distToCenterSqr(position())<=1.6) return false;
+        if ((tickCount + getId()) % 20 != 0) return true;
+        if (night && nightPost == null)
+            nightPost = shop == null ? NapoliResidentHomes.destination(city,dayPost,offset) : ShopHours.home(shop);
+        var destination = night ? nightPost : dayPost;
+        if (destination == null || !HousingCapacity.canEnter(city,destination,getUUID())) {
             getNavigation().stop();
-            snapTo(dayPost.getX() + .5, dayPost.getY(), dayPost.getZ() + .5, getYRot(), 0);
+            nightPost = null;
+            return true;
+        }
+        if (destination.distToCenterSqr(position()) > 1.6) {
+            setActivity(NapoliHouseholds.Activity.COMMUTE);
+            CityDomestic.move(this, CityRoutines.localGoal(city,this,destination));
+        } else {
+            getNavigation().stop();
+            setActivity(night ? NapoliHouseholds.Activity.REST : NapoliHouseholds.Activity.WORK);
         }
         return true;
     }
@@ -411,10 +400,10 @@ public final class NapoliResident extends PathfinderMob {
         dayPost = pos.immutable();
         nightPost = null;
         returningHome = false;
-        commuteTicks = 0;
-        snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0);
+        setYRot(yaw);
         getNavigation().stop();
         setHomeTo(pos, wanderRadius());
+        if (level() instanceof ServerLevel city) CityDomestic.move(this, CityRoutines.localGoal(city,this,pos));
     }
 
     @Override
@@ -440,6 +429,12 @@ public final class NapoliResident extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        // Empty-hand sneak is available even when a job, shop or scene owns the ordinary click.
+        if (hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown() && player.getMainHandItem().isEmpty()
+                && !VirtualPopulation.managed(this)) {
+            if (player instanceof ServerPlayer visitor) CityConversation.open(visitor,this);
+            return InteractionResult.SUCCESS;
+        }
         int pressDesk=staff()==Staff.LINA?0:staff()==Staff.GINO?1:-1;
         if (pressDesk>=0) {
             if (player instanceof ServerPlayer p && hand==InteractionHand.MAIN_HAND) CityPress.open(p,pressDesk);
@@ -523,8 +518,11 @@ public final class NapoliResident extends PathfinderMob {
             if (player instanceof ServerPlayer sp) NapoliPeople.talk(sp, this);
             return InteractionResult.SUCCESS;
         }
-        if (hand != InteractionHand.MAIN_HAND || (!role().social() && !role().street()))
-            return super.mobInteract(player, hand);
+        if (hand != InteractionHand.MAIN_HAND) return super.mobInteract(player, hand);
+        if (!role().social() && !role().street()) {
+            if (player instanceof ServerPlayer visitor) CityConversation.open(visitor,this);
+            return InteractionResult.SUCCESS;
+        }
         if (player instanceof ServerPlayer serverPlayer) {
             if (role().social()) NapoliDialogue.open(serverPlayer, this);
             else NapoliStreet.open(serverPlayer, this);

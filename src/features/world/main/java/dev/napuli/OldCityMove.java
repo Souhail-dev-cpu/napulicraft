@@ -32,7 +32,9 @@ final class OldCityMove {
     /** places and chunks of the old map written as plain numbers */
     private static final Set<String> TIED = Set.of("napuli:player_placed_city_blocks", "napuli:street_staff", "napuli:work_trees_cut", "napuli:district_fitted_chunks",
             "napuli:district_extra_homes_v1", "napuli:napoli_built", "napuli:napoli_version", "napuli:roof_repairs_74", "napuli:public_transport_delays", "napuli:public_transport_epoch",
-            "napuli:public_transport_passengers", "napuli:neighborhood_repairs");
+            "napuli:public_transport_passengers", "napuli:neighborhood_repairs", "napuli:citizen_transport_tickets",
+            "napuli:demographic_arrivals", "napuli:citizen_journeys", "napuli:citizen_drives",
+            "napuli:partenope_pizzeria_lot_checked");
 
     static void register() {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
@@ -53,6 +55,11 @@ final class OldCityMove {
         var all = root.getCompoundOrEmpty("data").getCompoundOrEmpty(ATTACHMENTS);
         var kept = new ArrayList<String>();
         for (var name : List.copyOf(all.keySet())) if (TIED.contains(name) || hasPosition(all.get(name))) all.remove(name); else kept.add(name);
+        // The entity chunks stay in the old dimension. A copied 'spawned' flag would
+        // permanently exclude that UUID from both journeys and nearby arrivals.
+        for (var person : all.getCompoundOrEmpty("napuli:civic_census").getListOrEmpty("people")) {
+            if (person instanceof CompoundTag citizen) citizen.remove("spawned");
+        }
         if (existing) {
             // A previous sightseeing visit may already have created Fabric attachments.
             // Never replace a live economy or combine two different populations.
@@ -120,7 +127,8 @@ final class OldCityMove {
             attachments.remove(name); changed = true;
         }
         if (!existing || tag.getStringOr("Dimension","").equals(OLD)) {
-            for (var name : List.of("napuli:custody_cell", "napuli:roadside_tow_bay")) if (attachments.contains(name)) { attachments.remove(name); changed = true; }
+            for (var name : List.of("napuli:custody_cell", "napuli:roadside_tow_bay", "napuli:public_transport_ticket",
+                    "napuli:transport_stop_waypoint")) if (attachments.contains(name)) { attachments.remove(name); changed = true; }
         }
         if (tag.getStringOr("Dimension", "").equals(OLD)) {
             var id = tag.getIntArray("UUID").filter(a -> a.length == 4).map(UUIDUtil::uuidFromIntArray).orElse(null);

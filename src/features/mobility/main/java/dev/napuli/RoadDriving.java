@@ -117,8 +117,13 @@ final class RoadDriving {
             }
         }
         var waypoint = trip.waypoint;
-        if (LaneDriving.rejoin(vehicle, city, goal)) return Result.ADVANCING;
-        if (vehicle instanceof CityVehicle car && (car.ambulance() || car.serviceKind()==2)
+        if (LaneDriving.blocked(vehicle, city, goal)) {
+            trip.avoided = waypoint;
+            trip.avoidUntil = now + 240;
+            trip.waypoint = waypoint = null;
+            trip.nextPlan = now;
+        }
+        if (vehicle instanceof CityVehicle car && RoadTraffic.emergency(car)
                 && Math.floorMod(now + car.getId(), 10) == 0)
             RoadTraffic.makeWay(city, car, waypoint == null ? goal : waypoint, now);
         // The lane of a real street ends a few blocks before its goal: there the next stretch takes over in time.
@@ -335,7 +340,7 @@ final class RoadDriving {
             }
             // Between two rows of cars the responder follows the corridor, not its own lane.
             var lane = emergency && EmergencyCorridor.guide(city, vehicle, destination, now) != null ? null : LaneDriving.advance(vehicle, city, destination, speed);
-            if (lane != null) {
+            if (lane != null && lane != Result.ARRIVED) {
                 state.target = null;
                 state.route = List.of();
                 state.noRouteAt = -1;

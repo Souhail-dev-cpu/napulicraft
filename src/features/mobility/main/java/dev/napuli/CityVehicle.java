@@ -73,11 +73,42 @@ public final class CityVehicle extends PathfinderMob implements RadioVehicle {
     private final VehicleMechanics mechanics=new VehicleMechanics(this);
     public VehicleMechanics mechanics(){return mechanics;}
     /** how the body lies on the slope of the street: the four wheels on the ground */
-    public RealSlope.Lean lean(Vec3 at,float yaw){var l=cabin();return RealSlope.lean(level(),at,yaw,l.width()/2-.07,l.length()/2-(kind()==0?.85:1.6));}
+    public RealSlope.Lean lean(Vec3 at,float yaw) {
+        var l = cabin();
+        double width = l.width()/2-.07, length = l.length()/2-(kind()==0?.85:1.6);
+        if (kind()==0 && !RealSlope.here(level())) return RoadContact.lean(level(),at,yaw,width,length);
+        return RealSlope.lean(level(),at,yaw,width,length);
+    }
     @Override public BlockPos blockPosition(){return RealSlope.feet(this,super.blockPosition());}
     int mechanicalFlags(){return entityData.get(MECHANICAL);}
     void setMechanicalFlags(int flags){entityData.set(MECHANICAL,flags);}
-    @Override public void move(MoverType type,Vec3 requested){var before=position();super.move(type,mechanics==null?requested:mechanics.limitMotion(requested));if(mechanics!=null&&type==MoverType.PLAYER&&!level().isClientSide())mechanics.step(position().subtract(before).horizontalDistance());if(mechanics!=null)mechanics.moved(requested,position().subtract(before));}
+    @Override public void move(MoverType type,Vec3 requested) {
+        var before = position();
+        var motion = mechanics == null ? requested : mechanics.limitMotion(requested);
+        if (mechanics != null && !noPhysics && compactBody() && (type==MoverType.SELF || type==MoverType.PLAYER)
+                && motion.horizontalDistanceSqr()>.00001 && motion.horizontalDistanceSqr()<=1
+                && RoadContact.bumperBlocked(this,motion)) motion = new Vec3(0,motion.y,0);
+        boolean driving = mechanics != null && !noPhysics && kind()==0 && onGround() && !RealSlope.here(level())
+                && (type==MoverType.SELF || type==MoverType.PLAYER) && motion.y<=0 && motion.y>=-.2
+                && motion.horizontalDistanceSqr()>.00001 && motion.horizontalDistanceSqr()<=1;
+        double rise = driving ? RoadContact.rise(this,motion) : 0;
+        if (rise > 0) {
+            // Move vertically first. Otherwise a simultaneous downhill Y
+            // input can clip one axis against the next diagonal slab.
+            super.move(type,new Vec3(0,rise,0));
+            super.move(type,new Vec3(motion.x,0,motion.z));
+            super.move(type,new Vec3(0,-.001,0));
+        } else super.move(type,motion);
+        if (driving && getY()<=before.y) {
+            // Settle onto the next slab immediately, so the tyres can take the
+            // following step without an airborne tick. Respect other collisions.
+            double drop = getY()-RoadContact.support(level(),getBoundingBox());
+            if (drop>.001 && drop<=1.50001) super.move(type,new Vec3(0,-drop-.001,0));
+        }
+        var actual = position().subtract(before);
+        if (mechanics!=null && type==MoverType.PLAYER && !level().isClientSide()) mechanics.step(actual.horizontalDistance());
+        if (mechanics!=null) mechanics.moved(requested,actual);
+    }
     @Override public boolean causeFallDamage(double distance,float multiplier,net.minecraft.world.damagesource.DamageSource source){return mechanics.fall(distance);}
     private record Place(int seat,boolean standing,double z,boolean jump){}
     private Map<UUID,Place> places=new HashMap<>();
@@ -157,7 +188,14 @@ public final class CityVehicle extends PathfinderMob implements RadioVehicle {
     }
     @Override protected EntityDimensions getDefaultDimensions(Pose pose){var layout=entityData==null?VehicleCabin.layout(0):cabin();return EntityDimensions.scalable(layout.width(),layout.height());}
     @Override protected net.minecraft.world.phys.AABB makeBoundingBox(Vec3 at){
+        // The enclosing box of a rotated 4.6 m car is almost five metres
+        // wide in a bend. Use the central body and test each end separately.
+        if (compactBody()) return getDimensions(getPose()).makeBoundingBox(at);
         return roadBox(at, getYRot(), entityData == null ? VehicleCabin.layout(0) : cabin());
+    }
+    boolean compactBody() {
+        return entityData != null && kind()==0 && serviceKind()==0 && (personalCar() || getControllingPassenger() instanceof Player)
+                && !RealSlope.here(level());
     }
     static AABB roadBox(Vec3 at, float yaw, int kind) {
         return roadBox(at, yaw, VehicleCabin.layout(kind));
@@ -319,7 +357,7 @@ public final class CityVehicle extends PathfinderMob implements RadioVehicle {
         super.tick();tickCabin();mechanics.tick();
         if (!level().isClientSide() && station() == Radio.TALK && RadioTalk.Round.over(talkCue(), level().getGameTime())) nextTalkCall();
         if(level().isClientSide()||!(level() instanceof ServerLevel city))return;
-        if(ParadeCustody.patrol(this)){ParadeCustody.removeUnassignedPatrol(city,this);return;}
+        if(ParadeCustody.patrol(this)){if (!ServiceReturn.tick(this,city)) ParadeCustody.removeUnassignedPatrol(city,this);return;}
         if(entityTags().contains(PumpCustomer.TAG))return;
         if(towTruck()){RoadsideMechanic.tickTruck(this,city);return;}
         if(RoadsideMechanic.onFlatbed(this))return;
@@ -358,6 +396,11 @@ public final class CityVehicle extends PathfinderMob implements RadioVehicle {
         return passengerCount()<cabin().seats().size()-(reservesDriverSeat()?1:0);
     }
     @Override protected InteractionResult mobInteract(Player p,InteractionHand hand){
+        if (hand==InteractionHand.MAIN_HAND && p.isShiftKeyDown() && p.getMainHandItem().isEmpty()
+                && getFirstPassenger() instanceof NapoliResident driver) {
+            if (p instanceof net.minecraft.server.level.ServerPlayer visitor) CityConversation.open(visitor,driver);
+            return InteractionResult.SUCCESS;
+        }
         if(ParadeCustody.patrol(this))return InteractionResult.FAIL;
         if(towTruck()||RoadsideMechanic.onFlatbed(this))return InteractionResult.FAIL;
         var repaired=VehicleMechanics.repair(p,this,hand);if(repaired!=InteractionResult.PASS)return repaired;

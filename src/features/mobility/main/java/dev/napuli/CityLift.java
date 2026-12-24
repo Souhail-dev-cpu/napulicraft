@@ -19,7 +19,7 @@ final class CityLift extends ArmorStand {
     private final String label;
     private int elapsed;
 
-    private CityLift(ServerPlayer player, Vec3 from, Vec3 to, Vec3 exit, String label) {
+    private CityLift(LivingEntity player, Vec3 from, Vec3 to, Vec3 exit, String label) {
         super(player.level(),player.getX(),player.getY(),player.getZ());
         this.label = label;
         start = player.position();
@@ -34,10 +34,10 @@ final class CityLift extends ArmorStand {
         ((SeatMarkerAccessor)(Object)this).napuli$setMarker(true);
     }
 
-    static boolean start(ServerPlayer p, BlockPos from, BlockPos to, BlockPos exit, String label) {
-        var city = p.level();
+    static boolean start(LivingEntity p, BlockPos from, BlockPos to, BlockPos exit, String label) {
+        if (!(p.level() instanceof ServerLevel city)) return false;
         if (!p.isAlive() || p.isSpectator() || p.isPassenger() || p.isSleeping()
-                || Carabinieri.isJailed(p) || Carabinieri.restrained(p)
+                || p instanceof ServerPlayer visitor && (Carabinieri.isJailed(visitor) || Carabinieri.restrained(visitor))
                 || from.getX()!=to.getX() || from.getZ()!=to.getZ() || from.getY()==to.getY()
                 || Math.abs(p.getY()-from.getY())>1.1 || from.distToCenterSqr(p.position())>4*4
                 || !city.hasChunkAt(exit) || !city.getBlockState(exit.below()).isSolid()) return false;
@@ -54,7 +54,7 @@ final class CityLift extends ArmorStand {
     }
 
     // Only the authored, clear shaft can carry riders. Do not tunnel through player construction.
-    private static boolean clear(ServerLevel city, ServerPlayer player, Vec3 a, Vec3 b) {
+    private static boolean clear(ServerLevel city, LivingEntity player, Vec3 a, Vec3 b) {
         var box = new AABB(a,b).inflate(.29,0,.29).expandTowards(0,1.8,0);
         return !city.getBlockCollisions(player,box).iterator().hasNext();
     }
@@ -69,8 +69,8 @@ final class CityLift extends ArmorStand {
 
     @Override public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel city) || !(getFirstPassenger() instanceof ServerPlayer player)
-                || !player.isAlive() || player.isSpectator() || Carabinieri.isJailed(player)) {
+        if (!(level() instanceof ServerLevel city) || !(getFirstPassenger() instanceof LivingEntity player)
+                || !player.isAlive() || player.isSpectator() || player instanceof ServerPlayer visitor && Carabinieri.isJailed(visitor)) {
             discard();
             return;
         }
@@ -91,7 +91,7 @@ final class CityLift extends ArmorStand {
             positionRider(player);
             player.stopRiding();
             city.playSound(null,blockPosition(),SoundEvents.IRON_DOOR_OPEN,SoundSource.BLOCKS,.55f,1);
-            player.sendOverlayMessage(Component.literal(label));
+            if (player instanceof ServerPlayer visitor) visitor.sendOverlayMessage(Component.literal(label));
             discard();
         }
     }

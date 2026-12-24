@@ -16,6 +16,8 @@ import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -93,5 +95,12 @@ final class RealGround {
     }
 
     static BlockState half(BlockState full) { return HALF.get(full.getBlock()).defaultBlockState(); }
+    private static final Set<Block> STREET = Set.of(ASPHALT.getBlock(), STRIPE.getBlock(), BASOLI.getBlock(),
+            SIDEWALK.getBlock(), SETTS.getBlock(), PLAZA.getBlock(), half(ASPHALT).getBlock(), half(STRIPE).getBlock(),
+            half(BASOLI).getBlock(), half(SIDEWALK).getBlock(), half(SETTS).getBlock(), half(PLAZA).getBlock());
+    static boolean street(BlockState state) { return STREET.contains(state.getBlock()); }
+    static boolean pavingStep(BlockState state) {
+        return state.getBlock() instanceof HalfPaving && state.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.BOTTOM;
+    }
     static void register() {}
 }

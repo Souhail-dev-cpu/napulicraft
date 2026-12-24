@@ -7,6 +7,25 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
 
 public final class ShopHoursGameTest {
+    @GameTest public void lowShopsKeepTheirCeilingAndWorkingShutters(GameTestHelper h) {
+        var city = h.getLevel();
+        var map = RealMap.get();
+        // A low first floor, a shop one step below the street, and a single-storey shop.
+        for (int[] p : new int[][]{{-659, -25, 0}, {-243, -1237, 1}, {-210, -1248, 0}}) {
+            var item = map.shops(p[0] >> 4, p[1] >> 4).stream()
+                    .filter(s -> s.x() == p[0] && s.z() == p[1]).findFirst().orElseThrow();
+            var f = ShopHours.front(item);
+            RealCityFixture.draw(city, f.door(), 3);
+            h.assertTrue(f.street().getY() - f.door().getY() == p[2], "Threshold at " + f.name());
+            h.assertTrue(CityAccessibility.walkable(city, f.inside()) && CityAccessibility.walkable(city, f.door()),
+                    "Two blocks of headroom at " + f.name());
+            h.assertTrue(!city.getBlockState(f.inside().above(2)).isAir(), "Ceiling retained at " + f.name());
+            for (boolean open : new boolean[]{false, true}) for (int i = 0; i < 3; i++)
+                h.assertTrue(ShopHours.step(city, f, open), "Shutter row " + i + " at " + f.name());
+        }
+        h.succeed();
+    }
+
     @GameTest public void mappedKebabCounters(GameTestHelper h) {
         for(var pos:new int[][]{{19,-888},{-1441,-1179},{-4430,1053},{384,-1292},{149,-1527},{1901,-1939},{1692,-1904},{1608,-1891}}){
             var item=RealMap.get().shops(pos[0]>>4,pos[1]>>4).stream()

@@ -62,11 +62,20 @@ final class DistrictLife {
     static UUID identity(District d,int slot){return UUID.nameUUIDFromBytes(("napuli:district:"+d.id()+":"+slot).getBytes(StandardCharsets.UTF_8));}
     static BlockPos work(NapoliCivicLife.Citizen c){var d=district(c);if(d==null)return null;var h=d.business();boolean service=c.profession()==NapoliCivicLife.Job.TEACHER||c.profession()==NapoliCivicLife.Job.DOCTOR;return service?h.inside():h.counter();}
     static BlockPos shop(NapoliCivicLife.Citizen c){var d=district(c);return d==null?null:d.business().inside();}
-    static District provider(ServerLevel city,NapoliCivicLife.Citizen c,boolean school){var census=NapoliCivicLife.census(city);if(census==null)return null;return census.people().stream().filter(p->resident(p)&&p.profession()==(school?NapoliCivicLife.Job.TEACHER:NapoliCivicLife.Job.DOCTOR)).min(Comparator.comparingDouble(p->work(p).distSqr(NapoliCivicLife.home(c)))).map(DistrictLife::district).orElse(null);}
+    static District provider(ServerLevel city,NapoliCivicLife.Citizen c,boolean school) {
+        var census = NapoliCivicLife.census(city);
+        if (census == null) return null;
+        var home = NapoliCivicLife.home(c);
+        var job = school ? NapoliCivicLife.Job.TEACHER : NapoliCivicLife.Job.DOCTOR;
+        return census.people().stream().filter(p -> p.profession() == job && resident(p) && !p.id().equals(c.id())
+                && CitySimulation.life(city,p.id()).health() >= 45 && !CityResidentSafety.absent(city,p.id())
+                && !CityPublicOrder.jailed(city,p.id()))
+                .min(Comparator.comparingDouble(p -> work(p).distSqr(home))).map(DistrictLife::district).orElse(null);
+    }
     static BlockPos service(ServerLevel city,NapoliCivicLife.Citizen c,boolean school){var d=provider(city,c,school);return d==null?CityServices.place(school?"school":"doctor"):d.business().inside();}
     /** where the neighbourhood meets: for Bagnoli the pier, Nisida is too far out */
     static NapoliAtlas.Place square(District d){return d.id().equals("nisida")?NapoliAtlas.find("pontile"):d.landmark();}
-    static BlockPos destination(ServerLevel city,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity action){return switch(action){case WORK->CityOccupations.kind(c).equals("courier")||CityOccupations.kind(c).equals("cleaner")?CityOccupations.target(city,c):work(c);case SHOP->shop(c);case SCHOOL,CARE->service(city,c,action==NapoliHouseholds.Activity.SCHOOL);case SOCIAL->CityCharacter.leisure(city,c);case PLAY,REST->square(district(c)).arrival();default->NapoliCivicLife.home(c);};}
+    static BlockPos destination(ServerLevel city,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity action){return switch(action){case WORK->CityOccupations.kind(c).equals("courier")||CityOccupations.kind(c).equals("cleaner")?CityOccupations.target(city,c):work(c);case SHOP->shop(c);case SCHOOL,CARE->service(city,c,action==NapoliHouseholds.Activity.SCHOOL);case SOCIAL->CityCharacter.leisure(city,c);case PLAY->square(district(c)).arrival();default->NapoliCivicLife.home(c);};}
     static int seed(ServerLevel city) {
         var census = NapoliCivicLife.census(city);
         var config = CityLifeConfig.settings;
@@ -174,20 +183,46 @@ final class DistrictLife {
     static boolean tick(NapoliResident npc,ServerLevel city,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity action){
         if(!resident(c))return false;
         if(action==NapoliHouseholds.Activity.SHOP){var goal=shop(c);move(npc,city,goal);if(goal.distToCenterSqr(npc.position())<16)DistrictShops.shopResident(city,c);return true;}
-        if(action==NapoliHouseholds.Activity.SCHOOL||action==NapoliHouseholds.Activity.CARE){if(provider(city,c,action==NapoliHouseholds.Activity.SCHOOL)==null)return false;var goal=service(city,c,action==NapoliHouseholds.Activity.SCHOOL);move(npc,city,goal);if(goal.distToCenterSqr(npc.position())<9){npc.getNavigation().stop();npc.setActivity(action==NapoliHouseholds.Activity.SCHOOL?NapoliHouseholds.Activity.STUDY:NapoliHouseholds.Activity.WAIT);npc.animate(action==NapoliHouseholds.Activity.SCHOOL?CityGestures.Gesture.WRITE:CityGestures.Gesture.SAD,50);if(action!=NapoliHouseholds.Activity.SCHOOL||c.age(NapoliBroadcast.day(city))<18)visit(city,c,40);}return true;}
+        if (action == NapoliHouseholds.Activity.SCHOOL || action == NapoliHouseholds.Activity.CARE) {
+            var district = provider(city, c, action == NapoliHouseholds.Activity.SCHOOL);
+            if (district == null) return false;
+            var goal = district.business().inside();
+            move(npc, city, goal);
+            if (goal.distToCenterSqr(npc.position()) < 9) {
+                npc.getNavigation().stop();
+                boolean student = action == NapoliHouseholds.Activity.SCHOOL && c.age(NapoliBroadcast.day(city)) < NapoliCivicLife.ADULT_AGE;
+                npc.setActivity(student ? NapoliHouseholds.Activity.STUDY : NapoliHouseholds.Activity.WAIT);
+                if (student || action == NapoliHouseholds.Activity.CARE) {
+                    npc.animate(student ? CityGestures.Gesture.WRITE : CityGestures.Gesture.SAD, 50);
+                    visit(city, c, action, district, 40);
+                }
+            }
+            return true;
+        }
         if(action==NapoliHouseholds.Activity.WORK){if(c.profession()==NapoliCivicLife.Job.BAKER)return CityOccupations.tick(npc,city,c);if(c.profession()==NapoliCivicLife.Job.CLEANER||c.profession()==NapoliCivicLife.Job.COURIER)return CityOccupations.tick(npc,city,c);var goal=work(c);move(npc,city,goal);if(goal.distToCenterSqr(npc.position())<9){npc.getNavigation().stop();npc.setActivity(action);npc.animate(c.profession()==NapoliCivicLife.Job.TEACHER?CityGestures.Gesture.TEACH:c.profession()==NapoliCivicLife.Job.DOCTOR?CityGestures.Gesture.EXAMINE:CityGestures.Gesture.WRITE,50);}return true;}
         if(action==NapoliHouseholds.Activity.SOCIAL||action==NapoliHouseholds.Activity.PLAY){var meeting=CityRelationships.socialDestination(city,c);var visiting=CitySimulation.visitingHouse(city,c);move(npc,city,visiting!=null?visiting.inside():meeting!=null?meeting:action==NapoliHouseholds.Activity.SOCIAL?CityCharacter.leisure(city,c):square(district(c)).arrival());return true;}
         return false;
     }
     private static void move(NapoliResident npc,ServerLevel city,BlockPos goal){npc.setActivity(NapoliHouseholds.Activity.COMMUTE);if(npc.isSleeping())npc.stopSleeping();CityMovement.stand(npc);CityDomestic.move(npc,localGoal(city,npc,goal));}
     static BlockPos localGoal(ServerLevel city,NapoliResident npc,BlockPos goal){return RealWay.step(npc.blockPosition(),goal);}
-    private static void visit(ServerLevel city,NapoliCivicLife.Citizen c,int increment){
-        boolean school=c.age(NapoliBroadcast.day(city))<18;var kind=school?"school":"doctor";var target=service(city,c,school);if(!CityJourneys.at(city,c,target,12))return;
-        var staff=NapoliCivicLife.census(city).people().stream().filter(p->resident(p)&&p.profession()==(school?NapoliCivicLife.Job.TEACHER:NapoliCivicLife.Job.DOCTOR)&&work(p).distSqr(target)<24*24&&CityHabits.working(p,NapoliBroadcast.time(city),NapoliBroadcast.day(city))&&CityJourneys.at(city,p,work(p),12)&&CitySimulation.life(city,p.id()).health()>=45).findFirst().orElse(null);if(staff==null)return;
-        var v=CityServices.book(city,c,kind);if(v.state().equals("completed")||city.getGameTime()-v.last()<increment)return;int progress=v.progress()+increment;boolean complete=progress>=(school?1200:160);if(complete&&!school&&CityOccupations.supply(city,"medicine")==0)return;
-        CityServices.put(city,c.id(),new CityServices.Visit(kind,v.day(),v.booked(),v.due(),complete?"completed":"waiting",progress,staff.id().toString(),city.getGameTime()));
-        if(complete){var l=CitySimulation.life(city,c.id());if(school)CitySimulation.put(city,c.id(),l.career(l.health(),l.reputation(),l.experience()+1,l.rank(),l.absences(),CitySimulation.memory(l,"Lezione nel quartiere: "+provider(city,c,true).name())));else{CityOccupations.supply(city,"medicine",CityOccupations.supply(city,"medicine")-1);CitySimulation.put(city,c.id(),l.career(Math.min(100,l.health()+25),l.reputation(),l.experience(),l.rank(),l.absences(),CitySimulation.memory(l,"Visita da "+staff.name())));if(c.balance()>=2){CityOccupations.money(city,c.id(),-2);CityOccupations.money(city,staff.id(),2);}}}
+    static void visit(ServerLevel city, NapoliCivicLife.Citizen c, NapoliHouseholds.Activity action, District district, int increment) {
+        boolean school = action == NapoliHouseholds.Activity.SCHOOL;
+        if (district == null || !school && action != NapoliHouseholds.Activity.CARE) return;
+        long day = NapoliBroadcast.day(city), clock = NapoliBroadcast.time(city);
+        if (school && (c.age(day) < 3 || c.age(day) >= NapoliCivicLife.ADULT_AGE)) return;
+        String kind = school ? "school" : "doctor";
+        var target = district.business().inside();
+        if (!CityServices.open(kind, clock, day) || !CityJourneys.at(city, c, target, 12)) return;
+        var job = school ? NapoliCivicLife.Job.TEACHER : NapoliCivicLife.Job.DOCTOR;
+        var staff = NapoliCivicLife.census(city).people().stream()
+                .filter(p -> p.profession() == job && district(p) == district && !p.id().equals(c.id())
+                        && CityServices.onDuty(city, p, kind, target)).findFirst().orElse(null);
+        if (staff == null) return;
+        var v = CityServices.book(city, c, kind);
+        CityServices.advance(city, c, staff, v, increment, "Lezione nel quartiere di " + district.name());
     }
+
+
     private static void retireDecorations(ServerLevel city) {
         for (var id : Layout.LEGACY_WALKERS) {
             var entity = city.getEntity(id);
@@ -209,7 +244,7 @@ final class DistrictLife {
                 var activity = CitySimulation.activity(city, citizen, CitySimulation.life(city, citizen.id()), NapoliBroadcast.time(city));
                 if (activity == NapoliHouseholds.Activity.CARE
                         || activity == NapoliHouseholds.Activity.SCHOOL && citizen.age(NapoliBroadcast.day(city)) < 18) {
-                    visit(city, citizen, 100);
+                    visit(city, citizen, activity, provider(city, citizen, activity == NapoliHouseholds.Activity.SCHOOL), 100);
                 }
             }
         });

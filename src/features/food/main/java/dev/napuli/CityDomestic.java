@@ -36,7 +36,7 @@ final class CityDomestic {
             case 1->RealRooms.worktop(h.unit());
             case 2->CityLivingHomes.use(h,CityLivingHomes.Furniture.STOVE);
             case 3,4->RealRooms.table(h.unit());
-            default->CityLivingHomes.use(h,CityLivingHomes.Furniture.SINK);
+            default->ApartmentPlan.of(h.unit()).kitchenSink();
         };
     }
     static String description(ServerLevel city,UUID id){
@@ -87,6 +87,12 @@ final class CityDomestic {
         var original=CityLivingHomes.find(d.home());if(original!=null)h=original;
         if(!d.home().equals(c.property())&&!HouseGuests.invited(city,d.home(),c.id())){put(city,c.id(),new Dinner("",-1,0,now));release(city,c.id());return false;}
         if(!HousingCapacity.canEnter(city,h.inside(),c.id())){release(city,c.id());return false;}
+        if (!h.contains(npc.blockPosition())) {
+            if (!d.equals(dinner(city,c.id()))) put(city,c.id(),d);
+            npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
+            move(npc,CityRoutines.localGoal(city,npc,h.inside()));
+            return true;
+        }
         var point=point(h,d.stage());
         if(!claim(city,point.stand(),c.id())){
             npc.setActivity(NapoliHouseholds.Activity.WAIT);npc.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.BOWL));

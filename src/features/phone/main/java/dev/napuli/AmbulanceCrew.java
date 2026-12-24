@@ -30,6 +30,7 @@ final class AmbulanceCrew {
     static boolean medic(NapoliResident npc) { return npc.hasAttached(PATIENT); }
 
     static void tickMedic(NapoliResident npc, ServerLevel city) {
+        if (npc.getVehicle() instanceof CityVehicle car && responder(car) == npc) return;
         var patient = city.getServer().getPlayerList().getPlayer(npc.getAttached(PATIENT));
         if (patient == null || !patient.isAlive() || patient.level() != city || PoliceRescue.paramedic(patient) != npc)
             npc.discard();

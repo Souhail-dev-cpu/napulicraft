@@ -163,8 +163,11 @@ const G = { basolato: ['/basoli', 'Basolato vesuviano', 'Vesuvian paving slabs']
   marmo_bianco: ['/marmo', 'Marmo bianco', 'White marble'], piperno_levigato: ['/piperno', 'Piperno levigato', 'Smooth piperno'], piperno_bugnato: ['/piperno_bugnato', 'Piperno bugnato', 'Rusticated piperno'], pietra_calcarea: ['/pietra', 'Pietra calcarea', 'Limestone'], blocchi_di_tufo: ['/tufo', 'Blocchi di tufo', 'Tuff masonry'], cemento_a_vista: ['/cemento', 'Cemento a vista', 'Bare concrete'], parete_di_chiosco: ['chiosco', 'Parete di chiosco', 'Kiosk panel'], lastra_di_lega: ['/lamiera', 'Lamiera grigia', 'Grey sheet metal'], intonaco_crema: ['/intonaco', 'Intonaco crema', 'Cream plaster'], copertura_di_vetro: ['lamina', 'Copertura di ferro e vetro', 'Iron and glass roof'], cupola: ['/pietra', 'Cupola di pietra', 'Stone dome'], colonna: ['scanalato', 'Colonna scanalata', 'Fluted column'] };
 for (const [id, [t, it, en]] of Object.entries(G)) {
   const tex = T(t), m = id + '_mezzo', tx = { bottom: tex, top: tex, side: tex };
-  w(`blockstates/${id}.json`, { variants: { '': { model: 'napuli:block/' + id } } }); w(`models/block/${id}.json`, { parent: 'minecraft:block/cube_all', textures: { all: tex } }); item(id); name(id, it, en);
-  if (['copertura_di_vetro', 'colonna', 'cupola'].includes(id)) continue;
+  const vanilla = { copertura_di_vetro: 'glass', colonna: 'quartz_pillar', cupola: 'quartz_bricks' }[id];
+  w(`blockstates/${id}.json`, { variants: { '': { model: 'napuli:block/' + id } } });
+  w(`models/block/${id}.json`, vanilla ? { parent: 'minecraft:block/' + vanilla } : { parent: 'minecraft:block/cube_all', textures: { all: tex } });
+  item(id); name(id, it, en);
+  if (vanilla) continue;
   w(`blockstates/${m}.json`, { variants: { 'type=bottom': { model: 'napuli:block/' + m }, 'type=top': { model: 'napuli:block/' + m + '_alto' }, 'type=double': { model: 'napuli:block/' + id } } });
   w(`models/block/${m}.json`, { parent: 'minecraft:block/slab', textures: tx }); w(`models/block/${m}_alto.json`, { parent: 'minecraft:block/slab_top', textures: tx }); item(m); name(m, it + ' (mezzo blocco)', en + ' (half block)');
 }
@@ -178,7 +181,8 @@ for (const [id, [t, it, en]] of Object.entries(G)) {
   }
   w('blockstates/scala_di_marmo.json', { variants: v }); item('scala_di_marmo'); name('scala_di_marmo', 'Scala di marmo', 'Marble stairs');
 }
-w('blockstates/facciata.json', { variants: { '': { model: 'napuli:block/facciata' } } }); w('models/block/facciata.json', { parent: 'minecraft:block/cube_all', textures: { all: T('/intonaco') } }); name('facciata', 'Facciata', 'Façade');
+w('blockstates/facciata.json', { variants: { 'tipo=muro': { model: 'napuli:block/facciata' }, 'tipo=finestra': { model: 'minecraft:block/glass' }, 'tipo=varco': { model: 'minecraft:block/air' } } });
+w('models/block/facciata.json', { parent: 'minecraft:block/cube_all', textures: { all: T('/intonaco') } }); item('facciata'); name('facciata', 'Facciata', 'Façade');
 for (const l in names) {                         // the language files keep their own order and indentation; new names go at the end
   const f = path.join(R, `src/features/core/main/resources/assets/napuli/lang/${l}.json`); let t = fs.readFileSync(f, 'utf8'); const crlf = t.includes('\r\n'); t = t.replace(/\r\n/g, '\n').replace(/\s*\}\s*$/, '');
   const add = Object.entries(names[l]).filter(([k]) => !t.includes('"' + k + '"')).map(([k, v]) => '\t' + JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n'); t += (add ? ',\n' + add : '') + '\n}\n'; JSON.parse(t); fs.writeFileSync(f, crlf ? t.replace(/\n/g, '\r\n') : t);

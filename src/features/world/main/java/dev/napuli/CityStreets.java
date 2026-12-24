@@ -15,6 +15,12 @@ final class CityStreets {
         return surface != RealMap.SEA && surface != RealMap.POOL;
     }
 
+    static boolean open(net.minecraft.core.BlockPos feet) {
+        int x=feet.getX(), z=feet.getZ();
+        return open(x,z) && Math.abs(RealNaplesGenerator.SEA + RealMap.get().ground(x,z) + 1 - feet.getY())<=1
+                || RealStructures.roadAt(x,feet.getY(),z);
+    }
+
     static boolean paved(int x, int z) {
         if (!open(x, z)) return false;
         return switch (RealMap.get().surface(x, z)) {

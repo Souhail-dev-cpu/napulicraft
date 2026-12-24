@@ -26,19 +26,22 @@ final class RealFacadeModel extends WrapperBlockStateModel {
 
     @Override
     public void emitQuads(QuadEmitter out, BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, Predicate<Direction> cull) {
-        emitFacade(out, level, pos, state);
+        // A wall or window placed by hand away from a mapped façade is a regular block.
+        if (!emitFacade(out, level, pos, state)) super.emitQuads(out, level, pos, state, random, cull);
     }
 
-    static void emitFacade(QuadEmitter out, BlockAndTintGetter level, BlockPos pos, BlockState state) {
+    static boolean emitFacade(QuadEmitter out, BlockAndTintGetter level, BlockPos pos, BlockState state) {
         var map = RealMap.get();
         int x = pos.getX(), y = pos.getY(), z = pos.getZ(), id = map.buildingId(x, z);
         var lines = map.lines(x, z);
-        if (id == 0 || lines == null) return;
+        if (id == 0 || lines == null) return false;
         var b = map.byId(id);
-        var pen = new RealPen(out, level, pos);
         int first = lines.first(RealMap.at(x, z)), top = RealFacades.top(map, b, x, z);
+        if (state != RealFacadeBlock.WAY && (map.wall(x, z) == 0 || y > top + 1 || y <= RealFacades.low(map, b, id, x, z))) return false;
+        var pen = new RealPen(out, level, pos);
         for (int p = first; p != 0; p = lines.next(p)) new Wall(pen, map, lines.front(p), lines.unit(p), b, x, z, top).draw(y);
         inside(pen, map, b, id, x, y, z, state, lines, first, top);
+        return true;
     }
 
     // ------------------------------------------------------------------ the side seen from the rooms, and roofs over the wall

@@ -208,6 +208,8 @@ public final class CityVividGameTest {
     @GameTest public void meetingAVirtualVisitorJoinsTheExistingCareerAndHouseholdSystems(GameTestHelper h) {
         var city=h.getLevel(); var before=city.getAttached(NapoliCivicLife.CENSUS);
         var settled=city.removeAttached(VirtualPopulation.SETTLED);
+        var savedLives=city.removeAttached(CitySimulation.LIFE);
+        var savedEvents=city.removeAttached(CityRelationships.EVENTS);
         var p=VirtualPopulation.profile(city.getSeed(),VirtualPopulation.size()-1);
         var npc=VirtualPopulation.visitorEntity(city,p,h.absolutePos(new BlockPos(1,2,1)),90);
         try {
@@ -215,16 +217,41 @@ public final class CityVividGameTest {
             h.assertTrue(VirtualPopulation.managed(npc) && npc.shouldBeSaved(),"A visitor keeps its entity and position through chunk storage");
             h.assertTrue(VirtualPopulation.settle(city,npc,p),"The same visitor can become a permanent contact");
             var citizen=NapoliCivicLife.profile(city,p.id());
-            h.assertTrue(citizen!=null && citizen.balance()==p.balance(NapoliBroadcast.day(city)) && citizen.profession()==p.job()
+            h.assertTrue(citizen!=null && citizen.balance()==p.balance(NapoliBroadcast.day(city)) && citizen.profession()==(p.retired()?null:p.job())
                     && CityLivingHomes.find(citizen.property())!=null && !VirtualPopulation.managed(npc),
                     "The civic simulation retains their identity, savings, occupation and an existing dwelling");
             h.assertTrue(!VirtualPopulation.available(city,p.index()) && !VirtualPopulation.settle(city,npc,p) && NapoliCivicLife.census(city).people().size()==1,
                     "Repeated introductions cannot duplicate a household or reset its wallet");
+            var worker=VirtualPopulation.profile(city.getSeed(),VirtualPopulation.serviceIndex(13));
+            var recruit=VirtualPopulation.visitorEntity(city,worker,npc.blockPosition(),0);
+            try {
+                int look=recruit.rosterLook();
+                h.assertTrue(recruit.role()==NapoliResident.Role.SHIFT_WORKER && VirtualPopulation.settle(city,recruit,worker),
+                        "A familiar shift worker can move into an available home");
+                h.assertTrue(recruit.role().civic() && look>=0 && recruit.rosterLook()==look
+                        && CitySimulation.life(city,worker.id()).last()==city.getGameTime()
+                        && CityDialogue.answer(city,NapoliCivicLife.profile(city,worker.id()),"stai").contains("Ho trovato casa"),
+                        "A new neighbour keeps their face, joins ordinary dialogue and remembers the move");
+            } finally { recruit.discard(); }
         } finally {
             npc.discard();
+            restore(city,CitySimulation.LIFE,savedLives);
+            restore(city,CityRelationships.EVENTS,savedEvents);
             if(before==null)city.removeAttached(NapoliCivicLife.CENSUS);else city.setAttached(NapoliCivicLife.CENSUS,before);
             if(settled==null)city.removeAttached(VirtualPopulation.SETTLED);else city.setAttached(VirtualPopulation.SETTLED,settled);
         }
+        h.succeed();
+    }
+
+    @GameTest public void youngAndRetiredPassersFollowTheirLifeStage(GameTestHelper h) {
+        var student=new VirtualPopulation.Profile(1,UUID.randomUUID(),"Carla",10,-1,8,1);
+        var senior=new VirtualPopulation.Profile(2,UUID.randomUUID(),"Gino",CityLifeConfig.settings.retirementAge,1,50,0);
+        h.assertTrue(VirtualPopulation.venue(student,5000,0).equals("scuola")
+                && !VirtualPopulation.venue(student,5000,6).equals("scuola")
+                && VirtualPopulation.venue(student,18000,0).equals("casa"),"Pupils have weekends and evenings off");
+        h.assertTrue(VirtualPopulation.venue(senior,5000,0).equals("mercato")
+                && VirtualPopulation.venue(senior,18500,0).equals("casa")
+                && senior.balance(7)==85,"Pension and daily expenses continue without a work shift");
         h.succeed();
     }
 
@@ -353,6 +380,192 @@ public final class CityVividGameTest {
         h.assertTrue(!CityServices.schoolClass(4).equals(CityServices.schoolClass(9))&&!CityServices.schoolClass(12).equals(CityServices.schoolClass(16)),"Schooling changes as a child grows");
         h.succeed();
     }
+    @GameTest public void eachDistrictCanMeetAndRememberOnlyRealEncounters(GameTestHelper h) {
+        var city = h.getLevel();
+        var server = city.getServer();
+        long clock = city.getOverworldClockTime();
+        var census = city.removeAttached(NapoliCivicLife.CENSUS);
+        var lives = city.removeAttached(CitySimulation.LIFE);
+        var meetings = city.removeAttached(CityRelationships.MEETINGS);
+        var events = city.removeAttached(CityRelationships.EVENTS);
+        var journeys = city.removeAttached(CityJourneys.JOURNEYS);
+        try {
+            var source = server.createCommandSourceStack().withSuppressedOutput();
+            server.getCommands().performPrefixedCommand(source,"time set 9000");
+            long day = NapoliBroadcast.day(city), now = city.getGameTime();
+            var people = new ArrayList<NapoliCivicLife.Citizen>();
+            for (var district : DistrictLife.districts().subList(0,2)) {
+                var home = district.homes().getFirst().id();
+                var a = adult(UUID.randomUUID(),false,home,day,-1);
+                var b = adult(UUID.randomUUID(),true,home,day,-1);
+                people.add(a.withHousehold(b.id().toString(),home,100));
+                people.add(b.withHousehold(a.id().toString(),home,100));
+            }
+            city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(day,List.copyOf(people)));
+            CityRelationships.tick(city);
+            CityRelationships.tick(city);
+            var scheduled = city.getAttachedOrElse(CityRelationships.MEETINGS,Map.of());
+            h.assertTrue(scheduled.size()==2,"Two neighbourhoods can each arrange an outing on the same day");
+            var active = new HashMap<String,CityRelationships.Meeting>();
+            var ids = new HashSet<UUID>();
+            scheduled.forEach((key,m) -> {
+                h.assertTrue(ids.add(m.first()) && ids.add(m.second()),"Nobody is double-booked");
+                var saved = CityRelationships.Meeting.CODEC.encodeStart(JsonOps.INSTANCE,m).getOrThrow();
+                var copy = CityRelationships.Meeting.CODEC.parse(JsonOps.INSTANCE,saved).getOrThrow();
+                active.put(key,new CityRelationships.Meeting(copy.first(),copy.second(),copy.place(),now,now+2400,false));
+            });
+            server.getCommands().performPrefixedCommand(source,"time set 12500");
+            city.setAttached(CityRelationships.MEETINGS,Map.copyOf(active));
+            var pair = active.values().iterator().next();
+            var first = NapoliCivicLife.profile(city,pair.first());
+            var second = NapoliCivicLife.profile(city,pair.second());
+            arrive(city,first,pair.place());
+            arrive(city,second,pair.place().east(50));
+            CityRelationships.tick(city);
+            h.assertTrue(CitySimulation.destination(city,second).equals(pair.place())
+                    && CityDialogue.answer(city,second,"piani").contains(first.name())
+                    && CityRelationships.recent(city,first.id(),"meeting").isEmpty(),"The plan is known but a lone arrival is not an encounter");
+            var healthy = CitySimulation.life(city,second.id());
+            CitySimulation.put(city,second.id(),healthy.career(30,50,0,0,0,List.of()));
+            h.assertTrue(!CitySimulation.destination(city,second).equals(pair.place()),"Medical care overrides an outing");
+            CitySimulation.put(city,second.id(),healthy);
+            arrive(city,second,pair.place());
+            CityRelationships.tick(city);
+            CityRelationships.tick(city);
+            for (var c : List.of(first,second)) {
+                var after = CitySimulation.life(city,c.id());
+                h.assertTrue(after.needs().social()==90 && after.memories().size()==1
+                        && CityDialogue.answer(city,c,"stai").contains("Ho passato del tempo con"),
+                        "Both people remember their meeting and gain companionship exactly once");
+            }
+        } finally {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),"time set "+clock);
+            restore(city,NapoliCivicLife.CENSUS,census);
+            restore(city,CitySimulation.LIFE,lives);
+            restore(city,CityRelationships.MEETINGS,meetings);
+            restore(city,CityRelationships.EVENTS,events);
+            restore(city,CityJourneys.JOURNEYS,journeys);
+        }
+        h.succeed();
+    }
+
+    @GameTest public void parentsShareOneMealAndEscortOnlyWhenNeeded(GameTestHelper h) {
+        var city=h.getLevel();
+        var server=city.getServer();
+        long clock=city.getOverworldClockTime();
+        var census=city.removeAttached(NapoliCivicLife.CENSUS);
+        var lives=city.removeAttached(CitySimulation.LIFE);
+        var journeys=city.removeAttached(CityJourneys.JOURNEYS);
+        var pantries=city.removeAttached(CityTraces.PANTRIES);
+        var agreements=city.removeAttached(CityRelationships.AGREEMENTS);
+        try {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),"time set 3300");
+            long day=NapoliBroadcast.day(city), now=city.getGameTime();
+            var district=DistrictLife.districts().getFirst();
+            var home=district.homes().getFirst();
+            var a=adult(UUID.randomUUID(),false,home.id(),day,-1);
+            var b=adult(UUID.randomUUID(),true,home.id(),day,-1);
+            var teacher=adult(UUID.randomUUID(),true,district.homes().getLast().id(),day,NapoliCivicLife.Job.TEACHER.ordinal());
+            var child=new NapoliCivicLife.Citizen(UUID.randomUUID(),"Ciro",false,day-8L*CityLifeConfig.settings.daysPerYear,
+                    0,-1,"",home.id(),a.id().toString(),false);
+            city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(day,List.of(a,b,teacher,child)));
+            for(var adult:List.of(a,b,teacher)){
+                var life=CitySimulation.fresh(adult.id());
+                CitySimulation.put(city,adult.id(),life.withNeeds(life.needs(),adult==a?1:3,now,0,0));
+            }
+            var hungry=CitySimulation.fresh(child.id()).withNeeds(new CitySimulation.Needs(5,90,90,80,80,90),
+                    0,now-CityLifeConfig.settings.needsIntervalTicks,0,0);
+            CitySimulation.put(city,child.id(),CitySimulation.withParents(hungry,a.id(),b.id()));
+            arrive(city,child,home.inside());
+            h.assertTrue(CitySimulation.destination(city,child).equals(home.inside()),"A hungry child without cash eats at home");
+            CitySimulation.update(city);
+            h.assertTrue(CitySimulation.life(city,child.id()).needs().hunger()==37 && CitySimulation.life(city,a.id()).food()==1
+                    && CitySimulation.life(city,b.id()).food()==2,"A meal comes from the second parent's stock without taking the last ration");
+            var carer=NapoliCivicLife.profile(city,CityRelationships.carer(city,child));
+            var school=district.business().inside();
+            arrive(city,child,school.east(20));
+            h.assertTrue(CitySimulation.destination(city,child).equals(school) && CitySimulation.destination(city,carer).equals(school)
+                    && CityHabits.reason(city,carer).contains(child.name()),"Child and caregiver share the same local school");
+            arrive(city,child,school);
+            h.assertTrue(CityRelationships.escortedChild(city,carer,3300)==null,"The adult resumes the day once the pupil arrives");
+        } finally {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),"time set "+clock);
+            restore(city,NapoliCivicLife.CENSUS,census);
+            restore(city,CitySimulation.LIFE,lives);
+            restore(city,CityJourneys.JOURNEYS,journeys);
+            restore(city,CityTraces.PANTRIES,pantries);
+            restore(city,CityRelationships.AGREEMENTS,agreements);
+        }
+        h.succeed();
+    }
+
+    @GameTest public void childrenAttendClassAndReceiveCareEvenOutOfSight(GameTestHelper h) {
+        var city = h.getLevel();
+        var server = city.getServer();
+        long clock = city.getOverworldClockTime();
+        var census = city.removeAttached(NapoliCivicLife.CENSUS);
+        var lives = city.removeAttached(CitySimulation.LIFE);
+        var visits = city.removeAttached(CityServices.VISITS);
+        var journeys = city.removeAttached(CityJourneys.JOURNEYS);
+        var supplies = city.removeAttached(CityOccupations.SUPPLIES);
+        try {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set 5000");
+            long day = NapoliBroadcast.day(city), now = city.getGameTime();
+            var district = DistrictLife.districts().getFirst();
+            var home = district.homes().getFirst().id();
+            var doctor = adult(UUID.randomUUID(),true,home,day,NapoliCivicLife.Job.DOCTOR.ordinal());
+            var teacher = adult(UUID.randomUUID(),false,home,day,NapoliCivicLife.Job.TEACHER.ordinal());
+            var child = new NapoliCivicLife.Citizen(UUID.randomUUID(),"Rosa",true,day-8L*CityLifeConfig.settings.daysPerYear,
+                    0,-1,"",home,doctor.id().toString(),false);
+            city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(day,List.of(doctor,teacher,child)));
+            var life = CitySimulation.fresh(child.id());
+            CitySimulation.put(city,child.id(),life.career(30,50,0,0,0,List.of()));
+            CityOccupations.supply(city,"medicine",1);
+            var location = district.business().inside();
+            for (var c : List.of(teacher,child)) arrive(city,c,location);
+            var action = CitySimulation.activity(city,child,CitySimulation.life(city,child.id()),5000);
+            h.assertTrue(action == NapoliHouseholds.Activity.CARE,"An ill pupil leaves school to get medical care");
+            CityServices.put(city,child.id(),new CityServices.Visit("doctor",day,0,0,"waiting",120,"",now-40));
+            arrive(city,doctor,location.east(60));
+            DistrictLife.visit(city,child,action,district,40);
+            h.assertTrue(CityServices.visit(city,child.id()).kind().equals("doctor") && CitySimulation.life(city,child.id()).health()==30,
+                    "The teacher cannot perform an examination in the doctor's absence");
+            arrive(city,doctor,location);
+            DistrictLife.visit(city,child,action,district,40);
+            DistrictLife.visit(city,child,action,district,40);
+            var healed = CitySimulation.life(city,child.id());
+            h.assertTrue(healed.health()==55 && healed.experience()==0 && CityOccupations.supply(city,"medicine")==0
+                    && CityServices.visit(city,child.id()).provider().equals(doctor.id().toString()),"One treatment, no accidental lesson");
+
+            var pupil = child.withHousehold("","public_1",0);
+            var tutor = teacher.withHousehold("","public_2",0);
+            city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(day,List.of(tutor,pupil)));
+            arrive(city,pupil,CityServices.waiting(pupil,"school"));
+            arrive(city,tutor,CityServices.place("school"));
+            CityServices.tick(city);
+            h.assertTrue(CityServices.visit(city,pupil.id()).kind().equals("school"),"An unseen pupil books a lesson after recovery");
+            CityServices.put(city,pupil.id(),new CityServices.Visit("school",day,0,0,"waiting",1160,"",now-40));
+            CityServices.tick(city);
+            CityServices.tick(city);
+            h.assertTrue(CitySimulation.life(city,pupil.id()).experience()==1
+                    && CityServices.visit(city,pupil.id()).state().equals("completed"),"School progress is credited once without entities");
+            DistrictLife.visit(city,doctor,NapoliHouseholds.Activity.SCHOOL,district,40);
+            h.assertTrue(CityServices.visit(city,doctor.id())==null,"An accompanying adult is neither a patient nor a pupil");
+        } finally {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set "+clock);
+            restore(city,NapoliCivicLife.CENSUS,census);
+            restore(city,CitySimulation.LIFE,lives);
+            restore(city,CityServices.VISITS,visits);
+            restore(city,CityJourneys.JOURNEYS,journeys);
+            restore(city,CityOccupations.SUPPLIES,supplies);
+        }
+        h.succeed();
+    }
+
+    private static void arrive(net.minecraft.server.level.ServerLevel city, NapoliCivicLife.Citizen c, BlockPos at) {
+        CityJourneys.put(city,c.id(),new CityJourneys.Journey(List.of(at),0,0,at,0));
+    }
+
     @GameTest public void aCompletedMedicalVisitConsumesMedicineAndChargesOnlyOnce(GameTestHelper h){
         var city=h.getLevel();var server=city.getServer();long clock=city.getOverworldClockTime();var census=city.removeAttached(NapoliCivicLife.CENSUS);var lives=city.removeAttached(CitySimulation.LIFE);var visits=city.removeAttached(CityServices.VISITS);var journeys=city.removeAttached(CityJourneys.JOURNEYS);var supplies=city.removeAttached(CityOccupations.SUPPLIES);
         try{server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set 5000");long day=NapoliBroadcast.day(city);var doctor=adult(UUID.randomUUID(),false,"public_4",day,NapoliCivicLife.Job.DOCTOR.ordinal());var patient=adult(UUID.randomUUID(),false,"public_5",day,-1);city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(day,List.of(doctor,patient)));var l=CitySimulation.fresh(patient.id());CitySimulation.put(city,patient.id(),l.career(30,50,0,0,0,List.of()));

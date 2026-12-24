@@ -35,6 +35,13 @@ final class PatrolPickup {
         return collecting(car) ? car.getAttached(PICKUP).officer.position() : car.position();
     }
 
+    static NapoliResident recall(CityVehicle car) {
+        var pickup = car.removeAttached(PICKUP);
+        if (pickup == null || pickup.officer == null) return null;
+        pickup.officer.removeAttached(CAR);
+        return pickup.officer;
+    }
+
     static void clear(CityVehicle car) {
         var pickup=car.removeAttached(PICKUP);
         if (pickup!=null && pickup.officer!=null) pickup.officer.discard();
@@ -79,7 +86,11 @@ final class PatrolPickup {
         }
         boolean stuck=RoadDriving.stoppedFor(car,now,60);
         boolean tryOnFoot=stuck && car.distanceToSqr(p)<24*24;
-        if (now>=reviewAt && (requestedAt==null || requestedAt.distSqr(p.blockPosition())>4 || stuck && !tryOnFoot))
+        // A nearby car can reach the old stop before the periodic route review. If the
+        // caller has left that street, drive to their new position before sending anyone out.
+        boolean moved = requestedAt!=null && requestedAt.distSqr(p.blockPosition())>4;
+        if (now>=reviewAt && (requestedAt==null || moved || stuck && !tryOnFoot)
+                || moved && requestedAt.distSqr(p.blockPosition())>=36 && now>=reviewAt-15)
             chooseStop(city,car,p,stuck);
         double speed=(car.ambulance() ? RoadDriving.AMBULANCE_SPEED : RoadDriving.POLICE_SPEED)*car.mechanics().speedFactor();
         // After a failed exit, actually drive towards the new stop before trying to dismount again.

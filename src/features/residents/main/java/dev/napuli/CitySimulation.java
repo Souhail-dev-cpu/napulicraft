@@ -198,15 +198,9 @@ final class CitySimulation {
                 CityRoutines.attendance(city, person, attendance);
             }
             int food=l.food(),water=l.water(),energy=l.energy();
-            if(food==0&&CityJourneys.at(city,person,NapoliCivicLife.home(person),12)&&CityTraces.takePantry(city,person.property()))food=1;
-            if(food==0&&!person.parents().isEmpty()) {
-                var parent=NapoliCivicLife.profile(city,UUID.fromString(person.parents()));
-                if(parent!=null) {
-                    String parentKey = parent.id().toString();
-                    var stock = states.get(parentKey);
-                    if (stock == null) stock = fresh(parent.id());
-                    if(stock.food()>1) {food=1;states.put(parentKey,stock.withNeeds(stock.needs(),stock.food()-1,stock.last(),stock.water(),stock.energy()));}
-                }
+            if(food==0&&CityJourneys.at(city,person,NapoliCivicLife.home(person),12)) {
+                if (CityTraces.takePantry(city,person.property())
+                        || shareMeal(city,person,l,states)) food=1;
             }
             switch(action) {
                 case EAT,COOK -> {
@@ -246,6 +240,22 @@ final class CitySimulation {
             if (person != null) CityEconomy.shopResident(city, person);
         }
     }
+    private static boolean shareMeal(ServerLevel city,NapoliCivicLife.Citizen child,Life life,Map<String,Life> states) {
+        long day = NapoliBroadcast.day(city);
+        if (child.property().isEmpty() || child.age(day) >= NapoliCivicLife.ADULT_AGE) return false;
+        for (var adult : NapoliCivicLife.household(city,child.property())) {
+            String key = adult.id().toString();
+            if (adult.age(day) < NapoliCivicLife.ADULT_AGE || !(key.equals(child.parents())
+                    || life.relations().containsKey("parent:"+key))) continue;
+            var stock = states.get(key);
+            if (stock == null) stock = fresh(adult.id());
+            if (stock.food() <= 1) continue;
+            states.put(key, stock.withNeeds(stock.needs(),stock.food()-1,stock.last(),stock.water(),stock.energy()));
+            return true;
+        }
+        return false;
+    }
+
     static NapoliHouseholds.Activity activity(ServerLevel city,NapoliCivicLife.Citizen c,Life l,long time) {
         return CityHabits.choose(city,c,l,time);
     }
@@ -299,8 +309,10 @@ final class CitySimulation {
         CityHomeUse.prepare(npc,city,action);
         if(!CityHomeUse.handles(action)&&action!=NapoliHouseholds.Activity.SOCIAL)CityMovement.stand(npc);
         if(distance>=128*128)return;
-        if(CityTraces.carry(npc,city,c))return;
-        if(CityMobility.commute(npc,city,c,destination(city,c)))return;
+        if(action!=NapoliHouseholds.Activity.CARE && CityTraces.carry(npc,city,c))return;
+        if(CityMobility.commute(npc,city,c,destination(city,c,action)))return;
+        if(action==NapoliHouseholds.Activity.SCHOOL && CityNeighborhood.schoolEscort(npc,city,c))return;
+        if(action==NapoliHouseholds.Activity.SOCIAL && CityRelationships.visit(npc,city,c))return;
         if(action==NapoliHouseholds.Activity.WORK) {
             var workshop=CityPrivateWorkshop.worksite(city,c);
             if(workshop!=null) {
@@ -317,14 +329,15 @@ final class CitySimulation {
         if(CityNightlife.tick(npc,city,c,action))return;
         if(DistrictCulture.resident(npc,city,c,action))return;
         if(DistrictLife.tick(npc,city,c,action))return;
+        if(CityServices.tick(npc,city,c,action))return;
         if(CityOccupations.delivering(city,c)&&CityOccupations.tick(npc,city,c))return;
         if(CityPersonalGoals.move(npc,city,c))return;
-        if(CityServices.tick(npc,city,c,action))return;
         if(CityTraces.chores(npc,city,c,action))return;
-        if(CityRelationships.visit(npc,city,c))return;
         if(action==NapoliHouseholds.Activity.WORK&&CityServices.work(npc,city,c))return;
         if(action==NapoliHouseholds.Activity.WORK&&CityOccupations.tick(npc,city,c))return;
         var house=CityLivingHomes.find(c.property());
+        // Older censuses may only have a temporary public lodging for this resident.
+        if(house==null && c.property().isEmpty() && CityHomeUse.handles(action))house=CityLivingHomes.at(NapoliCivicLife.home(c));
         var visit = visitingHouse(city,c);
         if(visit!=null) {house=visit;var party=CityGatherings.attending(city,c.id());action=party!=null?(city.getGameTime()<party.starts()?NapoliHouseholds.Activity.SOCIAL:CityGatherings.hasMeal(city,c.id())?NapoliHouseholds.Activity.EAT:NapoliHouseholds.Activity.MATCH):NapoliBroadcast.time(city)<11600?NapoliHouseholds.Activity.EAT:NapoliHouseholds.Activity.MATCH;npc.setActivity(action);}
         BlockPos home=NapoliCivicLife.home(c);
@@ -363,8 +376,6 @@ final class CitySimulation {
             }
         }
         if(action!=NapoliHouseholds.Activity.SLEEP&&npc.isSleeping())npc.stopSleeping();
-        var escort=CityNeighborhood.schoolEscort(npc,city,c);
-        if(escort!=null)target=escort;
         if(action==NapoliHouseholds.Activity.SHOP&&target.distToCenterSqr(npc.position())<36)CityEconomy.shopResident(city,c);
         if(action==NapoliHouseholds.Activity.SOCIAL&&visit==null)target=CityCharacter.leisure(city,c);
         if((action==NapoliHouseholds.Activity.WORK||action==NapoliHouseholds.Activity.SCHOOL)&&target.distToCenterSqr(npc.position())>64)npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
@@ -398,11 +409,22 @@ final class CitySimulation {
         return CityJourneys.position(city,c,destination(city,c));
     }
     static BlockPos destination(ServerLevel city,NapoliCivicLife.Citizen c) {
+        return destination(city,c,activity(city,c,life(city,c.id()),NapoliBroadcast.time(city)));
+    }
+    private static BlockPos destination(ServerLevel city,NapoliCivicLife.Citizen c,NapoliHouseholds.Activity action) {
+        if(action==NapoliHouseholds.Activity.CARE)
+            return DistrictLife.resident(c) ? DistrictLife.service(city,c,false) : CityServices.waiting(c,"doctor");
         var cargo=CityTraces.cargo(city,c.id());if(cargo!=null){var h=CityLivingHomes.find(cargo.home());if(h!=null)return h.inside();}
+        if(action==NapoliHouseholds.Activity.SCHOOL) {
+            var child = c.age(NapoliBroadcast.day(city)) < NapoliCivicLife.ADULT_AGE ? c
+                    : CityRelationships.escortedChild(city,c,NapoliBroadcast.time(city));
+            if (child != null) return CityRelationships.school(city,child);
+        }
         if(CityOccupations.delivering(city,c))return CityOccupations.target(city,c);
-        var meeting=CityRelationships.socialDestination(city,c);if(meeting!=null&&!CityHabits.working(c,NapoliBroadcast.time(city),NapoliBroadcast.day(city)))return meeting;
+        if(action==NapoliHouseholds.Activity.SOCIAL) {
+            var meeting=CityRelationships.socialDestination(city,c);if(meeting!=null)return meeting;
+        }
         var visit=visitingHouse(city,c);if(visit!=null)return visit.inside();
-        var action=activity(city,c,life(city,c.id()),NapoliBroadcast.time(city));
         if(action==NapoliHouseholds.Activity.WORK) {
             var workshop=CityPrivateWorkshop.worksite(city,c);
             if(workshop!=null)return workshop;
@@ -411,8 +433,6 @@ final class CitySimulation {
         if(DistrictLife.resident(c))return DistrictLife.destination(city,c,action);
         if(action==NapoliHouseholds.Activity.SOCIAL)return CityCharacter.leisure(city,c);
         if(action==NapoliHouseholds.Activity.WORK&&c.profession()!=null)return CityOccupations.kind(c).isEmpty()?CityOccupations.workplace(c):CityOccupations.target(city,c);
-        if(action==NapoliHouseholds.Activity.CARE)return CityProfessions.Category.HEALTH.site().offset(8,0,7);
-        if(action==NapoliHouseholds.Activity.SCHOOL)return CityServices.waiting(c,"school");
         if(action==NapoliHouseholds.Activity.SHOP)return CityProfessions.Category.TRADE.site().offset(8,0,7);
         return NapoliCivicLife.home(c);
     }

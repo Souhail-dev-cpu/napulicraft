@@ -92,9 +92,8 @@ final class CityHomeStations {
     }
     static BlockPos preferredBed(NapoliMergellina.House home, NapoliCivicLife.Citizen citizen, long day) {
         boolean child=citizen.age(day)<NapoliCivicLife.ADULT_AGE;
-        var point=CityLivingHomes.points(home).stream().filter(p->p.furniture()==CityLivingHomes.Furniture.BED
-                &&p.room()==(child?CityLivingHomes.Room.CHILD_BEDROOM:CityLivingHomes.Room.DOUBLE_BEDROOM)).findFirst().orElseThrow();
-        return point.block().east(citizen.woman()?1:0);
+        return CityLivingHomes.bed(home, child ? CityLivingHomes.Room.CHILD_BEDROOM :
+                CityLivingHomes.Room.DOUBLE_BEDROOM,citizen.woman()?1:0).block();
     }
     /** homes are on one floor: the rooms are reached on foot, through the open gaps between them */
     static BlockPos waypoint(NapoliResident npc,NapoliMergellina.House home,BlockPos goal){return goal;}

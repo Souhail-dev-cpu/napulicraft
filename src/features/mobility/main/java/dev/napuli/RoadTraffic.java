@@ -90,6 +90,7 @@ final class RoadTraffic {
     static boolean activeDriver(Entity vehicle, long now) { return active(vehicle, now) != null; }
 
     static boolean emergency(Entity vehicle) {
+        if (ServiceReturn.active(vehicle)) return false;
         return vehicle instanceof CityVehicle car && (car.ambulance() || car.serviceKind()==2)
                 || PoliceVehicles.managed(vehicle);
     }

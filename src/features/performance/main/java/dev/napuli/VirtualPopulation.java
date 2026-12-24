@@ -77,12 +77,14 @@ final class VirtualPopulation {
 
     record Profile(int index, UUID id, String name, int age, int occupation, int savings, int appearance) {
         boolean student() { return age < NapoliCivicLife.ADULT_AGE; }
+        boolean retired() { return age >= CityLifeConfig.settings.retirementAge; }
         boolean female() { return (appearance & 1) != 0; }
         NapoliCivicLife.Job job() { return student() ? null : CityJobCatalogue.at(occupation).base(); }
         int balance(long day) {
             if (student()) return savings;
             // Compute settled wages and ordinary expenses in closed form for unobserved weeks.
             long elapsed=Math.clamp(day,0,10_000_000);
+            if (retired()) return (int)Math.min(99999,savings+elapsed*(8-3));
             long workdays=CityProfessions.night(job())?elapsed:elapsed/7*5+Math.min(elapsed%7,5);
             long basicExpenses=job().wage*2L/3;
             return (int)Math.clamp(savings+workdays*job().wage-elapsed*basicExpenses,0,2_000_000);
@@ -141,12 +143,29 @@ final class VirtualPopulation {
     }
 
     static boolean managed(NapoliResident npc) { return npc.getUUID().getMostSignificantBits() == NAMESPACE && npc.entityTags().contains(VISITOR_TAG); }
+    static int originalLook(UUID id) {
+        long index = id.getLeastSignificantBits();
+        if (id.getMostSignificantBits() != NAMESPACE || index < CAPACITY || index >= END) return -1;
+        return RosterAppearance.look(service((int)index) ? 1 : 0,ordinal((int)index));
+    }
+
+    private static void joinHousehold(NapoliResident npc,NapoliCivicLife.Citizen citizen,long day) {
+        // A SHIFT_WORKER would keep intercepting clicks at the employment desk,
+        // and a PASSERBY would stop following its timetable as soon as it sat down.
+        var role = citizen.woman() ? NapoliResident.Role.CIVIC_WOMAN : NapoliResident.Role.CIVIC_MAN;
+        npc.setEmploymentAppearance(role,citizen.profession()==null ? 11 : citizen.profession().category.ordinal());
+        npc.setCivicAge(citizen.age(day));
+    }
     static void register() {
         ServerEntityEvents.ENTITY_LOAD.register((e,city)->{
             if (e instanceof NapoliResident n && managed(n)) {
                 n.setCivicAge(activeProfile(city,n).age());
                 city.getAttachedOrCreate(ACTIVE, HashSet::new).add(n.getUUID());
                 remember(city, (int)n.getUUID().getLeastSignificantBits(), true);
+            } else if (e instanceof NapoliResident n && n.getUUID().getMostSignificantBits() == NAMESPACE
+                    && (n.role() == NapoliResident.Role.SHIFT_WORKER || n.role() == NapoliResident.Role.PASSERBY)) {
+                var citizen = NapoliCivicLife.profile(city,n.getUUID());
+                if (citizen != null) joinHousehold(n,citizen,NapoliBroadcast.day(city));
             }
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((e,city)->{
@@ -186,10 +205,7 @@ final class VirtualPopulation {
             else NpcSpeech.say(player,resident,Component.literal("Al momento non trovo un alloggio libero."));
             return;
         }
-        var place=NapoliAtlas.nearest(resident.getBlockX(),resident.getBlockZ());
-        NpcSpeech.say(player,resident,Component.literal("Mi chiamo "+p.name()+", ho "+p.age()+" anni. ")
-                .append(p.student() ? "Vado a scuola" : CityJobCatalogue.at(p.occupation()).label())
-                .append(" · "+place.district()+". Accovacciati e interagisci per presentarti."));
+        CityConversation.open(player,resident);
     }
 
     static boolean available(ServerLevel city,int index) {
@@ -208,11 +224,11 @@ final class VirtualPopulation {
         if(home==null)return false;
         long day=NapoliBroadcast.day(city);
         var citizen=new NapoliCivicLife.Citizen(p.id(),p.name(),p.female(),
-                day-(long)p.age()*CityLifeConfig.settings.daysPerYear,p.balance(day),p.student() ? -1 : p.job().ordinal(),"",home.id(),"",true);
+                day-(long)p.age()*CityLifeConfig.settings.daysPerYear,p.balance(day),p.student() || p.retired() ? -1 : p.job().ordinal(),"",home.id(),"",true);
         var updated=new ArrayList<>(census.people());
         updated.add(citizen);
         city.setAttached(NapoliCivicLife.CENSUS,new NapoliCivicLife.Census(census.day(),List.copyOf(updated)));
-        if (!p.student()) CityJobCatalogue.remember(city,p.id(),CityJobCatalogue.at(p.occupation()));
+        if (citizen.profession() != null) CityJobCatalogue.remember(city,p.id(),CityJobCatalogue.at(p.occupation()));
         var recruited=new HashSet<>(city.getAttachedOrElse(SETTLED,Set.of()));
         recruited.add(p.index());
         city.setAttached(SETTLED,Set.copyOf(recruited));
@@ -221,7 +237,10 @@ final class VirtualPopulation {
         remember(city, p.index(), false);
         npc.removeAttached(ACTIVE_PROFILE);
         npc.removeTag(VISITOR_TAG);
-        npc.setCivicAge(p.age());
+        joinHousehold(npc,citizen,day);
+        var life = CitySimulation.life(city,citizen.id());
+        CitySimulation.put(city,citizen.id(),life.withNeeds(life.needs(),life.food(),city.getGameTime(),life.water(),life.energy()));
+        CityRelationships.event(city,citizen.id(),"home","Ho trovato casa a " + home.name() + ".",day,3);
         return true;
     }
 
@@ -233,8 +252,10 @@ final class VirtualPopulation {
         };
     }
 
-    private static String venue(Profile person,long time,long day) {
-        if (person.student()) return time < 1000 || time >= 13000 ? "casa" : time < 7000 ? "scuola" : "mercato";
+    static String venue(Profile person,long time,long day) {
+        if (person.student()) return time < 1000 || time >= 13000 ? "casa"
+                : Math.floorMod(day,7) < 5 && time >= 2500 && time < 8000 ? "scuola" : "mercato";
+        if (person.retired()) return time < 1500 || time >= 16500 ? "casa" : "mercato";
         if(CityProfessions.open(person.job(),time,day))return workplace(person.job());
         if(time<1500 || time>=18000)return "casa";
         return time>=13500?"discoteca":"mercato";
@@ -259,12 +280,38 @@ final class VirtualPopulation {
     // Follow consecutive sidewalk blocks; never aim through a wall or across a lawn.
     static boolean followSchedule(ServerLevel city,NapoliResident npc){
         if(!managed(npc))return false;
-        if(!npc.getNavigation().isDone() || (npc.tickCount+npc.getId())%30!=0)return true;
+        if ((npc.tickCount+npc.getId())%30!=0) return true;
         var start=npc.blockPosition();
         int heading=npc.getRandom().nextInt(4);
         var person=activeProfile(city,npc);
         var type=venue(person,NapoliBroadcast.time(city),NapoliBroadcast.day(city));
-        var target=CityVenues.nearest(city,start,type,40);
+        if (type.equals("casa")) {
+            var home = ShopHours.nearbyHome(npc.returnPost(), person.index());
+            if (home.distToCenterSqr(npc.position()) <= 1.6) {
+                npc.getNavigation().stop();
+                npc.setActivity(NapoliHouseholds.Activity.REST);
+            } else if (HousingCapacity.canEnter(city,home,npc.getUUID())) {
+                npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
+                CityDomestic.move(npc,RealWay.step(start,home));
+            }
+            return true;
+        }
+        if (!npc.getNavigation().isDone()) return true;
+        if (npc.activity()==NapoliHouseholds.Activity.REST && start.distSqr(npc.returnPost())>9) {
+            CityDomestic.move(npc,RealWay.step(start,npc.returnPost()));
+            return true;
+        }
+        var target=CityVenues.nearest(city,start,type,64);
+        if (target!=null && start.distSqr(target)<=9) {
+            npc.setActivity(person.student() && type.equals("scuola") ? NapoliHouseholds.Activity.SCHOOL :
+                    type.equals("mercato") ? NapoliHouseholds.Activity.SHOP : NapoliHouseholds.Activity.WORK);
+            return true;
+        }
+        if (target!=null && city.hasChunkAt(target) && HousingCapacity.canEnter(city,target,npc.getUUID())) {
+            npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
+            CityDomestic.move(npc,RealWay.step(start,target));
+            return true;
+        }
         if(target!=null && start.distSqr(target)>25 && npc.getRandom().nextBoolean()){
             int dx=target.getX()-start.getX(),dz=target.getZ()-start.getZ();
             var towards=Math.abs(dx)>Math.abs(dz)?(dx>0?net.minecraft.core.Direction.EAST:net.minecraft.core.Direction.WEST)
@@ -386,7 +433,9 @@ final class VirtualPopulation {
                 nearbyResidents.clear();
                 city.getEntities(RESIDENTS,chunkBox,VirtualPopulation::managed,nearbyResidents,config.virtualResidentsPerChunk);
                 if(nearbyResidents.size()>=config.virtualResidentsPerChunk)continue;
-                var npc = visitorEntity(city, profile(city.getSeed(), index), at, seat * 45);
+                var person = profile(city.getSeed(), index);
+                if (venue(person,time,day).equals("casa")) continue;
+                var npc = visitorEntity(city, person, at, seat * 45);
                 if (city.addFreshEntity(npc)) {
                     active.add(id);
                     limits.count(npc);
@@ -402,7 +451,7 @@ final class VirtualPopulation {
         var npc=NapoliResident.create(city,role,at,yaw);
         npc.setUUID(profile.id());
         npc.setAttached(ACTIVE_PROFILE,profile);
-        if(profile.index()>=CAPACITY)npc.setRosterLook(RosterAppearance.look(service(profile.index())?1:0,ordinal(profile.index())));
+        npc.setRosterLook(originalLook(profile.id()));
         npc.addTag(VISITOR_TAG);
         npc.setEmploymentAppearance(role,profile.appearance()%role.variants());
         npc.setCivicAge(profile.age());

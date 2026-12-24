@@ -255,6 +255,7 @@ public class Napuli implements ModInitializer {
 					out.accept(NapoliFurniture.WET_CLOTH);
 					out.accept(CityResidentShop.AIR);out.accept(CityResidentShop.WATER);
 				}).build());
+		CityBlockTab.register();
 
 		FabricDefaultAttributeRegistry.register(MUNACIELLO, Munaciello.attributes());
 		FabricDefaultAttributeRegistry.register(GIGANTE, MunacielloGigante.attributes());

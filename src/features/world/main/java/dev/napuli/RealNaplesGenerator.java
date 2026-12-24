@@ -84,6 +84,7 @@ public final class RealNaplesGenerator extends ChunkGenerator {
     /** writes only inside the chunk being generated */
     static final class Canvas {
         final ChunkAccess chunk;
+        final java.util.Map<Long,Integer> apartmentRoofs = new java.util.HashMap<>();
         final int x1, z1;
         private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         /** clients only, known shape, no side effects of the block that goes, no onPlace */
@@ -116,13 +117,16 @@ public final class RealNaplesGenerator extends ChunkGenerator {
             for (var shop : map.shops(cx + dx, cz + dz)) RealShops.place(c, map, shop);
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
             for (var item : map.items(cx + dx, cz + dz)) RealFurniture.place(c, map, item);
+        RealFurniture.clearance(c, map);
         QuartieriPassages.build(c);
         Androni.build(c);
         Androni.done(c.chunk);
         RealRooms.signs(c, RealPlaces.near(cx, cz));
         RealGrounds.place(c);
         RealGrounds.yard(c);
+        RealStructures.build(c, map);
         CityRailway.place(c);
+        RealEntrances.build(c, map);
         if (cx >= 18 && cx <= 22 && cz >= -23 && cz <= -17)
             for (int x = c.x1; x < c.x1 + 16; x++) for (int z = c.z1; z < c.z1 + 16; z++) RealLandmarks.castleStairs(c, map, x, z);
     }
@@ -156,11 +160,27 @@ public final class RealNaplesGenerator extends ChunkGenerator {
         }
         if (surface == RealMap.POOL) { c.set(x, top - 2, z, s("light_blue_terracotta")); c.set(x, top - 1, z, Palette.WATER); c.set(x, top, z, Palette.WATER); return; }
         c.set(x, top, z, paving(surface, x, z));
+        if (top >= SEA+5 && (surface == RealMap.GRASS || surface == RealMap.PLAZA
+                || surface == RealMap.ROAD || surface == RealMap.SIDEWALK || surface == RealMap.BASOLI
+                || surface == RealMap.CROSSING || surface == RealMap.LINE)) {
+            // A narrow strip between roads at different levels sometimes
+            // cannot carry a bank. Face just the exposed cut in local stone.
+            int low = top;
+            for (var d : Direction.Plane.HORIZONTAL) {
+                int a = x+d.getStepX(), b = z+d.getStepZ();
+                int h = SEA+map.ground(a,b);
+                if (h < low-1 && map.buildingId(a,b)==0 && map.surface(a,b)!=RealMap.SEA) low = h;
+            }
+            if (top-low >= 3) {
+                for (int y=low+1; y<top; y++) c.set(x,y,z, y==top-1 || y%5==0
+                        ? RealGround.BUGNATO : patch(x,y,z) ? RealGround.TUFO : Palette.TUFF);
+            }
+        }
         if (surface == RealMap.GRASS || surface == RealMap.PITCH) c.fill(x, top - 2, top - 1, z, Palette.DIRT);
         if (surface == RealMap.GRASS && !RealLandmarks.infield(x, z)) wild(c, x, top + 1, z);
         if (surface == RealMap.PITCH || surface == RealMap.GRASS && RealLandmarks.infield(x, z)) RealLandmarks.pitch(c::set, x, top, z);
         // half steps on the slopes: streets can be walked and driven without jumping
-        if (halfStep(map, x, z, surface)) c.set(x, top + 1, z, half(surface));
+        if (halfStep(map, x, z, surface)) c.set(x, top + 1, z, half(surface, x, z));
         // a parapet along the sea
         if (surface != RealMap.ROCK && surface != RealMap.SAND && surface != RealMap.QUAY) for (var d : Direction.Plane.HORIZONTAL)
             if (map.inside(x + d.getStepX(), z + d.getStepZ()) && map.buildingId(x + d.getStepX(), z + d.getStepZ()) == 0 && map.surface(x + d.getStepX(), z + d.getStepZ()) == RealMap.SEA && map.ground(x, z) >= 2) {
@@ -170,13 +190,16 @@ public final class RealNaplesGenerator extends ChunkGenerator {
     }
 
     static boolean halfStep(RealMap map, int x, int z, int surface) {
-        if (surface == RealMap.GRASS || surface == RealMap.PITCH || surface == RealMap.BALLAST) return false;
-        int high = 0;
+        if (surface == RealMap.GRASS || surface == RealMap.PITCH || surface == RealMap.BALLAST
+                || surface == RealMap.SAND || surface == RealMap.SEA || surface == RealMap.POOL) return false;
+        int next = map.ground(x, z) + 1;
         for (var d : Direction.Plane.HORIZONTAL) {
             int a = x + d.getStepX(), e = z + d.getStepZ();
-            if (map.buildingId(a, e) == 0 && map.surface(a, e) != RealMap.SEA) high = Math.max(high, map.ground(a, e) - map.ground(x, z));
+            // A retaining wall on the side must not suppress a step up the road.
+            if (map.ground(a, e) == next && map.buildingId(a, e) == 0
+                    && map.surface(a, e) != RealMap.SEA && map.surface(a, e) != RealMap.POOL) return true;
         }
-        return high == 1;
+        return false;
     }
 
     /** tufts and flowers, thicker away from the lawns that are mown */
@@ -205,15 +228,9 @@ public final class RealNaplesGenerator extends ChunkGenerator {
         };
     }
 
-    private static BlockState half(int surface) {
-        return RealGround.half(switch (surface) {
-            case RealMap.ROAD, RealMap.LINE, RealMap.CROSSING, RealMap.TRAM -> RealGround.ASPHALT;
-            case RealMap.BASOLI -> RealGround.BASOLI;
-            case RealMap.STEPS -> RealGround.STEPS;
-            case RealMap.SIDEWALK -> RealGround.SIDEWALK;
-            case RealMap.QUAY -> RealGround.QUAY;
-            default -> RealGround.PLAZA;
-        });
+    private static BlockState half(int surface, int x, int z) {
+        // Keep crossings, lane markings and stone paving visible on the uphill half block.
+        return RealGround.half(surface == RealMap.TRACK ? RealGround.TRACK : paving(surface, x, z));
     }
 
     // ------------------------------------------------------------------ palazzi
@@ -224,6 +241,10 @@ public final class RealNaplesGenerator extends ChunkGenerator {
         var d = dir(map.facing(x, z));
         if (map.buildingId(x + d.getStepX(), z + d.getStepZ()) != 0) return;
         int out = SEA + map.ground(x + d.getStepX(), z + d.getStepZ()), base = SEA + b.base(), rise = base - out, high = b.kind() == 1 ? 4 : 3;
+        if (b.kind() == 1 && rise < -2 && rise >= -6) {
+            RealLandmarks.churchEntrance(c, map, x, z, d, out, base);
+            return;
+        }
         if (rise > 5 || rise < (groundFloor(b) == 5 ? -3 : -2)) return;
         // On steep descents the first step belongs in the threshold, before the upper floor.
         if (rise == -3) {
@@ -273,7 +294,13 @@ public final class RealNaplesGenerator extends ChunkGenerator {
             if (measured > 0 && !stairwell) {
                 int low = top;
                 for (int f = 0; f < 4; f++) { int nx = x + dir(f).getStepX(), nz = z + dir(f).getStepZ(); if (map.buildingId(nx, nz) == seed && map.roof(nx, nz) > 0) low = Math.min(low, base + Math.max(map.roof(nx, nz), gf + 1)); }
-                for (int y = low; y < top; y++) c.set(x, y, z, RealGround.WALL);
+                if (low<top) {
+                    var units=RealPlaces.near(x>>4,z>>4);
+                    for (int y=low; y<top; y++) {
+                        var at = new BlockPos(x,y,z);
+                        if (units.stream().noneMatch(u -> u.contains(at))) c.set(x,y,z,RealGround.WALL);
+                    }
+                }
             }
         } else {
             // the wall itself: RealFacadeModel draws it on the real line; it reaches down to the lowest street around

@@ -51,7 +51,7 @@ final class PrisonEscort {
         var walk = p == null ? null : p.getAttached(WALK);
         if (walk == null || !npc.getUUID().equals(walk.officer) || !(Carabinieri.restrained(p) || Carabinieri.isJailed(p))
                 || p.level() != city || !p.isAlive())
-            npc.discard();
+            release(npc);
         return true;
     }
 
@@ -190,7 +190,7 @@ final class PrisonEscort {
         if (walk.waitingForOfficer<0) walk.waitingForOfficer=now;
         if (now-walk.waitingForOfficer>60) {
             // A stranded temporary escort is relieved by a local officer on the next tick.
-            guard.discard();
+            release(guard);
             walk.officer=null;
             walk.waitingForOfficer=-1;
         }
@@ -254,9 +254,15 @@ final class PrisonEscort {
         walk.officer = npc.getUUID();
     }
 
+    private static void release(NapoliResident npc) {
+        npc.removeTag(OFFICER);
+        npc.removeAttached(OWNER);
+        if (!ServiceReturn.recall(npc)) npc.discard();
+    }
+
     static void endWalk(ServerLevel city, ServerPlayer p) {
         var walk = p.removeAttached(WALK);
-        if (walk != null && walk.officer != null && city.getEntity(walk.officer) instanceof NapoliResident npc) npc.discard();
+        if (walk != null && walk.officer != null && city.getEntity(walk.officer) instanceof NapoliResident npc) release(npc);
     }
 
     static void finish(ServerLevel city, ServerPlayer p) {

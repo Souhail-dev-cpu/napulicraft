@@ -5,7 +5,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.ModelBaker;
 import net.minecraft.client.resources.model.sprite.Material;
 
-/** Puts the free-form models in place of the plain cubes of the 1:1 map. */
+/** Keep the same city blocks and map data for both rendering styles. */
 public final class RealModels {
     private RealModels() {}
 
@@ -16,6 +16,7 @@ public final class RealModels {
         });
         ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) -> {
             var block = context.state().getBlock();
+            if (!RealNaples.SMOOTH) return CityBlockModel.bake(model, context.state(), context.baker());
             if (block == RealFacadeBlock.BLOCK) {
                 for (var t : RealPen.T.values()) t.sprite = sprite(context.baker(), t.file());
                 return new RealFacadeModel(model);

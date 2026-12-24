@@ -28,8 +28,16 @@ final class CityServices {
     static String schoolClass(int age){return age<6?"scuola dell'infanzia":age<11?"scuola primaria":age<14?"scuola media":"scuola superiore";}
     static boolean open(String kind,long clock,long day){return kind.equals("doctor")||Math.floorMod(day,7)<5&&clock>=2200&&clock<10500;}
     static boolean provider(NapoliCivicLife.Citizen c,String kind){if(c.profession()==null)return false;return switch(kind){case "doctor"->CityOccupations.kind(c).equals("doctor");case "school"->c.profession()==NapoliCivicLife.Job.TEACHER;default->c.profession()==NapoliCivicLife.Job.SOCIAL_WORKER||c.profession()==NapoliCivicLife.Job.POSTAL_CLERK||c.profession()==NapoliCivicLife.Job.LIBRARIAN;};}
-    static NapoliCivicLife.Citizen staff(ServerLevel city,String kind){var census=NapoliCivicLife.census(city);if(census==null||!open(kind,NapoliBroadcast.time(city),NapoliBroadcast.day(city)))return null;
-        return census.people().stream().filter(c->provider(c,kind)&&CityHabits.working(c,NapoliBroadcast.time(city),NapoliBroadcast.day(city))&&CitySimulation.life(city,c.id()).health()>=45&&!CityPublicOrder.jailed(city,c.id())&&CityJourneys.at(city,c,place(kind),14)).findFirst().orElse(null);
+    static boolean onDuty(ServerLevel city,NapoliCivicLife.Citizen c,String kind,BlockPos at) {
+        return provider(c, kind) && CityHabits.working(c, NapoliBroadcast.time(city), NapoliBroadcast.day(city))
+                && CitySimulation.life(city,c.id()).health() >= 45 && !CityPublicOrder.jailed(city,c.id())
+                && CityJourneys.at(city,c,at,14);
+    }
+    static NapoliCivicLife.Citizen staff(ServerLevel city,String kind) {
+        var census = NapoliCivicLife.census(city);
+        if (census == null || !open(kind,NapoliBroadcast.time(city),NapoliBroadcast.day(city))) return null;
+        var at = place(kind);
+        return census.people().stream().filter(c -> onDuty(city,c,kind,at)).findFirst().orElse(null);
     }
     static Visit book(ServerLevel city,NapoliCivicLife.Citizen c,String kind){
         long day=NapoliBroadcast.day(city),now=city.getGameTime();var old=visit(city,c.id());if(old!=null&&old.day()==day&&old.kind().equals(kind))return old;
@@ -50,33 +58,78 @@ final class CityServices {
         else{npc.setActivity(NapoliHouseholds.Activity.WAIT);npc.animate(CityGestures.Gesture.SAD,40);}
         return true;
     }
-    static void advanceSchool(ServerLevel city,NapoliCivicLife.Citizen c,Visit v){
-        if(v.state().equals("completed")||city.getGameTime()-v.last()<40||staff(city,"school")==null||!CityJourneys.at(city,c,place("school"),12))return;
-        int progress=v.progress()+40;boolean complete=progress>=1200;put(city,c.id(),new Visit(v.kind(),v.day(),v.booked(),v.due(),complete?"completed":"waiting",progress,"",city.getGameTime()));
-        if(complete){var l=CitySimulation.life(city,c.id());CitySimulation.put(city,c.id(),l.career(l.health(),l.reputation(),l.experience()+1,l.rank(),l.absences(),CitySimulation.memory(l,"Lezione frequentata: "+schoolClass(c.age(NapoliBroadcast.day(city))))));}
+    static void advanceSchool(ServerLevel city,NapoliCivicLife.Citizen c,Visit v) {
+        if (!v.kind().equals("school") || v.state().equals("completed") || !CityJourneys.at(city,c,place("school"),12)) return;
+        var teacher = staff(city,"school");
+        if (teacher != null) advance(city,c,teacher,v,40,"Lezione frequentata alla " + schoolClass(c.age(NapoliBroadcast.day(city))));
+    }
+    /** Both local and central services credit time spent together, including off-screen visits. */
+    static boolean advance(ServerLevel city, NapoliCivicLife.Citizen person, NapoliCivicLife.Citizen staff,
+                           Visit visit, int increment, String lesson) {
+        long now = city.getGameTime();
+        if (visit.state().equals("completed") || !visit.equals(visit(city, person.id())) || visit.day() != NapoliBroadcast.day(city)
+                || now < visit.due() || now - visit.last() < increment || person.id().equals(staff.id())) return false;
+        boolean school = visit.kind().equals("school");
+        if (!school && (!visit.kind().equals("doctor") || CityOccupations.supply(city,"medicine") < 1)) return false;
+        int progress = Math.min(school ? 1200 : 160, visit.progress() + increment);
+        boolean complete = progress == (school ? 1200 : 160);
+        put(city,person.id(),new Visit(visit.kind(),visit.day(),visit.booked(),visit.due(),
+                complete ? "completed" : "waiting",progress,staff.id().toString(),now));
+        if (!complete) return false;
+        var life = CitySimulation.life(city,person.id());
+        if (!school) {
+            CityOccupations.supply(city,"medicine",CityOccupations.supply(city,"medicine")-1);
+            if (person.balance() >= 2) {
+                CityOccupations.money(city,person.id(),-2);
+                CityOccupations.money(city,staff.id(),2);
+            }
+        }
+        CitySimulation.put(city,person.id(),life.career(school ? life.health() : Math.min(100,life.health()+25),
+                life.reputation(),life.experience() + (school ? 1 : 0),life.rank(),life.absences(),
+                CitySimulation.memory(life,school ? lesson : "Visita medica con " + staff.name())));
+        return true;
     }
     static NapoliCivicLife.Citizen patient(ServerLevel city,UUID doctor){return city.getAttachedOrElse(VISITS,Map.of()).entrySet().stream().filter(e->e.getValue().kind().equals("doctor")&&e.getValue().state().equals("waiting")&&(e.getValue().provider().isEmpty()||e.getValue().provider().equals(doctor.toString())))
             .sorted(Comparator.comparingLong(e->e.getValue().booked())).map(e->NapoliCivicLife.profile(city,UUID.fromString(e.getKey()))).filter(Objects::nonNull).filter(c->CityJourneys.at(city,c,place("doctor"),12)).findFirst().orElse(null);}
-    static boolean examine(ServerLevel city,NapoliCivicLife.Citizen doctor,NapoliCivicLife.Citizen patient){
-        var v=visit(city,patient.id());if(v==null||!v.state().equals("waiting")||v.kind().equals("school")||!v.provider().isEmpty()&&!v.provider().equals(doctor.id().toString())||CityOccupations.supply(city,"medicine")==0)return false;
-        if(!CityJourneys.at(city,doctor,place("doctor"),14)||!CityJourneys.at(city,patient,place("doctor"),12)||!CityHabits.working(doctor,NapoliBroadcast.time(city),NapoliBroadcast.day(city)))return false;
-        if(city.getGameTime()-v.last()<40)return false;int progress=v.progress()+40;
-        if(progress<160){put(city,patient.id(),new Visit(v.kind(),v.day(),v.booked(),v.due(),"waiting",progress,doctor.id().toString(),city.getGameTime()));return false;}
-        CityOccupations.supply(city,"medicine",CityOccupations.supply(city,"medicine")-1);put(city,patient.id(),new Visit(v.kind(),v.day(),v.booked(),v.due(),"completed",progress,doctor.id().toString(),city.getGameTime()));
-        var l=CitySimulation.life(city,patient.id());CitySimulation.put(city,patient.id(),l.career(Math.min(100,l.health()+25),l.reputation(),l.experience(),l.rank(),l.absences(),CitySimulation.memory(l,"Visita medica con "+doctor.name())));
-        if(patient.balance()>=2){CityOccupations.money(city,patient.id(),-2);CityOccupations.money(city,doctor.id(),2);}return true;
+    static boolean examine(ServerLevel city,NapoliCivicLife.Citizen doctor,NapoliCivicLife.Citizen patient) {
+        var v = visit(city,patient.id());
+        if (v == null || !v.state().equals("waiting") || !v.kind().equals("doctor")
+                || !CityJourneys.at(city,patient,place("doctor"),12) || !onDuty(city,doctor,"doctor",place("doctor"))) return false;
+        return advance(city,patient,doctor,v,40,"");
     }
     static boolean municipalityReady(ServerLevel city,NapoliCivicLife.Citizen c){var v=visit(city,c.id());if(v==null||!v.kind().equals("municipality"))v=book(city,c,"municipality");return open("municipality",NapoliBroadcast.time(city),NapoliBroadcast.day(city))&&staff(city,"municipality")!=null&&CityJourneys.at(city,c,place("municipality"),8);}
     static void completeMunicipality(ServerLevel city,NapoliCivicLife.Citizen c){var v=visit(city,c.id());var worker=staff(city,"municipality");if(v!=null&&v.kind().equals("municipality")&&worker!=null)put(city,c.id(),new Visit(v.kind(),v.day(),v.booked(),v.due(),"completed",160,worker.id().toString(),city.getGameTime()));}
     static int menu(ServerPlayer p){if(p.level().dimension()!=NapoliMap.LEVEL)return 0;var body=new ArrayList<net.minecraft.server.dialog.body.DialogBody>();for(var entry:Map.of("doctor","Ambulatorio","school","Scuola","municipality","Municipio").entrySet()){
             boolean open=open(entry.getKey(),NapoliBroadcast.time(p.level()),NapoliBroadcast.day(p.level()));body.add(new PlainMessage(Component.literal(entry.getValue()+": "+(!open?"chiuso":staff(p.level(),entry.getKey())==null?"personale momentaneamente assente":"servizio disponibile")),270));}
         p.openDialog(Holder.direct(new MultiActionDialog(new CommonDialogData(Component.literal("Servizi del quartiere"),Optional.empty(),true,false,DialogAction.CLOSE,body,List.of()),List.of(CitySocial.button("Fermate e prossimi passaggi","/servizi trasporti"), CitySocial.button(CityText.t("pharmacy.title"), "/farmacia")),Optional.empty(),1)));return 1;}
-    static void tick(ServerLevel city){
-        var census=NapoliCivicLife.census(city);if(census==null)return;for(var c:census.people()){
-            if(CitySimulation.life(city,c.id()).health()<65){var previous=visit(city,c.id());if(previous==null||previous.day()!=NapoliBroadcast.day(city))book(city,c,"doctor");}
-            if(city.getEntity(c.id())!=null)continue;var v=visit(city,c.id());if(v==null||v.state().equals("completed"))continue;
-            if(v.kind().equals("doctor")&&CityJourneys.at(city,c,place("doctor"),12)){if(v.state().equals("booked")){v=new Visit(v.kind(),v.day(),v.booked(),v.due(),"waiting",v.progress(),v.provider(),city.getGameTime());put(city,c.id(),v);}var doctor=staff(city,"doctor");if(doctor!=null)examine(city,doctor,c);}
-            else if(v.kind().equals("school"))advanceSchool(city,c,v);
+    static void tick(ServerLevel city) {
+        var census = NapoliCivicLife.census(city);
+        if (census == null) return;
+        long day = NapoliBroadcast.day(city), clock = NapoliBroadcast.time(city);
+        for (var c : census.people()) {
+            if (CityResidentSafety.absent(city,c.id()) || CityPublicOrder.jailed(city,c.id())) continue;
+            var life = CitySimulation.life(city,c.id());
+            var v = visit(city,c.id());
+            if (life.health() < 65 && (v == null || v.day() != day || life.health() < 45 && !v.kind().equals("doctor")))
+                v = book(city,c,"doctor");
+            if (v != null && v.kind().equals("doctor") && !v.state().equals("completed")) {
+                if (!CityJourneys.at(city,c,place("doctor"),12)) continue;
+                if (v.day() != day) v = book(city,c,"doctor");
+                if (v.state().equals("booked")) {
+                    v = new Visit(v.kind(),v.day(),v.booked(),v.due(),"waiting",v.progress(),v.provider(),city.getGameTime());
+                    put(city,c.id(),v);
+                }
+                var doctor = staff(city,"doctor");
+                if (doctor != null) examine(city,doctor,c);
+                continue;
+            }
+            // A pupil who never materializes has no entity tick to book the lesson.
+            if (city.getEntity(c.id()) == null && c.age(day) >= 3 && c.age(day) < NapoliCivicLife.ADULT_AGE
+                    && open("school",clock,day) && CityJourneys.at(city,c,place("school"),12)
+                    && CitySimulation.activity(city,c,life,clock) == NapoliHouseholds.Activity.SCHOOL
+                    && (!DistrictLife.resident(c) || DistrictLife.provider(city,c,true) == null)) {
+                advanceSchool(city,c,book(city,c,"school"));
+            }
         }
     }
     static void register(){ServerTickEvents.END_SERVER_TICK.register(s->{if(s.getTickCount()%40==0){var city=s.getLevel(NapoliMap.LEVEL);if(city!=null)tick(city);}});CommandRegistrationCallback.EVENT.register((d,a,e)->d.register(Commands.literal("servizi").executes(c->menu(c.getSource().getPlayerOrException()))));}

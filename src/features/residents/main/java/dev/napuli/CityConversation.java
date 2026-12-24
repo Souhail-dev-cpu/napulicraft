@@ -93,7 +93,12 @@ final class CityConversation {
             case GREETING->{var old=memory(city,c.id(),p.getUUID());yield CitySocial.greeting(bond,p.getName().getString())+(old!=null&&previous(old)!=Topic.UNKNOWN?" L'altra volta parlavamo di "+label(previous(old))+".":"");}
             case WELLBEING->CityDialogue.answer(city,c,"stai");
             case PLANS->CityDialogue.answer(city,c,"piani");
-            case WORK->c.age(NapoliBroadcast.day(city))<18?"Vado ancora a scuola. Tra lezioni e compiti, aspetto il momento di giocare con gli amici.":CityDialogue.answer(city,c,"chiuso");
+            case WORK->{
+                int age=c.age(NapoliBroadcast.day(city));
+                if(age<3)yield "Sto a casa con la mia famiglia.";
+                if(age<NapoliCivicLife.ADULT_AGE)yield "Frequento la "+CityServices.schoolClass(age)+". Dopo i compiti mi piace giocare con gli amici.";
+                yield CityDialogue.answer(city,c,"chiuso");
+            }
             case FAMILY->family(city,c,bond.trust());
             case TASTES->CityCharacter.describe(city,c);
             case HELP->{var goal=CityPersonalGoals.goal(city,c.id());yield goal!=null&&!goal.complete()?CityPersonalGoals.description(goal):"Delle provviste farebbero comodo. Dal menu del vicino puoi portarmi quattro unità di grano.";}
@@ -104,7 +109,7 @@ final class CityConversation {
         };
         if(follow)answer+=" "+switch(topic){
             case WELLBEING->"Cerco di organizzare la giornata senza trascurare riposo, pasti e un po' di compagnia.";
-            case WORK->"I miei orari e le scorte della bottega contano: non posso servire sempre e senza materiali.";
+            case WORK->CityHabits.reason(city,c);
             case FAMILY->"Mi piace prendermi del tempo per le persone di casa.";
             case TASTES->CityCharacter.tastes(c.id()).quiet()?"Quando c'è confusione cerco un posto tranquillo.":"Ritrovare gli amici rende migliore anche una giornata normale.";
             case PLANS->"Se ho fame, sono stanco o qualcuno ha bisogno di me, cambio i miei programmi.";
@@ -132,14 +137,88 @@ final class CityConversation {
         var template=ParsedTemplate.CODEC.parse(JsonOps.INSTANCE,new JsonPrimitive("/parla "+id+" dice $(messaggio)")).getOrThrow();
         return new ActionButton(new CommonButtonData(Component.literal("Invia il messaggio"),250),Optional.of(new CommandTemplate(template)));
     }
+    static boolean reachable(ServerPlayer p, NapoliResident npc) {
+        return p.level()==npc.level() && p.isAlive() && !p.isSpectator() && npc.isAlive()
+                && p.distanceToSqr(npc)<=36 && npc.hasLineOfSight(p);
+    }
+
+    /** Temporary cast members have no census record. Never invent relatives, accounts or social permissions. */
+    static String localAnswer(ServerLevel city, NapoliResident npc, Topic topic) {
+        var area = NapoliAtlas.nearest(npc.getBlockX(),npc.getBlockZ()).district();
+        boolean visitor = VirtualPopulation.managed(npc);
+        var profile = visitor ? VirtualPopulation.activeProfile(city,npc) : null;
+        var post = npc.shopFront != null ? npc.shopFront : ShopHours.post(npc.returnPost());
+        return switch (topic) {
+            case DIRECTIONS -> {
+                var stop = CityNetwork.nearest(npc.blockPosition());
+                var at = stop.entrance();
+                int dx = at.getX()-npc.getBlockX(), dz = at.getZ()-npc.getBlockZ();
+                String direction = Math.abs(dx)>Math.abs(dz) ? dx>0?"est":"ovest" : dz>0?"sud":"nord";
+                int distance = (int)Math.hypot(dx,dz);
+                yield "La fermata più vicina è "+stop.name()+(distance<6 ? ", proprio qui." :
+                        ", a circa "+distance+" metri verso "+direction+".");
+            }
+            case WORK, PLANS -> {
+                if (CityVehicle.serviceDriver(npc)) yield ServiceReturn.active(npc.getVehicle()==null ? npc : npc.getVehicle())
+                        ? "Ho finito la corsa, rientro alla base." : "Sono di turno alla guida. Devo tenere d’occhio la strada.";
+                if (AmbulanceCrew.medic(npc)) yield "Sono del 118. Accompagno il paziente e poi torno in ambulanza.";
+                if (RoadsideMechanic.assigned(npc)) yield "Ho un recupero da fare. Poi riporto il carro attrezzi in officina.";
+                if (npc.role()==NapoliResident.Role.CARABINIERE) yield "Sono in servizio. Sto tenendo d’occhio la zona.";
+                if (post!=null) yield post.trading(city) ? "Oggi lavoro qui, da "+post.name()+". A fine turno rientro a casa."
+                        : "Il negozio è chiuso. Ora ho un po’ di tempo per me.";
+                if (visitor) {
+                    var venue = VirtualPopulation.venue(profile,NapoliBroadcast.time(city),NapoliBroadcast.day(city));
+                    if (venue.equals("casa")) yield "È ora di rientrare a casa. Ci vediamo domani!";
+                    if (profile.student()) yield venue.equals("scuola") ? "Sto andando a scuola." : "Oggi passo al mercato dopo la scuola.";
+                    if (profile.retired()) yield "Sono in pensione, faccio due passi fino al mercato.";
+                    yield CityJobCatalogue.at(profile.occupation()).label()+". Oggi sono in zona "+area+".";
+                }
+                yield switch (npc.activity()) {
+                    case COOK, SET_TABLE, EAT -> "Stiamo preparando da mangiare. Si sente il profumo?";
+                    case COMMUTE -> "Sono per strada, ti ascolto mentre cammino.";
+                    case STUDY, SCHOOL -> "Devo finire di studiare prima di uscire.";
+                    case WORK -> "Sto lavorando qui in zona "+area+".";
+                    default -> "Mi fermo un po’ qui in zona "+area+". E tu dove vai?";
+                };
+            }
+            case NEWS -> "Qui siamo a "+area+". "+(city.isRaining() ? "Con questa pioggia conviene stare al coperto." : "Oggi si sta bene fuori.");
+            case WELLBEING -> npc.getHealth()<npc.getMaxHealth()*.6 ? "Mi sento un po’ acciaccato, grazie del pensiero." :
+                    npc.activity()==NapoliHouseholds.Activity.COMMUTE ? "Tutto bene, sono un po’ di corsa!" : "Tutto bene, grazie! E tu?";
+            case GOODBYE -> "A presto, buona giornata!";
+            case FAMILY -> "Le cose di famiglia preferisco tenerle per me.";
+            case HELP -> "Grazie per il pensiero! Se ti serve una mano, posso indicarti la fermata più vicina.";
+            case TASTES -> "Mi piace fare due passi per "+area+" quando ho tempo.";
+            case UNKNOWN -> "Non ho capito bene. Vuoi sapere cosa faccio o cerchi una fermata?";
+            case GREETING -> "Ciao, sono "+npc.getName().getString()+". Dimmi pure!";
+        };
+    }
+
+    private static int local(ServerPlayer p, NapoliResident npc, Topic topic) {
+        var id = npc.getUUID();
+        var response = Component.literal(localAnswer(p.level(),npc,topic));
+        if (!npc.isPassenger()) npc.getLookControl().setLookAt(p,30,30);
+        if (topic==Topic.GOODBYE) {
+            NpcSpeech.say(p,npc,response);
+            p.connection.send(net.minecraft.network.protocol.common.ClientboundClearDialogPacket.INSTANCE);
+            return 1;
+        }
+        var buttons = new ArrayList<ActionButton>();
+        buttons.add(inputButton(id));
+        for (String question : List.of("Come stai?", "Che programmi hai?", "Dov’è la fermata?", "Novità in quartiere?", "Arrivederci"))
+            buttons.add(CitySocial.button(question, "/parla "+id+" dice "+question));
+        var input = new Input("messaggio",new TextInput(270,Component.literal("Scrivi una domanda"),true,"",160,Optional.empty()));
+        p.openDialog(Holder.direct(new MultiActionDialog(new CommonDialogData(npc.getName(),Optional.empty(),true,false,DialogAction.CLOSE,
+                List.of(new PlainMessage(response,290)),List.of(input)),buttons,Optional.empty(),2)));
+        return 1;
+    }
+
     static void open(ServerPlayer player, NapoliResident npc) {
-        if (player.level()!=npc.level()||!player.isAlive()||player.isSpectator()||Carabinieri.isJailed(player)
-                ||!npc.isAlive()||player.distanceToSqr(npc)>36||!npc.hasLineOfSight(player)) return;
+        if (!reachable(player,npc)) return;
         var citizen = CitySocial.nearby(player, npc.getUUID());
         if (npc.isSleeping()) { notice(player, npc, "Sto dormendo. Ne parliamo domattina?"); return; }
         if (Pickpocket.holding(npc)) { notice(player, npc, "Un attimo, ti ascolto tra poco."); return; }
         CityOnboarding.event(player, CityOnboarding.TALK);
-        if (citizen == null) { notice(player, npc, "Ciao! Buona giornata."); return; }
+        if (citizen == null) { local(player,npc,Topic.GREETING); return; }
         var city = player.level();
         CitySocial.meet(city, citizen.id(), player.getUUID(), NapoliBroadcast.day(city));
         var holiday = Holidays.story(city, citizen.id());
@@ -172,9 +251,11 @@ final class CityConversation {
     }
     static int talk(ServerPlayer p,UUID id,String message){
         if(message==null||message.isBlank()||message.length()>160||message.codePoints().anyMatch(Character::isISOControl))return 0;
-        var c=CitySocial.nearby(p,id);if(c==null||!(p.level().getEntity(id) instanceof NapoliResident npc)||!npc.hasLineOfSight(p))return 0;
+        if (!(p.level().getEntity(id) instanceof NapoliResident npc) || !reachable(p,npc)) return 0;
+        var c=CitySocial.nearby(p,id);
         if(Pickpocket.holding(npc))return 0;
         if(npc.isSleeping()){NpcSpeech.say(p,npc,Component.literal("Sto dormendo. Ne parliamo domattina?"));return 0;}
+        if (c==null) return local(p,npc,intent(message));
         if(!attend(p,npc,c))return 0;
         CitySocial.meet(p.level(),id,p.getUUID(),NapoliBroadcast.day(p.level()));CityOnboarding.event(p,CityOnboarding.TALK);
         boolean follow=followUp(message);var old=memory(p.level(),id,p.getUUID());

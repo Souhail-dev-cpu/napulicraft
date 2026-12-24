@@ -11,6 +11,47 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 /** The 1:1 city: table of places, homes, streets and stops. */
 public final class RealCityGameTest {
+    @GameTest public void allHomesHaveDirectAccessAndWallBackedAppliances(GameTestHelper h) {
+        int count=0;
+        for (var unit : RealPlaces.units()) {
+            if (!RealRooms.home(unit)) continue;
+            count++;
+            var plan=ApartmentPlan.of(unit);
+            var entry=unit.door().relative(RealRooms.out(unit).getOpposite());
+            var todo=new java.util.ArrayDeque<BlockPos>();
+            var reached=new HashSet<BlockPos>();
+            todo.add(entry);
+            while (!todo.isEmpty()) {
+                var at=todo.removeFirst();
+                if (!unit.contains(at) || reached.contains(at)) continue;
+                var cell=plan.cell(at.getX()-unit.x(),at.getZ()-unit.z());
+                if (". |uR".indexOf(cell.piece())<0) continue;
+                reached.add(at);
+                for (var dir:net.minecraft.core.Direction.Plane.HORIZONTAL) todo.add(at.relative(dir));
+            }
+            String label=unit.id()+" at "+entry;
+            h.assertTrue(reached.contains(plan.bathroomDoor()) && plan.cell(entry.getX()-unit.x(),entry.getZ()-unit.z()).room()==CityLivingHomes.Room.LIVING,label);
+            for (var point:plan.points()) h.assertTrue(reached.contains(point.stand()),label+" "+point);
+            for (int i=0;i<4;i++) h.assertTrue(reached.contains(plan.meal(i)) && reached.contains(plan.hall(i)),label+" dining");
+            for (var seat:plan.seats(false)) h.assertTrue(reached.contains(seat.stand()),label+" "+seat);
+            h.assertTrue(reached.contains(plan.worktop().stand()) && reached.contains(plan.table().stand()),label+" kitchen");
+            int doors=0;
+            for (int x=0;x<unit.width();x++) for(int z=0;z<unit.depth();z++) {
+                var cell=plan.cell(x,z);
+                if (cell.piece()=='|') doors++;
+                if ("FkKoOSM?Wi".indexOf(cell.piece())<0) continue;
+                var block=unit.at(x,z);
+                var rear=block.relative(cell.front().getOpposite());
+                h.assertTrue(!unit.contains(rear) && !rear.equals(unit.door()) && reached.contains(block.relative(cell.front())),
+                        label+" appliance "+block+" "+cell.piece());
+            }
+            h.assertTrue(doors==3,label+" one door per private room");
+        }
+        h.assertTrue(count>=150,"Complete housing catalogue");
+        Napuli.LOGGER.info("Verified entire floor plan, access and working positions of {} apartments",count);
+        h.succeed();
+    }
+
     @GameTest public void oldDiningTableGainsTwoIndependentCovers(GameTestHelper h) {
         var world=h.getLevel();
         var top=h.absolutePos(new BlockPos(1,1,1));
@@ -76,7 +117,17 @@ public final class RealCityGameTest {
             h.assertTrue(city.getBlockState(home.door()).getBlock() instanceof DoorBlock, "Front door of " + home.id());
             h.assertTrue(city.getBlockEntity(home.sign()) instanceof SignBlockEntity, "Name plate of " + home.id());
             h.assertTrue(CityAccessibility.connected(city, home.entrance(), home.inside()), "One walks in from the landing: " + home.id());
-            for (var p : CityLivingHomes.points(home)) h.assertTrue(CityAccessibility.connected(city, home.inside(), p.stand()), p.furniture() + " can be reached in " + home.id() + " at " + p.stand());
+            int beds = 0;
+            for (var p : CityLivingHomes.points(home)) {
+                h.assertTrue(CityAccessibility.connected(city, home.inside(), p.stand()), p.furniture() + " can be reached in " + home.id() + " at " + p.stand());
+                if (p.furniture() == CityLivingHomes.Furniture.BED) {
+                    var state = city.getBlockState(p.block());
+                    h.assertTrue(state.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                            && city.getBlockState(p.block().relative(state.getValue(net.minecraft.world.level.block.BedBlock.FACING))).is(state.getBlock()), "A complete bed at " + p.block());
+                    beds++;
+                }
+            }
+            h.assertTrue(beds >= HousingCapacity.MAX_OCCUPANTS, "Enough beds for a full household in " + home.id());
         }
         h.succeed();
     }
@@ -97,18 +148,34 @@ public final class RealCityGameTest {
     }
 
     @GameTest public void theNearestStreetMatchesAnExhaustiveSearch(GameTestHelper h) {
-        var start = CityRoutes.nearestRoad(BlockPos.ZERO);
+        // A tunnel under the square belongs only to the driving network.
+        checkNearest(h, true);
+        checkNearest(h, false);
+        h.succeed();
+    }
+
+    private static void checkNearest(GameTestHelper h, boolean car) {
+        var start = car ? CityRoutes.nearestRoad(BlockPos.ZERO) : CityRoutes.nearest(BlockPos.ZERO);
         var seen = new HashSet<Integer>(List.of(start.id()));
         var near = new ArrayList<CityRoutes.Node>(List.of(start));
-        for (int i = 0; i < near.size(); i++) for (var n : CityRoutes.neighbours(near.get(i))) if (Math.abs(n.x()) < 400 && Math.abs(n.z()) < 400 && seen.add(n.id())) near.add(n);
+        for (int i = 0; i < near.size(); i++) {
+            var next = car ? CityRoutes.neighbours(near.get(i)) : CityRoutes.onFoot(near.get(i));
+            for (var n : next) if (Math.abs(n.x()) < 400 && Math.abs(n.z()) < 400 && seen.add(n.id())) near.add(n);
+        }
         h.assertTrue(near.size() > 300, "The streets around the Plebiscito are connected: " + near.size());
         for (int x = -200; x <= 200; x += 37) for (int z = -200; z <= 200; z += 41) {
-            var found = CityRoutes.nearest(new BlockPos(x, 64, z));
+            var point = new BlockPos(x, 64, z);
+            var found = car ? CityRoutes.nearestRoad(point) : CityRoutes.nearest(point);
             long best = Long.MAX_VALUE;
-            for (var n : near) best = Math.min(best, (long) (n.x() - x) * (n.x() - x) + (long) (n.z() - z) * (n.z() - z));
-            h.assertTrue((long) (found.x() - x) * (found.x() - x) + (long) (found.z() - z) * (found.z() - z) <= best, "Nearest street at " + x + "," + z);
+            for (var n : near) best = Math.min(best, distance(point,n,car));
+            h.assertTrue(distance(point,found,car)==best, "Nearest street at " + point + " driving=" + car);
         }
-        h.succeed();
+    }
+
+    private static long distance(BlockPos p, CityRoutes.Node n, boolean car) {
+        long x=n.x()-p.getX(), z=n.z()-p.getZ();
+        long y=car ? Math.max(0,Math.abs(n.position().getY()-p.getY())-2) : 0;
+        return x*x + y*y + z*z;
     }
 
     @GameTest public void landmarksFollowTheRealMap(GameTestHelper h) {
@@ -216,6 +283,14 @@ public final class RealCityGameTest {
             var ids = net.minecraft.core.UUIDUtil.uuidToIntArray(id);
             var records = new net.minecraft.nbt.CompoundTag();
             var owners = new net.minecraft.nbt.CompoundTag(); owners.putIntArray("leone", ids); records.put("napuli:property_owners", owners);
+            var resident = new NapoliCivicLife.Citizen(java.util.UUID.randomUUID(), "Rosa", true, -220, 73,
+                    NapoliCivicLife.Job.BAKER.ordinal(), "", "leone", "", true);
+            var census = new NapoliCivicLife.Census(12, List.of(resident));
+            var ops = net.minecraft.nbt.NbtOps.INSTANCE;
+            records.put("napuli:civic_census", NapoliCivicLife.Census.CODEC.encodeStart(ops, census).getOrThrow());
+            records.putIntArray("napuli:demographic_arrivals", new int[]{8, 24});
+            records.putIntArray("napuli:demographic_settled", new int[]{17});
+            records.put("napuli:citizen_transport_tickets", new net.minecraft.nbt.CompoundTag());
             var journey = new net.minecraft.nbt.CompoundTag(); journey.putIntArray("position", new int[] {-310, 64, 57}); records.put("napuli:citizen_journeys", journey);
             records.putInt("napuli:napoli_version", 74);
             var data = new net.minecraft.nbt.CompoundTag(); data.put("fabric:attachments", records);
@@ -233,13 +308,21 @@ public final class RealCityGameTest {
             var player = new net.minecraft.nbt.CompoundTag(); player.putString("Dimension", "napuli:napoli"); player.putIntArray("UUID", ids);
             var file = world.resolve("players/data/" + id + ".dat");
             net.minecraft.nbt.NbtIo.writeCompressed(player, file);
-            h.assertTrue(List.of("napuli:property_owners").equals(OldCityMove.move(world)), "Families and homes move, old coordinates do not");
+            h.assertTrue(java.util.Set.of("napuli:property_owners", "napuli:civic_census", "napuli:demographic_settled")
+                    .equals(java.util.Set.copyOf(OldCityMove.move(world))), "Keep identities and homes, release old visitors and journeys");
             h.assertTrue(OldCityMove.move(world) == null, "The move happens once");
+            var saved = net.minecraft.nbt.NbtIo.readCompressed(dest, net.minecraft.nbt.NbtAccounter.unlimitedHeap())
+                    .getCompoundOrEmpty("data").getCompoundOrEmpty("fabric:attachments");
             if (preview) {
-                var after = net.minecraft.nbt.NbtIo.readCompressed(dest,net.minecraft.nbt.NbtAccounter.unlimitedHeap())
-                        .getCompoundOrEmpty("data").getCompoundOrEmpty("fabric:attachments");
-                h.assertTrue(after.getIntOr("other:preview",0)==123 && after.contains("napuli:property_owners"),"Keep both preview data and old property titles");
+                h.assertTrue(saved.getIntOr("other:preview",0)==123 && saved.contains("napuli:property_owners"),"Keep both preview data and old property titles");
             }
+            var restored = NapoliCivicLife.Census.CODEC.parse(ops, saved.get("napuli:civic_census")).getOrThrow();
+            var person = restored.people().getFirst();
+            h.assertTrue(!person.spawned() && person.materialized().equals(resident) && restored.day() == census.day(),
+                    "The same resident can appear again without losing age, address, job or savings");
+            var original = net.minecraft.nbt.NbtIo.readCompressed(old.resolve("attachments.dat"), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            h.assertTrue(NapoliCivicLife.Census.CODEC.parse(ops, original.getCompoundOrEmpty("data").getCompoundOrEmpty("fabric:attachments")
+                    .get("napuli:civic_census")).getOrThrow().equals(census), "The old census remains untouched");
             var moved = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
             h.assertTrue(moved.getStringOr("Dimension", "").equals("napuli:napoli_reale"), "The player wakes up in the new city");
             h.assertTrue(CityLivingHomes.find("leone").contains(BlockPos.containing(moved.getListOrEmpty("Pos").getDoubleOr(0, 0), moved.getListOrEmpty("Pos").getDoubleOr(1, 0), moved.getListOrEmpty("Pos").getDoubleOr(2, 0))), "A home owner is at home");

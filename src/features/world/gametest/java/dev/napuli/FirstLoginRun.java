@@ -20,6 +20,7 @@ public final class FirstLoginRun implements ModInitializer {
     private int ticks;
     private net.minecraft.server.level.ServerPlayer visiting;
     private EmbeddedChannel activeChannel;
+    private NapoliMergellina.House assignedHome;
 
     @Override public void onInitialize() {
         if (Boolean.getBoolean("napuli.firstLoginTest"))
@@ -31,23 +32,26 @@ public final class FirstLoginRun implements ModInitializer {
         if (visiting != null) {
             var home = StarterHomes.home(visiting);
             var city = visiting.level();
+            var bounds = CityProperty.bounds(home);
             var relatives = city.getEntitiesOfClass(NapoliResident.class,
-                    new net.minecraft.world.phys.AABB(home.inside()).inflate(13),
-                    n -> home.contains(n.returnPost()) && NapoliHouseholds.family(n.role()));
+                    net.minecraft.world.phys.AABB.encapsulatingFullBlocks(bounds.min(),bounds.max()),
+                    n -> n.isAlive() && home.contains(n.blockPosition()) && home.contains(n.returnPost()) && NapoliHouseholds.family(n.role()));
             for (var role : java.util.List.of(NapoliResident.Role.FAMILY_MOTHER,NapoliResident.Role.FAMILY_FATHER)) {
                 var parents = relatives.stream().filter(n -> n.role()==role).toList();
                 if (parents.isEmpty()) return;
                 if (parents.size()!=1) throw new AssertionError("Duplicate parent at "+home.id());
             }
-            if (!CityProperty.storageAllowed(visiting,home.inside()) || !CityProperty.storageAllowed(visiting,home.inside().above(4)))
-                throw new AssertionError("Both floors must be part of the player's household");
-            var origin = new net.minecraft.core.BlockPos(home.x(),home.ground(),home.z());
-            var route = PlayerNavigator.walking(city,origin.offset(6,0,3),origin.offset(5,4,5),1024);
-            if (!route.reached()) throw new AssertionError("Inaccessible bedroom at "+home.id());
-            var base = origin.offset(5,0,1);
-            for (int step=0;step<4;step++) if (!city.getBlockState(base.west(step).above(step)).is(net.minecraft.world.level.block.Blocks.SPRUCE_STAIRS))
-                throw new AssertionError("Missing family stairs at "+home.id()+" step "+step);
-            Napuli.LOGGER.info("[FIRSTLOGIN] Both parents, stairs and family storage verified at {}",home.id());
+            var fridge = CityLivingHomes.use(home, CityLivingHomes.Furniture.FRIDGE);
+            var wardrobe = CityLivingHomes.use(home, CityLivingHomes.Furniture.WARDROBE);
+            if (!CityProperty.storageAllowed(visiting, fridge.block()) || !CityProperty.storageAllowed(visiting, wardrobe.block()))
+                throw new AssertionError("The family's kitchen and bedroom must be accessible");
+            if (!CityAccessibility.connected(city, home.entrance(), home.inside()))
+                throw new AssertionError("The landing must lead inside " + home.id());
+            for (var point : CityLivingHomes.points(home)) {
+                if (!CityAccessibility.connected(city, home.inside(), point.stand()))
+                    throw new AssertionError("Unreachable " + point.furniture() + " in " + home.id());
+            }
+            Napuli.LOGGER.info("[FIRSTLOGIN] Both parents, apartment access and family storage verified at {}",home.id());
             if (!visiting.teleportTo(server.overworld(),8.5,96,8.5,Set.of(),0,0,false))
                 throw new AssertionError("Failed to prepare reconnect fixture");
             server.getPlayerList().remove(visiting);
@@ -68,7 +72,14 @@ public final class FirstLoginRun implements ModInitializer {
             if (reconnect) {
                 if (player.level() != server.overworld() || player.position().distanceToSqr(8.5, 96, 8.5) > .01)
                     throw new AssertionError("Reconnect lost the saved dimension or position");
-                Napuli.LOGGER.info("[FIRSTLOGIN] PASS: reconnect restored saved overworld position");
+                if (!assignedHome.equals(StarterHomes.home(player)))
+                    throw new AssertionError("Reconnect lost the family home");
+                // This test reuses its world with a new UUID on each run. Free just that reservation.
+                var city = server.getLevel(NapoliMap.LEVEL);
+                var families = new java.util.HashMap<>(city.getAttached(StarterHomes.FAMILIES));
+                families.remove(assignedHome.id(),player.getUUID());
+                city.setAttached(StarterHomes.FAMILIES,java.util.Map.copyOf(families));
+                Napuli.LOGGER.info("[FIRSTLOGIN] PASS: reconnect restored saved overworld position and family home");
                 server.halt(false);
             } else {
                 if (player.level().dimension() != NapoliMap.LEVEL || !StarterHomes.inside(player,player.blockPosition()))
@@ -80,6 +91,7 @@ public final class FirstLoginRun implements ModInitializer {
                     throw new AssertionError("Two co-op profiles must get separate free homes");
                 Napuli.LOGGER.info("[FIRSTLOGIN] Family homes: {} and {}",assigned.id(),other.id());
                 Napuli.LOGGER.info("[FIRSTLOGIN] Direct login in family home at {}", player.position());
+                assignedHome = assigned;
                 visiting = player;
                 activeChannel = channel;
             }

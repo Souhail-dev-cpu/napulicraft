@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** The real street graph of Naples (OpenStreetMap): no world or chunk reads. One network for people on foot, one for cars. */
 final class CityRoutes {
-    private static final int CAR = 1, WIDE = 2, STEPS = 4, CELL = 64;
+    private static final int CAR = 1, WIDE = 2, STEPS = 4, NO_FOOT = 8, TUNNEL = 32, CELL = 64;
     record Node(int id, int x, int z) {
         BlockPos position() { return CityRoutes.position(id); }
         /** metres from here to the nearest wall, lamp post or step */
@@ -62,8 +62,17 @@ final class CityRoutes {
             try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Objects.requireNonNull(CityRoutes.class.getResourceAsStream("/data/napuli/real_map/quote.gz")))))) {
                 if (in.readInt() != 0x51554f54 || in.readInt() != X.length) throw new IOException("The heights do not belong to these streets");
                 HEIGHT = new short[X.length];
-                for (int i = 0; i < HEIGHT.length; i++) HEIGHT[i] = (short) RealGrounds.level(X[i], Z[i], in.readShort());
+                for (int i = 0; i < HEIGHT.length; i++) HEIGHT[i] = in.readShort();
                 CLEAR = in.readNBytes(X.length);
+                for (int i = 0; i < X.length; i++) {
+                    if ((CLEAR[i] & 128) != 0) CLEAR[i] &= 127;
+                    else HEIGHT[i] = (short) RealGrounds.level(X[i], Z[i], RealMap.roadHeight(X[i], Z[i], HEIGHT[i]));
+                }
+                // Do not lead a driver into a service bore that could not be built.
+                for (int i = 0; i < X.length; i++) for (int e = FIRST[i]; e < FIRST[i+1]; e++) {
+                    if ((FLAGS[e] & TUNNEL) != 0 && Math.abs(HEIGHT[i]-HEIGHT[TO[e]]) > 1+length(i,TO[e])*.5)
+                        FLAGS[e] &= ~CAR;
+                }
             } catch (IOException e) { throw new UncheckedIOException(e); }
             WALK = new Network(0);
             DRIVE = new Network(CAR);
@@ -98,9 +107,10 @@ final class CityRoutes {
                 cells.computeIfAbsent(cell(Math.floorDiv(Graph.X[n], CELL), Math.floorDiv(Graph.Z[n], CELL)), k -> new IntArrayList()).add(n);
             }
         }
-        boolean open(int edge) { return (Graph.FLAGS[edge] & wanted) == wanted; }
+        boolean open(int edge) { return wanted == 0 ? (Graph.FLAGS[edge] & NO_FOOT) == 0 : (Graph.FLAGS[edge] & wanted) == wanted; }
 
-        int nearest(int x, int z) {
+        int nearest(BlockPos p) {
+            int x = p.getX(), z = p.getZ();
             x = Math.clamp(x, -8192, 7168); z = Math.clamp(z, -8192, 5120);        // from outside the map one enters at its edge
             int cx = Math.floorDiv(x, CELL), cz = Math.floorDiv(z, CELL), best = -1;
             long near = Long.MAX_VALUE;
@@ -113,6 +123,10 @@ final class CityRoutes {
                     for (int k = 0; k < list.size(); k++) {
                         int n = list.getInt(k);
                         long dx = Graph.X[n] - x, dz = Graph.Z[n] - z, d = dx * dx + dz * dz;
+                        if (wanted == CAR && p.getY() != 0) {
+                            long dy = Math.max(0, Math.abs((long) Graph.HEIGHT[n] + RealNaplesGenerator.SEA + 1 - p.getY()) - 2);
+                            d += dy * dy;
+                        }
                         if (d < near || d == near && n < best) { near = d; best = n; }
                     }
                 }
@@ -182,9 +196,9 @@ final class CityRoutes {
         return List.of(all);
     }
 
-    static Node nearest(BlockPos p) { return node(Graph.WALK.nearest(p.getX(), p.getZ())); }
+    static Node nearest(BlockPos p) { return node(Graph.WALK.nearest(p)); }
     /** the nearest point of a street open to cars */
-    static Node nearestRoad(BlockPos p) { return node(Graph.DRIVE.nearest(p.getX(), p.getZ())); }
+    static Node nearestRoad(BlockPos p) { return node(Graph.DRIVE.nearest(p)); }
     /** the nearby points of the streets open to cars */
     static List<Node> roads(BlockPos p, int radius) {
         var found = new ArrayList<Node>();
@@ -195,9 +209,11 @@ final class CityRoutes {
         }
         return found;
     }
-    static List<Node> neighbours(Node at) {
+    static List<Node> neighbours(Node at) { return neighbours(at,Graph.DRIVE); }
+    static List<Node> onFoot(Node at) { return neighbours(at,Graph.WALK); }
+    private static List<Node> neighbours(Node at, Network network) {
         var all = new ArrayList<Node>();
-        for (int e = Graph.FIRST[at.id()]; e < Graph.FIRST[at.id() + 1]; e++) if (Graph.DRIVE.open(e)) all.add(node(Graph.TO[e]));
+        for (int e = Graph.FIRST[at.id()]; e < Graph.FIRST[at.id() + 1]; e++) if (network.open(e)) all.add(node(Graph.TO[e]));
         return all;
     }
     /** two lanes or more */
@@ -225,6 +241,8 @@ final class CityRoutes {
             double dx = b.x() - a.x(), dz = b.z() - a.z(), length = Math.hypot(dx, dz), px = at.x - a.x() - .5, pz = at.z - a.z() - .5;
             if (length < .5 || heading.x * dx + heading.z * dz < length * .5) continue;
             double t = Math.clamp((px * dx + pz * dz) / (length * length), 0, 1), far = Math.pow(px - dx * t, 2) + Math.pow(pz - dz * t, 2);
+            double y = RealNaplesGenerator.SEA + 1 + Graph.HEIGHT[a.id()] * (1-t) + Graph.HEIGHT[b.id()] * t;
+            far += Math.pow(Math.max(0, Math.abs(at.y-y)-2),2);
             if (far < near) { near = far; best = new Node[]{a, b}; }
         }
         return best;

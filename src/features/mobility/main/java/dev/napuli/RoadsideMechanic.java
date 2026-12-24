@@ -85,6 +85,8 @@ final class RoadsideMechanic {
                 BlockPos.CODEC.fieldOf("position").forGetter(Collection::position)).apply(i, Collection::new));
     }
 
+    private static final AttachmentType<BlockPos> IMPOUND = AttachmentRegistry.<BlockPos>builder()
+            .persistent(BlockPos.CODEC).buildAndRegister(Napuli.id("impound_at"));
     private static final AttachmentType<Request> REQUEST = AttachmentRegistry.<Request>builder()
             .persistent(Request.CODEC).buildAndRegister(Napuli.id("roadside_repair_request"));
     private static final AttachmentType<Run> RUN = AttachmentRegistry.<Run>builder()
@@ -274,6 +276,22 @@ final class RoadsideMechanic {
                 && !vehicle.getBoundingBox().intersects(CityVehicle.roadBox(Vec3.atBottomCenterOf(at), facing.toYRot(), layout));
     }
 
+    static boolean impound(ServerLevel city, CityVehicle car, ServerPlayer owner) {
+        return impound(city,car,owner,WORKSHOP);
+    }
+
+    static boolean impound(ServerLevel city, CityVehicle car, ServerPlayer owner, BlockPos bay) {
+        if (!car.isOwner(owner) || car.isVehicle() || car.isPassenger() || !car.mechanics().stationary()) return false;
+        var truck = city.getEntity(identity(bay)) instanceof CityVehicle cab ? cab : dispatchFromBay(city,bay);
+        if (truck==null || truck.hasAttached(RUN) || truck.getPassengers().size()!=1 || worker(truck,city)==null) return false;
+        var pickup = pickup(city,car,true,truck,null);
+        if (pickup==null || rampPosition(Vec3.atBottomCenterOf(pickup.stop()),pickup.facing().toYRot(),0).distanceToSqr(car.position())>2.25)
+            return false;
+        truck.setAttached(IMPOUND,car.blockPosition());
+        stage(truck,new Run(owner.getUUID(),car.getUUID(),pickup.stop(),pickup.facing(),Stage.APPROACH,city.getGameTime()));
+        return true;
+    }
+
     static void tickTruck(CityVehicle truck, ServerLevel city) {
         var bay = truck.getAttached(BAY);
         var run = truck.getAttached(RUN);
@@ -299,8 +317,15 @@ final class RoadsideMechanic {
             if (board(truck, mechanic)) stage(truck, run.at(Stage.RETURN, now));
             return;
         }
+        var violation=truck.getAttached(IMPOUND);
         if (run.stage() == Stage.APPROACH || run.stage() == Stage.INSPECT) {
-            if (player == null || !run.serves(player, player.getAttached(REQUEST)) || vehicle == null || !serviceable(player, vehicle)) {
+            if (violation!=null && now%10==0) keepLoaded(city,violation);
+            boolean cancelled=violation==null
+                    ? player==null || !run.serves(player,player.getAttached(REQUEST)) || vehicle==null || !serviceable(player,vehicle)
+                    : !(vehicle instanceof CityVehicle car) || !run.customer().equals(car.personalOwner())
+                        || car.isPassenger() || car.isVehicle() || !car.mechanics().stationary()
+                        || violation.distToCenterSqr(car.position())>4 || now-run.since()>18000;
+            if (cancelled) {
                 stage(truck, run.at(Stage.REBOARD, now));
                 return;
             }
@@ -313,7 +338,7 @@ final class RoadsideMechanic {
         switch (run.stage()) {
             case APPROACH -> {
                 var condition = VehicleMechanics.of(vehicle);
-                boolean tow = condition.condition() <= WORKSHOP_CONDITION;
+                boolean tow = violation!=null || condition.condition() <= WORKSHOP_CONDITION;
                 boolean moved = run.stop().distToCenterSqr(vehicle.position()) > 30 * 30;
                 if (moved && condition.stationary() && now % 20 == 0) {
                     var updated = pickup(city, vehicle, tow, truck, null);
@@ -328,7 +353,7 @@ final class RoadsideMechanic {
                     if (!VehicleAccess.leave(mechanic, truck, vehicle.blockPosition())) return;
                     moveWorker(mechanic, city, vehicle);
                     stage(truck, run.at(Stage.INSPECT, now));
-                    reply(player, "truck_here");
+                    if (violation==null) reply(player, "truck_here");
                 } else if (now % 80 == 0 && RoadDriving.stoppedFor(truck, now, 160)) {
                     var alternate = pickup(city, vehicle, tow, truck, run.stop());
                     if (alternate != null) stage(truck, new Run(run.customer(), run.vehicle(), alternate.stop(), alternate.facing(), Stage.APPROACH, now));
@@ -339,7 +364,7 @@ final class RoadsideMechanic {
                 if (truck.winchProgress() < 1) stepRamp(truck, vehicle, .025f);
                 else if (board(truck, mechanic)) {
                     stage(truck, run.at(Stage.RETURN_LOADED, now));
-                    if (player != null) reply(player, "towing", bay.toShortString());
+                    if (player != null && violation==null) reply(player, "towing", bay.toShortString());
                 }
             }
             case RETURN_LOADED -> {
@@ -353,6 +378,11 @@ final class RoadsideMechanic {
                     if (!VehicleAccess.leave(mechanic, truck, vehicle.blockPosition())) return;
                     vehicle.stopRiding();
                     truck.winchProgress(-1);
+                    if (violation!=null && vehicle instanceof CityVehicle impounded) {
+                        Patente.received(city,impounded,run.customer());
+                        stage(truck,run.at(Stage.REBOARD,now));
+                        return;
+                    }
                     stage(truck, run.at(Stage.WORKSHOP, now));
                     if (player != null) reply(player, "workshop", vehicle.blockPosition().toShortString());
                 }
@@ -390,7 +420,7 @@ final class RoadsideMechanic {
             if (now % 25 == 0) mechanic.animate(CityGestures.Gesture.EXAMINE, 26);
             return;
         }
-        if (condition.condition() > WORKSHOP_CONDITION) {
+        if (!truck.hasAttached(IMPOUND) && condition.condition() > WORKSHOP_CONDITION) {
             mechanic.getNavigation().stop();
             finishRepair(player, vehicle, false);
             stage(truck, run.at(Stage.REBOARD, now));
@@ -405,14 +435,14 @@ final class RoadsideMechanic {
                 return;
             }
             mechanic.getNavigation().stop();
-            finishRepair(player, vehicle, false);
+            if (!truck.hasAttached(IMPOUND)) finishRepair(player, vehicle, false);
             stage(truck, run.at(Stage.REBOARD, now));
             return;
         }
         mechanic.getNavigation().stop();
         if (offset.lengthSqr() > .09 * .09) {
             if (!moveToRamp(city, vehicle, offset, truck)) {
-                finishRepair(player, vehicle, false);
+                if (!truck.hasAttached(IMPOUND)) finishRepair(player, vehicle, false);
                 stage(truck, run.at(Stage.REBOARD, now));
             }
             return;
@@ -420,7 +450,7 @@ final class RoadsideMechanic {
         truck.winchProgress(0);
         if (vehicle.startRiding(truck, false, false)) {
             stage(truck, run.at(Stage.LOAD, now));
-            reply(player, "loading");
+            if (!truck.hasAttached(IMPOUND)) reply(player, "loading");
         } else truck.winchProgress(-1);
     }
 
@@ -538,6 +568,7 @@ final class RoadsideMechanic {
     }
 
     private static void stage(CityVehicle truck, Run run) {
+        if (run.stage()==Stage.REBOARD || run.stage()==Stage.RETURN) truck.removeAttached(IMPOUND);
         truck.setAttached(RUN, run);
         if (run.stage() != Stage.RETURN_LOADED) truck.removeAttached(DROP_OFF);
         if (WORKSHOP.equals(truck.getAttached(BAY))) ((ServerLevel)truck.level()).setAttached(FLEET, new Fleet(truck.blockPosition(), true));

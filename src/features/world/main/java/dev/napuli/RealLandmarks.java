@@ -4,6 +4,7 @@ import static dev.napuli.RealNaplesGenerator.hash;
 import static dev.napuli.RealNaplesGenerator.s;
 
 import dev.napuli.RealNaplesGenerator.Canvas;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -41,6 +42,60 @@ final class RealLandmarks {
             default -> { return false; }
         }
         return true;
+    }
+
+    /** A nave has no first floor. Test the entire flight before opening a door high above it. */
+    static void churchEntrance(Canvas c, RealMap map, int x, int z, Direction out, int street, int base) {
+        int id = map.buildingId(x, z), drop = street - base;
+        boolean duomo = x == 898 && z == -1852 && out == Direction.WEST && !RealNaples.SMOOTH;
+        int radius = duomo ? 1 : 0;
+        for (int w = -radius; w <= radius; w++) {
+            // The south jamb of the Duomo is one metre farther east on the oblique wall.
+            int start = x + Math.max(0, w);
+            for (int e = 0; e <= drop + 1; e++) {
+                int a = start - e * out.getStepX(), q = z + w - e * out.getStepZ();
+                if (map.buildingId(a, q) != id || (map.wall(a, q) != 0) != (e == 0)
+                        || RealFacades.top(map, map.byId(id), a, q) <= street + 4) return;
+            }
+        }
+        var stair = RealDecor.get("scala_di_marmo").setValue(BlockStateProperties.HORIZONTAL_FACING, out);
+        for (int w = -radius; w <= radius; w++) {
+            int start = x + Math.max(0, w);
+            c.set(start, street, z + w, P.QUARTZ);
+            c.fill(start, street + 1, street + (duomo ? 7 - Math.abs(w) : 4), z + w, RealFacadeBlock.WAY);
+            for (int e = 1; e <= drop; e++) {
+                int a = start - e * out.getStepX(), q = z + w - e * out.getStepZ(), y = street - e + 1;
+                c.fill(a, base + 1, y - 1, q, P.QUARTZ);
+                c.set(a, y, q, stair);
+                c.fill(a, y + 1, y + 3, q, AIR);
+            }
+        }
+        if (duomo) cathedralPortal(c, map, id, x, street, z);
+    }
+
+    /** Follow each column of the real west front with a pointed marble arch and a glazed rose. */
+    private static void cathedralPortal(Canvas c, RealMap map, int id, int x, int y, int z) {
+        for (int w = -4; w <= 4; w++) {
+            int a = x - 2, q = z + w, side = Math.abs(w);
+            while (a <= x + 2 && map.buildingId(a, q) != id) a++;
+            if (a > x + 2 || map.wall(a, q) == 0 || !c.has(a, q)) continue;
+            if (side == 2 || side == 3) {
+                c.fill(a, y, y + 7, q, side == 2 ? P.ANDESITE : P.QUARTZ);
+                c.set(a, y + 1, q, P.CARVED);
+                c.set(a, y + 6, q, P.CARVED);
+            }
+            if (side <= 3) {
+                c.set(a, y + 10 - side, q, P.ANDESITE);
+                c.set(a, y + 11 - side, q, P.QUARTZ);
+            }
+            for (int v = -4; v <= 4; v++) {
+                int r = w * w + v * v;
+                if (r > 18) continue;
+                var pane = r > 12 ? P.QUARTZ : r > 9 ? P.ANDESITE : r == 0 ? s("yellow_stained_glass")
+                        : w == 0 || v == 0 ? P.CARVED : side == Math.abs(v) ? s("red_stained_glass") : s("blue_stained_glass");
+                c.set(a, y + 16 + v, q, pane);
+            }
+        }
     }
 
     private static void sanFrancesco(Canvas c, RealMap map, int x, int z, int base) {

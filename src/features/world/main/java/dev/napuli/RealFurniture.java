@@ -11,6 +11,18 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 final class RealFurniture {
     private RealFurniture() {}
 
+    /** A tree on the lower side of a hill can overhang the higher carriageway. */
+    static void clearance(Canvas c, RealMap map) {
+        for (int x=c.x1; x<c.x1+16; x++) for (int z=c.z1; z<c.z1+16; z++) {
+            int surface = map.surface(x,z);
+            if (surface!=RealMap.ROAD && surface!=RealMap.BASOLI && surface!=RealMap.TRAM
+                    && surface!=RealMap.CROSSING && surface!=RealMap.LINE || map.buildingId(x,z)!=0) continue;
+            int floor = RealNaplesGenerator.SEA + map.ground(x,z);
+            for (int up=1; up<=3; up++)
+                if (c.get(x,floor+up,z).is(net.minecraft.tags.BlockTags.LEAVES)) c.set(x,floor+up,z,s("air"));
+        }
+    }
+
     static void place(Canvas c, RealMap map, RealMap.Item item) {
         int x = item.x(), z = item.z(), y = RealNaplesGenerator.SEA + map.ground(x, z) + 1, f = item.facing();
         switch (item.kind()) {
@@ -63,9 +75,10 @@ final class RealFurniture {
             h += 4;
             c.fill(x, y, y + h, z, s("jungle_log"));
             var leaf = s("jungle_leaves").setValue(BlockStateProperties.PERSISTENT, true);
-            c.set(x, y + h + 1, z, leaf);
+            palmLeaf(c, x, y + h + 1, z, leaf);
             for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}})
-                for (int i = 1; i <= (d[0] != 0 && d[1] != 0 ? 2 : 3); i++) c.set(x + d[0] * i, y + h + (i == 1 ? 1 : i == 2 ? 1 : 0), z + d[1] * i, leaf);
+                for (int i = 1; i <= (d[0] != 0 && d[1] != 0 ? 2 : 3); i++)
+                    palmLeaf(c, x + d[0] * i, y + h + (i <= 2 ? 1 : 0), z + d[1] * i, leaf);
             return;
         }
         var leaf = s("dark_oak_leaves").setValue(BlockStateProperties.PERSISTENT, true);
@@ -74,6 +87,10 @@ final class RealFurniture {
             if (d <= 1 && !(d > .75 && hash(x + dx, dy, z + dz) % 3 == 0) && c.has(x + dx, z + dz) && c.get(x + dx, y + h - 1 + dy, z + dz).isAir()) c.set(x + dx, y + h - 1 + dy, z + dz, leaf);
         }
         c.fill(x, y, y + h, z, s("oak_log"));
+    }
+
+    private static void palmLeaf(Canvas c, int x, int y, int z, net.minecraft.world.level.block.state.BlockState leaf) {
+        if (c.has(x, z) && c.get(x, y, z).isAir()) c.set(x, y, z, leaf);
     }
 
     /** the pine of every postcard of Naples: a bare trunk and a flat crown */

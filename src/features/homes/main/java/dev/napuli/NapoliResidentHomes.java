@@ -19,6 +19,7 @@ final class NapoliResidentHomes {
     }
 
     static BlockPos destination(ServerLevel city, BlockPos post, int offset) {
+        if (city.dimension()==NapoliMap.LEVEL) return ShopHours.nearbyHome(post,offset);
         return ANCHORS.stream().min(Comparator.comparingDouble(pos -> pos.distSqr(post)))
                 .map(home -> {
                     city.getChunkAt(home);

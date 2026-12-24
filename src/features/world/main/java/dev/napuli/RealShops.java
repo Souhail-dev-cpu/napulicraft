@@ -35,6 +35,15 @@ final class RealShops {
             Map.entry("fiori", new Look(RealGround.COTTO, "h...h", "h...h", ".....", "nkn.h", "hh.hh")),
             Map.entry("bottega", new Look(RealGround.CEMENTINE, "h...h", ".....", "...a.", "nkn..", "hh.hh")));
 
+    static int ceiling(RealMap.Building b) {
+        int first = RealNaplesGenerator.groundFloor(b);
+        return SEA + b.base() + (first < b.height() - 3 ? first : b.height());
+    }
+
+    // Two clear blocks suffice under a low ceiling. On the uphill side the
+    // threshold may need to be one step down from the pavement.
+    static int floor(int street, int ceiling) { return ceiling == street + 2 ? street - 1 : street; }
+
     static void place(Canvas c, RealMap map, RealMap.Item shop) {
         var look = LOOKS.getOrDefault(shop.kind(), LOOKS.get("bottega"));
         var front = RealNaplesGenerator.dir(shop.facing());
@@ -43,9 +52,12 @@ final class RealShops {
         int id = map.buildingId(fx, fz);
         var b = map.byId(id);
         if (b == null) return;
-        int street = SEA + map.ground(shop.x(), shop.z()), ceiling = SEA + b.base() + (RealNaplesGenerator.groundFloor(b) < b.height() - 3 ? RealNaplesGenerator.groundFloor(b) : b.height());
-        if (ceiling < street + 4) return;
-        int depth = depth(map, shop, id, b, fx, fz, nx, nz, street);
+        int pavement = SEA + map.ground(shop.x(), shop.z()), ceiling = ceiling(b);
+        int street = floor(pavement, ceiling);
+        if (ceiling < street + 3) return;
+        if (street < pavement && c.has(shop.x(), shop.z()) && RealGround.pavingStep(c.get(shop.x(), pavement + 1, shop.z())))
+            c.set(shop.x(), pavement + 1, shop.z(), AIR);
+        int depth = ceiling == street + 3 ? 5 : depth(map, shop, id, b, fx, fz, nx, nz, street);
         int near = 9;
         for (int a = -3; a <= 3; a++) {
             int start = start(map, id, fx + sx * a, fz + sz * a, nx, nz);
@@ -77,7 +89,7 @@ final class RealShops {
         if (near < 9 && c.has(tx, tz)) {
             var state = StreetFurniture.state("insegna_negozio", shop.facing());
             // Keep two full blocks clear even on a raised pavement or a sloping frontage.
-            int signY = Math.max(street + 3, SEA + map.ground(tx,tz) + 3
+            int signY = Math.max(pavement + 3, SEA + map.ground(tx,tz) + 3
                     + (RealNaplesGenerator.halfStep(map,tx,tz,map.surface(tx,tz)) ? 1 : 0));
             c.set(tx, signY, tz, state);
             c.chunk.setBlockEntity(new StreetFurniture.Name(new BlockPos(tx, signY, tz), state).with(ShopHours.name(shop)));

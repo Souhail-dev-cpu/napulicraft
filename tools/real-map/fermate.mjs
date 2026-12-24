@@ -5,7 +5,7 @@ const dir = process.argv[2], read = f => zlib.gunzipSync(fs.readFileSync(path.jo
 const P = JSON.parse(fs.readFileSync(path.join(dir, 'luoghi.json'))).points, SEA = 62;
 const METRO = new Set('scampia_m1 chiaiano frullone colli_aminei policlinico rione_alto montedonzelli medaglie vanvitelli quattro_giornate salvator_rosa materdei mann dante toledo_metro municipio universita duomo_metro garibaldi direzionale mostra_metro augusto lala mergellina_metro arco_mirelli san_pasquale chiaia_metro'.split(' '));
 const roads = read('strade.gz'), N = roads.readInt32BE(4), E = roads.readInt32BE(8), quote = read('quote.gz');
-const X = i => roads.readInt16BE(12 + i * 4), Z = i => roads.readInt16BE(14 + i * 4), clear = i => quote[8 + N * 2 + i] / 4;
+const X = i => roads.readInt16BE(12 + i * 4), Z = i => roads.readInt16BE(14 + i * 4), clear = i => (quote[8 + N * 2 + i]&127) / 4;
 const net = Array.from({ length: N }, () => []);
 for (let i = 0, o = 12 + N * 4; i < E; i++, o += 9) if (roads[o + 8] & 1) { const a = roads.readInt32BE(o), b = roads.readInt32BE(o + 4); net[a].push(b); net[b].push(a); }
 let main = []; { const seen = new Uint8Array(N); for (let s = 0; s < N; s++) if (!seen[s] && net[s].length) { const part = [s]; seen[s] = 1; for (let i = 0; i < part.length; i++) for (const n of net[part[i]]) if (!seen[n]) { seen[n] = 1; part.push(n); } if (part.length > main.length) main = part; } }

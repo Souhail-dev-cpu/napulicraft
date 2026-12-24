@@ -42,6 +42,17 @@ final class CityHomeUse {
         if(state==null){state=new Session(home.id(),action,city.getGameTime());npc.setAttached(SESSION,state);}
         int elapsed=(int)Math.clamp(city.getGameTime()-state.last,0,80);state.last=city.getGameTime();
         if(!HousingCapacity.canEnter(city,home.inside(),npc.getUUID())){release(npc,city,state);state.station=null;state.progress=0;state.atFixture=false;CityArrivals.waitOutside(npc,city,home);return true;}
+        // Furniture cannot be inspected from a distant street. Walk home first,
+        // without reserving or loading a bed, bathroom or chair from afar.
+        if (!home.contains(npc.blockPosition())) {
+            release(npc,city,state);
+            state.station=null;
+            state.progress=0;
+            state.atFixture=false;
+            CityMovement.stand(npc);
+            move(npc,city,home,home.inside());
+            return true;
+        }
         if(action==Activity.SLEEP)return sleep(npc,city,citizen,home);
         if(action==Activity.WASH)return wash(npc,city,citizen,home,state,elapsed);
         return leisure(npc,city,citizen,home,state,action);

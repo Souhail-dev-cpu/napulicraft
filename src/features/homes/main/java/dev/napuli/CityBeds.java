@@ -17,8 +17,9 @@ final class CityBeds {
     static BlockPos choose(NapoliResident npc,ServerLevel city,NapoliMergellina.House house,BlockPos preferred){
         var candidates=new LinkedHashSet<BlockPos>();candidates.add(preferred);
         var beds=CityLivingHomes.points(house).stream().filter(p->p.furniture()==CityLivingHomes.Furniture.BED).toList();
-        for(var point:beds)if(point.block().equals(preferred)||point.block().east().equals(preferred)){candidates.add(point.block());candidates.add(point.block().east());}
-        for(var point:beds){candidates.add(point.block());candidates.add(point.block().east());}
+        var room=beds.stream().filter(p->p.block().equals(preferred)).map(CityLivingHomes.UsePoint::room).findFirst().orElse(null);
+        for(var point:beds)if(point.room()==room)candidates.add(point.block());
+        for(var point:beds)candidates.add(point.block());
         var occupied=new HashSet<BlockPos>();
         var bounds=new AABB(house.x(),house.ground()-1,house.z(),house.x()+house.width(),house.ground()+3,house.z()+house.depth());
         for(var sleeper:city.getEntitiesOfClass(LivingEntity.class,bounds,e->e.isAlive()&&e.isSleeping()&&e!=npc))

@@ -119,12 +119,14 @@ final class PizzaDelivery {
         var owner = city.getServer().getPlayerList().getPlayer(run.owner);
         var order = owner == null ? null : owner.getAttached(PhoneServices.PIZZA);
         boolean waiting = run.phase.ordinal() <= Phase.HANDOVER.ordinal();
-        if (now >= run.expires) {
+        if (waiting && now >= run.expires) {
             if (waiting && order != null && order.id().equals(run.courier)) {
                 owner.removeAttached(PhoneServices.PIZZA);
                 Phones.feedback(owner, t("phone.service.no_access"));
             }
-            finish(bike, courier);
+            bike.deliveryBoxOpen(false);
+            courier.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            run.phase = Phase.REBOARD;
             return true;
         }
         if (waiting && (owner == null || owner.level() != city || !owner.isAlive() || owner.isSpectator()
@@ -135,7 +137,7 @@ final class PizzaDelivery {
         }
         switch (run.phase) {
             case OUTBOUND -> {
-                if (courier.getVehicle() != bike) { finish(bike, courier); break; }
+                if (courier.getVehicle() != bike) { run.phase = Phase.REBOARD; break; }
                 var result = RoadDriving.serviceTrip(bike, city, run.pickup, RoadDriving.DELIVERY_SPEED, 1.4);
                 boolean blocked = result == RoadDriving.Result.WAITING && RoadDriving.stoppedFor(bike, now, 480);
                 if (result == RoadDriving.Result.ARRIVED || blocked && bike.distanceToSqr(owner) < 12 * 12) {

@@ -222,7 +222,8 @@ final class CityMobility {
         var r = ride(city, id);
         if (r == null) {
             RoadDriving.stop(vehicle);
-            if (vehicle.tickCount >= IDLE_GRACE_TICKS && (!vehicle.isVehicle()
+            if (vehicle.tickCount >= IDLE_GRACE_TICKS && vehicle.tickCount%10==0 && ResidentArrival.unobserved(city,vehicle.blockPosition())
+                    && (!vehicle.isVehicle()
                     || vehicle.getFirstPassenger() instanceof NapoliResident npc && id.equals(npc.getUUID()))) {
                 finish(city, vehicle, vehicle instanceof Motorino ? "scooter" : "car", TRAFFIC_COOLDOWN);
             }
@@ -263,7 +264,7 @@ final class CityMobility {
         }
         park(city, id, new Owned(kind, vehicle.blockPosition()));
         putRide(city, id, null);
-        vehicle.discard();
+        if (ResidentArrival.unobserved(city,vehicle.blockPosition())) vehicle.discard();
     }
     static boolean virtualize(NapoliResident npc,ServerLevel city){if(!managed(npc.getVehicle()))return false;virtualize(npc.getVehicle(),city);return true;}
     private static void virtualize(Entity vehicle,ServerLevel city){

@@ -6,6 +6,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
@@ -70,8 +72,11 @@ final class NapoliShower {
 
     private static Block fixture(String name) {
         var key = ResourceKey.create(Registries.BLOCK, Napuli.id(name));
-        return Registry.register(BuiltInRegistries.BLOCK, key, new Block(BlockBehaviour.Properties.of()
+        var block = Registry.register(BuiltInRegistries.BLOCK, key, new Block(BlockBehaviour.Properties.of()
                 .setId(key).noCollision().strength(1.5f).sound(BlockSoundSets.STONE)));
+        var item = ResourceKey.create(Registries.ITEM, Napuli.id(name));
+        Registry.register(BuiltInRegistries.ITEM, item, new BlockItem(block, new Item.Properties().setId(item).useBlockDescriptionPrefix()));
+        return block;
     }
 
     static boolean isColumn(net.minecraft.world.level.Level level, BlockPos pos) {

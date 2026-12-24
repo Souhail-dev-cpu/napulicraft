@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "napuli:block/lavabo_ceramica"
+    },
+    "facing=east": {
+      "model": "napuli:block/lavabo_ceramica",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "napuli:block/lavabo_ceramica",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "napuli:block/lavabo_ceramica",
+      "y": 270
     }
   }
 }

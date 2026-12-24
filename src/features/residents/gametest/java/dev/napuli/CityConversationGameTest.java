@@ -11,6 +11,15 @@ import net.minecraft.server.dialog.action.Action;
 import net.minecraft.world.level.block.Blocks;
 
 public final class CityConversationGameTest {
+    @GameTest public void everyRoleAnswersWithoutACensusEntry(GameTestHelper h) {
+        var city=h.getLevel();
+        var at=h.absolutePos(new net.minecraft.core.BlockPos(1,1,1));
+        for (var role : NapoliResident.Role.values()) {
+            var npc=NapoliResident.create(city,role,at,0);
+            for (var topic:CityConversation.Topic.values()) h.assertTrue(!CityConversation.localAnswer(city,npc,topic).isBlank(),role+" "+topic);
+        }
+        h.succeed();
+    }
     @GameTest public void onlyTheOldPopulationPresetIsUpgraded(GameTestHelper h){
         var old=new CityLifeConfig.Settings();old.population=120;old.districtPopulation=76;old.maximumPopulation=384;
         h.assertTrue(CityLifeConfig.upgradePopulation(old)&&old.districtPopulation==456&&old.maximumPopulation==1024,"Existing default configurations receive the larger population");
@@ -96,6 +105,20 @@ public final class CityConversationGameTest {
             h.assertTrue(CityConversation.memory(city,npc,UUID.randomUUID())==null&&CityConversation.memory(city,UUID.randomUUID(),visitor)==null,"Other visitors and citizens have separate memories");
             CityConversation.remember(city,npc,visitor,CityConversation.Topic.WORK);h.assertTrue(CityConversation.memory(city,npc,visitor).turns()==2,"A new meaningful question advances the conversation");
         }finally{restore(city,CityConversation.MEMORIES,saved);}h.succeed();
+    }
+    @GameTest public void workFollowUpsRespectSchoolAndRetirement(GameTestHelper h){
+        var player=PhoneServicesGameTest.player(h,"Visitor");
+        var city=player.level();
+        long day=NapoliBroadcast.day(city);
+        for(int age:new int[]{8,CityLifeConfig.settings.retirementAge}){
+            var citizen=new NapoliCivicLife.Citizen(UUID.randomUUID(),"Raffaele",false,
+                    day-(long)age*CityLifeConfig.settings.daysPerYear,64,-1,"","public_0","",false);
+            String reply=CityConversation.reply(player,citizen,CityConversation.Topic.WORK,"Raccontami di più",true);
+            String role=age<18?CityServices.schoolClass(age):"in pensione";
+            h.assertTrue(reply.contains(role)&&reply.endsWith(CityHabits.reason(city,citizen))&&!reply.contains("scorte della bottega"),
+                    "A follow-up reflects this resident's current plans and stage of life");
+        }
+        h.succeed();
     }
     @GameTest public void urgentNeedsAndDutiesPreventSocialDistractions(GameTestHelper h){
         var city=h.getLevel();var saved=city.removeAttached(CitySimulation.LIFE);var npc=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,h.absolutePos(new BlockPos(1,2,1)),0);npc.setNoAi(true);var c=citizen(city,npc.getUUID(),"Ciro Prova");

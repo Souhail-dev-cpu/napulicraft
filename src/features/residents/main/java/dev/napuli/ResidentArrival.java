@@ -58,14 +58,15 @@ final class ResidentArrival {
         }
     }
 
-    static boolean unobserved(ServerLevel city, BlockPos pos) {
+    static boolean unobserved(ServerLevel city, BlockPos pos) { return unobserved(city,pos,12); }
+    static boolean unobserved(ServerLevel city, BlockPos pos, int space) {
         var target = Vec3.atBottomCenterOf(pos).add(0, 1, 0);
         for (var player : city.players()) {
             if (!player.isAlive() || player.isSpectator()) continue;
             var eye = player.getEyePosition();
             var offset = target.subtract(eye);
             double distance = offset.lengthSqr();
-            if (distance < 12*12) return false;
+            if (distance < space*space) return false;
             if (distance > 72*72 || player.getLookAngle().dot(offset.normalize()) < .35) continue;
             if (city.clip(new ClipContext(eye, target, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
                     .getType() == HitResult.Type.MISS) return false;

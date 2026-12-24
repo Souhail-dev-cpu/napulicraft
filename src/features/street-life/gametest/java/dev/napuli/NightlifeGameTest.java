@@ -42,13 +42,17 @@ public final class NightlifeGameTest {
     }
     @GameTest public void adultsHaveVariedBedtimesWithoutKeepingChildrenOrExhaustedPeopleAwake(GameTestHelper h){
         var city=h.getLevel();int percent=CityLifeConfig.settings.nightActivityPercent;var members=city.removeAttached(CityThieves.MEMBERS);
-        try{CityLifeConfig.settings.nightActivityPercent=100;long day=NapoliBroadcast.day(city);var adult=citizen(city,new UUID(0,1),30,-1);var life=CitySimulation.fresh(adult.id());
+        long clock=city.getOverworldClockTime();
+        try{setClock(city,7*24000+9000);
+            CityLifeConfig.settings.nightActivityPercent=100;long day=NapoliBroadcast.day(city);var adult=citizen(city,new UUID(0,1),30,-1);var life=CitySimulation.fresh(adult.id());
+            h.assertTrue(CityEvents.danger(city) && CityHabits.choose(city,adult,life,9000)==NapoliHouseholds.Activity.REST,
+                    "The daytime flood alert interrupts the outing only while the alert is active");
             h.assertTrue(CityHabits.choose(city,adult,life,18000)==NapoliHouseholds.Activity.SOCIAL,"A rested adult can still go out at midnight");
             var child=citizen(city,new UUID(0,2),12,-1);h.assertTrue(CityHabits.choose(city,child,CitySimulation.fresh(child.id()),18000)==NapoliHouseholds.Activity.SLEEP,"Children retain their bedtime");
             var tired=life.withNeeds(new CitySimulation.Needs(85,5,85,75,75,85),8,city.getGameTime(),0,0);h.assertTrue(CityHabits.choose(city,adult,tired,18000)==NapoliHouseholds.Activity.SLEEP,"Exhaustion takes precedence over nightlife");
             h.assertTrue(!CityNightlife.night(6000)&&!CityNightlife.outing(city,adult,life,23000),"Even late outings finish before morning");
             var endings=new HashSet<Integer>();for(int i=0;i<60;i++)endings.add(CityNightlife.closing(citizen(city,new UUID(i,i*31L),30,-1),day));h.assertTrue(endings.size()>3,"Everyone does not return home simultaneously");
-        }finally{CityLifeConfig.settings.nightActivityPercent=percent;restore(city,CityThieves.MEMBERS,members);}h.succeed();
+        }finally{setClock(city,clock);CityLifeConfig.settings.nightActivityPercent=percent;restore(city,CityThieves.MEMBERS,members);}h.succeed();
     }
     @GameTest public void nightWorkersSleepAfterTheirShiftAndEveningShopsRequireActualStaff(GameTestHelper h){
         var city=h.getLevel();var census=city.removeAttached(NapoliCivicLife.CENSUS);var journeys=city.removeAttached(CityJourneys.JOURNEYS);var lives=city.removeAttached(CitySimulation.LIFE);var d=DistrictLife.districts().getFirst();long clock=city.getOverworldClockTime();

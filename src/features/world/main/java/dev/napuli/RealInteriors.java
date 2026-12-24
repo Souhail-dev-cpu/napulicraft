@@ -13,8 +13,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
 /**
- * Rooms inside the real outlines. Every palazzo is divided into rooms of six metres, aligned with its stair well;
- * a room is a 6 x 6 drawing, so each column can be built on its own and furniture simply stops at a slanted wall.
+ * Residential wings, circulation and non-residential rooms inside real outlines.
+ * The stairwell and the route from the street remain independent of the furniture.
  */
 final class RealInteriors {
     private RealInteriors() {}
@@ -23,11 +23,7 @@ final class RealInteriors {
     static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
     // Letters: see piece(). The fourth column and the third row are free, because the doors open there, and so is the cell on each side of a door.
-    private static final String[] LIVING = {"DD...X", ".T..R.", "......", ".v..R.", "Ut...P", "^^...X"},
-            KITCHEN = {"SO...F", "......", "......", ".v....", "Ut...K", "^^...M"},
-            BEDROOM = {"lB...A", ".b..R.", "......", "....R.", "E<...X", "Xp...P"},
-            TWINS = {"lB...X", ".b..R.", "......", "....R.", ".g...A", "lG...X"},
-            BATH = {"VW...L", "....R.", "......", "......", "N....M", "p....M"},
+    private static final String[] BATH = {"VW...L", "....R.", "......", "......", "N....M", "p....M"},
             STUDY = {"XX...X", "......", "......", "....P.", "E<..T.", "Xp...X"},
             OFFICE = {"XE...X", ".^....", "......", "......", "E<...X", "X....p"},
             CLASS = {"QQ...p", "......", "......", ".dd.d.", ".^^.^.", "X....X"},
@@ -38,7 +34,6 @@ final class RealInteriors {
             WAITING = {"PP...P", "......", "......", ".PP.P.", "......", "X....p"},
             STORE = {"ZZ...Z", "......", "......", ".ZZ.Z.", "......", "ZZ...Z"},
             CELLAR = {"Y....p", "......", "......", "......", "......", "X....Y"};
-    private static final String[][] HOMES = {LIVING, KITCHEN, BEDROOM, BATH, TWINS, LIVING, STUDY, BEDROOM};
 
     private static String[] plan(int use, int i, int j, int storey, int seed) {
         int k = Math.floorMod(i + 3 * j + storey * 2 + seed, 8);
@@ -51,7 +46,7 @@ final class RealInteriors {
             case RealMap.MUSEUM -> MUSEUM;
             case RealMap.STATION -> k < 5 ? WAITING : OFFICE;
             case RealMap.STORE -> STORE;
-            default -> storey == 0 ? k < 3 ? CELLAR : null : HOMES[k];
+            default -> storey == 0 && k < 3 ? CELLAR : null;
         };
     }
 
@@ -76,6 +71,12 @@ final class RealInteriors {
                 if (f < last) flight(c, x, z, u, v, f, next - f);
                 light(c, b, x, z, u, v, ceiling);
             } else if (storey == 0 && map.hall(x, z)) { if (!ladder && room) light(c, b, x, z, u, v, ceiling); }
+            else if (b.use()==RealMap.HOME) {
+                // Keep the shared lobby, access to the stairs and the approaches to registered units open.
+                if (storey>0 && units.isEmpty() && !clear)
+                    ResidentialFloor.column(c,map,b,id,x,z,f,ceiling,storey);
+                else if (!ladder && room) light(c,b,x,z,u,v,ceiling);
+            }
             else if (!open && !room && !clear) partition(c, b, x, z, u, v, f, ceiling, storey);
             else if (room && !ladder) {
                 var plan = open || clear ? null : plan(b.use(), i, j, storey, id);
@@ -126,6 +127,7 @@ final class RealInteriors {
             boolean side = besideDoor(u, v), foot = v == 1 && (u == 2 || u == 4);
             int top = RealFacades.top(map, b, x, z);
             for (int f = base, storey = 0; f < top - 2; f = storey == 0 ? base + RealNaplesGenerator.groundFloor(b) : f + 4, storey++) {
+                if (b.use()==RealMap.HOME && storey>0) break;
                 boolean ground = storey == 0 && keepFree(map, b, id, x, f + 1, z);
                 if (!side && !foot && !ground) continue;
                 var at = new net.minecraft.core.BlockPos(x, f + 1, z);

@@ -25,8 +25,8 @@ public final class NapoliHouseholds {
             NapoliResident.Role.FAMILY_FATHER, NapoliResident.Role.FAMILY_CHILD, NapoliResident.Role.FAMILY_CHILD_TWO);
     private NapoliHouseholds() {}
 
-    /** the free lane across the living room, one cell per member */
-    static BlockPos post(NapoliMergellina.House house, int member) { return house.unit().at(1 + member, 2); }
+    /** the hall, one cell per member */
+    static BlockPos post(NapoliMergellina.House house, int member) { return ApartmentPlan.of(house.unit()).hall(member); }
     static List<NapoliCast.Spot> spots() {
         var all = new java.util.ArrayList<NapoliCast.Spot>();
         for (var house : HOUSES) for (int i = 0; i < ROLES.size(); i++) all.add(new NapoliCast.Spot(ROLES.get(i), post(house, i), 180));
@@ -69,12 +69,13 @@ public final class NapoliHouseholds {
             npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(item));
         }
         if ((npc.tickCount + npc.getId()) % 20 != 0) return;
-        BlockPos bed = CityLivingHomes.bed(house, member < 2 ? CityLivingHomes.Room.DOUBLE_BEDROOM : CityLivingHomes.Room.CHILD_BEDROOM).east(member % 2);
+        var sleeping = CityLivingHomes.bed(house,member<2 ? CityLivingHomes.Room.DOUBLE_BEDROOM : CityLivingHomes.Room.CHILD_BEDROOM,member%2);
+        BlockPos bed = sleeping.block();
         if (activity != Activity.SLEEP && npc.isSleeping()) npc.stopSleeping();
         if (activity == Activity.SLEEP) {
             if (npc.isSleeping()) return;
             if (bed.distToCenterSqr(npc.position())>9 || npc.getY() < bed.getY() - .5) {
-                CityDomestic.move(npc,CityRoutines.localGoal(level,npc,bed.south()));
+                CityDomestic.move(npc,CityRoutines.localGoal(level,npc,sleeping.stand()));
                 return;
             }
             npc.getNavigation().stop();
@@ -87,9 +88,9 @@ public final class NapoliHouseholds {
         BlockPos spot = switch (activity) {
             case COOK -> CityLivingHomes.use(house, CityLivingHomes.Furniture.STOVE).stand();
             case MATCH -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SOFA).stand();
-            case PLAY -> house.unit().at(1 + member % 2 + (int) (level.getGameTime() / 80 % 3), 2);
+            case PLAY -> ApartmentPlan.of(house.unit()).hall(member+(int)(level.getGameTime()/80%3));
             case WASH -> CityLivingHomes.use(house, CityLivingHomes.Furniture.SINK).stand();
-            case EAT, SET_TABLE -> { var seat = RealRooms.table(house.unit()).stand(); yield member == 0 ? seat : member == 1 ? seat.east() : member == 2 ? seat.north() : seat.south(); }
+            case EAT, SET_TABLE -> ApartmentPlan.of(house.unit()).meal(member);
             default -> post;
         };
         if (spot.distToCenterSqr(npc.position()) > 1.25) {
@@ -117,7 +118,8 @@ public final class NapoliHouseholds {
     static BlockPos findTelevision(BlockPos clicked) {
         for(var house:CityLivingHomes.all()) {
             var center=CityLivingHomes.use(house,CityLivingHomes.Furniture.TV).block();
-            if(clicked.getY()==center.getY()&&clicked.getZ()==center.getZ()&&Math.abs(clicked.getX()-center.getX())<=1)return center;
+            var axis=ApartmentPlan.of(house.unit()).screenAxis();
+            if (clicked.equals(center) || clicked.equals(center.relative(axis)) || clicked.equals(center.relative(axis,-1))) return center;
         }
         return null;
     }
@@ -133,8 +135,10 @@ public final class NapoliHouseholds {
             case NEWS -> "red_concrete";
             case WEATHER -> level.isRaining() ? "gray_concrete" : "light_blue_concrete";
         };
+        var unit = RealWay.unit(screen);
+        var axis = unit==null ? net.minecraft.core.Direction.EAST : ApartmentPlan.of(unit).screenAxis();
         for (int dx = -1; dx <= 1; dx++) {
-            BlockPos pixel = screen.east(dx);
+            BlockPos pixel = screen.relative(axis,dx);
             String color = football && dx == (int) (level.getGameTime() / 40 % 3) - 1 ? "white_concrete" : base;
             Block next = block(color);
             if (!level.getBlockState(pixel).is(next)) put(level, pixel, next);

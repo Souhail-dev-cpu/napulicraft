@@ -38,9 +38,13 @@ final class CarItem extends Item {
         car.mechanics().fuel(data.getFloatOr(FUEL, 1));
         float yaw = player.getYRot();
         car.snapTo(at.getX()+.5, at.getY(), at.getZ()+.5, yaw, 0);
+        if (!RealSlope.here(city) && RealGround.street(city.getBlockState(context.getClickedPos()))) {
+            double y = RoadContact.support(city,car.getBoundingBox());
+            if (Math.abs(y-at.getY())<=1) car.snapTo(car.getX(), y, car.getZ(), yaw, 0);
+        }
         car.setYBodyRot(yaw);
         car.setYHeadRot(yaw);
-        if (!RealSlope.room(city,car) || !city.getEntities(car, car.getBoundingBox(), RoadTraffic::obstacle).isEmpty()
+        if (!RealSlope.room(city,car) || !RoadContact.parkingSpace(car) || !city.getEntities(car, car.getBoundingBox(), RoadTraffic::obstacle).isEmpty()
                 || !city.addFreshEntity(car)) {
             player.sendOverlayMessage(t("car.clear_space"));
             return InteractionResult.FAIL;

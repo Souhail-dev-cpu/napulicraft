@@ -4,6 +4,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -20,14 +21,14 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The ground of the 1:1 city as one continuous surface. What is drawn, what feet and wheels stand on and how a vehicle
- * leans all come from here; the blocks underneath keep their whole and half steps and only give the volume.
+ * The optional continuous surface of the 1:1 city. Outside LEVELS, blocks and slabs keep
+ * their own collision shapes, and Minecraft handles movement and shadows normally.
  */
 public final class RealSlope {
     private RealSlope() {}
     /** the worlds that have this ground; game tests that draw a piece of the city elsewhere add theirs */
     static final Set<ResourceKey<Level>> LEVELS = ConcurrentHashMap.newKeySet();
-    static { LEVELS.add(NapoliMap.LEVEL); }
+    static { if (RealNaples.SMOOTH) LEVELS.add(NapoliMap.LEVEL); }
 
     // ------------------------------------------------------------------ the surface
     private static final int REACH = 6, SIDE = 16 + 2 * REACH, SLOTS = 4096;
@@ -115,6 +116,12 @@ public final class RealSlope {
     public static double height(double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
         return inside(bx, bz, x - bx, z - bz);
+    }
+
+    /** Ground for camera and actor placement on the surveyed streets, before the chunks are loaded. */
+    static double streetHeight(double x, double z) {
+        return RealNaples.SMOOTH ? height(x, z)
+                : RealNaplesGenerator.SEA + 1 + walk(RealMap.get(), Mth.floor(x), Mth.floor(z));
     }
     private static double inside(int bx, int bz, double fx, double fz) {
         var c = patch(bx >> 4, bz >> 4).corners;
@@ -230,13 +237,23 @@ public final class RealSlope {
 
     /** where one stands on the paving of this column, for those who plan a walk cell by cell; the same place where there is no slope */
     static BlockPos stand(Level level, BlockPos at) {
-        if (!LEVELS.contains(level.dimension()) || !level.hasChunkAt(at)) return at;
+        if (!level.hasChunkAt(at)) return at;
+        if (!here(level)) {
+            // The navigator uses the empty cell over a slab. Entity feet are in its upper half.
+            return RealGround.pavingStep(level.getBlockState(at)) ? at.above() : at;
+        }
         int top = carrier(level, at.getX(), at.getZ()) + 1;
         return Math.abs(top - at.getY()) == 1 ? at.atY(top) : at;
     }
     /** do the surfaces of two neighbouring cells meet at their common edge, so that one walks from one to the other without a stair? */
     static boolean joined(Level level, BlockPos from, BlockPos to) {
-        if (!LEVELS.contains(level.dimension())) return false;
+        if (!here(level)) {
+            if (Math.abs(from.getY() - to.getY()) != 1) return false;
+            var upper = (from.getY() > to.getY() ? from : to).below();
+            var lower = (from.getY() > to.getY() ? to : from).below();
+            return level.hasChunkAt(upper) && level.hasChunkAt(lower) && RealGround.pavingStep(level.getBlockState(upper))
+                    && level.getBlockState(lower).isFaceSturdy(level, lower, Direction.UP);
+        }
         double x = (from.getX() + to.getX() + 1) / 2.0, z = (from.getZ() + to.getZ() + 1) / 2.0, dx = (to.getX() - from.getX()) * .01, dz = (to.getZ() - from.getZ()) * .01;
         return Math.abs(edge(level, from, x - dx, z - dz) - edge(level, to, x + dx, z + dz)) <= .6;
     }

@@ -20,7 +20,7 @@ final class CityNightlife {
     static boolean outgoing(NapoliCivicLife.Citizen c,long day){return c.age(day)>=18&&c.age(day)<75&&!nightWorker(c)&&Math.floorMod(c.id().hashCode(),100)<CityLifeConfig.settings.nightActivityPercent;}
     static boolean outing(ServerLevel city,NapoliCivicLife.Citizen c,CitySimulation.Life life,long time){
         var n=life.needs();long day=NapoliBroadcast.day(city);
-        return night(time)&&Math.floorMod(time,24000)<closing(c,day)&&outgoing(c,day)&&!CityHabits.working(c,time,day)&&!CityEvents.danger(city)
+        return night(time)&&Math.floorMod(time,24000)<closing(c,day)&&outgoing(c,day)&&!CityHabits.working(c,time,day)&&!CityEvents.danger(city,time)
                 &&!CityPublicOrder.jailed(city,c.id())&&life.health()>=60&&n.sleep()>=40&&n.hunger()>=40&&n.hygiene()>=30&&n.bladder()>=35
                 &&CityRelationships.recent(city,c.id(),"grief").isEmpty();
     }

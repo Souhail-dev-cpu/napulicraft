@@ -20,6 +20,8 @@ import net.minecraft.world.level.Level;
 public final class RealNaples {
     private RealNaples() {}
 
+    // Both sides choose the same geometry at startup. The saved blocks never change.
+    static final boolean SMOOTH = Boolean.getBoolean("napuli.smoothCity");
     public static final ResourceKey<Level> LEVEL = ResourceKey.create(Registries.DIMENSION, Napuli.id("napoli_reale"));
     static final AttachmentType<GlobalPos> BACK = AttachmentRegistry.<GlobalPos>builder().persistent(GlobalPos.CODEC)
             .copyOnDeath().buildAndRegister(Napuli.id("napoli_reale_return"));

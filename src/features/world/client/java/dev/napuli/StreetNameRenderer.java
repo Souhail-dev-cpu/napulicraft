@@ -67,7 +67,7 @@ public final class StreetNameRenderer implements BlockEntityRenderer<StreetFurni
         state.onWall = false;
         if (state.panel == null || name.text().isEmpty()) return;
         var panel = state.panel;
-        if (panel.front >= 14) panel = onWall(name, state, panel);
+        if (RealNaples.SMOOTH && panel.front >= 14) panel = onWall(name, state, panel);
         var text = Component.literal(name.text().replace("|", " · "));
         // the fewest lines that keep the letters as large as the panel allows
         float best = 0;

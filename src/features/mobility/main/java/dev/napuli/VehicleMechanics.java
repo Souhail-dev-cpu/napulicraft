@@ -104,14 +104,28 @@ public final class VehicleMechanics {
     /** Restrict driven cars against other physical vehicles; transit retains its dedicated right-of-way logic. */
     public Vec3 limitMotion(Vec3 requested){
         if(!supported(vehicle)||!(vehicle.getControllingPassenger() instanceof Player)||requested.horizontalDistanceSqr()<.0001)return requested;
-        var others=vehicle.level().getEntities(vehicle,vehicle.getBoundingBox().expandTowards(requested).inflate(.05),e->RoadTraffic.vehicle(e)&&e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle));
+        var others=vehicle.level().getEntities(vehicle,vehicle.getBoundingBox().expandTowards(requested).inflate(2.6,.05,2.6),e->RoadTraffic.vehicle(e)&&e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle));
         if(others.isEmpty())return requested;
-        return Entity.collideBoundingBox(vehicle,requested,vehicle.getBoundingBox(),vehicle.level(),others.stream().map(e->Shapes.create(e.getBoundingBox())).toList());
+        // Sweep the bumpers too, even when the centre box is still clear.
+        // Terrain is handled by Entity.move and its normal step solver.
+        var shapes=others.stream().flatMap(e->RoadContact.body(e).stream()).map(Shapes::create).toList();
+        double x=requested.x,z=requested.z;
+        var body=RoadContact.body(vehicle);
+        for(var box:body) x=Shapes.collide(Direction.Axis.X,box,shapes,x);
+        for(var box:body) z=Shapes.collide(Direction.Axis.Z,box.move(x,0,0),shapes,z);
+        return new Vec3(x,requested.y,z);
     }
     public void moved(Vec3 requested,Vec3 actual){
         if(!supported(vehicle)||vehicle.level().isClientSide()||Math.abs(actual.y)>.12||requested.horizontalDistance()<.22)return;
         double loss=Math.hypot(Math.max(0,Math.abs(requested.x)-Math.abs(actual.x)),Math.max(0,Math.abs(requested.z)-Math.abs(actual.z)));
-        if(loss>.16&&impact(loss)){var probe=vehicle.getBoundingBox().move(requested.multiply(1,0,1).normalize().scale(.09)).inflate(.02);for(var other:vehicle.level().getEntities(vehicle,probe,e->supported(e)&&e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle))){of(other).impact(loss*.8);}}
+        if(loss>.16&&impact(loss)){
+            var contact=requested.multiply(1,0,1).normalize().scale(.09);
+            var probes=RoadContact.body(vehicle).stream().map(box->box.move(contact).inflate(.02)).toList();
+            for(var other:vehicle.level().getEntities(vehicle,vehicle.getBoundingBox().inflate(2.8,.15,2.8),
+                    e->supported(e)&&e.isAlive()&&!e.isPassengerOfSameVehicle(vehicle))){
+                if(RoadContact.body(other).stream().anyMatch(box->probes.stream().anyMatch(box::intersects))) of(other).impact(loss*.8);
+            }
+        }
     }
     public boolean impact(double normalSpeed){
         if(!(vehicle.level() instanceof ServerLevel city)||!supported(vehicle)||vehicle.tickCount<10||!Double.isFinite(normalSpeed)||normalSpeed<=.2||city.getGameTime()-lastCrash<12)return false;

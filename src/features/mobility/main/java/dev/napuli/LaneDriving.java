@@ -108,44 +108,25 @@ final class LaneDriving {
         return RoadDriving.Result.ADVANCING;
     }
 
-    /** Stuck for good, across an alley or against a wall: back into the lane a few metres further on. */
-    static boolean rejoin(Entity vehicle, ServerLevel city, BlockPos goal) {
+    /** After repeated failed manoeuvres, leave lane guidance to the local pathfinder. */
+    static boolean blocked(Entity vehicle, ServerLevel city, BlockPos goal) {
         if (!CITIES.contains(city.dimension())) return false;
         var s = vehicle.getAttachedOrCreate(LANE, State::new);
         long now = city.getGameTime();
         var at = vehicle.position();
-        // a service that has only just set off again, or that waits where it was sent, is not stuck
-        boolean waiting = now - s.asked > 5 || goal.distToCenterSqr(at) < 16 * 16;
+        boolean paused = now - s.asked > 5 || goal.distToCenterSqr(at) < 7 * 7;
         s.asked = now;
-        if (waiting || s.still == null || s.still.distanceToSqr(at) > 1.5 * 1.5) { s.still = at; s.stillSince = now; }
-        if (now - s.stillSince < 200 || now % 20 != 0) return false;
-        boolean queue = !city.getEntities(vehicle, vehicle.getBoundingBox().inflate(5), RoadTraffic::vehicle).isEmpty();
-        if (queue && now - s.stillSince < 500) return false;
-        var lane = CityNetwork.lanes(1.7, vehicle.getBbWidth() / 2 + .3, CityRoutes.driveNodes(vehicle, goal, null));
-        int from = start(lane, at);
-        if (from < 0) return false;
-        for (int i = Math.max(0, from - 1); i + 1 < lane.size(); i++) {
-            Vec3 a = lane.get(i), b = lane.get(i + 1);
-            var direction = b.subtract(a).multiply(1, 0, 1);
-            double length = direction.length();
-            if (length < .01) continue;
-            direction = direction.scale(1 / length);
-            for (double t = 0; t < length; t++) {
-                var p = a.lerp(b, t / length);
-                double far = p.subtract(at).horizontalDistance();
-                if (far < 3 || far > 24 || p.subtract(at).dot(direction) < 0) continue;
-                double y = surface(city, p.x, p.z, at.y + (p.y - at.y));
-                if (Double.isNaN(y)) continue;
-                float yaw = (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
-                p = new Vec3(p.x, y, p.z);
-                if (!bodyFits(city, vehicle, p, direction, y) || !city.getEntities(vehicle, vehicle.getBoundingBox().move(p.subtract(at)).inflate(1.2, 0, 1.2), RoadTraffic::obstacle).isEmpty()) continue;
-                RoadDriving.forget(vehicle);
-                vehicle.teleportTo(city, p.x, p.y, p.z, java.util.Set.of(), yaw, 0, true);
-                return true;
-            }
+        if (paused || s.still == null || s.still.distanceToSqr(at) > 2.25) {
+            s.still = at;
+            s.stillSince = now;
         }
-        return false;
+        if (now - s.stillSince < 200 || forTraffic(vehicle) || RoadDriving.resolvingTraffic(vehicle, now)) return false;
+        s.stillSince = now;
+        giveUp(s, now, 120);
+        s.back = 0;
+        return true;
     }
+
     private static boolean reverse(Entity vehicle, ServerLevel city, Vec3 at) {
         var direction = Vec3.directionFromRotation(0, vehicle.getYRot()).reverse();
         var next = at.add(direction.scale(.14));

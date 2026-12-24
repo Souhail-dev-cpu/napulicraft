@@ -1,6 +1,7 @@
 package dev.napuli;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -12,9 +13,13 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CraftingTableBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,7 +28,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 
 final class NapoliFurniture {
-    static final Block WORKTOP = register("piano_da_lavoro", properties -> new CraftingTableBlock(properties.sound(BlockSoundSets.WOOD)));
+    static final Block WORKTOP = register("piano_da_lavoro", Counter::new);
     static final Block SINK = register("lavabo_ceramica", Sink::new);
     static final Block LAMP = register("lampada_da_tavolo", Lamp::new);
 
@@ -138,9 +143,37 @@ final class NapoliFurniture {
         return block;
     }
 
-    private static final class Sink extends Block {
+    private static final class Counter extends CraftingTableBlock {
+        Counter(Properties properties) {
+            super(properties.sound(BlockSoundSets.WOOD));
+            registerDefaultState(facing(defaultBlockState(), Direction.NORTH));
+        }
+
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(BlockStateProperties.HORIZONTAL_FACING);
+        }
+        @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+            return facing(defaultBlockState(), context.getHorizontalDirection().getOpposite());
+        }
+        @Override protected BlockState rotate(BlockState state, Rotation rotation) {
+            return facing(state, rotation.rotate(state.getValue(BlockStateProperties.HORIZONTAL_FACING)));
+        }
+        @Override protected BlockState mirror(BlockState state, Mirror mirror) {
+            return rotate(state, mirror.getRotation(state.getValue(BlockStateProperties.HORIZONTAL_FACING)));
+        }
+    }
+
+    private static final class Sink extends HorizontalDirectionalBlock {
         Sink(Properties properties) {
             super(properties.sound(BlockSoundSets.STONE));
+            registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+        }
+
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(FACING);
+        }
+        @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+            return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
         }
 
         @Override

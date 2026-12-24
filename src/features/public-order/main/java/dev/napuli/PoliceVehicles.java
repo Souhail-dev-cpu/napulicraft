@@ -62,6 +62,7 @@ final class PoliceVehicles {
         if(VehicleTheft.missing(city,officer.getUUID())||CityJourneys.known(city,identity(officer.getUUID()))||!city.areEntitiesActuallyLoadedAndTicking(net.minecraft.world.level.ChunkPos.containing(officer.blockPosition())))return null;
         var vehicle=mode.equals("scooter")?Napuli.MOTORINO.create(city,EntitySpawnReason.EVENT):Napuli.CITY_VEHICLE.create(city,EntitySpawnReason.EVENT);if(vehicle==null)return null;
         vehicle.setUUID(identity(officer.getUUID()));vehicle.addTag(TAG);vehicle.setAttached(DRIVER,officer.getUUID());vehicle.setPos(officer.position());
+        ServiceReturn.depart(vehicle);
         vehicle.setAttached(LEGACY,!PolicePatrols.managed(officer)&&NapoliCivicLife.profile(city,officer.getUUID())==null);
         if(vehicle instanceof Motorino bike)bike.configurePolice();else if(vehicle instanceof CityVehicle car)car.configurePolice();
         vehicle.setCustomName(Component.literal(mode.equals("scooter")?"Carabinieri · Moto":"Carabinieri · Auto"));vehicle.setCustomNameVisible(true);
@@ -70,7 +71,9 @@ final class PoliceVehicles {
     }
     static boolean drive(Entity vehicle,ServerLevel city){
         if(VehicleTheft.taken(vehicle))return false;
-        if(!managed(vehicle))return false;var npc=driver(vehicle);var d=vehicle.getAttached(DRIVE);long now=city.getGameTime();
+        if(!managed(vehicle))return false;
+        if(ServiceReturn.tick(vehicle,city))return true;
+        var npc=driver(vehicle);var d=vehicle.getAttached(DRIVE);long now=city.getGameTime();
         var suspect=d==null?null:city.getServer().getPlayerList().getPlayer(d.suspect);
         if(d!=null&&d.parkedUntil>0){vehicle.setDeltaMovement(Vec3.ZERO);if(now>=d.parkedUntil||suspect==null||!Carabinieri.isWanted(suspect)||suspect.level()!=city||npc==null||!npc.isAlive())release(vehicle,city);return true;}
         if(npc==null||!npc.isAlive()||npc.getVehicle()!=vehicle||d==null||suspect==null||suspect.level()!=city||!suspect.isAlive()||!Carabinieri.isWanted(suspect)||Carabinieri.isJailed(suspect)||city.players().stream().noneMatch(p->p.distanceToSqr(vehicle)<128*128)){release(vehicle,city);return true;}
@@ -102,7 +105,7 @@ final class PoliceVehicles {
         var city=p.level();
         var cars=city.getEntitiesOfClass(CityVehicle.class,p.getBoundingBox().inflate(80),car -> {
             var drive=car.getAttached(DRIVE);
-            return car.isAlive() && car.policeVehicle() && car.serviceKind()==0 && car.taxiId()==null
+            return car.isAlive() && !ServiceReturn.active(car) && car.policeVehicle() && car.serviceKind()==0 && car.taxiId()==null
                     && !VehicleTheft.taken(car) && !car.mechanics().disabled() && !RoadsideMechanic.onFlatbed(car)
                     && (drive==null || drive.suspect.equals(p.getUUID())) && car.distanceToSqr(p)<=80*80
                     && RoadDriving.paved(city,car.blockPosition())
@@ -124,7 +127,7 @@ final class PoliceVehicles {
         return null;
     }
 
-    private static boolean releaseDriver(Entity vehicle,ServerLevel city) {
+    static boolean releaseDriver(Entity vehicle,ServerLevel city) {
         var npc=driver(vehicle);
         if (npc==null || npc.getVehicle()!=vehicle) return true;
         RoadDriving.stop(vehicle);
@@ -137,8 +140,13 @@ final class PoliceVehicles {
     private static void release(Entity vehicle,ServerLevel city){
         if(VehicleTheft.taken(vehicle))return;
         RoadDriving.stop(vehicle);
-        if(!releaseDriver(vehicle,city))return;
-        vehicle.discard();PoliceDispatch.invalidate(city);
+        var officer = driver(vehicle);
+        if (ServiceReturn.active(vehicle) || vehicle.isRemoved()) return;
+        detach(vehicle);
+        if (officer != null && officer.isAlive() && !VehicleMechanics.of(vehicle).disabled()) {
+            ServiceReturn.patrol(vehicle, officer);
+        } else if (releaseDriver(vehicle,city)) vehicle.discard();
+        PoliceDispatch.invalidate(city);
     }
     static void requestStop(NapoliResident officer){if(riding(officer)&&!VehicleTheft.taken(officer.getVehicle()))RETIRING.computeIfAbsent((ServerLevel)officer.level(),k->new HashSet<>()).add(officer.getVehicle());}
     static void finish(ServerPlayer suspect){var city=suspect.level();var all=new ArrayList<Entity>();for(var e:CityEntities.vehicles(city)){var drive=e.getAttached(DRIVE);if(managed(e)&&drive!=null&&drive.suspect.equals(suspect.getUUID()))all.add(e);}for(var e:all)release(e,city);}

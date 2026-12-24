@@ -61,16 +61,24 @@ public final class CityQualityGameTest {
     @GameTest(structure="napuli:police_arena") public void siblingsChooseSeparateRealBedsBeforeUsingTheParentsRoom(GameTestHelper h){
         var city=h.getLevel();var p=h.absolutePos(new BlockPos(1,1,1));var home=new NapoliMergellina.House("quality_beds","Letti",0,new RealPlaces.Unit("quality_beds",p.getX(),64,p.getZ(),3,2,0,0,new BlockPos(p.getX()+3,64,p.getZ()-1),new BlockPos(p.getX()+3,64,p.getZ()-4),List.of()));
         var child=CityLivingHomes.points(home).stream().filter(a->a.room()==CityLivingHomes.Room.CHILD_BEDROOM&&a.furniture()==CityLivingHomes.Furniture.BED).findFirst().orElseThrow().block();
-        for(var point:CityLivingHomes.points(home))if(point.furniture()==CityLivingHomes.Furniture.BED)for(var foot:List.of(point.block(),point.block().east())){
+        var beds=CityLivingHomes.points(home).stream().filter(point->point.furniture()==CityLivingHomes.Furniture.BED).toList();
+        h.assertTrue(beds.size()==HousingCapacity.MAX_OCCUPANTS,"A full household has a separate mattress for every member");
+        for(var point:beds){
+            var foot=point.block();
             city.setBlock(foot.below(),Blocks.STONE.defaultBlockState(),2);city.setBlock(foot.north().below(),Blocks.STONE.defaultBlockState(),2);
             var state=Blocks.BED.blue().defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH);
             city.setBlock(foot,state.setValue(BedBlock.PART,BedPart.FOOT),2);city.setBlock(foot.north(),state.setValue(BedBlock.PART,BedPart.HEAD),2);
         }
         var a=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,child,0);var b=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_MAN,child.east(),0);a.setNoAi(true);b.setNoAi(true);
+        var third=NapoliResident.spawn(city,NapoliResident.Role.CIVIC_WOMAN,child.south(),0);third.setNoAi(true);
         try{a.startSleeping(child);h.assertTrue(a.isSleeping(),"The first sibling occupies a real bed");
             h.assertTrue(child.east().equals(CityBeds.choose(b,city,home,child)),"The other child uses the second bed in the same room");
             b.startSleeping(child.east());h.assertTrue(!Objects.equals(CityBeds.choose(a,city,home,child),CityBeds.choose(b,city,home,child)),"Existing sleepers retain distinct beds");
-        }finally{a.stopSleeping();b.stopSleeping();a.discard();b.discard();}h.succeed();
+            var spare=CityBeds.choose(third,city,home,child);
+            h.assertTrue(spare!=null&&!spare.equals(child)&&!spare.equals(child.east())
+                    && beds.stream().anyMatch(point->point.block().equals(spare)&&point.room()==CityLivingHomes.Room.CHILD_BEDROOM),
+                    "The third sibling can sleep in the children's room without taking a parent's bed");
+        }finally{a.stopSleeping();b.stopSleeping();a.discard();b.discard();third.discard();}h.succeed();
     }
     @GameTest public void releasingADoorDoesNotReleaseTheSameResidentsKitchenStation(GameTestHelper h){
         HousingCapacityGameTest.withPlayers(h,2,players->{var city=h.getLevel();var a=players.get(0).getUUID();var b=players.get(1).getUUID();var door=h.absolutePos(new BlockPos(1,1,1));var fridge=door.east();

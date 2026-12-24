@@ -43,7 +43,7 @@ public final class NpcLifeClientTest {
                 }
                 if (current>=5 && current<=8 && mc.player.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand) {
                     double y=mc.player.getY();
-                    if (y>18 && y<88) observedLifts |= 1<<current;
+                    if (inShaft(y)) observedLifts |= 1<<current;
                 }
                 if(ui==0){uiTicks=0;return;}if(++uiTicks<25)return;
                 if(ui==1&&mc.gui.screen()!=null){
@@ -70,10 +70,10 @@ public final class NpcLifeClientTest {
             switch(phase){
                 case 0->{
                     if(phaseTicks<30)return;
-                    var center = new BlockPos(-339, 64, 94);
+                    var center = NapoliAtlas.find("plebiscito").arrival();
                     if (phaseTicks == 30) {
                         p.setGameMode(GameType.CREATIVE);
-                        p.teleportTo(city, -338.5, 64, 95.5, Set.of(), 90, 5, true);
+                        p.teleportTo(city, center.getX()+.5, center.getY(), center.getZ()+.5, Set.of(), 90, 5, true);
                         return;
                     }
                     for (int x : new int[]{-23, 23}) for (int z : new int[]{-23, 23}) {
@@ -85,7 +85,9 @@ public final class NpcLifeClientTest {
                     CityLifeConfig.settings.visibleResidentsPerPlayer=24;CityLifeConfig.settings.visibleResidentsMaximum=24;
                     server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set 7000");
                     var points = new ArrayList<BlockPos>();
-                    for (var at : BlockPos.betweenClosed(center.offset(-23,0,-23),center.offset(23,0,23))) {
+                    for (var column : BlockPos.betweenClosed(center.offset(-23,0,-23),center.offset(23,0,23))) {
+                        if (!CityStreets.paved(column.getX(),column.getZ())) continue;
+                        var at = column.atY(CityStreets.walkingHeight(column.getX(),column.getZ())+1);
                         if (CityLivingHomes.at(at) == null && NapoliResidentHomes.walkable(city, at)
                                 && points.stream().noneMatch(point -> point.distSqr(at) < 4)
                                 && ResidentArrival.unobserved(city, at) && at.equals(CityJourneys.spawn(city, at))) {
@@ -144,7 +146,7 @@ public final class NpcLifeClientTest {
                     var stop=CityNetwork.stop("augusto");
                     if (phaseTicks==30) check(CityNetwork.lift(p,stop.id())==1 && p.getVehicle() instanceof CityLift,
                             "Station lift starts from "+p.position()+" at "+stop.entrance());
-                    if (phaseTicks==110) check(p.getY()>12 && p.getY()<92,"Midway in the metro shaft "+p.position());
+                    if (phaseTicks==110) check(inShaft(p.getY()),"Midway in the metro shaft "+p.position());
                     if (phaseTicks<35 || p.isPassenger()) return;
                     var goal=stop.entrance();
                     if (phase==7) goal=goal.atY(CityNetwork.line("M6").level()+1);
@@ -160,6 +162,9 @@ public final class NpcLifeClientTest {
                 }
             }
         }catch(Throwable failure){fail(failure);}
+    }
+    private static boolean inShaft(double y) {
+        return y > CityNetwork.line("M6").level()+3 && y < CityNetwork.stop("augusto").entrance().getY()-2;
     }
     private static void finish(ServerLevel city) {
         Napuli.LOGGER.info("[NPCLIFE] ALL PASSED: {} residents, 24 bounded physical NPCs, autonomous walking, native typed input, contextual follow-up and distance checks",NapoliCivicLife.census(city).people().size());

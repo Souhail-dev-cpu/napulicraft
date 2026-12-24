@@ -30,7 +30,7 @@ final class ParadeCustody {
     private static final String RIDER = "napuli_parade_detainee";
     private static final String ARRESTED = "napuli_patrol_detainee";
     private static final String OFFENCE = "CASCO";
-    private static final int PICKUP_LIMIT = 520, DRIVE_LIMIT = 1800, INTAKE_LIMIT = 700;
+    private static final int PICKUP_LIMIT = 520, INTAKE_LIMIT = 700;
     private static final double SPEED = RoadDriving.POLICE_SPEED;
     private static final VehicleCabin.Layout CABIN = VehicleCabin.layout(0);
     // The entrance is pedestrian. The patrol stops outside, on the forecourt.
@@ -132,8 +132,7 @@ final class ParadeCustody {
     static void removeUnassignedPatrol(ServerLevel city, CityVehicle car) {
         var transfer = city.getAttached(TRANSFER);
         if (transfer == null || !car.getUUID().equals(transfer.patrolId())) {
-            car.discardServiceDrivers();
-            car.discard();
+            ServiceReturn.start(car);
         }
     }
 
@@ -252,6 +251,7 @@ final class ParadeCustody {
         car.setAttached(PATROL, true);
         car.serviceKind(2);
         car.snapTo(at.x, at.y, at.z, from.facing().toYRot(), 0);
+        ServiceReturn.depart(car);
         car.setCustomName(Component.literal("Carabinieri · Pattuglia di custodia"));
         if (!RealSlope.room(city,car) || !city.addFreshEntity(car)) return;
         city.setAttached(TRANSFER, new Transfer(transfer.bike(), transfer.riders(), transfer.scene(),
@@ -290,9 +290,6 @@ final class ParadeCustody {
         var result = RoadDriving.serviceTrip(patrol, city, DROP_OFF, SPEED * patrol.mechanics().speedFactor(), 2.5);
         if (result == RoadDriving.Result.ARRIVED && dismount(city, patrol, riders)) {
             beginIntake(city, transfer, patrol, now);
-        } else if (now - transfer.since() >= DRIVE_LIMIT || RoadDriving.stoppedFor(patrol, now, 300)) {
-            // Same recovery as player custody when a blocked street prevents a normal arrival.
-            if (recoverAtGate(city, riders)) beginIntake(city, transfer, patrol, now);
         }
     }
 
@@ -309,29 +306,9 @@ final class ParadeCustody {
         return true;
     }
 
-    private static boolean recoverAtGate(ServerLevel city, List<NapoliResident> riders) {
-        keepLoaded(city, Carabinieri.RELEASE);
-        var spots = new ArrayList<BlockPos>();
-        for (var at : List.of(Carabinieri.RELEASE.west(), Carabinieri.RELEASE.east(),
-                Carabinieri.RELEASE, Carabinieri.RELEASE.north())) {
-            if (PlayerNavigator.free(city, at)) spots.add(at);
-        }
-        if (spots.size() < riders.size()) return false;
-        for (int i = 0; i < riders.size(); i++) place(riders.get(i), spots.get(i));
-        return true;
-    }
-
-    private static void place(NapoliResident rider, BlockPos at) {
-        rider.stopRiding();
-        var point = Vec3.atBottomCenterOf(at);
-        rider.snapTo(point.x, point.y, point.z, 0, 0);
-        rider.getNavigation().stop();
-    }
-
     private static void beginIntake(ServerLevel city, Transfer transfer, CityVehicle car, long now) {
         city.setAttached(TRANSFER, transfer.at(Phase.INTAKE, Carabinieri.RELEASE, now));
-        car.discardServiceDrivers();
-        car.discard();
+        ServiceReturn.start(car);
         keepLoaded(city, PrisonCampus.ENTRANCE);
     }
 
@@ -371,8 +348,7 @@ final class ParadeCustody {
 
     private static void finish(ServerLevel city, Transfer transfer, CityVehicle patrol) {
         if (patrol != null) {
-            patrol.discardServiceDrivers();
-            patrol.discard();
+            ServiceReturn.start(patrol);
         }
         if (city.getEntity(transfer.bike()) instanceof Motorino bike) bike.discard();
         if (!transfer.parade()) for (var id : transfer.riders()) {

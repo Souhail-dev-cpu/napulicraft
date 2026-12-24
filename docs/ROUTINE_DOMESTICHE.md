@@ -1,20 +1,35 @@
 # Mobili e stanze usati dai residenti
 
-I residenti del censimento ora eseguono le azioni domestiche presso i mobili realmente presenti. La scelta dei punti d'uso controlla i chunk già caricati, lo spazio per muoversi, la distanza, il piano e gli ostacoli davanti al mobile. Non cambia la disposizione salvata delle case e non modifica alcuna texture dei telefoni.
+Gli appartamenti della mappa 1:1 hanno le stanze sullo stesso piano. I residenti rientrano prima di scegliere un letto, una sedia o il bagno. La scelta tiene conto della distanza, dei mobili effettivamente presenti e degli ostacoli.
+
+### Pianta degli appartamenti
+
+L'ingresso si apre sul soggiorno, collegato alla cucina da un passaggio largo tre blocchi.
+Un corridoio centrale largo tre blocchi dà accesso allo studio, al bagno e alle due camere.
+Le tre porte interne garantiscono privacy nelle camere e in bagno. La posizione del soggiorno e il verso
+dei mobili seguono quello dell'ingresso. Il piano di lavoro, il frigorifero, i forni e il lavello sono
+in fila contro la parete. I piatti si lavano in cucina. La lavatrice e l'asciugatrice affiancano il lavabo
+del bagno. Le stanze più piccole delle altre ali usano una pianta compatta quando c'è abbastanza spazio.
+
+**Salvataggi esistenti** — La nuova pianta viene costruita alla generazione. I quartieri già esplorati
+mantengono i blocchi e gli arredi salvati, che possono avere postazioni in posizioni diverse.
+Per vedere tutti gli appartamenti aggiornati usa un nuovo mondo.
+
+### Uso delle stanze
 
 - **Bagno:** un residente alla volta, con attesa nel soggiorno. La prenotazione inizia quando il residente è vicino al bagno sul piano corretto. Chi ha bisogno del WC si siede, poi raggiunge il lavabo per lavarsi le mani; la doccia soddisfa l'igiene, senza sostituire l'uso del WC. Il recupero richiede tempo presso il mobile. Le porte esistenti del bagno vengono chiuse durante l'uso.
-- **Camere:** nei palazzi i residenti preferiscono camere dei piani superiori, con letti diversi per adulti e bambini. Un letto occupato o incompleto viene scartato. Al cambio di attività il residente si sveglia prima di mettersi in cammino.
-- **Studio:** le scrivanie dei piani superiori sono disponibili insieme a quella principale. Il residente usa un posto libero, si siede quando è presente una sedia associata, tiene un libro e mostra il gesto di scrittura. Una scrivania rimossa smette di essere utilizzabile.
+- **Camere** — I nuovi appartamenti hanno due letti nella camera degli adulti e tre nella camera dei figli. Ciascuno cerca prima un posto nella propria stanza e scarta i letti occupati o incompleti. Le case già generate conservano i loro mobili.
+- **Studio** — Il residente usa una scrivania libera, si siede quando trova una sedia, tiene un libro e scrive.
 - **Soggiorno:** chi trova il divano occupato può usare un'altra poltrona o seduta effettiva della casa. Le prenotazioni contano anche prima che l'animazione del passeggero raggiunga la sedia. TV e riposo richiedono una seduta, invece di recuperare i bisogni mentre si è ancora in cammino.
-- **Spostamenti:** i tragitti fra piani usano la scala a pioli e i pianerottoli realmente presenti. Non spostano istantaneamente gli NPC fra le stanze.
+- **Spostamenti** — Per andare dalla strada all’appartamento i residenti seguono il percorso del palazzo fino al pianerottolo.
 
 Le sessioni e le prenotazioni sono temporanee: un cambio di attività, un mobile rimosso, l'uscita dalla simulazione fisica o la scadenza della prenotazione libera le risorse. La simulazione dei cittadini lontani continua senza caricare quartieri aggiuntivi.
 
 ## Verifiche ripetibili
 
-`gradlew build` include le regressioni dei mobili e degli ingressi. `gradlew runHomeFurnitureTest` crea un salvataggio temporaneo e osserva un residente che sale a letto, torna al bagno, studia al piano superiore e condivide il soggiorno con un secondo residente su una seduta diversa. Le immagini sono in `.gradle/home-furniture-client/screenshots`.
+`gradlew build` controlla le postazioni domestiche, i letti e gli ingressi. `gradlew runFirstLogin` verifica la presenza dei genitori, gli accessi alle stanze dell’appartamento iniziale e la riconnessione al server.
 
-`gradlew runLivingCityTest` verifica anche la compatibilità con pasti, chiavi, ospiti, mutui e servizi già esistenti.
+## Verifiche storiche sulla mappa precedente
 
 Verifica del 27 novembre 2026: **234 GameTest server superati**, build senza daemon riuscita, prova `runHomeFurnitureTest` completata con gli NPC fisici e prova `runLivingCityTest` completata. La prova domestica osserva realmente salita, discesa, uso del bagno, studio seduto e due sedute occupate separatamente; sposta soltanto la telecamera del giocatore. Le brevi pause degli attori servono a fotografare le azioni già verificate.
 

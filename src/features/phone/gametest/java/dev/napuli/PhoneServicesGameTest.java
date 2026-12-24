@@ -93,7 +93,7 @@ public final class PhoneServicesGameTest {
             }
         });
         h.succeedWhen(() -> {
-            h.assertTrue(boarded[0] && vehicle.isRemoved() && !next.hasAttached(PhoneServices.TAXI)
+            h.assertTrue(boarded[0] && ServiceReturn.active(vehicle) && goal.distToCenterSqr(ServiceReturn.handover(vehicle))<16 && !next.hasAttached(PhoneServices.TAXI)
                     && !first.hasAttached(PhoneServices.TAXI), "The second trip also reaches its destination");
             h.assertTrue(NapoliStreet.cash(next) == 100 - fare && (!medical || first.getHealth() >= 14),
                     "The first passenger receives treatment and the second pays only their own fare");
@@ -486,7 +486,7 @@ public final class PhoneServicesGameTest {
         var original=nearest.position();
         Carabinieri.beginCustody(p,60);
         h.assertTrue(nearest.getUUID().equals(p.getAttached(PhoneServices.TAXI).id()) && !nearest.isRemoved()
-                && far.isRemoved() && !busy.isRemoved() && busy.taxiId()==null,"Only the closest car on this arrest changes duty");
+                && ServiceReturn.active(far) && !busy.isRemoved() && busy.taxiId()==null,"Only the closest car on this arrest changes duty");
         var collected=new java.util.concurrent.atomic.AtomicBoolean();
         var previous=new java.util.concurrent.atomic.AtomicReference<>(start);
         h.onEachTick(()->{
@@ -554,7 +554,7 @@ public final class PhoneServicesGameTest {
         var van=trafficRide(h,p,start,entrance,0,PhoneServices.MEDICAL);
         h.runBeforeTestEnd(()->PhoneServices.endService(p,PhoneServices.MEDICAL));
         h.succeedWhen(()->{
-            h.assertTrue(!p.hasAttached(PhoneServices.TAXI) && van.isRemoved() && p.getHealth()>=18,
+            h.assertTrue(!p.hasAttached(PhoneServices.TAXI) && ServiceReturn.active(van) && p.getHealth()>=18,
                     "An alternative stop is used when a wall blocks the hospital ramp, van at "+van.position());
             h.assertTrue(van.getZ()>start.getZ()+2 && van.getZ()<entrance.getZ()-4
                     && PlayerNavigator.walking(city,van.blockPosition(),entrance,1024).reached(),
@@ -620,8 +620,8 @@ public final class PhoneServicesGameTest {
             if (cancel && reached[0]) {
                 PhoneServices.cancel(p,"taxi");
                 h.assertTrue(!p.hasAttached(PhoneServices.TAXI) && !p.hasAttached(CityCompanion.GOAL)
-                        && van.isRemoved() && medic.isRemoved() && crew[0].isRemoved() && !p.isPassenger(),
-                        "Cancelling during aid clears the team, vehicle, booking and tracker");
+                        && ServiceReturn.active(van) && ServiceReturn.returning(medic) && crew[0].getVehicle()==van && !p.isPassenger(),
+                        "Cancelling recalls the same team and clears the booking and tracker");
                 h.succeed();
             }
         });
@@ -698,6 +698,7 @@ public final class PhoneServicesGameTest {
         var ride=p.getAttached(PhoneServices.TAXI);
         var vehicle=(CityVehicle)city.getEntity(ride.id());
         h.assertTrue(vehicle!=null && vehicle.serviceKind()==2 && !p.isPassenger(),"A patrol is dispatched on a short road");
+        h.assertTrue(vehicle.distanceToSqr(p)>=64 && vehicle.blockPosition().distSqr(ride.pickup())>=36,"Patrol starts away from the caller and the pickup");
         h.runBeforeTestEnd(()->PhoneServices.endEscort(p));
         var target=h.absolutePos(new BlockPos(3,1,13));
         h.runAtTickTime(5,()->p.snapTo(target.getX()+.5,target.getY(),target.getZ()+.5,0,0));
@@ -766,7 +767,7 @@ public final class PhoneServicesGameTest {
         var origin=p.position();
         var target=PrisonEscort.bypass(city,p,officer);
         var previous=new net.minecraft.world.phys.Vec3[]{origin};
-        h.assertTrue(patrol.isRemoved() && !p.isPassenger() && target.distToCenterSqr(origin)>9,
+        h.assertTrue(ServiceReturn.active(patrol) && !p.isPassenger() && target.distToCenterSqr(origin)>9,
                 "The old patrol leaves and the original driver walks the passenger to a reachable pickup");
         h.onEachTick(()->{
             boolean reached=PrisonEscort.accompany(city,p,target);
@@ -776,7 +777,7 @@ public final class PhoneServicesGameTest {
             if (reached) {
                 h.assertTrue(officer!=null && officer.distanceToSqr(p)<9,"The same officer accompanied the player");
                 PrisonEscort.endWalk(city,p);
-                h.assertTrue(officer.isRemoved() && cell.equals(PrisonEscort.assignedCell(p))
+                h.assertTrue(ServiceReturn.returning(officer) && cell.equals(PrisonEscort.assignedCell(p))
                         && PhoneServices.serviceRide(p,PhoneServices.ESCORT,start),"The next patrol takes over with the same assigned cell");
                 h.succeed();
             }
@@ -841,7 +842,7 @@ public final class PhoneServicesGameTest {
         h.succeedWhen(() -> {
             h.assertTrue(Carabinieri.isJailed(p), "The sentence begins after the escort");
             h.assertTrue(reachedDoor.contains(p.blockPosition()), "The driver stays with the player in the corridor before admission to the assigned cell");
-            h.assertTrue(officer.isRemoved(), "The temporary officer is cleaned up after admission");
+            h.assertTrue(ServiceReturn.returning(officer) || officer.getVehicle()==car, "The officer returns to the patrol after admission");
             assertCustodyComplete(h, p, car);
         });
     }
@@ -869,8 +870,8 @@ public final class PhoneServicesGameTest {
     }
 
     private static void assertCustodyComplete(GameTestHelper h, ServerPlayer p, CityVehicle vehicle) {
-        h.assertTrue(!p.isPassenger() && !Carabinieri.restrained(p) && !p.hasAttached(PhoneServices.TAXI) && vehicle.isRemoved(),
-                "Delivery clears the vehicle, restraints and service booking");
+        h.assertTrue(!p.isPassenger() && !Carabinieri.restrained(p) && !p.hasAttached(PhoneServices.TAXI) && ServiceReturn.active(vehicle),
+                "Delivery releases the passenger and starts the return trip");
         h.assertTrue(Carabinieri.CELLS.contains(p.blockPosition()) && p.gameMode() == GameType.ADVENTURE,
                 "The player waits out the original sentence in a prison cell");
         h.assertTrue(NapoliStreet.cash(p) == 100, "Custody never charges a taxi fare");
@@ -914,10 +915,10 @@ public final class PhoneServicesGameTest {
         h.onEachTick(()->{
             if (taxi.isRemoved()) return;
             double offset=start.getX()+.5-taxi.getX();
-            h.assertTrue(passenger.getVehicle()==taxi,"The taxi keeps its passenger through re-entry");
+            h.assertTrue(ServiceReturn.active(taxi) ? !passenger.isPassenger() : passenger.getVehicle()==taxi,"The taxi keeps its passenger through re-entry");
             if (!van.isRemoved()) {
                 h.assertTrue(!taxi.getBoundingBox().intersects(van.getBoundingBox()),"No overlap at any point in the pass");
-                h.assertTrue(patient.getVehicle()==van,"The patient remains aboard during the pass");
+                h.assertTrue(ServiceReturn.active(van) ? !patient.isPassenger() : patient.getVehicle()==van,"The patient remains aboard during the pass");
                 if (offset>2.5 && van.mechanics().siren() && van.getZ()<taxi.getZ()) pulledOver[0]=true;
                 if (pulledOver[0] && van.getZ()>taxi.getZ()+5) passed[0]=true;
                 if (pulledOver[0] && !passed[0]) h.assertTrue(offset>2.5,"Stay aside until the entire ambulance has passed");
@@ -927,8 +928,8 @@ public final class PhoneServicesGameTest {
         h.succeedWhen(()->{
             h.assertTrue(pulledOver[0] && passed[0] && resumed[0],"Pull over, wait and merge in order. Taxi "
                     +taxi.position()+", ambulance "+van.position()+", stages "+pulledOver[0]+"/"+passed[0]+"/"+resumed[0]);
-            h.assertTrue(taxi.isRemoved() && van.isRemoved() && goal.distToCenterSqr(taxi.position())<16
-                    && goal.north(7).distToCenterSqr(van.position())<16 && patient.getHealth()>=14,
+            h.assertTrue(ServiceReturn.active(taxi) && ServiceReturn.active(van) && goal.distToCenterSqr(ServiceReturn.handover(taxi))<16
+                    && goal.north(7).distToCenterSqr(ServiceReturn.handover(van))<16 && patient.getHealth()>=14,
                     "Both original trips finish after the pass");
         });
     }
@@ -960,12 +961,12 @@ public final class PhoneServicesGameTest {
             for (int i=0;i<taxis.length;i++) {
                 var taxi=taxis[i];
                 if (taxi.isRemoved()) continue;
-                h.assertTrue(riders[i].getVehicle()==taxi,"Passengers remain in their own taxi");
+                h.assertTrue(ServiceReturn.active(taxi) ? !riders[i].isPassenger() : riders[i].getVehicle()==taxi,"Passengers remain in their own taxi");
                 for (int j=0;j<i;j++) h.assertTrue(taxis[j].isRemoved() || !taxi.getBoundingBox().intersects(taxis[j].getBoundingBox()),
                         "The queue never overlaps, taxis "+i+" and "+j);
                 if (van.isRemoved()) continue;
                 h.assertTrue(!taxi.getBoundingBox().intersects(van.getBoundingBox()),"Clearance along both rows");
-                if (Math.abs(taxi.getZ()-van.getZ())<.6) {
+                if (!ServiceReturn.active(van) && Math.abs(taxi.getZ()-van.getZ())<.6) {
                     h.assertTrue(Math.abs(van.getX()-centre)<.3 && (taxi.getX()-centre)*(i%2==0?-1:1)>2.4,
                             "The ambulance is centred as it passes taxi "+i+", van "+van.position()+", taxi "+taxi.position());
                     passed[i]=true;
@@ -973,9 +974,9 @@ public final class PhoneServicesGameTest {
             }
         });
         h.succeedWhen(()->{
-            h.assertTrue(van.isRemoved() && patient.getHealth()>=14,"The ambulance delivers the patient, van "+van.position());
-            for (int i=0;i<4;i++) h.assertTrue(passed[i] && taxis[i].isRemoved() && !riders[i].hasAttached(PhoneServices.TAXI)
-                    && goals[i].distToCenterSqr(taxis[i].position())<16,"Taxi "+i+" resumes the same trip, passed="
+            h.assertTrue(ServiceReturn.active(van) && patient.getHealth()>=14,"The ambulance delivers the patient, van "+van.position());
+            for (int i=0;i<4;i++) h.assertTrue(passed[i] && ServiceReturn.active(taxis[i]) && !riders[i].hasAttached(PhoneServices.TAXI)
+                    && goals[i].distToCenterSqr(ServiceReturn.handover(taxis[i]))<16,"Taxi "+i+" resumes the same trip, passed="
                     +passed[i]+", position "+taxis[i].position()+", goal "+goals[i]);
         });
     }
@@ -1001,12 +1002,37 @@ public final class PhoneServicesGameTest {
             h.assertTrue(!taxiPassenger.hasAttached(PhoneServices.TAXI) && !patient.hasAttached(PhoneServices.TAXI),
                     "Both vehicles deliver their passengers after the head-on encounter");
             h.assertTrue(backedIntoBay[0], "The civilian ride backs into a bay before continuing");
-            h.assertTrue(taxi.isRemoved() && taxi.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(taxiGoal)) < 100,
+            h.assertTrue(ServiceReturn.active(taxi) && ServiceReturn.handover(taxi).distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(taxiGoal)) < 100,
                     "The taxi resumes its trip and reaches its destination after yielding");
-            h.assertTrue(ambulance.isRemoved() && ambulance.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(clinic)) < 100
+            h.assertTrue(ServiceReturn.active(ambulance) && ServiceReturn.handover(ambulance).distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(clinic)) < 100
                     && patient.getHealth() >= 14 && !patient.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA),
                     "The ambulance crosses the conflict and treats the patient once at arrival");
         });
+    }
+
+    @GameTest(structure="napuli:police_arena",maxTicks=600,padding=60)
+    public void sameAmbulanceDrivesBackAfterTreatment(GameTestHelper h) {
+        var city=h.getLevel();
+        var start=h.absolutePos(new BlockPos(7,51,4));
+        var goal=start.south(35);
+        RealCityFixture.keep(h,city,start.west(7),goal.east(7));
+        for (var at:BlockPos.betweenClosed(start.offset(-7,-1,-4),goal.offset(7,-1,6)))
+            city.setBlockAndUpdate(at,Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        var patient=player(h,"Return118");
+        patient.setHealth(6);
+        var van=trafficRide(h,patient,start,goal,0,PhoneServices.MEDICAL);
+        var driver=van.serviceDriver();
+        var medic=AmbulanceCrew.responder(van);
+        var previous=new net.minecraft.world.phys.Vec3[]{van.position()};
+        h.onEachTick(()->{
+            h.assertTrue(previous[0].distanceToSqr(van.position())<1,"No jump on either leg");
+            previous[0]=van.position();
+            if (!van.isRemoved()) h.assertTrue(driver.getVehicle()==van && medic.getVehicle()==van,"Original crew on board");
+            else h.assertTrue(start.distToCenterSqr(van.position())<16,"Vehicle can only leave the simulation at its base");
+        });
+        h.succeedWhen(()->h.assertTrue(ServiceReturn.active(van) && goal.distToCenterSqr(ServiceReturn.handover(van))<16
+                && patient.getHealth()>=14 && !patient.isPassenger() && start.distToCenterSqr(van.position())<16,
+                "Ambulance travels to the clinic and returns to dispatch, now at "+van.position()));
     }
 
     private static CityVehicle trafficRide(GameTestHelper h, ServerPlayer p, BlockPos start, BlockPos goal, float yaw, String label) {
@@ -1060,7 +1086,7 @@ public final class PhoneServicesGameTest {
         h.onEachTick(()->{
             for (var n:staff) h.assertTrue(!van.getBoundingBox().intersects(n.getBoundingBox()),"No overlap with a worker");
         });
-        h.succeedWhen(()->h.assertTrue(van.isRemoved() && goal.distToCenterSqr(van.position())<16,
+        h.succeedWhen(()->h.assertTrue(ServiceReturn.active(van) && goal.distToCenterSqr(ServiceReturn.handover(van))<16,
                   "The ambulance passes the market without waiting for the workers to leave their posts. Van "
                           +van.position()+", goal "+goal+", route "+RoadDriving.remainingRoute(van)));
     }
@@ -1102,7 +1128,7 @@ public final class PhoneServicesGameTest {
         h.succeedWhen(() -> {
             h.assertTrue(detour[0], "The vehicle takes the parallel street around the closure, at "+car.position());
             int tolerance = medical ? 4 : 10;
-            h.assertTrue(car.isRemoved() && !passenger.hasAttached(PhoneServices.TAXI)
+            h.assertTrue(ServiceReturn.active(car) && !passenger.hasAttached(PhoneServices.TAXI)
                     && clinic.distToCenterSqr(car.position()) < tolerance * tolerance,
                     "The vehicle completes the trip after its detour, at "+car.position()+" goal "+clinic);
             if (medical) h.assertTrue(passenger.getHealth() >= 14, "The ambulance treats the patient at the clinic");

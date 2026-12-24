@@ -17,9 +17,14 @@ final class ShopHours {
     private ShopHours() {}
     private static final String[] ROWS = {"saracinesca_base","saracinesca_telo","saracinesca_testa"};
     private static final Map<BlockPos, NapoliResident> clerks = new HashMap<>();
-    private static final Map<BlockPos, BlockPos> homes = new HashMap<>();
+    private static final Map<BlockPos, List<BlockPos>> homes = new LinkedHashMap<>(128,.75f,true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<BlockPos,List<BlockPos>> eldest) {
+            return size()>2048;
+        }
+    };
 
-    record Front(BlockPos street, Direction out, String kind, String name) {
+    record Front(BlockPos street, Direction out, String kind, String name, int drop) {
+        Front(BlockPos street, Direction out, String kind, String name) { this(street, out, kind, name, 0); }
         NapoliResident.Staff uniform(){
             var title=name.toLowerCase(java.util.Locale.ROOT);
             if(title.contains("kebab") || title.contains("kebap")) return NapoliResident.Staff.KEBAB;
@@ -31,7 +36,7 @@ final class ShopHours {
                 default -> NapoliResident.Staff.NONE;
             };
         }
-        BlockPos door() { return street.relative(out.getOpposite()); }
+        BlockPos door() { return street.relative(out.getOpposite()).below(drop); }
         BlockPos inside() { return door().relative(out.getOpposite()); }
         boolean open(long time) { return isOpen(kind,time); }
         boolean trading(ServerLevel city) {
@@ -59,8 +64,11 @@ final class ShopHours {
 
     static Front front(RealMap.Item item) {
         var map = RealMap.get();
-        return new Front(new BlockPos(item.x(), RealNaplesGenerator.SEA + map.ground(item.x(),item.z()) + 1,item.z()),
-                RealNaplesGenerator.dir(item.facing()),item.kind(),name(item));
+        var out = RealNaplesGenerator.dir(item.facing());
+        var b = map.building(item.x() - out.getStepX(), item.z() - out.getStepZ());
+        int y = RealNaplesGenerator.SEA + map.ground(item.x(), item.z());
+        int drop = b == null ? 0 : y - RealShops.floor(y, RealShops.ceiling(b));
+        return new Front(new BlockPos(item.x(), y + 1, item.z()), out, item.kind(), name(item), drop);
     }
     /** some offices have a trade the map did not know */
     static String name(RealMap.Item item) {
@@ -194,10 +202,11 @@ final class ShopHours {
     }
 
     // Pick a stable residential entrance in the same neighbourhood, without loading distant chunks.
-    static BlockPos home(Front f) {
-        return homes.computeIfAbsent(f.street, street -> {
+    static BlockPos home(Front f) { return nearbyHome(f.street,0); }
+
+    static BlockPos nearbyHome(BlockPos post, int variant) {
+        var addresses = homes.computeIfAbsent(post.immutable(), street -> {
             var map=RealMap.get();
-            int seed=Objects.hash(street.getX(),street.getZ());
             var options=new ArrayList<BlockPos>();
             for (int r=4;r<=72 && options.size()<8;r++)
                 for (int dx=-r;dx<=r;dx++) for (int dz=-r;dz<=r;dz+=Math.abs(dx)==r?1:2*r) {
@@ -214,17 +223,19 @@ final class ShopHours {
                     if (map.buildingId(in.getX(),in.getZ())==map.buildingId(x,z) && map.wall(in.getX(),in.getZ())==0)
                         options.add(in);
                 }
-            if (!options.isEmpty()) return options.get(Math.floorMod(seed,options.size()));
-            return CityLivingHomes.PUBLIC_HOMES.stream().min(Comparator.comparingDouble(h -> h.inside().distSqr(street)))
-                    .orElseThrow().inside();
+            if (options.isEmpty()) options.add(CityLivingHomes.PUBLIC_HOMES.stream()
+                    .min(Comparator.comparingDouble(h -> h.inside().distSqr(street))).orElseThrow().inside());
+            return List.copyOf(options);
         });
+        int seed=Objects.hash(post.getX(),post.getZ(),variant);
+        return addresses.get(Math.floorMod(seed,addresses.size()));
     }
 
     static boolean commute(NapoliResident npc, ServerLevel city) {
         var f=npc.shopFront;
         if (f==null) return false;
         if ((npc.tickCount+npc.getId())%16!=0) return true;
-        if (city.players().stream().noneMatch(p->p.distanceToSqr(npc)<64*64)) {
+        if (city.players().stream().noneMatch(p->p.distanceToSqr(npc)<88*88) && ResidentArrival.unobserved(city,npc.blockPosition())) {
             npc.discard();
             return true;
         }
@@ -233,7 +244,10 @@ final class ShopHours {
         if (open) {
             var back=f.inside().relative(f.out.getOpposite());
             target=NapoliResidentHomes.walkable(city,back) ? back : f.inside();
-            if (!npc.blockPosition().equals(target)) npc.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,1);
+            if (target.distToCenterSqr(npc.position()) > 1.6) {
+                npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
+                CityDomestic.move(npc,RealWay.step(npc.blockPosition(),target));
+            } else npc.setActivity(NapoliHouseholds.Activity.WORK);
             return true;
         }
         else if (!f.outside(npc.blockPosition()) && npc.blockPosition().distSqr(f.street)<9)
@@ -241,10 +255,12 @@ final class ShopHours {
         else if (city.hasChunkAt(f.door()) && !city.getBlockState(f.door()).is(RealDecor.get(ROWS[0]).getBlock())
                 && npc.blockPosition().distSqr(f.street)<9) target=f.street.relative(f.out);
         else target=home(f);
-        if (!open && npc.blockPosition().distSqr(target)<=1 && target.equals(homes.get(f.street))) {
-            npc.discard();
+        if (!target.equals(f.street.relative(f.out)) && npc.blockPosition().distSqr(target)<=1) {
+            npc.getNavigation().stop();
+            npc.setActivity(NapoliHouseholds.Activity.REST);
             return true;
         }
+        npc.setActivity(NapoliHouseholds.Activity.COMMUTE);
         if (target.equals(f.street.relative(f.out))) {
             // Clear the entire doorway before waiting for the shutter to descend.
             npc.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,1.05);

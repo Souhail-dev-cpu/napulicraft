@@ -129,10 +129,12 @@ final class RealMap {
         long began = System.nanoTime();
         Tile t;
         synchronized (locks[i]) {
-            if (grid.get(i) != null) return grid.get(i);
+            // A different tile can evict this one between two reads of the grid.
+            t = grid.get(i);
+            if (t != null) return t;
             t = read(i);
-            if (t != Tile.SEA_ONLY) keep(i, t);
-            grid.set(i, t);
+            if (t == Tile.SEA_ONLY) grid.set(i, t);
+            else keep(i, t);
         }
         if (WATCH && t != Tile.SEA_ONLY) watch(i, began);
         return t;
@@ -151,6 +153,7 @@ final class RealMap {
         }
         if (loaded >= KEEP) grid.set(oldest, null);
         t.used = ++clock;
+        grid.set(i, t);
     }
     private Tile read(int i) {
         int tx = (x0 >> 10) + i % columns, tz = (z0 >> 10) + i / columns;
@@ -169,6 +172,13 @@ final class RealMap {
             }
             t.surface = in.readNBytes(CELLS); t.low = in.readNBytes(CELLS); t.high = in.readNBytes(CELLS); t.idLow = in.readNBytes(CELLS);
             t.idHigh = in.readNBytes(CELLS); t.wall = in.readNBytes(CELLS); t.inner = in.readNBytes(CELLS); t.roof = in.readNBytes(CELLS);
+            var grades = GRADES.tile(tx, tz);
+            if (grades != null) for (int entry : grades) {
+                int cell = entry >> 10, height = entry & 1023;
+                t.low[cell] = (byte) height;
+                t.high[cell] = (byte) (height >> 8);
+            }
+            lanes(t, tx, tz);
             if (tx == -1 && tz == -1) {
                 // Missing street entrances on two footprints with a ladder but no front door.
                 t.wall[at(-279,-479)] = DOOR;
@@ -221,6 +231,57 @@ final class RealMap {
             int cell = at(x,z);
             if (tile.wall[cell] == 0) tile.wall[cell] = 16;
         }
+    }
+
+    /** Sparse road corrections from tools/real-map/audit.mjs, sorted by cell within each tile. */
+    private static final class Edits {
+        private final Int2ObjectOpenHashMap<int[]> tiles = new Int2ObjectOpenHashMap<>();
+        Edits(String name) {
+            try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(open(name))))) {
+                for (int n = in.readInt(); n > 0; n--) {
+                    int tx = in.readShort(), tz = in.readShort();
+                    var entries = new int[in.readInt()];
+                    for (int i = 0; i < entries.length; i++) entries[i] = in.readInt();
+                    tiles.put(tx << 16 | tz & 0xffff, entries);
+                }
+            } catch (IOException e) { throw new UncheckedIOException(e); }
+        }
+        int[] tile(int tx, int tz) { return tiles.get(tx << 16 | tz & 0xffff); }
+    }
+
+    private static final Edits GRADES = new Edits("pendenze.gz"), LANES = new Edits("corsie.gz");
+
+    /** Reindex moved furniture before the chunks are drawn, including moves across a chunk boundary. */
+    private static void lanes(Tile t, int tx, int tz) {
+        var edits = LANES.tile(tx,tz);
+        if (edits == null) return;
+        var moved = new ArrayList<Item>();
+        for (int entry : edits) {
+            int cell = entry >>> 8, code = entry & 255;
+            if (code >= 128) {
+                t.surface[cell] = (byte) (code & 127);
+                continue;
+            }
+            int x = (tx << 10) + (cell & 1023), z = (tz << 10) + (cell >> 10);
+            var items = t.items.get((cell >> 14) << 6 | (cell & 1023) >> 4);
+            if (items == null) continue;
+            items.removeIf(item -> {
+                if (item.x != x || item.z != z || item.kind.equals("targa_via")) return false;
+                // Displacement in an 11 x 11 square. Its centre suppresses a redundant obstacle.
+                if (code != 60) moved.add(new Item(item.kind, x + code / 11 - 5, z + code % 11 - 5, item.facing, item.text));
+                return true;
+            });
+        }
+        for (var item : moved) put(t.items,item);
+    }
+
+    static int roadHeight(int x, int z, int original) {
+        var entries = GRADES.tile(x >> 10, z >> 10);
+        if (entries == null) return original;
+        int cell = at(x, z);
+        int i = java.util.Arrays.binarySearch(entries, cell << 10);
+        if (i < 0) i = -i - 1;
+        return i < entries.length && entries[i] >> 10 == cell ? entries[i] & 1023 : original;
     }
 
     private static Item item(JsonArray f) {

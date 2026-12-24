@@ -225,9 +225,10 @@ final class CityNetwork {
             if(!open(city,l)||!nearest(goal).id().equals(ticket.legs().getLast().to())){npcTicket(city,npc.getUUID(),null);return false;}
             long patience=Math.max(1200,Math.min(2400,eta(city,l,leg.from())+400));if(now-ticket.created()>patience){npcTicket(city,npc.getUUID(),null);WALK_UNTIL.put(npc.getUUID(),now+2400);return false;}
             var origin=stop(leg.from());var target=origin.boarding(l);npc.setActivity(NapoliHouseholds.Activity.WAIT);
-            if(l.mode()==Mode.METRO&&npc.getY()<target.getY()+5)CityDomestic.move(npc,target);
-            else if(l.mode()==Mode.METRO&&origin.entrance().distToCenterSqr(npc.position())<3*3)ride(npc,target);
-            else CityDomestic.move(npc,CityRoutines.localGoal(city,npc,l.mode()==Mode.METRO?origin.entrance():target));
+            if (npc.getVehicle() instanceof CityLift) return true;
+            if (l.mode()==Mode.METRO && Math.abs(npc.getY()-target.getY())>5)
+                reachLift(city,npc,origin,target.getY());
+            else CityDomestic.move(npc,CityRoutines.localGoal(city,npc,target));
             return true;}
         if(goal.distToCenterSqr(npc.position())<96*96||WALK_UNTIL.getOrDefault(npc.getUUID(),0L)>now)return false;var citizen=NapoliCivicLife.profile(city,npc.getUUID());if(citizen==null||citizen.balance()<2&&!hasPass(city,npc.getUUID()))return false;
         var from=nearest(npc.blockPosition());var to=nearest(goal);if(from.street().distToCenterSqr(npc.position())>180*180||to.street().distSqr(goal)>180*180)return false;var route=itinerary(city,from.id(),to.id());if(route.isEmpty()||!open(city,line(route.getFirst().line())))return false;npcTicket(city,npc.getUUID(),new Ticket(route,"waiting","",now,0,0,false));return true;
@@ -394,7 +395,7 @@ final class CityNetwork {
         delay(city,key,1);
         long now=city.getGameTime();
         if(vehicle.networkBlockedSince<0)vehicle.networkBlockedSince=now;
-        if(now-vehicle.networkBlockedSince<EMPTY_COACH_STALL||vehicle.passengerCount()>0)return;
+        if(now-vehicle.networkBlockedSince<EMPTY_COACH_STALL||vehicle.passengerCount()>0 || !ResidentArrival.unobserved(city,vehicle.blockPosition()))return;
         // The schedule advances while the empty vehicle is virtual, so it cannot reappear in the queue.
         RESPAWN_AFTER.computeIfAbsent(city,ignored->new HashMap<>()).put(key,now+EMPTY_COACH_COOLDOWN);
         remote(city,vehicle);
@@ -411,7 +412,8 @@ final class CityNetwork {
             if(t.state().equals("exit")){
                 var exit=destination.entrance();
                 if(npc.getY()>=exit.getY()-.2&&exit.distToCenterSqr(npc.position())<=4||now-t.created()>1200)return null;
-                if(npc.getY()<exit.getY()-5){var foot=exit.atY(npc.getBlockY());if(foot.distToCenterSqr(npc.position())<3*3||now-t.created()>160)ride(npc,exit);else CityDomestic.move(npc,foot);}
+                if (npc.getVehicle() instanceof CityLift) return t;
+                if (npc.getY()<exit.getY()-5) reachLift(city,npc,destination,destination.lift().getY());
                 else CityDomestic.move(npc,CityRoutines.localGoal(city,npc,exit));
                 return t;
             }
@@ -441,7 +443,7 @@ final class CityNetwork {
                     if (ABOARD.remove(p.getUUID()) || p.isPassenger()) return null;
                     // Reconnect only to a nearby carriage. Never drag a passenger across the map.
                     var v = spawn(city,l,Integer.parseInt(t.vehicle().split("/")[1]),true);
-                    if (v!=null && v.distanceToSqr(p)<16*16 && v.canAddPassenger(p) && p.startRiding(v,true,false)) {
+                    if (v!=null && v.atPlatform() && VehicleAccess.withinReach(v,p.position()) && v.canAddPassenger(p) && p.startRiding(v,true,false)) {
                         ABOARD.add(p.getUUID());
                         return t;
                     }
@@ -489,12 +491,12 @@ final class CityNetwork {
         }return t;
     }
 
-    /** residents step into the lift and out of it at the other end */
-    private static void ride(NapoliResident npc,BlockPos to){
-        if(!npc.level().hasChunkAt(to))return;
-        npc.getNavigation().stop();npc.teleportTo(to.getX()+.5,to.getY(),to.getZ()+.5);
-        npc.level().playSound(null,to,net.minecraft.sounds.SoundEvents.IRON_DOOR_OPEN,net.minecraft.sounds.SoundSource.BLOCKS,.3f,1);
+    private static void reachLift(ServerLevel city, NapoliResident npc, Stop station, int height) {
+        var landing = station.lift().atY(npc.getBlockY()).north(2);
+        if (landing.distToCenterSqr(npc.position()) < 4 && stationLift(npc,station,height)) npc.getNavigation().stop();
+        else CityDomestic.move(npc,CityRoutines.localGoal(city,npc,landing));
     }
+
     private static void tick(ServerLevel city){long now=city.getGameTime();epoch(city);
         if(now%20==0)for(var l:lines())if(open(city,l))for(int slot=0;slot<plan(l).fleet();slot++){var pos=position(city,l,slot).point();if(city.players().stream().anyMatch(p->p.distanceToSqr(pos)<96*96))spawn(city,l,slot,false);}
         for(var p:city.players()){var t=p.getAttached(TICKET);if(t!=null){if(!p.isAlive()||p.isSpectator()||Carabinieri.isJailed(p)){p.removeAttached(TICKET);continue;}var changed=process(city,p,t,true);if(changed==null)p.removeAttached(TICKET);else if(!changed.equals(t))p.setAttached(TICKET,changed);}
@@ -539,7 +541,7 @@ final class CityNetwork {
         return 0;
     }
 
-    private static boolean stationLift(ServerPlayer player, Stop station, int destinationY) {
+    private static boolean stationLift(LivingEntity player, Stop station, int destinationY) {
         if (!station.metro()) return false;
         BlockPos shaft = station.lift();
         int street = shaft.getY();

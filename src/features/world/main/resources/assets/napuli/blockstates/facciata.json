@@ -1,1 +1,1 @@
-{"variants":{"":{"model":"napuli:block/facciata"}}}
+{"variants":{"tipo=muro":{"model":"napuli:block/facciata"},"tipo=finestra":{"model":"minecraft:block/glass"},"tipo=varco":{"model":"minecraft:block/air"}}}

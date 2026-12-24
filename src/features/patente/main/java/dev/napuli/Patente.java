@@ -13,10 +13,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 
 /** The papers of who drives: the licence with its twenty points, the insurance with its class, the car pound. */
 public final class Patente {
@@ -84,28 +82,32 @@ public final class Patente {
     static void parked(CityVehicle car) {
         if (!(car.level() instanceof ServerLevel city) || city.dimension() != RealNaples.LEVEL) return; var id = car.getUUID(); if (car.isVehicle() || car.isPassenger() || car.getDeltaMovement().horizontalDistance() > .02 || parking(car.getBlockX(), car.getBlockZ()) != Place.DOUBLE) { STANDING.remove(id); return; }
         var owner = city.getServer().getPlayerList().getPlayer(car.personalOwner()); if (owner == null || owner.level() == city && owner.distanceToSqr(car) < 14 * 14) return; int t = STANDING.merge(id, 40, Integer::sum);
-        if (t == FIRST) { SpeedCameras.ticket(owner, "Sosta in doppia fila" + street(car), DOUBLE); NapoliNotice.show(owner, DailyLife.line("Il vigile ti ha multato: macchina in doppia fila" + street(car) + ". Spostala o arriva il carro attrezzi.")); } if (t >= THEN) { STANDING.remove(id); tow(car, city, owner); }
+        if (t == FIRST) { SpeedCameras.ticket(owner, "Sosta in doppia fila" + street(car), DOUBLE); NapoliNotice.show(owner, DailyLife.line("Il vigile ti ha multato: macchina in doppia fila" + street(car) + ". Spostala o arriva il carro attrezzi.")); } if (t >= THEN && (t-THEN)%200==0) tow(car,city,owner);
     }
     private static String street(Entity e) { var s = DailyLife.street(e.blockPosition()); return s.isEmpty() ? "" : ", " + s; }
     static List<Towed> pound(ServerPlayer p) { return p.level().getServer().overworld().getAttachedOrElse(POUND, Map.of()).getOrDefault(p.getUUID().toString(), List.of()); }
     private static void pound(ServerPlayer p, List<Towed> l) { var w = p.level().getServer().overworld(); var all = new HashMap<>(w.getAttachedOrElse(POUND, Map.of())); if (l.isEmpty()) all.remove(p.getUUID().toString()); else all.put(p.getUUID().toString(), List.copyOf(l)); w.setAttached(POUND, Map.copyOf(all)); }
     static void tow(CityVehicle car, ServerLevel city, ServerPlayer owner) {
-        var l = new ArrayList<>(pound(owner)); l.add(new Towed(l.stream().mapToInt(Towed::id).max().orElse(0) + 1, car.mechanics().condition(), car.mechanics().fuel(), today(owner))); pound(owner, l); MyVehicles.forget(city, car.getUUID()); NapoliNotice.show(owner, DailyLife.line("Il carro attrezzi si è portato la macchina" + street(car) + ". Sta al deposito: " + TOW_PRICE + " € da /patente."));
-        if (city.players().stream().anyMatch(p -> p.distanceToSqr(car) < 110 * 110)) RIDES.add(new Ride(city, car)); else car.discard();
+        if (RoadsideMechanic.impound(city,car,owner))
+            NapoliNotice.show(owner,DailyLife.line("Il carro attrezzi è in arrivo. Puoi ancora spostare l’auto."));
     }
-    /** the truck with the car on its back leaves along the street; only theatre, the car is already in the books of the pound */
-    private static final class Ride {
-        final CityVehicle truck, car; final List<Vec3> way = new ArrayList<>(); double gone; int age;
-        Ride(ServerLevel city, CityVehicle car) {
-            this.car = car; car.setAttached(SCHOOL, true); truck = Napuli.CITY_VEHICLE.create(city, EntitySpawnReason.EVENT); truck.serviceKind(3); truck.setNoAi(true); truck.snapTo(car.getX(), car.getY(), car.getZ(), car.getYRot(), 0); truck.setYBodyRot(car.getYRot()); truck.setYHeadRot(car.getYRot()); city.addFreshEntity(truck); car.startRiding(truck, true, true); truck.winchProgress(1);
-            var f = Vec3.directionFromRotation(0, car.getYRot()); way.add(car.position()); for (var b : CityRoutes.drive(BlockPos.containing(car.position().add(f.scale(10))), BlockPos.containing(car.position().add(f.scale(160))))) way.add(new Vec3(b.getX() + .5, 0, b.getZ() + .5)); if (way.size() < 2) way.add(car.position().add(f.scale(40)));
-        }
-        boolean tick() {
-            if (++age < 50) return true; gone += Math.min(.38, (age - 50) * .01); double left = gone; for (int i = 1; i < way.size(); i++) { var a = way.get(i - 1); var b = way.get(i); double d = Math.hypot(b.x - a.x, b.z - a.z); if (left > d) { left -= d; continue; } double k = left / Math.max(.01, d), x = Mth.lerp(k, a.x, b.x), z = Mth.lerp(k, a.z, b.z); float yaw = Mth.rotLerp(.2f, truck.getYRot(), CityScenes.yaw(b.x - a.x, b.z - a.z)); truck.setPos(x, CityScenes.on(x, z).y, z); truck.setYRot(yaw); truck.setYBodyRot(yaw); truck.setYHeadRot(yaw); if (age < 700) return true; break; } end(); return false;
-        }
-        void end() { car.discard(); truck.discard(); }
+
+    /** Inventory custody begins only after the actual flatbed has unloaded the car at the garage. */
+    static void received(ServerLevel city, CityVehicle car, UUID owner) {
+        var world = city.getServer().overworld();
+        var all = new HashMap<>(world.getAttachedOrElse(POUND, Map.of()));
+        var list = new ArrayList<>(all.getOrDefault(owner.toString(),List.of()));
+        int id = list.stream().mapToInt(Towed::id).max().orElse(0)+1;
+        list.add(new Towed(id,car.mechanics().condition(),car.mechanics().fuel(),NapoliBroadcast.day(city)));
+        all.put(owner.toString(),List.copyOf(list));
+        world.setAttached(POUND,Map.copyOf(all));
+        STANDING.remove(car.getUUID());
+        MyVehicles.forget(city,car.getUUID());
+        car.discard();
+        var player=city.getServer().getPlayerList().getPlayer(owner);
+        if (player!=null) NapoliNotice.show(player,DailyLife.line("L’auto è arrivata al deposito. Puoi ritirarla con /patente per "+TOW_PRICE+" €."));
     }
-    private static final List<Ride> RIDES = new ArrayList<>(); static boolean towing() { return !RIDES.isEmpty(); }
+
     static int redeem(ServerPlayer p, int id) {
         var l = new ArrayList<>(pound(p)); var t = l.stream().filter(x -> x.id == id).findFirst().orElse(null); if (t == null) return 0; if (NapoliStreet.cash(p) < TOW_PRICE) return CityCompanion.fail(p, DailyLife.line("Ti servono " + TOW_PRICE + " €.")); NapoliStreet.credit(p, -TOW_PRICE, "fine", "Deposito auto"); l.remove(t); pound(p, l);
         var item = CarItem.packed(t.condition, t.fuel); NapoliKitchen.give(p, item); NapoliNotice.show(p, DailyLife.line("Ecco le chiavi: la macchina è nel tuo inventario, mettila su strada. E stavolta accostala al marciapiede.")); return menu(p);
@@ -134,8 +136,8 @@ public final class Patente {
     static void register() {
         Quiz.register(); Esame.register(); PAPERS.identifier();
         CommandRegistrationCallback.EVENT.register((d, r, e) -> d.register(Commands.literal("patente").executes(c -> menu(c.getSource().getPlayerOrException())).then(Commands.argument("azione", StringArgument.greedyString()).executes(c -> act(c.getSource().getPlayerOrException(), StringArgument.getString(c, "azione"))))));
-        ServerTickEvents.END_SERVER_TICK.register(s -> { RIDES.removeIf(r -> !r.tick()); if (s.getTickCount() % 40 != 13) return; var city = s.getLevel(RealNaples.LEVEL); if (city != null) for (var p : city.players()) if (p.getVehicle() != null) check(p, city); });
-        ServerEntityEvents.ENTITY_LOAD.register((e, l) -> { if (e instanceof CityVehicle v && v.hasAttached(SCHOOL) && !Esame.mine(v) && RIDES.stream().noneMatch(r -> r.car == v) && v.tickCount > 0) v.discard(); }); ServerLifecycleEvents.SERVER_STOPPING.register(s -> { RIDES.forEach(Ride::end); RIDES.clear(); STANDING.clear(); HELMET.clear(); });
+        ServerTickEvents.END_SERVER_TICK.register(s -> { if (s.getTickCount() % 40 != 13) return; var city = s.getLevel(RealNaples.LEVEL); if (city != null) for (var p : city.players()) if (p.getVehicle() != null) check(p, city); });
+        ServerEntityEvents.ENTITY_LOAD.register((e, l) -> { if (e instanceof CityVehicle v && v.hasAttached(SCHOOL) && !Esame.mine(v) && v.tickCount > 0) v.discard(); }); ServerLifecycleEvents.SERVER_STOPPING.register(s -> { STANDING.clear(); HELMET.clear(); });
     }
     private Patente() {}
 }

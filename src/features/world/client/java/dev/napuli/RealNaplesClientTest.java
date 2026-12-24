@@ -16,6 +16,14 @@ public final class RealNaplesClientTest {
     private static int heard;
     private record View(double x, double y, double z, float yaw, float pitch, String name) {}
     private static final class Tour { static final View[] ALL = java.util.stream.Stream.concat(java.util.Arrays.stream(new View[]{
+            new View(-2467, 12, 674, -90, 26, "rampe_chiaia"), new View(-2450, 9, 684, 146, 14, "salita_basoli"),
+            new View(-41, 58, -2645, -63, -6, "ponte_sanita"), new View(-15, 77, -2660, 0, 12, "sopra_sanita"),
+            new View(-967, 151, -3103, -34, 3, "viadotto"), new View(64, 10, 98, 55, 0, "vittoria"),
+            new View(132, 11, 51, 55, 10, "imbocco_est"),
+            new View(-4375, 335, -3996, 56, 49, "curva_collina"), new View(143, 17, 47, 42, 30, "strisce_salita"),
+            new View(-238.5, -4, -1703.5, -64, 21, "salita_centro"),
+            new View(881.5, 35, -1851.5, -90, -20, "duomo_portale"), new View(904.5, 30, -1851.5, 90, -24, "duomo_scala"),
+            new View(-243, -1.5, -1232, 180, 0, "n_flor"), new View(-659, -1.5, -30, 0, 0, "n_mattozzi"),
             new View(3, -2, -92, 90, -4, "n_gambrinus"), new View(-154, -2, -95, -90, -4, "n_brandi"), new View(-26, -2, -371, 160, -4, "n_pintauro"), new View(106, -2, -312, 90, -4, "n_sephora"),
             new View(-293.5, 59.6, -365.5, 135, 12, "i_scala"), new View(-286.5, 59.6, -365.5, 135, 15, "i_stanza_a"), new View(-293.5, 59.6, -358.5, 135, 15, "i_stanza_b"), new View(-300.5, 59.6, -365.5, 135, 15, "i_stanza_c"), new View(-286.5, 55.6, -358.5, 135, 15, "i_stanza_d"), new View(-293.5, 50.6, -365.5, 135, 5, "i_terra"), new View(60.5, 33, -518.5, 135, 12, "i_ufficio"), new View(280, 36, -1300, 180, 0, "i_gesu"),
             new View(868, -3, -1856, -90, -12, "duomo"), new View(250, 33, -1230, 180, -10, "gesu"), new View(-560, 300, -700, 110, 30, "sant_elmo"), new View(-4585, 110, 1120, 180, 30, "maradona"), new View(-4660, 50, 887, -90, 12, "maradona_dentro"),
@@ -27,10 +35,11 @@ public final class RealNaplesClientTest {
             new View(-150, 16, 690, -80, 8, "lungomare"), new View(-41, 42, 10, 52, 8, "cavallo"), new View(66.5, -1.4, 323, 90, -4, "s_pensilina"), new View(199, -1.4, 284, 90, -4, "s_palina"), new View(149, -1.4, 77.5, 180, -4, "s_semaforo"), new View(-292, -1.4, 46.5, 180, -4, "s_metro"), new View(116, -1.4, 51, 90, -4, "s_cabina"), new View(-293.5, -2.4, -523, -90, -4, "s_targa"), new View(124, -1.4, 84, -90, -4, "s_fontanella"), new View(37.5, -2.6, -65, -90, -4, "s_statua"), new View(225, -2.6, -405, -60, 0, "municipio"), new View(20, -2.4, -186, -100, 0, "trieste_trento")}), places().stream()).toArray(View[]::new); }
     private static final String[] HELD = {"pistola", "revolver", "carabina", "coltello", "manganello", "mazza_da_strada", "spranga", "ciabatta", "tirapugni", "bomba_carta"};
     private static final boolean OLD_WORLD = System.getProperty("napuli.realtest.only", "").equals("vecchio_mondo");
-    private static int titles, step;
+    private static int titles, step, placeTicks, accessIndex, blocked;
+    private static volatile boolean entrancesChecked;
     private static volatile int crowds;
     private static boolean starting;
-    private static volatile boolean ready, failed, planned, visiting;
+    private static volatile boolean ready, failed, planned, visiting, placesChecked;
 
     public static void register() {
         if (!Boolean.getBoolean("napuli.realtest")) return;
@@ -53,6 +62,16 @@ public final class RealNaplesClientTest {
                 return;
             }
             if (mc.getSingleplayerServer() == null) return;
+            boolean blocks = System.getProperty("napuli.realtest.only", "").equals("blocchi");
+            if (blocks && ready) {
+                if (++step == 40) {
+                    var entries = CityBlockTabTest.open(mc);
+                    server(mc, p -> CityBlockTabTest.place(p, entries));
+                }
+                if (step == 65) Screenshot.grab(mc.gameDirectory, "reale-blocchi.png", mc.gameRenderer.mainRenderTarget(), 1, m -> {});
+                if (step == 90) mc.stop();
+                return;
+            }
             if (mc.gui.screen() != null && !(mc.gui.screen() instanceof TitleScreen)
                     && !(mc.gui.screen() instanceof dev.napuli.client.PressScreen)
                     && !System.getProperty("napuli.realtest.only", "").equals("giornale")
@@ -81,7 +100,7 @@ public final class RealNaplesClientTest {
                 mc.options.renderDistance().set(Boolean.getBoolean("napuli.planner") || System.getProperty("napuli.realtest.only", "").equals("controllo") ? 5 : Integer.getInteger("napuli.realtest.distance", 20));
                 if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
                 server(mc, p -> {
-                    p.setGameMode(System.getProperty("napuli.realtest.only", "").equals("vita") ? GameType.CREATIVE : GameType.SPECTATOR);
+                    p.setGameMode(blocks || System.getProperty("napuli.realtest.only", "").equals("vita") ? GameType.CREATIVE : GameType.SPECTATOR);
                     var s = p.level().getServer();
                     for (var command : new String[] {"time set 5000", "weather clear", "gamerule advance_time false"}) s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), command);
                     ready = true;
@@ -418,7 +437,7 @@ public final class RealNaplesClientTest {
                 if(frame==0) server(mc,p -> {
                     var city=p.level().getServer().getLevel(RealNaples.LEVEL);
                     var point=RealNaples.arrival(new RealNaples.Stop(10,3,57));
-                    double x=point.getX()+.5,z=point.getZ()+.5,y=RealSlope.height(x,z);
+                    double x=point.getX()+.5,z=point.getZ()+.5,y=RealSlope.streetHeight(x,z);
                     boolean rear=index>=3;
                     int kind=index%3;
                     double d=kind==0?4.6:kind==1?2.65:7.8;
@@ -451,12 +470,45 @@ public final class RealNaplesClientTest {
                 }
                 return;
             }
-            if (only.equals("controllo")) {
-                if (++step > 20 && step % 4 == 0 && !planned && !visiting) {
+            if (!entrancesChecked && only.contains("accessi")) {
+                if (!visiting) {
                     visiting = true;
                     server(mc, p -> {
-                        planned = RealPlacesTest.step(p.level().getServer().getLevel(RealNaples.LEVEL));
-                        if (planned) Napuli.LOGGER.info("[REALTEST] ALL PASSED: places");
+                        var city = p.level().getServer().getLevel(RealNaples.LEVEL);
+                        var path = RealEntrances.PATHS.get(accessIndex++);
+                        for (var at : path) city.getChunk(at.getX() >> 4, at.getZ() >> 4);
+                        var start = path.getFirst().above();
+                        var end = path.getLast().above();
+                        if (!CityAccessibility.walkable(city, end)) end = end.above();
+                        if (!CityAccessibility.connected(city, end, start)) {
+                            blocked++;
+                            Napuli.LOGGER.error("[REALTEST] Blocked passage {} from {} to {}", accessIndex, end, start);
+                            for (var at : path) {
+                                if (!CityAccessibility.walkable(city,at.above()) && !CityAccessibility.walkable(city,at.above(2)))
+                                    Napuli.LOGGER.error("[REALTEST] obstruction at {} {} {} {}", at, city.getBlockState(at),
+                                            city.getBlockState(at.above()), city.getBlockState(at.above(2)));
+                            }
+                        }
+                        if (accessIndex == RealEntrances.PATHS.size()) {
+                            if (blocked != 0 || accessIndex != 118) throw new AssertionError(blocked + " blocked of " + accessIndex);
+                            Napuli.LOGGER.info("[REALTEST] ALL PASSED: {} entrances", accessIndex);
+                            planned = only.equals("accessi");
+                            entrancesChecked = true;
+                        }
+                        visiting = false;
+                    });
+                }
+                return;
+            }
+            if (!placesChecked && (only.equals("controllo") || only.startsWith("controllo,"))) {
+                if (++placeTicks > 20 && placeTicks % 4 == 0 && !visiting && !placesChecked) {
+                    visiting = true;
+                    server(mc, p -> {
+                        if (RealPlacesTest.step(p.level().getServer().getLevel(RealNaples.LEVEL))) {
+                            Napuli.LOGGER.info("[REALTEST] ALL PASSED: places");
+                            planned = only.equals("controllo");
+                            placesChecked = true;
+                        }
                         visiting = false;
                     });
                 }
@@ -499,6 +551,9 @@ public final class RealNaplesClientTest {
                 p.teleportTo(city, street0 ? street.getX() + .5 : view.x, street0 ? street.getY() - 1 - view.y : RealNaplesGenerator.SEA + view.y, street0 ? street.getZ() + .5 : view.z, Set.of(), view.yaw, view.pitch, true);
             });
             if (local == 60 && view.name.equals("toledo")) server(mc, p -> RealWalkTest.run(p.level().getServer().getLevel(RealNaples.LEVEL)));
+            if (local == 70 && (view.name.equals("rampe_chiaia") || view.name.equals("salita_basoli")))
+                server(mc, p -> driveChiaia(p.level().getServer().getLevel(RealNaples.LEVEL)));
+            if (local == 60 && view.name.equals("duomo")) server(mc, p -> checkDuomo(p.level().getServer().getLevel(RealNaples.LEVEL)));
             if (local == 210) Screenshot.grab(mc.gameDirectory, "reale-" + view.name + ".png", mc.gameRenderer.mainRenderTarget(), 1, m -> Napuli.LOGGER.info("[REALTEST] screenshot {} at {} fps", view.name, mc.getFps()));
         });
     }
@@ -560,6 +615,16 @@ public final class RealNaplesClientTest {
         for (var id : new String[]{"leone", "viva_5", "atlas_home_vanvitelli_0", "forno", "mercato", "servizi", "pubblico", "trasporti", "media", "cantiere", "uffici", "ospedale", "caserma", "impiego", "banca_1"}) {
             if (Boolean.getBoolean("napuli.planner")) break;
             var u = RealPlaces.unit(id);
+            if (RealRooms.home(u)) {
+                var plan = ApartmentPlan.of(u);
+                for (var point : plan.points()) {
+                    if (!java.util.Set.of(CityLivingHomes.Furniture.TV,CityLivingHomes.Furniture.STOVE,
+                            CityLivingHomes.Furniture.SINK,CityLivingHomes.Furniture.DESK).contains(point.furniture())) continue;
+                    var front = plan.cell(point.block().getX()-u.x(),point.block().getZ()-u.z()).front();
+                    var camera = point.block().atY(u.y()).relative(front,point.furniture()==CityLivingHomes.Furniture.STOVE ? 5 : 3);
+                    all.add(at(camera,front.getOpposite().toYRot(),12,"casa_"+id+"_"+point.furniture().name().toLowerCase(java.util.Locale.ROOT)));
+                }
+            }
             for (int room = 0; room < 2; room++) all.add(at(u.at(room * 7 + 3, 5), 180, 14, "l_" + id + "_" + room));
         }
         if (Boolean.getBoolean("napuli.planner")) return all;
@@ -580,13 +645,33 @@ public final class RealNaplesClientTest {
         return all;
     }
     private static final java.util.List<net.minecraft.world.entity.Entity> POSED = new java.util.ArrayList<>();
+    /** Reach the grocer's on the lower branch under normal car collision rules. */
+    private static void driveChiaia(net.minecraft.server.level.ServerLevel city) {
+        var car = Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        car.configurePersonal(car.getUUID());
+        car.setNoAi(true);
+        float yaw = -14;
+        car.snapTo(-2459.5, 69, 668.5, yaw, 0);
+        double support = RoadContact.support(city, car.getBoundingBox());
+        if (!Double.isFinite(support)) throw new IllegalStateException("Missing paving at Chiaia");
+        car.snapTo(car.getX(), support, car.getZ(), yaw, 0);
+        car.setYBodyRot(yaw);
+        car.setYHeadRot(yaw);
+        car.setOnGround(true);
+        for (int i=0;i<20;i++) car.move(net.minecraft.world.entity.MoverType.SELF,
+                new net.minecraft.world.phys.Vec3(.075,-.08,.3));
+        if (Math.hypot(car.getX()+2458,car.getZ()-674.5)>.01 || !city.addFreshEntity(car))
+            throw new IllegalStateException("Car blocked at " + car.position());
+        POSED.add(car);
+        Napuli.LOGGER.info("[REALTEST] Chiaia car reached {}",car.position());
+    }
     /** a car, a scooter with its rider and three passers-by on the slope, as they stand when they stop */
     private static void pose(net.minecraft.server.level.ServerLevel city, int x, int z) {
         for (int i = 0; i < 5; i++) {
             net.minecraft.world.entity.Entity e = i == 0 ? Napuli.CITY_VEHICLE.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT) : i == 1 ? Napuli.MOTORINO.create(city, net.minecraft.world.entity.EntitySpawnReason.EVENT)
                     : NapoliResident.create(city, NapoliResident.Role.values()[i], net.minecraft.core.BlockPos.containing(x, 80, z), 0);
             double a = x + (i == 0 ? -3.5 : i == 1 ? 1.5 : i * 1.4), b = z + (i < 2 ? .5 : i == 3 ? 2.2 : 1.2);
-            e.setPos(a, RealSlope.height(a, b), b);
+            e.setPos(a, RealSlope.streetHeight(a, b), b);
             e.setYRot(i < 2 ? -90 : i * 90); e.setYBodyRot(e.getYRot()); e.setYHeadRot(e.getYRot());
             ((net.minecraft.world.entity.Mob) e).setNoAi(true);
             city.addFreshEntity(e);
@@ -602,7 +687,7 @@ public final class RealNaplesClientTest {
             double rise = free ? Math.abs(RealSlope.height(x + 6, z) - RealSlope.height(x - 6, z)) : 0;
             if (rise > best) { best = rise; bx = x; bz = z; }
         }
-        return new View(bx, RealSlope.height(bx + .5, bz + 6.5) - RealNaplesGenerator.SEA - .2, bz + 6.5, 180, 8, "l_salita_" + place);
+        return new View(bx, RealSlope.streetHeight(bx + .5, bz + 6.5) - RealNaplesGenerator.SEA - .2, bz + 6.5, 180, 8, "l_salita_" + place);
     }
 
     /** the thresholds where the street slopes most, seen from three metres: no light may pass under them */
@@ -643,6 +728,23 @@ public final class RealNaplesClientTest {
     }
 
     private RealNaplesClientTest() {}
+
+    private static void checkDuomo(net.minecraft.server.level.ServerLevel city) {
+        int width = RealNaples.SMOOTH ? 0 : 1;
+        for (int w = -width; w <= width; w++) {
+            var entrance = new net.minecraft.core.BlockPos(898 + Math.max(0, w), 97, -1852 + w);
+            if (!CityAccessibility.walkable(city, entrance) || !CityAccessibility.walkable(city, entrance.east(6).below(5)))
+                throw new AssertionError("Blocked portal or landing at " + entrance);
+            for (int i = 1; i <= 5; i++) {
+                var step = entrance.east(i).below(i);
+                var state = city.getBlockState(step);
+                if (!state.is(RealDecor.get("scala_di_marmo").getBlock())
+                        || state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING) != net.minecraft.core.Direction.WEST
+                        || !CityAccessibility.walkable(city, step.above())) throw new AssertionError("Broken stair at " + step);
+            }
+        }
+        Napuli.LOGGER.info("[REALTEST] Duomo portal and five steps to the nave passed");
+    }
 
     /** San Francesco di Paola is 53 m tall, plus its cross */
     private static void measureDome(net.minecraft.server.level.ServerLevel city) {

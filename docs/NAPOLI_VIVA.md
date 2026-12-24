@@ -1,15 +1,33 @@
 # Napoli viva
 
-La [mappa ampliata della versione 32](MAPPA_NAPOLI.md) aggiunge 45 luoghi e porta l'area a dieci volte
-quella del nucleo precedente. `/napoli luoghi` apre l'atlante e le indicazioni per raggiungerli.
+Sulla [mappa in scala 1:1](MAPPA_REALE.md) puoi seguire la giornata di un abitante dalla porta di casa al lavoro.
+Con `/napoli luoghi` apri l'atlante. Il server conserva l'anagrafe e aggiorna età, bisogni e relazioni
+anche quando il quartiere è lontano dai giocatori.
 
-La città usa un'anagrafe sul server: i cittadini continuano a vivere, lavorare, pagare e crescere anche quando
-il loro chunk non è caricato. La versione 19 della mappa aggiunge il Rione Partenope a ovest di Mergellina.
-L'aggiornamento viene applicato una volta anche ai mondi già esistenti.
+## Come parlare con chi incontri
+
+Avvicinati e usa il **tasto destro**. Con i passanti puoi scegliere un argomento o scrivere una domanda.
+Se il personaggio apre un negozio, una missione o un altro servizio, tieni premuto **Maiusc** e usa
+il **tasto destro a mano vuota** per parlare. Puoi usare lo stesso gesto sulla cabina di un mezzo con
+un conducente. Con i passanti della popolazione virtuale, Maiusc conserva la richiesta di trasferimento.
+Il dialogo richiede che il personaggio sia visibile entro sei blocchi. Chi dorme può chiederti di ripassare.
+
+## Spostamenti e servizi
+
+Taxi, ambulanze e pattuglie arrivano su strada. Dopo la corsa o la consegna, il personale a piedi
+raggiunge il mezzo per rientrare. Quando la strada è occupata, il viaggio può durare più a lungo.
+I mezzi di servizio possono ritirarsi dalla simulazione solo dopo il ritorno, fuori dalla vista dei giocatori.
+Un'auto in divieto di sosta entra in deposito dopo il trasporto sul pianale e lo scarico in officina.
+
+A fine turno i negozianti lasciano il negozio e cercano il loro ingresso di casa nel quartiere.
+I passanti seguono il proprio orario per casa, lavoro, scuola e commissioni. Le famiglie censite usano
+le [stanze e i mobili dell'appartamento](ROUTINE_DOMESTICHE.md).
 
 ## Abitanti e famiglie
 
-Il valore iniziale è **120 cittadini persistenti**, oltre ai personaggi di trama già presenti. Ogni cittadino
+Con le impostazioni predefinite il censimento iniziale comprende **fino a 690 cittadini**, 120 nel nucleo e
+570 nei quartieri. Il resto della [popolazione](PRESTAZIONI_POPOLAZIONE.md) segue una simulazione semplificata.
+Ogni cittadino censito
 ha identità stabile, nome, età, genere, famiglia, indirizzo, professione, denaro, scorte alimentari, personalità,
 reputazione, relazioni, memoria degli ultimi eventi e bisogni. Fame, riposo, igiene, divertimento, socialità,
 bisogni fisiologici, umore e salute guidano le attività. Tasto destro mostra il profilo.

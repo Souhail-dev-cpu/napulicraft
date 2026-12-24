@@ -1,15 +1,12 @@
 package dev.napuli;
 
-import dev.napuli.CityLivingHomes.Furniture;
 import dev.napuli.CityLivingHomes.Room;
 import dev.napuli.CityLivingHomes.UsePoint;
 import dev.napuli.RealNaplesGenerator.Canvas;
 import dev.napuli.RealPlaces.Unit;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -28,14 +25,6 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 final class RealRooms {
     private RealRooms() {}
     private static final int PITCH = 7, ROOM = 6;
-
-    // Letters of RealInteriors, plus the working ones below in piece(). Column 3 and row 2 stay free: the doors open there.
-    private static final String[] LIVING = {"XpP.XX", "......", "......", "DDD...", ".RR.P.", "hHh.lA"},
-            KITCHEN = {"koF.SO", "......", "......", ".v..q.", "ty..X.", "^p...."},
-            BATH = {"uWS.M?", "......", "......", "....R.", "....R.", "VV..LN"},
-            BEDROOM = {"BBl.aA", "bb....", "......", "....R.", "......", "Xp..TP"},
-            TWINS = {"BBl.AX", "bb....", "......", "....R.", "....R.", "Xp..PX"},
-            STUDY = {"XXl.XX", "......", "......", "e<..R.", "....R.", "X...P."};
 
     private static final String[] OFFICE = {"XE...X", ".^....", "......", ".EE.E.", ".^^.^.", "Xp...X"},
             DESKS = {"XX...X", "......", "......", "E<..P.", "E<..T.", "X...pX"},
@@ -70,29 +59,6 @@ final class RealRooms {
 
     static boolean home(Unit unit) { return !WORK.containsKey(unit.id()); }
 
-    /** the room behind the front door */
-    private static int entry(Unit u) {
-        int i = Math.clamp(Math.floorDiv(u.door().getX() - u.x(), PITCH), 0, u.cols() - 1), j = Math.clamp(Math.floorDiv(u.door().getZ() - u.z(), PITCH), 0, u.rows() - 1);
-        return j * u.cols() + i;
-    }
-    private static final Map<String, String[][]> HOMES = new ConcurrentHashMap<>();
-    /** one enters the living room; the kitchen is next to it and the bathroom is as far as possible */
-    private static String[][] plans(Unit u) {
-        var work = WORK.get(u.id());
-        return work != null ? work : HOMES.computeIfAbsent(u.id() + u.door().asLong(), k -> {
-            int entry = entry(u), n = u.cols() * u.rows();
-            var order = new ArrayList<Integer>();
-            for (int i = 0; i < n; i++) order.add(i);
-            order.sort(java.util.Comparator.comparingInt(i -> (Math.abs(i % u.cols() - entry % u.cols()) + Math.abs(i / u.cols() - entry / u.cols())) * 10 + i));
-            String[][] kinds = {LIVING, KITCHEN, STUDY, BEDROOM, TWINS, BATH}, plans = new String[n][];
-            for (int i = 0; i < n; i++) plans[order.get(i)] = kinds[i];
-            return plans;
-        });
-    }
-    private static Room room(String[] plan) {
-        return plan == LIVING ? Room.LIVING : plan == KITCHEN ? Room.KITCHEN : plan == BATH ? Room.BATHROOM : plan == BEDROOM ? Room.DOUBLE_BEDROOM : plan == TWINS ? Room.CHILD_BEDROOM : Room.STUDY;
-    }
-
     // ------------------------------------------------------------------ building
     /** @return true when this cell belongs to a unit (or to the walls around it) and is finished here */
     static boolean column(Canvas c, List<Unit> units, int x, int z, int floor, int ceiling, int storey) {
@@ -109,7 +75,7 @@ final class RealRooms {
         return true;
     }
 
-    private static void leaf(Canvas c, int x, int y, int z, net.minecraft.world.level.block.Block wood, Direction facing) {
+    static void leaf(Canvas c, int x, int y, int z, net.minecraft.world.level.block.Block wood, Direction facing) {
         var state = wood.defaultBlockState().setValue(DoorBlock.FACING, facing);
         c.set(x, y, z, state.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
         c.set(x, y + 1, z, state.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
@@ -127,17 +93,32 @@ final class RealRooms {
 
     private static void inside(Canvas c, Unit unit, int x, int z, int dx, int dz, int floor, int ceiling) {
         int u = dx % PITCH, v = dz % PITCH, i = dx / PITCH, j = dz / PITCH;
-        var plans = plans(unit);
-        if (u == ROOM || v == ROOM) {
-            boolean gap = u == ROOM && v == 2 || v == ROOM && u == 3;
-            boolean bath = gap && (plans[j * unit.cols() + i] == BATH || u == ROOM && plans[j * unit.cols() + i + 1] == BATH || v == ROOM && plans[(j + 1) * unit.cols() + i] == BATH);
-            for (int y = floor + 1; y < ceiling; y++) if (!gap || y > floor + 2) c.set(x, y, z, RealGround.PARETE);
-            if (bath) leaf(c, x, floor + 1, z, Blocks.BIRCH_DOOR, u == ROOM ? Direction.EAST : Direction.SOUTH);
+        if (home(unit)) {
+            var cell = ApartmentPlan.of(unit).cell(dx,dz);
+            char k = cell.piece();
+            if (cell.room()!=null) {
+                if (cell.room()==Room.BATHROOM) c.set(x,floor,z,RealGround.GRES);
+                if (cell.room()==Room.KITCHEN) c.set(x,floor,z,RealGround.CEMENTINE);
+            }
+            if (k=='#' || k=='|' || k==' ') {
+                c.fill(x,floor+(k=='#'?1:3),ceiling-1,z,RealGround.PARETE);
+                if (k=='|') leaf(c,x,floor+1,z,cell.room()==Room.BATHROOM ? Blocks.BIRCH_DOOR : Blocks.OAK_DOOR,cell.front().getOpposite());
+            } else piece(c,k,cell.front(),unit,x,floor+1,z,dx,dz,ceiling,cell.room()==Room.CHILD_BEDROOM);
+            if (cell.room()==Room.KITCHEN && "FkSK".indexOf(k)>=0 && floor+3<ceiling)
+                c.set(x,floor+3,z,RealDecor.get("armadio_alto",cell.front()));
+            if (cell.room()==Room.BATHROOM && k=='S')
+                c.set(x,floor+2,z,NapoliFurniture.facing(NapoliFurniture.SPECCHIO.defaultBlockState(),cell.front()));
+            if (cell.light()) c.set(x,ceiling-1,z,RealDecor.get("lampadario"));
             return;
         }
-        var plan = plans[j * unit.cols() + i];
-        piece(c, plan, unit, x, floor + 1, z, u, v, ceiling);
-        if (u == 3 && v == 2) c.set(x, ceiling - 1, z, RealDecor.get(home(unit) ? "lampadario" : "plafoniera"));
+        if (u == ROOM || v == ROOM) {
+            boolean gap = u == ROOM && v == 2 || v == ROOM && u == 3;
+            c.fill(x,floor+(gap?3:1),ceiling-1,z,RealGround.PARETE);
+            return;
+        }
+        var plan = WORK.get(unit.id())[j * unit.cols() + i];
+        piece(c,plan[v].charAt(u),front(plan,u,v),unit,x,floor+1,z,u,v,ceiling,false);
+        if (u == 3 && v == 2) c.set(x, ceiling - 1, z, RealDecor.get("plafoniera"));
     }
 
     private static Direction front(String[] plan, int u, int v) {
@@ -146,10 +127,8 @@ final class RealRooms {
         return v == 0 ? Direction.SOUTH : v == 5 ? Direction.NORTH : u == 0 ? Direction.EAST : u == 5 ? Direction.WEST : Direction.SOUTH;
     }
 
-    private static void piece(Canvas c, String[] plan, Unit unit, int x, int y, int z, int u, int v, int ceiling) {
-        char k = plan[v].charAt(u);
+    private static void piece(Canvas c,char k,Direction front,Unit unit,int x,int y,int z,int u,int v,int ceiling,boolean children) {
         if (k == '.') return;
-        var front = front(plan, u, v);
         int seed = Math.floorMod(unit.id().hashCode() + u * 7 + v, 1 << 20);
         switch (k) {
             case 'm' -> c.set(x, y, z, NapoliFurniture.facing(Blocks.SMOKER.defaultBlockState(), front));
@@ -159,20 +138,31 @@ final class RealRooms {
             case 'k' -> c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.WORKTOP.defaultBlockState(), front));
             case 'n' -> c.set(x, y, z, RealDecor.get("bancone", front));
             case 'j' -> c.set(x, y, z, RealDecor.get("banco_lavoro", front));
-            case 'a' -> c.set(x, y, z, NapoliFurniture.facing(Blocks.BARREL.defaultBlockState(), Direction.UP));
+            case 'a' -> c.set(x, y, z, NapoliFurniture.facing(Blocks.BARREL.defaultBlockState(), home(unit) ? front : Direction.UP));
+            case 'i' -> c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.BIDET.defaultBlockState(), front));
+            case 'R' -> {
+                if (home(unit)) c.set(x, y, z, CityBlocks.vanilla((unit.id().hashCode() & 1)==0 ? "blue_carpet" : "cyan_carpet").defaultBlockState());
+                else RealInteriors.piece(c,k,x,y,z,front,seed,ceiling);
+            }
             case '$' -> c.set(x, y, z, NapoliFurniture.facing(Blocks.ENDER_CHEST.defaultBlockState(), Direction.SOUTH));
             case 'M' -> c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.LAVATRICE.defaultBlockState(), front));
             case '?' -> c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.ASCIUGATRICE.defaultBlockState(), front));
             case 'S' -> c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.SINK.defaultBlockState(), front));
             case 'u' -> { c.set(x, y, z, NapoliShower.tray()); c.set(x, y + 1, z, NapoliShower.column()); }
-            case 'e' -> { c.set(x, y, z, NapoliFurniture.WORKTOP.defaultBlockState()); c.set(x, y + 1, z, NapoliFurniture.facing(NapoliFurniture.COMPUTER.defaultBlockState(), front)); }
-            case 'y' -> { c.set(x, y, z, RealDecor.get("tavolo")); c.set(x, y + 1, z, NapoliFurniture.facing(NapoliFurniture.KIT_TAVOLA.defaultBlockState(), Direction.NORTH)); }
-            case 'r' -> c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.SEDIA_IMBOTTITA.defaultBlockState(), Direction.EAST));
-            case 'h', 'H' -> { c.set(x, y, z, NapoliFurniture.WORKTOP.defaultBlockState()); c.set(x, y + 1, z, CityBlocks.vanilla("black_concrete").defaultBlockState()); }
+            case 'e' -> { c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.WORKTOP.defaultBlockState(), front)); c.set(x, y + 1, z, NapoliFurniture.facing(NapoliFurniture.COMPUTER.defaultBlockState(), front)); }
+            case 'y','t' -> {
+                c.set(x, y, z, RealDecor.get("tavolo"));
+                c.set(x, y + 1, z, NapoliFurniture.facing(NapoliFurniture.KIT_TAVOLA.defaultBlockState(), home(unit) ? front : Direction.SOUTH));
+            }
+            case '>', '<', 'c' -> {
+                if (home(unit)) c.set(x,y,z,NapoliFurniture.facing((k=='c'?NapoliFurniture.SEDIA_SCRIVANIA:NapoliFurniture.SEDIA_IMBOTTITA).defaultBlockState(),front));
+                else RealInteriors.piece(c,k,x,y,z,front,seed,ceiling);
+            }
+            case 'h', 'H' -> { c.set(x, y, z, NapoliFurniture.facing(NapoliFurniture.WORKTOP.defaultBlockState(), front)); c.set(x, y + 1, z, CityBlocks.vanilla("black_concrete").defaultBlockState()); }
             case 'B', 'b', 'G', 'g' -> {
                 boolean head = k == 'B' || k == 'G';
-                var bed = new String[] {"blu", "rosso", "verde", "sabbia"}[Math.floorMod(unit.id().hashCode() + (plan == TWINS ? 1 : 0), 4)];
-                c.set(x, y, z, RealDecor.get("letto_" + bed).setValue(BlockStateProperties.HORIZONTAL_FACING, k == 'B' || k == 'b' ? Direction.NORTH : Direction.SOUTH)
+                var bed = new String[] {"blu", "rosso", "verde", "sabbia"}[Math.floorMod(unit.id().hashCode() + (children ? 1 : 0), 4)];
+                c.set(x, y, z, RealDecor.get("letto_" + bed).setValue(BlockStateProperties.HORIZONTAL_FACING, home(unit) ? front : k == 'B' || k == 'b' ? Direction.NORTH : Direction.SOUTH)
                         .setValue(BlockStateProperties.BED_PART, head ? BedPart.HEAD : BedPart.FOOT));
             }
             default -> RealInteriors.piece(c, k, x, y, z, front, seed, ceiling);
@@ -213,80 +203,29 @@ final class RealRooms {
     }
 
     // ------------------------------------------------------------------ what people do there
-    private interface Found { void at(Room room, String[] plan, char letter, BlockPos block, BlockPos stand); }
-    private static void scan(Unit unit, Found found) {
-        var plans = plans(unit);
-        for (int n = 0; n < plans.length; n++) for (int v = 0; v < ROOM; v++) for (int u = 0; u < ROOM; u++) {
-            char k = plans[n][v].charAt(u);
-            if (k == '.') continue;
-            var block = unit.at(n % unit.cols() * PITCH + u, n / unit.cols() * PITCH + v);
-            found.at(room(plans[n]), plans[n], k, block, block.relative(front(plans[n], u, v)));
-        }
-    }
-
     static List<UsePoint> points(Unit unit) {
-        var points = new ArrayList<UsePoint>();
-        scan(unit, (room, plan, k, block, stand) -> {
+        if (home(unit)) return ApartmentPlan.of(unit).points();
+        var result = new java.util.ArrayList<UsePoint>();
+        var plans = WORK.get(unit.id());
+        for (int n=0; n<plans.length; n++) for (int v=0; v<ROOM; v++) for (int u=0; u<ROOM; u++) {
+            var k=plans[n][v].charAt(u);
             var kind = switch (k) {
-                case 'o' -> Furniture.STOVE;
-                case 'F' -> Furniture.FRIDGE;
-                case 'S' -> room == Room.BATHROOM ? Furniture.SINK : null;
-                case 'u' -> Furniture.SHOWER;
-                case 'W' -> Furniture.TOILET;
-                case 'H' -> Furniture.TV;
-                case 'a' -> Furniture.WARDROBE;
-                case 'e' -> Furniture.DESK;
-                case 'M' -> Furniture.WASHER;
-                case 'b' -> Furniture.BED;
+                case 'F' -> CityLivingHomes.Furniture.FRIDGE;
+                case 'W' -> CityLivingHomes.Furniture.TOILET;
+                case 'M' -> CityLivingHomes.Furniture.WASHER;
+                case 'b' -> CityLivingHomes.Furniture.BED;
+                case 'a' -> CityLivingHomes.Furniture.WARDROBE;
                 default -> null;
             };
-            if (kind == Furniture.BED && points.stream().anyMatch(p -> p.furniture() == Furniture.BED && p.room() == room)) return;
-            if (k == 'D' && points.stream().noneMatch(p -> p.furniture() == Furniture.SOFA)) { points.add(new UsePoint(room, Furniture.SOFA, block.east(), block.east().south())); return; }
-            if (kind == null) return;
-            var at = kind == Furniture.TV ? block.above() : block;
-            var feet = switch (kind) { case SHOWER -> block; case BED -> block.south(); case DESK -> block.north(); default -> stand; };
-            points.add(new UsePoint(kind == Furniture.WASHER ? Room.LAUNDRY : room, kind, at, feet));
-        });
-        return List.copyOf(points);
-    }
-    private static UsePoint first(Unit unit, char letter, Furniture kind, int up, Direction side) {
-        var result = new UsePoint[1];
-        scan(unit, (room, plan, k, block, stand) -> { if (k == letter && result[0] == null) result[0] = new UsePoint(room, kind, block.above(up), side == null ? stand : block.relative(side)); });
-        return result[0];
-    }
-    /** where food is cut */
-    static UsePoint worktop(Unit unit) { return first(unit, 'k', Furniture.DESK, 0, null); }
-    /** the top of the kitchen table and where one stands at it */
-    static UsePoint table(Unit unit) { return first(unit, 'y', Furniture.TABLE, 1, Direction.EAST); }
-    /** the sofa and the chairs that have a free cell in front */
-    static List<CityHomeStations.Station> seats(Unit unit, boolean television) {
-        var seats = new ArrayList<CityHomeStations.Station>();
-        scan(unit, (room, plan, k, block, stand) -> {
-            if (k == 'D' && room == Room.LIVING) seats.add(new CityHomeStations.Station(Furniture.SOFA, block, block.south(), block));
-            else if (!television && k == 'P') seats.add(new CityHomeStations.Station(Furniture.SOFA, block, stand, block));
-            else if (!television && k == 'v' && room == Room.KITCHEN) seats.add(new CityHomeStations.Station(Furniture.SOFA, block, block.north(), block));
-        });
-        return seats;
-    }
-
-    static net.minecraft.world.phys.AABB bathroom(Unit unit) {
-        var plans = plans(unit);
-        for (int n = 0; n < plans.length; n++) if (plans[n] == BATH) {
-            var at = unit.at(n % unit.cols() * PITCH, n / unit.cols() * PITCH);
-            return new net.minecraft.world.phys.AABB(at.getX(), at.getY(), at.getZ(), at.getX() + ROOM, at.getY() + 2.5, at.getZ() + ROOM);
+            if (kind==null) continue;
+            var at=unit.at(n%unit.cols()*PITCH+u,n/unit.cols()*PITCH+v);
+            result.add(new UsePoint(k=='M'?Room.LAUNDRY:Room.STUDY,kind,at,at.relative(k=='b'?Direction.SOUTH:front(plans[n],u,v))));
         }
-        throw new IllegalStateException("No bathroom in " + unit.id());
+        return List.copyOf(result);
     }
-    static List<BlockPos> bathroomDoors(Unit unit) {
-        var plans = plans(unit);
-        var doors = new ArrayList<BlockPos>();
-        for (int n = 0; n < plans.length; n++) if (plans[n] == BATH) {
-            int i = n % unit.cols(), j = n / unit.cols();
-            if (i > 0) doors.add(unit.at(i * PITCH - 1, j * PITCH + 2));
-            if (i < unit.cols() - 1) doors.add(unit.at(i * PITCH + ROOM, j * PITCH + 2));
-            if (j > 0) doors.add(unit.at(i * PITCH + 3, j * PITCH - 1));
-            if (j < unit.rows() - 1) doors.add(unit.at(i * PITCH + 3, j * PITCH + ROOM));
-        }
-        return doors;
-    }
+    static UsePoint worktop(Unit unit) { return ApartmentPlan.of(unit).worktop(); }
+    static UsePoint table(Unit unit) { return ApartmentPlan.of(unit).table(); }
+    static List<CityHomeStations.Station> seats(Unit unit, boolean television) { return ApartmentPlan.of(unit).seats(television); }
+    static net.minecraft.world.phys.AABB bathroom(Unit unit) { return ApartmentPlan.of(unit).bathroom(); }
+    static List<BlockPos> bathroomDoors(Unit unit) { return List.of(ApartmentPlan.of(unit).bathroomDoor()); }
 }

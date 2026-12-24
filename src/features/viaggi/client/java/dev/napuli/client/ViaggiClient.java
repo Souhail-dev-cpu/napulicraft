@@ -174,7 +174,7 @@ public final class ViaggiClient {
             for (double s = drawn; s < d - v.halfLength(); s += 24) {
                 var p = eye.lerp(to, s / d);
                 if (p.y > 560) continue;
-                if (RealCoast.top(Mth.floor(p.x), Mth.floor(p.z)) > p.y) { HIDDEN.add(v.id); break; }
+                if (RealCoast.outline(Mth.floor(p.x), Mth.floor(p.z)) > p.y) { HIDDEN.add(v.id); break; }
             }
         }
     }

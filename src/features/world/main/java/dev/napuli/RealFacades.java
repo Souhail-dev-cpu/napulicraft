@@ -95,16 +95,21 @@ final class RealFacades {
             float s = (u + .5f) * f.step, px = f.x(s, -.5f), pz = f.z(s, -.5f), best = 5;
             int cx = (int) Math.floor(px), cz = (int) Math.floor(pz), cell = -1;
             if (cx < ox || cz < oz || cx >= ox + 1024 || cz >= oz + 1024) return;
-            for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) {
-                int x = cx + a, z = cz + b;
-                if (x < ox || z < oz || x >= ox + 1024 || z >= oz + 1024 || wallOf.applyAsInt(x, z) != f.id) continue;
-                float d = (float) Math.hypot(x + .5f - px, z + .5f - pz);
-                if (d < best) { best = d; cell = (z - oz) << 10 | x - ox; }
+            for (int k = 0; k < 25; k++) {
+                int x = cx + NEAR[k * 2], z = cz + NEAR[k * 2 + 1];
+                float u1 = x + .5f - px, v1 = z + .5f - pz;
+                if (u1 * u1 + v1 * v1 > best * best + .01f || x < ox || z < oz || x >= ox + 1024 || z >= oz + 1024 || wallOf.applyAsInt(x, z) != f.id) continue;
+                float d = (float) Math.hypot(u1, v1);
+                if (d < best || d == best && before(x, z, ox, oz, cell)) { best = d; cell = (z - oz) << 10 | x - ox; }
             }
             if (cell < 0) return;
             if (++count >= front.length) { int n = front.length * 2; front = java.util.Arrays.copyOf(front, n); unit = java.util.Arrays.copyOf(unit, n); next = java.util.Arrays.copyOf(next, n); }
             front[count] = i; unit[count] = u; next[count] = head.put(cell, count);
         }
+
+        /** of two cells equally far the western one, then the northern one, as it always was */
+        private static boolean before(int x, int z, int ox, int oz, int cell) { int a = x - ox, b = cell & 1023; return cell < 0 || a < b || a == b && z - oz < cell >> 10; }
+        private static final int[] NEAR = java.util.stream.IntStream.range(0, 25).boxed().sorted(java.util.Comparator.comparingInt(k -> (k / 5 - 2) * (k / 5 - 2) + (k % 5 - 2) * (k % 5 - 2))).flatMapToInt(k -> java.util.stream.IntStream.of(k / 5 - 2, k % 5 - 2)).toArray();
 
         void drop(int cell) { head.remove(cell); }
         int first(int cell) { return head.get(cell); }

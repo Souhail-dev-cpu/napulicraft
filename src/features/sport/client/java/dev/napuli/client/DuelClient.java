@@ -23,7 +23,7 @@ public final class DuelClient {
     /** phases and requests, as the server counts them */
     private static final int WAIT = 0, FIGHT = 1, DOWN = 2, COUNTING = 3, OVER = 4, APART = 5, GRIP = 6, JUDO = 2, KARATE = 3, KATA = 4;
     private static DuelView now;
-    private static int remaining, saidFor, comboFor, combo;
+    private static int over, saidFor, comboFor, combo;
     private static String said = "";
     private static float phase;
     private static boolean lock = true, guard, jump;
@@ -31,7 +31,7 @@ public final class DuelClient {
     private static long frame;
     private static float yaw, pitch;
 
-    public static boolean fighting() { return remaining > 0 && now != null; }
+    public static boolean fighting() { return ServerPulse.before(over) && now != null; }
     public static boolean locked() { return fighting() && (kata() || lock && rival() != null); }
     private static boolean kata() { return now.v()[ART] == KATA; }
     private static Entity rival() { var mc = Minecraft.getInstance(); return mc.level == null ? null : mc.level.getEntity(now.v()[RIVAL]); }
@@ -40,7 +40,7 @@ public final class DuelClient {
     static void register() {
         ClientPlayNetworking.registerGlobalReceiver(DuelView.TYPE, (packet, ctx) -> {
             if (!fighting()) { lock = true; var p = ctx.player(); if (p != null) { yaw = p.getYRot(); pitch = p.getXRot(); } }
-            now = packet; remaining = 12; phase = packet.v()[MARK] / 1000f;
+            now = packet; over = ServerPulse.in(12); phase = packet.v()[MARK] / 1000f;
             if (!packet.said().isEmpty()) { said = packet.said(); saidFor = 6; }
             if (packet.v()[COMBO] > 1) { combo = packet.v()[COMBO]; comboFor = 24; }
         });
@@ -48,7 +48,7 @@ public final class DuelClient {
         ClientPlayNetworking.registerGlobalReceiver(DuelView.Menu.TYPE, (packet, ctx) -> ctx.client().setScreenAndShow(new DojoScreen(packet)));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> { if (fighting() && mc.gui.screen() == null && mc.player != null) hands(mc); });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (mc.level == null) { remaining = 0; WORN.clear(); } else if (remaining > 0) remaining--;
+            if (mc.level == null) { over = ServerPulse.in(0); WORN.clear(); }
             clock++; WORN.values().removeIf(w -> w[1] < clock);
             if (saidFor > 0) saidFor--; if (comboFor > 0) comboFor--;
             if (now != null && now.v()[BEAT] > 0) phase += 2f / now.v()[BEAT];

@@ -10,6 +10,10 @@ public final class RealModels {
     private RealModels() {}
 
     public static void register() {
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(mc -> RealMap.warm());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (mc.level != null && mc.player != null && mc.player.tickCount % 20 == 3 && mc.level.dimension() == RealNaples.LEVEL) RealMap.get().ahead(mc.player.getX(), mc.player.getZ(), 620);
+        });
         ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) -> {
             var block = context.state().getBlock();
             if (block == RealFacadeBlock.BLOCK) {

@@ -11,15 +11,15 @@ import net.minecraft.network.chat.Component;
 /** Five against five on screen: score and clocks at the top, keys on the left, the bar of the shot under the player. The keys are the ones of football. */
 public final class HoopsClient {
     private static final int MOMENT = 0, US = 1, THEM = 2, CLOCK = 3, ACTION = 4, POINTS = 5, ASSISTS = 6, REBOUNDS = 7, DRILL = 8, REPS = 9, TOP = 9, BAR = 15;
-    private static HoopsView now; private static int remaining, charge = -1, let = -1, letFor, saidFor; private static String said = ""; private static final boolean[] was = new boolean[4]; private static CameraType before;
+    private static HoopsView now; private static int over, charge = -1, let = -1, letFor, saidFor; private static String said = ""; private static final boolean[] was = new boolean[4]; private static CameraType before;
 
-    public static boolean playing() { return remaining > 0 && now != null; }
+    public static boolean playing() { return ServerPulse.before(over) && now != null; }
     /** what the photo tour has to know */
     public static int moment() { return playing() ? now.v()[MOMENT] : -1; }
     static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(HoopsView.TYPE, (packet, ctx) -> { now = packet; remaining = 12; if (!packet.said().isEmpty()) { said = packet.said(); saidFor = 5; } });
+        ClientPlayNetworking.registerGlobalReceiver(HoopsView.TYPE, (packet, ctx) -> { now = packet; over = ServerPulse.in(12); if (!packet.said().isEmpty()) { said = packet.said(); saidFor = 5; } });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (mc.level == null) remaining = 0; else if (remaining > 0) remaining--; if (saidFor > 0) saidFor--; if (letFor > 0) letFor--;
+            if (mc.level == null) over = ServerPulse.in(0); if (saidFor > 0) saidFor--; if (letFor > 0) letFor--;
             if (playing() && before == null) { before = mc.options.getCameraType(); mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); }
             else if (!playing() && before != null) { if (mc.level != null) mc.options.setCameraType(before); before = null; charge = -1; }
             boolean free = playing() && mc.gui.screen() == null; KeyMapping[] keys = {FootballControlsClient.SHOOT, FootballControlsClient.INTERCEPT, FootballControlsClient.CROSS, FootballControlsClient.PASS};

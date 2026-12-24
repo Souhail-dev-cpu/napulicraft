@@ -37,7 +37,14 @@ public final class RealNaplesClientTest {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (failed || planned) { mc.stop(); return; }
             if (mc.player == null) {
-                if (OLD_WORLD && titles > 80 && ++titles % 100 == 0) Napuli.LOGGER.info("[REALTEST] opening: {}", mc.gui.screen());
+                if (OLD_WORLD && titles >= 80 && ++titles % 100 == 0) {
+                    var asks = mc.gui.screen();
+                    var buttons = asks == null ? java.util.List.<net.minecraft.client.gui.components.Button>of() : asks.children().stream().filter(net.minecraft.client.gui.components.Button.class::isInstance).map(net.minecraft.client.gui.components.Button.class::cast).toList();
+                    Napuli.LOGGER.info("[REALTEST] opening: {} {}", asks, buttons.stream().map(b -> b.getMessage().getString()).toList());
+                    // a warning about the copy: go on without a second copy
+                    if (asks != null && !(asks instanceof TitleScreen) && buttons.size() > 1) buttons.get(asks instanceof net.minecraft.client.gui.screens.BackupConfirmScreen ? 1 : 0).onPress(new net.minecraft.client.input.KeyEvent(257, 0, 0, false));
+                    return;
+                }
                 if (mc.gui.screen() instanceof TitleScreen && ++titles == 80) {
                     if (OLD_WORLD) { mc.createWorldOpenFlows().openWorld("vecchio-mondo", () -> { throw new IllegalStateException("The old world did not open"); }); return; }
                     var settings = new LevelSettings("Napoli reale test", GameType.CREATIVE, new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
@@ -54,6 +61,8 @@ public final class RealNaplesClientTest {
             if (OLD_WORLD) {
                 // a world of the old city, put in the saves folder of the test beforehand: it must open in the new one with its people
                 if (++step == 1) mc.options.pauseOnLostFocus = false;
+                // through streets that were built before the androni: their chunks are renewed while they load
+                if (step == 420 || step == 780 || step == 1140) { int k = step / 360 - 1; server(mc, p -> { p.setGameMode(GameType.SPECTATOR); p.teleportTo(p.level(), 760, 120, -640 - 380 * k, java.util.Set.of(), 180, 40, true); }); }
                 if (step == 400 || step == 1500) Screenshot.grab(mc.gameDirectory, "reale-vecchio_mondo_" + step + ".png", mc.gameRenderer.mainRenderTarget(), 1, m -> {});
                 if (step == 1500) server(mc, p -> {
                     var city = p.level().getServer().getLevel(RealNaples.LEVEL);

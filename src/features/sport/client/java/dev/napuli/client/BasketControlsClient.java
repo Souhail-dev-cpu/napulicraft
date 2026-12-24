@@ -11,16 +11,16 @@ import net.minecraft.network.chat.Component;
 /** The basketball court on screen: score, keys, and the bar that tells when to let the shot go. Same keys as football. */
 final class BasketControlsClient {
     private static BasketControls now;
-    private static int remaining, charge = -1, let = -1, letFor;
+    private static int over, charge = -1, let = -1, letFor;
     private static boolean shot, steal, feint;
     private static CameraType before;
     /** the best moment to let go, and how long the bar is */
     private static final int TOP = 9, BAR = 15;
 
     static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(BasketControls.TYPE, (packet, ctx) -> { now = packet; remaining = 12; });
+        ClientPlayNetworking.registerGlobalReceiver(BasketControls.TYPE, (packet, ctx) -> { now = packet; over = ServerPulse.in(12); });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (mc.level == null) remaining = 0; else if (remaining > 0) remaining--;
+            if (mc.level == null) over = ServerPulse.in(0);
             if (visible() && before == null) { before = mc.options.getCameraType(); if (before.isFirstPerson()) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); }
             else if (!visible() && before != null) { if (mc.level != null) mc.options.setCameraType(before); before = null; }
             boolean free = visible() && mc.gui.screen() == null;
@@ -65,7 +65,7 @@ final class BasketControlsClient {
             if (charge < 0) { var said = Component.translatable("napuli.basket." + (Math.abs(let - TOP) <= 1 ? "perfect" : let < TOP ? "early" : "late")); g.text(font, said, g.guiWidth() / 2 - font.width(said) / 2, Y + 11, Math.abs(let - TOP) <= 1 ? 0xff8df0a8 : 0xffffc27a, true); }
         });
     }
-    static boolean visible() { return remaining > 0 && now != null; }
+    static boolean visible() { return ServerPulse.before(over) && now != null; }
     private static void act(int what) { ClientPlayNetworking.send(new BasketControls.Act(what)); }
     private static Component label(String what, KeyMapping key) { return Component.translatable("napuli.basket.hud." + what, key.getTranslatedKeyMessage()); }
     private BasketControlsClient() {}

@@ -62,13 +62,14 @@ final class RealShops {
                         && z >= b.stairZ() && z < b.stairZ() + 6) break;
                 if (b.ladder() && x == b.stairX() && z == b.stairZ()) break;
                 if (!c.has(x, z) || map.hall(x, z)) continue;
-                boolean wall = Math.abs(a) == 3 || e == depth + 1, way = a == 1 && e == depth + 1;      // the back door behind the counter
+                boolean wall = Math.abs(a) == 3 || e == depth + 1, way = a == 1 && e == depth + 1 || Androni.way(x, z);      // the back door behind the counter, and where people go home
                 c.set(x, street, z, look.floor);
                 for (int y = street + 1; y < ceiling; y++) c.set(x, y, z, wall && !(way && y < street + 3) ? RealGround.PARETE : AIR);
                 if (wall) continue;
+                boolean table = !Androni.way(x, z);                      // no table in front of somebody's way home
                 if (a == 0 && (e == 3 || e == 7)) c.set(x, ceiling - 1, z, RealDecor.get("plafoniera", front));
                 char fixture = fixture(shop.kind(), look, depth, e, a);
-                fitting(c, shop.kind(), look, fixture, x, street + 1, z, front, a, RealNaplesGenerator.hash(x, 5, z), ceiling);
+                if (table) fitting(c, shop.kind(), look, fixture, x, street + 1, z, front, a, RealNaplesGenerator.hash(x, 5, z), ceiling);
             }
         }
         // the name hangs in front of the part of the wall that stands out most

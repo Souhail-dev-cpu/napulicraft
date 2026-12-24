@@ -46,6 +46,8 @@ final class CityScenes {
     }
     static Display.ItemDisplay prop(NeighbourGroup g, String mesh, Vec3 at, float yaw) { return prop(g, mesh, at, yaw, 1, 1, 1); }
     static void scale(Display d, float x, float y, float z) { d.setTransformation(new com.mojang.math.Transformation(null, null, new org.joml.Vector3f(x, y, z), null)); }
+    /** is anybody within r, looking from above? Asks nothing of the map */
+    static boolean about(ServerLevel city, double x, double z, double r) { for (var p : city.players()) if (Mth.square(p.getX() - x) + Mth.square(p.getZ() - z) < r * r) return true; return false; }
     static boolean near(ServerLevel city, Vec3 p, double r) {
         if (!city.hasChunkAt(BlockPos.containing(p))) return false;
         for (var v : city.players()) if (v.isAlive() && Mth.square(v.getX() - p.x) + Mth.square(v.getZ() - p.z) < r * r) return true;

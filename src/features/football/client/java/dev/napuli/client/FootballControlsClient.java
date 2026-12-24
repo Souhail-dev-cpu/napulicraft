@@ -21,7 +21,7 @@ final class FootballControlsClient {
     private static final KeyMapping REQUEST = bind("request", InputConstants.KEY_B);
     static final KeyMapping INTERCEPT = bind("intercept", InputConstants.KEY_N);
     private static final KeyMapping MOVES = bind("moves", InputConstants.KEY_U);
-    private static int situation, stamina, remaining;
+    private static int situation, stamina, over;
     private static boolean away;
     /** the gestures are made to be seen: the match is played from behind, and the view goes back to what it was */
     private static net.minecraft.client.CameraType before;
@@ -37,11 +37,10 @@ final class FootballControlsClient {
             situation = packet.situation();
             stamina = packet.stamina();
             away = packet.away();
-            remaining = 12;
+            over = ServerPulse.in(12);
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (mc.level == null) remaining = 0;
-            else if (remaining > 0) remaining--;
+            if (mc.level == null) over = ServerPulse.in(0);
             if (visible() && before == null) { before = mc.options.getCameraType(); if (before.isFirstPerson()) mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); }
             else if (!visible() && before != null) { if (mc.level != null) mc.options.setCameraType(before); before = null; }
             handle(mc, PASS, "passa", situation == FootballControls.YOURS);
@@ -82,7 +81,7 @@ final class FootballControlsClient {
         });
     }
 
-    static boolean visible() { return remaining > 0; }
+    static boolean visible() { return ServerPulse.before(over); }
 
     static boolean canShoot() { return visible() && situation == FootballControls.YOURS; }
 

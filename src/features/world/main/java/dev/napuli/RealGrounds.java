@@ -139,7 +139,7 @@ final class RealGrounds {
     }
 
     private record Drawing(BlockState[] palette, int[] cells, Map<BlockPos, List<String>> signs) {}
-    private static final Map<Ground, Drawing> DRAWINGS = new HashMap<>();
+    private static final Map<Ground, Drawing> DRAWINGS = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static synchronized Drawing drawing(Ground g) {
         return DRAWINGS.computeIfAbsent(g, k -> {

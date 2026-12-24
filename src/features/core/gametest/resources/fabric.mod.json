@@ -29,6 +29,7 @@
       "dev.napuli.ShopHoursGameTest",
       "dev.napuli.RealCityGameTest",
       "dev.napuli.AndroniGameTest",
+      "dev.napuli.MapSpeedGameTest",
       "dev.napuli.RealSlopeGameTest",
       "dev.napuli.DistrictGameTest",
       "dev.napuli.SpeechGameTest",

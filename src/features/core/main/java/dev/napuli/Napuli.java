@@ -279,6 +279,7 @@ public class Napuli implements ModInitializer {
         CityResidentSafety.register();
 		NapoliAtlasGuide.register();
 		RealNaples.register();
+		ServerBeat.register();
 		Androni.register();
 		NapoliStreet.register();
 		NapoliLocalJobs.register();

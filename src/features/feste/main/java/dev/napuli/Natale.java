@@ -30,7 +30,8 @@ final class Natale {
     private static void hang(ServerLevel city) {
         boolean on = Feste.christmas(city);
         for (int i = 0; i < lights().size(); i++) {
-            var l = lights.get(i); var old = LIT.get(i); var at = CityScenes.on(l.x, l.z); boolean want = on && CityScenes.near(city, at, old == null ? 84 : 100);
+            var l = lights.get(i); var old = LIT.get(i); if (old == null && (!on || !CityScenes.about(city, l.x, l.z, 84))) continue;
+            var at = CityScenes.on(l.x, l.z); boolean want = on && CityScenes.near(city, at, old == null ? 84 : 100);
             if (!want && old != null) { old.group.close(); LIT.remove(i); }
             if (want && old == null) {
                 // the drawing is 7.2 m wide from hook to hook; in wide streets it grows, the cable reaches the walls

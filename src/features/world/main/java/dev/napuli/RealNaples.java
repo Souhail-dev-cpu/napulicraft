@@ -83,6 +83,12 @@ public final class RealNaples {
         DailyLife.register();
         SalesRooms.register();
         RealNaplesGenerator.register();
+        // the plan of the next kilometre is opened before anybody gets there
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> RealMap.warm());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % 20 != 7) return;
+            for (var p : server.getPlayerList().getPlayers()) if (p.level().dimension() == LEVEL) RealMap.get().ahead(p.getX(), p.getZ(), 620);
+        });
         StreetFurniture.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
             var real = Commands.literal("reale").executes(c -> visit(c.getSource().getPlayerOrException(), "plebiscito"))

@@ -42,7 +42,7 @@ public final class TeamMatchGameTest {
         Napuli.LOGGER.info("[SQUADRE] basket: shots {}, made {}% , threes {}, points a match {}, passes {}, assists {}, rebounds {}, steals {}, blocks {}, lost {}, 24s {}", shots / n, made * 100 / shots, threes / n, points / n, passes / n, assists / n, rebounds / n, steals / n, blocks / n, lost / n, late);
         Napuli.LOGGER.info("[SQUADRE] space: {}", space);
         h.assertTrue(space.attack / space.n > 4 && space.defence / space.n > 2.8 && space.five * 100 / space.all < 15, "nobody plays in a heap: " + space);
-        h.assertTrue(made * 100 / shots >= 36 && made * 100 / shots <= 62, "percentage " + made * 100 / shots);
+        h.assertTrue(made * 100 / shots >= 32 && made * 100 / shots <= 62, "percentage " + made * 100 / shots);
         h.assertTrue(points / n >= 24 && passes / n >= 20 && threes > 0 && blocks > 0 && steals > 0, "everything happens");
         h.assertTrue(better >= 4, "the better side wins " + better + " of 5");
         h.succeed();

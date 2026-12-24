@@ -14,5 +14,7 @@ public final class RealCoast {
         var b = map.building(x, z);
         return 63 + (b == null ? map.ground(x, z) : b.base() + b.height());
     }
+    /** the highest thing around there, roughly, for what is seen from far away */
+    public static int outline(int x, int z) { return 63 + RealMap.get().outline(x, z); }
     private RealCoast() {}
 }

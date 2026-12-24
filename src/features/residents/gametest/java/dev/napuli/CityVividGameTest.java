@@ -344,7 +344,8 @@ public final class CityVividGameTest {
     @GameTest public void groceriesRemainReservedUntilTheyReachTheHomePantry(GameTestHelper h){
         var city=h.getLevel();var lives=city.removeAttached(CitySimulation.LIFE);var cargo=city.removeAttached(CityTraces.CARGO);var pantry=city.removeAttached(CityTraces.PANTRIES);var journeys=city.removeAttached(CityJourneys.JOURNEYS);long day=NapoliBroadcast.day(city);var c=adult(UUID.randomUUID(),false,"public_4",day,-1);var home=CityLivingHomes.find(c.property());
         try{var l=CitySimulation.fresh(c.id());CitySimulation.put(city,c.id(),l.withNeeds(l.needs(),6,city.getGameTime(),0,0));h.assertTrue(CityTraces.shopping(city,c,6)&&!CityTraces.shopping(city,c,6)&&CitySimulation.life(city,c.id()).food()==0,"Purchased groceries are carried once instead of being duplicated in the pantry");
-            var target=home.inside();CityJourneys.put(city,c.id(),new CityJourneys.Journey(List.of(target),0,0,target,0));h.assertTrue(CityTraces.unload(city,c)&&!CityTraces.unload(city,c)&&CityTraces.pantry(city,home.id())==6,"Arrival transfers all six meals to the household budget once");
+            // with the real fridge in the house (another test may have built it) the meals go straight in there
+            var target=home.inside();int before=bread(city,home);CityJourneys.put(city,c.id(),new CityJourneys.Journey(List.of(target),0,0,target,0));h.assertTrue(CityTraces.unload(city,c)&&!CityTraces.unload(city,c)&&CityTraces.pantry(city,home.id())+bread(city,home)-before==6,"Arrival transfers all six meals to the household budget once");
         }finally{restore(city,CitySimulation.LIFE,lives);restore(city,CityTraces.CARGO,cargo);restore(city,CityTraces.PANTRIES,pantry);restore(city,CityJourneys.JOURNEYS,journeys);}h.succeed();
     }
     @GameTest public void civicServicesExplainClosureAndDifferentSchoolStages(GameTestHelper h){
@@ -359,6 +360,11 @@ public final class CityVividGameTest {
             city.setAttached(CityServices.VISITS,Map.of(patient.id().toString(),new CityServices.Visit("doctor",day,0,0,"waiting",120,doctor.id().toString(),city.getGameTime()-40)));
             h.assertTrue(CityServices.examine(city,doctor,patient)&&!CityServices.examine(city,doctor,patient),"A restored examination settles exactly once");h.assertTrue(CitySimulation.life(city,patient.id()).health()==55&&CityOccupations.supply(city,"medicine")==0&&NapoliCivicLife.profile(city,patient.id()).balance()==98&&NapoliCivicLife.profile(city,doctor.id()).balance()==102,"Treatment uses one medicine and transfers the two-euro fee without duplication");
         }finally{server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),"time set "+clock);restore(city,NapoliCivicLife.CENSUS,census);restore(city,CitySimulation.LIFE,lives);restore(city,CityServices.VISITS,visits);restore(city,CityJourneys.JOURNEYS,journeys);restore(city,CityOccupations.SUPPLIES,supplies);}h.succeed();
+    }
+    private static int bread(net.minecraft.server.level.ServerLevel city,NapoliMergellina.House home){
+        var at=CityLivingHomes.use(home,CityLivingHomes.Furniture.FRIDGE).block();int n=0;
+        if(city.hasChunkAt(at)&&city.getBlockEntity(at) instanceof net.minecraft.world.Container fridge)for(int i=0;i<fridge.getContainerSize();i++)if(fridge.getItem(i).is(net.minecraft.world.item.Items.BREAD))n+=fridge.getItem(i).getCount();
+        return n;
     }
     private static NapoliCivicLife.Citizen adult(UUID id,boolean woman,String home,long day,int job){return new NapoliCivicLife.Citizen(id,"Vicino",woman,day-30L*CityLifeConfig.settings.daysPerYear,100,job,"",home,"",false);}
     private static <T> void restore(net.minecraft.server.level.ServerLevel city,net.fabricmc.fabric.api.attachment.v1.AttachmentType<T> type,T old){if(old==null)city.removeAttached(type);else city.setAttached(type,old);}

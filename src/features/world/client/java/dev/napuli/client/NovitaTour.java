@@ -39,6 +39,7 @@ public final class NovitaTour {
         if (only.isEmpty() || only.equals("rifiuti")) rifiuti();
         if (only.isEmpty() || only.equals("androni")) androni();
         if (only.equals("cammina")) camminate();
+        if (only.equals("fps")) fps();
     }
     /** follows the navigator of the phone with the keys, as a player would; true on arrival */
     private static boolean follow() {
@@ -58,6 +59,23 @@ public final class NovitaTour {
         hud(true);
         for (var from : List.of("terrazza", "ufficio", "corte")) { add("carica_" + from, 260, 0, p -> NovitaStage.androne(p, from.equals("ufficio") ? "corte" : from, 0)); add("parte_" + from, 40, 0, p -> NovitaStage.leave(p, from)); until("andr_cammina_" + from, 3600, 60, NovitaTour::follow, () -> {}); add("andr_arrivo_" + from, 20, -1, p -> NovitaStage.arrived(p, from)); }
         client("ferma", 2, 0, () -> { mc.options.keyUp.setDown(false); mc.options.keyJump.setDown(false); });
+    }
+    private static void measure(String name, int ticks, Runnable first) { client(name, ticks, 0, () -> { NovitaPerf.start(mc); first.run(); }); client("fine_" + name, 2, 0, () -> NovitaPerf.stop(name)); }
+    /** the settings of an ordinary player, no limit to the frames: arrival in a new city, a tennis match, a crowded street, a fast journey */
+    private static void fps() {
+        client("impostazioni", 5, 0, () -> { var o = mc.options; o.renderDistance().set(16); o.simulationDistance().set(12); o.enableVsync().set(false); o.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED); o.framerateLimit().set(260); if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+        measure("arrivo", 700, () -> server.accept(p -> { p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); NovitaStage.leave(p, "terrazza"); }));
+        measure("casa", 400, () -> {});
+        add("tennis_va", 500, 0, p -> NetStage.arrive(p, "TENNIS")); add("tennis_campo", 60, 0, NetStage::near);
+        measure("tennis", 900, () -> mc.player.connection.sendCommand("tennis")); // a pause, or a server that stands still, is not the end of the match
+        client("pausa", 60, -1, () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
+        client("tennis_dopo_pausa", 3, 1, () -> { if (!NetClient.playing()) throw new IllegalStateException("The pause ended the match"); mc.gui.setScreen(null); if (mc.options.getCameraType().isFirstPerson()) throw new IllegalStateException("The camera left the match"); });
+        client("tennis_continua", 30, -1, () -> { if (!NetClient.playing()) throw new IllegalStateException("The match did not go on"); });
+        client("tennis_esci", 40, -1, () -> mc.player.connection.sendCommand("tennis esci"));
+        client("tennis_finito", 5, -1, () -> { if (NetClient.playing()) throw new IllegalStateException("The match never ends on the screen"); });
+        add("toledo_va", 500, 0, p -> { p.setGameMode(net.minecraft.world.level.GameType.CREATIVE); NovitaStage.stand(p, -8, -420, -8, -520); }); measure("toledo", 600, () -> {}); add("toledo_foto", 5, -1, p -> {});
+        measure("viaggio", 1000, () -> { server.accept(p -> { p.getAbilities().flying = true; p.getAbilities().setFlyingSpeed(.05f); p.onUpdateAbilities(); p.teleportTo(p.level(), p.getX(), 150, p.getZ(), Set.of(), 90, 25, true); }); mc.options.keyUp.setDown(true); mc.options.keySprint.setDown(true); });
+        client("fermo", 5, -1, () -> { mc.options.keyUp.setDown(false); mc.options.keySprint.setDown(false); });
     }
     private static void feste() {
         hud(false); add("prepara", 5, 0, p -> { NovitaStage.feast(p, "capodanno"); NovitaStage.money(p, 100); NovitaStage.time(p, 13500); });

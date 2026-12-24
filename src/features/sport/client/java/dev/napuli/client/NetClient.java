@@ -13,19 +13,19 @@ public final class NetClient {
     private static final int SPORT = 0, MOMENT = 1, MINE = 2, THEIRS = 3, SERVING = 4, GAMES = 5, HIS_GAMES = 6, KIND = 7, COUNT = 8, LEFT = 9;
     private static final int SERVE = 1, TOSS = 2, YOURS = 4, IDEAL = 11, BAR = 19;
     private static NetView now;
-    private static int remaining, toss = -1, let = -1, letFor, saidFor;
+    private static int over, toss = -1, let = -1, letFor, saidFor;
     private static String said = "";
     private static float left;
     private static boolean jump;
     private static CameraType before;
 
-    public static boolean playing() { return remaining > 0 && now != null; }
+    public static boolean playing() { return ServerPulse.before(over) && now != null; }
     /** the key to jump throws who plays volleyball to the ground */
     public static boolean dives() { return playing() && now.v()[SPORT] == 0; }
 
     static void register() {
         ClientPlayNetworking.registerGlobalReceiver(NetView.TYPE, (packet, ctx) -> {
-            now = packet; remaining = 12; left = packet.v()[LEFT];
+            now = packet; over = ServerPulse.in(12); left = packet.v()[LEFT];
             if (!packet.said().isEmpty()) { said = packet.said(); saidFor = 5; }
         });
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
@@ -39,7 +39,7 @@ public final class NetClient {
             boolean j = o.keyJump.isDown(); if (j && !jump && dives()) act(2, dir); jump = j;
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (mc.level == null) remaining = 0; else if (remaining > 0) remaining--;
+            if (mc.level == null) over = ServerPulse.in(0);
             if (saidFor > 0) saidFor--; if (letFor > 0) letFor--; left--;
             if (toss >= 0 && ++toss > BAR + 2) toss = -1;
             if (playing() && before == null) { before = mc.options.getCameraType(); mc.options.setCameraType(CameraType.THIRD_PERSON_BACK); }

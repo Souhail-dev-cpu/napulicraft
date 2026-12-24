@@ -39,13 +39,19 @@ final class RealMap {
     }
     record Item(String kind, int x, int z, int facing, String text) {}
 
-    private static final int SIZE = 1024, CELLS = SIZE * SIZE, KEEP = 14;
+    private static final int SIZE = 1024, CELLS = SIZE * SIZE;
+    /** a tile takes about twelve megabytes: a tenth of the memory of the game at most */
+    private static final int KEEP = (int) Math.clamp(Runtime.getRuntime().maxMemory() / 10 / (12L << 20), 14, 72);
+    /** who opens tiles and for how long, for the measuring tour */
+    private static final boolean WATCH = Boolean.getBoolean("napuli.realtest");
     final int x0, z0, width, depth;
     private final int columns;
-    private final Tile[] grid;
+    /** a tile is handed over whole from the thread that read it to the others */
+    private final java.util.concurrent.atomic.AtomicReferenceArray<Tile> grid;
     private final Set<String> present = new HashSet<>();
     private final Building[] buildings;
-    private int clock;
+    private final Object[] locks;
+    private volatile int clock;
 
     private static final class Tile {
         static final Tile SEA_ONLY = new Tile();
@@ -65,7 +71,9 @@ final class RealMap {
             var area = root.getAsJsonArray("area");
             x0 = n(area, 0); z0 = n(area, 1); width = n(area, 2); depth = n(area, 3);
             columns = width / SIZE;
-            grid = new Tile[columns * (depth / SIZE)];
+            grid = new java.util.concurrent.atomic.AtomicReferenceArray<>(columns * (depth / SIZE));
+            locks = new Object[grid.length()];
+            for (int i = 0; i < locks.length; i++) locks[i] = new Object();
             for (var t : root.getAsJsonArray("tiles")) present.add(t.getAsString());
             var list = root.getAsJsonArray("buildings");
             buildings = new Building[list.size() + 1];
@@ -88,15 +96,65 @@ final class RealMap {
 
     private Tile tile(int x, int z) {
         int i = (z - z0 >> 10) * columns + (x - x0 >> 10);
-        var t = grid[i];
-        return t != null ? t : load(i);
+        var t = grid.get(i);
+        if (t == null) return load(i);
+        // written only once between two loads, so that the threads do not fight for it
+        int now = clock;
+        if (t.used != now) t.used = now;
+        return t;
     }
 
-    /** decoding takes a moment; the tile opened longest ago is dropped, readers keep their own reference to it */
-    private synchronized Tile load(int i) {
-        if (grid[i] != null) return grid[i];
+    // ------------------------------------------------------------------ opened before anybody needs them
+    private static final java.util.concurrent.ThreadPoolExecutor AHEAD = new java.util.concurrent.ThreadPoolExecutor(1, 1, 30, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
+        var thread = new Thread(r, "napuli-map"); thread.setDaemon(true); thread.setPriority(Thread.MIN_PRIORITY + 1); return thread;
+    });
+    static { AHEAD.allowCoreThreadTimeOut(true); }
+    private final Set<Integer> asked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** the plan is read while the menu is still on the screen */
+    static void warm() { AHEAD.execute(() -> get().ahead(0, 0, 700)); }
+    /** opens the tiles around a place in the background */
+    void ahead(double x, double z, int radius) {
+        for (int a = (int) x - radius >> 10; a <= (int) x + radius >> 10; a++) for (int b = (int) z - radius >> 10; b <= (int) z + radius >> 10; b++) {
+            if (!inside(a << 10, b << 10)) continue;
+            int i = (b - (z0 >> 10)) * columns + a - (x0 >> 10);
+            var t = grid.get(i);
+            if (t != null) t.used = clock;
+            else if (asked.add(i)) AHEAD.execute(() -> { try { load(i); } finally { asked.remove(i); } });
+        }
+    }
+
+    /** decoding takes a moment; the tile used longest ago is dropped, readers keep their own reference to it */
+    private Tile load(int i) {
+        long began = System.nanoTime();
+        Tile t;
+        synchronized (locks[i]) {
+            if (grid.get(i) != null) return grid.get(i);
+            t = read(i);
+            if (t != Tile.SEA_ONLY) keep(i, t);
+            grid.set(i, t);
+        }
+        if (WATCH && t != Tile.SEA_ONLY) watch(i, began);
+        return t;
+    }
+    private void watch(int i, long began) {
+        String thread = Thread.currentThread().getName();
+        var by = new StringBuilder();
+        if (thread.startsWith("Server") || thread.startsWith("Render")) StackWalker.getInstance().walk(s -> s.filter(f -> !f.getClassName().endsWith("RealMap")).limit(7).toList()).forEach(f -> by.append(" < ").append(f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1)).append('.').append(f.getMethodName()).append(':').append(f.getLineNumber()));
+        Napuli.LOGGER.info("[MAPPA] {} opens {} {} in {} ms{}", thread, (x0 >> 10) + i % columns, (z0 >> 10) + i / columns, (System.nanoTime() - began) / 1_000_000, by);
+    }
+    private synchronized void keep(int i, Tile t) {
+        int loaded = 0, oldest = -1;
+        for (int k = 0; k < grid.length(); k++) if (k != i && grid.get(k) != null && grid.get(k) != Tile.SEA_ONLY) {
+            loaded++;
+            if (oldest < 0 || grid.get(k).used < grid.get(oldest).used) oldest = k;
+        }
+        if (loaded >= KEEP) grid.set(oldest, null);
+        t.used = ++clock;
+    }
+    private Tile read(int i) {
         int tx = (x0 >> 10) + i % columns, tz = (z0 >> 10) + i / columns;
-        if (!present.contains(tx + "_" + tz)) return grid[i] = Tile.SEA_ONLY;
+        if (!present.contains(tx + "_" + tz)) return Tile.SEA_ONLY;
         var t = new Tile();
         try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(open("t_" + tx + "_" + tz + ".gz"), 1 << 16), 1 << 16))) {
             if (in.readInt() != 0x4e415033) throw new IllegalStateException("Unknown real map format");
@@ -129,14 +187,7 @@ final class RealMap {
             t.lines = new RealFacades.Lines(in, tx << 10, tz << 10, t.palette, (x, z) -> { int c = at(x, z); return (t.wall[c] & 15) == 0 ? 0 : t.palette[t.idLow[c] & 255 | (t.idHigh[c] & 255) << 8]; });
         } catch (IOException e) { throw new UncheckedIOException(e); }
         if (RealGrounds.plots(tx << 10, tz << 10, (tx << 10) + 1023, (tz << 10) + 1023)) level(t, tx << 10, tz << 10);
-        int loaded = 0, oldest = -1;
-        for (int k = 0; k < grid.length; k++) if (grid[k] != null && grid[k] != Tile.SEA_ONLY) {
-            loaded++;
-            if (oldest < 0 || grid[k].used < grid[oldest].used) oldest = k;
-        }
-        if (loaded >= KEEP) grid[oldest] = null;
-        t.used = ++clock;
-        return grid[i] = t;
+        return t;
     }
 
     /** clears the plots of the grounds built by hand: buildings that stood there go entirely */
@@ -246,5 +297,29 @@ final class RealMap {
     }
     /** the façade lines of the tile around this point; null at sea */
     RealFacades.Lines lines(int x, int z) { return inside(x, z) ? tile(x, z).lines : null; }
+    /** the places the mod knows by their coordinates, see tools/citta/altezze.mjs */
+    static final class Known {
+        static final Int2ObjectOpenHashMap<Short> HEIGHTS = new Int2ObjectOpenHashMap<>();
+        static {
+            try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(open("altezze.gz"))))) {
+                for (int i = in.readInt(); i > 0; i--) { int x = in.readShort(), z = in.readShort(), h = in.readUnsignedShort(); if (!RealGrounds.plot(x, z)) HEIGHTS.put(x << 16 | z & 0xffff, Short.valueOf((short) h)); }
+            } catch (IOException e) { throw new UncheckedIOException(e); }
+        }
+    }
+    /** like ground, for lists of places all over the city: opens a tile only when the place is not in the list of the known ones */
+    int street(int x, int z) {
+        var known = Known.HEIGHTS.get(x << 16 | z & 0xffff);
+        return known != null ? known & 0xffff : ground(x, z);
+    }
+    private static final class Outline {
+        static final byte[] TOPS;
+        static { try (var in = new GZIPInputStream(open("sagoma.gz"))) { TOPS = in.readAllBytes(); } catch (IOException e) { throw new UncheckedIOException(e); } }
+    }
+    /** metres above the sea of the highest thing within sixteen metres, for what is seen from far away: opens no tile */
+    int outline(int x, int z) {
+        if (!inside(x, z)) return 0;
+        int i = ((z - z0 >> 4) * (width >> 4) + (x - x0 >> 4)) * 2;
+        return (Outline.TOPS[i] & 255) << 8 | Outline.TOPS[i + 1] & 255;
+    }
     int buildingCount() { return buildings.length - 1; }
 }

@@ -213,10 +213,10 @@ final class Androni {
 
     /** the walk inside a courtyard to the mouth of its passage; null on open ground */
     private static List<BlockPos> yard(RealMap map, int x, int z) {
-        if (map.buildingId(x, z) != 0) return null;
         int cells = 0;
         for (var y : YARDS.getOrDefault(ChunkPos.pack(x >> 4, z >> 4), List.of())) if (x >= y.x1 && x <= y.x2 && z >= y.z1 && z <= y.z2) cells = Math.max(cells, y.cells);
-        if (cells == 0) return null;
+        // asked for places all over the city: only those beside a closed courtyard need the map
+        if (cells == 0 || map.buildingId(x, z) != 0) return null;
         var previous = new Long2LongOpenHashMap();
         var queue = new ArrayDeque<BlockPos>();
         var start = new BlockPos(x, SEA + map.ground(x, z) + 1, z);

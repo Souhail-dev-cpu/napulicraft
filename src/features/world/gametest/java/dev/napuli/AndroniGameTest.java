@@ -25,6 +25,16 @@ public final class AndroniGameTest {
         }
         return queue.size() >= 12000;
     }
+    /** what stands around a way that fails, for the log */
+    private static void plan(ServerLevel city, RealPlaces.Unit unit, List<BlockPos> way) {
+        var box = net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(unit.path()).orElseThrow().inflatedBy(3);
+        for (int y = box.minY(); y <= box.minY() + 1 + 3; y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+            var row = new StringBuilder("[ANDRONI] " + unit.id() + " y " + y + " z " + z + " from x " + box.minX() + " ");
+            for (int x = box.minX(); x <= box.maxX(); x++) { var p = new BlockPos(x, y, z); row.append(!city.hasChunkAt(p) ? '?' : way.contains(p) ? PlayerNavigator.clear(city, p) ? 'o' : 'X' : city.getBlockState(p).isAir() ? '.' : PlayerNavigator.clear(city, p) ? ',' : '#'); }
+            Napuli.LOGGER.info(row.toString());
+        }
+        for (var p : way) Napuli.LOGGER.info("[ANDRONI] {} {} {} on {}", unit.id(), p.toShortString(), city.getBlockState(p), city.getBlockState(p.below()));
+    }
     private static BlockPos free(BlockPos from) { var way = Androni.out(from); return way.isEmpty() ? from : way.getLast(); }
 
     @GameTest(maxTicks = 400) public void everyPlaceOfTheGameLooksOnTheOpenCity(GameTestHelper h) {
@@ -150,7 +160,7 @@ public final class AndroniGameTest {
             way.removeIf(q -> !way.getFirst().equals(q) && !PlayerNavigator.free(city, stand(city, q)));
             h.assertTrue(way.contains(out.getLast()), "The street in front of the androne is free: " + unit.id());
             var stop = walk(city, way);
-            if (stop != null) shut.add(unit.id() + ": " + stop);
+            if (stop != null) { shut.add(unit.id() + ": " + stop); plan(city, unit, way); }
         }
         Napuli.LOGGER.info("[ANDRONI] {} homes and workplaces on a courtyard", courtyards);
         h.assertTrue(courtyards > 5 && shut.isEmpty(), "Cannot leave " + shut);
@@ -164,13 +174,15 @@ public final class AndroniGameTest {
         for (int k = -1; k <= p.length(); k++) way.add(p.at(k));
         draw(city, way);
         for (int k = 0; k < p.length(); k++) for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int y = 0; y < 4; y++) if (Androni.inside(p.x()[k] + a, p.z()[k] + b) && RealMap.get().buildingId(p.x()[k] + a, p.z()[k] + b) != 0) city.setBlock(p.at(k).offset(a, y, b), RealGround.PARETE, 2);
-        h.assertTrue(walk(city, List.of(way.getFirst(), way.getLast())) != null, "The passage was closed for the test");
+        // the passage itself: with more of the city drawn by other tests there may be another way round
+        var middle = p.at(p.length() / 2);
+        h.assertFalse(PlayerNavigator.free(city, stand(city, middle)), "The passage was closed for the test");
         var chunks = new HashSet<net.minecraft.world.level.chunk.LevelChunk>();
         for (var at : way) for (int a = -4; a <= 4; a += 8) for (int b = -4; b <= 4; b += 8) chunks.add(city.getChunkAt(at.offset(a, 0, b)));
         for (var chunk : chunks) h.assertFalse(Androni.renew(chunk), "A new city is not touched again");
         for (var chunk : chunks) { chunk.setAttached(Androni.BUILT, null); h.assertTrue(Androni.renew(chunk), "An old city is opened"); }
         var stop = walk(city, List.of(way.getFirst(), way.getLast()));
-        h.assertTrue(stop == null, "Open again: " + stop);
+        h.assertTrue(stop == null && PlayerNavigator.free(city, stand(city, middle)), "Open again: " + stop);
         h.succeed();
     }
     private static int passage(String unit) {

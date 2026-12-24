@@ -86,12 +86,15 @@ public final class RealNaplesGenerator extends ChunkGenerator {
         final ChunkAccess chunk;
         final int x1, z1;
         private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        /** clients only, known shape, no side effects of the block that goes, no onPlace */
+        private static final int LATE = 2 | 16 | 256 | 512;
         Canvas(ChunkAccess chunk) { this.chunk = chunk; x1 = chunk.getPos().getMinBlockX(); z1 = chunk.getPos().getMinBlockZ(); }
         boolean has(int x, int z) { return x >= x1 && z >= z1 && x < x1 + 16 && z < z1 + 16; }
         void set(int x, int y, int z, BlockState state) {
             if (!has(x, z) || y <= chunk.getMinY() || y >= chunk.getMaxY()) return;
             // a later piece can take the place of a sign that already had its text
-            if (chunk.setBlockState(pos.set(x, y, z), state) instanceof BlockState old && old.hasBlockEntity() && !state.hasBlockEntity()) chunk.removeBlockEntity(pos);
+            // in a chunk that is just being loaded a block may not ask the level for anything: the level would wait for that very chunk
+            if (chunk.setBlockState(pos.set(x, y, z), state, LATE) instanceof BlockState old && old.hasBlockEntity() && !state.hasBlockEntity()) chunk.removeBlockEntity(pos);
         }
         void fill(int x, int y1, int y2, int z, BlockState state) { for (int y = y1; y <= y2; y++) set(x, y, z, state); }
         BlockState get(int x, int y, int z) { return chunk.getBlockState(pos.set(x, y, z)); }

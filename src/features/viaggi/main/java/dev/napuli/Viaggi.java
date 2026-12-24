@@ -104,7 +104,7 @@ public final class Viaggi {
         }
         private static List<Vec3> points(JsonArray a) {
             var out = new ArrayList<Vec3>();
-            for (var p : a) { int x = p.getAsJsonArray().get(0).getAsInt(), z = p.getAsJsonArray().get(1).getAsInt(); out.add(new Vec3(x + .5, 63 + RealMap.get().ground(x, z), z + .5)); }
+            for (var p : a) { int x = p.getAsJsonArray().get(0).getAsInt(), z = p.getAsJsonArray().get(1).getAsInt(); out.add(new Vec3(x + .5, 63 + RealMap.get().street(x, z), z + .5)); }
             return List.copyOf(out);
         }
         private static JsonObject read(String name) {

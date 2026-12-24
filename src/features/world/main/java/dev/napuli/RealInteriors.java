@@ -130,7 +130,7 @@ final class RealInteriors {
                 if (!side && !foot && !ground) continue;
                 var at = new net.minecraft.core.BlockPos(x, f + 1, z);
                 int here = storey;
-                if (RealPlaces.near(at).stream().anyMatch(q -> q.storey() == here && q.contains(at)) || storey == 0 && shop(map, cx, cz, x, z)) continue;
+                if (RealPlaces.near(at).stream().anyMatch(q -> q.storey() == here && q.contains(at)) || storey == 0 && !Androni.way(x, z) && shop(map, cx, cz, x, z)) continue;
                 boolean bed = c.get(x, f + 1, z).hasProperty(BlockStateProperties.BED_PART);
                 if (side || ground || bed) for (int h = f + 1; h <= f + 3 && h < top; h++) if (RealDecor.furniture(c.get(x, h, z)) && !c.get(x, h, z).is(RealDecor.get("plafoniera").getBlock()) && !c.get(x, h, z).is(RealDecor.get("lampadario").getBlock())) c.set(x, h, z, AIR);
             }

@@ -250,6 +250,7 @@ loom {
 			if (project.hasProperty('view')) vmArg "-Dnapuli.realtest.only=${project.property('view')}"
 			if (project.hasProperty('gesti')) vmArg "-Dnapuli.gesti=${project.property('gesti')}"
 			vmArg '-Xmx4G'
+			if (project.hasProperty('jfr')) vmArg "-XX:StartFlightRecording=filename=${project.property('jfr')},settings=profile"
 			runDir '.gradle/real-naples-client'
 			programArgs '--width', '1280', '--height', '720'
 		}

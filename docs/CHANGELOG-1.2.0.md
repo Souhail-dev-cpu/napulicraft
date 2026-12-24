@@ -122,13 +122,18 @@
 
 ## Prestazioni e compatibilità
 
+- La mappa si apre in anticipo su un filo a parte: niente più blocchi del server o dello schermo mentre si cammina, si guida o si vola. Nella stessa prova, il blocco peggiore passa da 19,3 secondi a meno di uno all’arrivo in città, e in volo il fotogramma peggiore da 991 a 69 millisecondi.
+- Benzinai, autovelox, spiagge, bancarelle, luminarie, navi e aerei non leggono più mezza città per sapere a che altezza stanno.
+- I mondi creati prima degli androni si aprono di nuovo: restavano fermi sulla schermata di caricamento e il gioco si chiudeva con un errore.
+- Tennis, pallavolo, basket, calcio e lotta: la partita e la visuale non si interrompono più per un rallentamento o per il menu di pausa.
+- I negozi non chiudono più con un tavolo o con la parete di fondo il passaggio verso una casa.
 - Il server usa indici delle entità caricate per le operazioni su residenti, pattuglie, fari e veicoli. La simulazione mantiene l’obiettivo iniziale di **50.000 residenti** con limiti distinti per gli NPC presenti fisicamente. [Configurazione di esempio](napulicraft-city.example.json)
 - Nel collaudo di prima generazione, il contatore di scritture della città passa da **8.401.579** a **7.036.204**, circa **16,3% in meno**. Il dato misura le scritture conteggiate dalla mod durante la generazione.
 - Compatibilità verificata con Minecraft **26.4**, Fabric Loader **0.20.1**, Iris **1.12.3**, Sodium **0.9.4**, Sodium Extra **0.9.9** e Lithium **0.27.0**. Il profilo Vulkan usa Bloop **1.7.0** con `CLOUD_QUALITY=3`. [Opzioni di Bloop](../tools/shaders/Bloop-1.7.0.zip.txt)
 
 ## Verifiche
 
-- Al 23 dicembre 2026 passano **545 GameTest** su Minecraft 26.4, compresi quelli di feste, mare, animali, bici, patente, barbiere, salute, matrimonio, bradisismo e rifiuti. Ogni novità ha anche un giro fotografico in gioco (`-Pview=novita_<nome>`).
+- Al 23 dicembre 2026 passano **545 GameTest** (556 il 24) su Minecraft 26.4, compresi quelli di feste, mare, animali, bici, patente, barbiere, salute, matrimonio, bradisismo e rifiuti. Ogni novità ha anche un giro fotografico in gioco (`-Pview=novita_<nome>`).
 - Passati **400 GameTest** su Minecraft 26.4, inclusi la migrazione degli ingressi, l’uso degli arredi, l’interazione con i servizi e il passaggio dei pedoni fuori dallo spazio della curva del tram.
 - I test server del carroattrezzi verificano il trasporto in officina di automobile e motorino, la riparazione sul posto quando la rampa non può raggiungere il veicolo e un solo addebito a lavoro finito.
 - A Municipio la prima prova grafica si è conclusa con la riparazione sul posto. Alla seconda, con Bloop su Vulkan, sono passati il caricamento sulla rampa, il trasporto e lo scarico dell’auto originale in officina, con un solo addebito.

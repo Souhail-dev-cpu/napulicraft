@@ -62,7 +62,7 @@ public final class DailyLife {
         var b = city.getBlockState(p);
         return b.isAir() || b.is(Blocks.BARRIER) || b.canBeReplaced() && b.getFluidState().isEmpty();
     }
-    static BlockPos ground(int x, int z) { return new BlockPos(x, RealNaplesGenerator.SEA + RealMap.get().ground(x, z) + 1, z); }
+    static BlockPos ground(int x, int z) { return new BlockPos(x, RealNaplesGenerator.SEA + RealMap.get().street(x, z) + 1, z); }
     static void solid(ServerLevel city, BlockPos p) { if (city.getBlockState(p).isAir()) city.setBlock(p, Blocks.BARRIER.defaultBlockState(), 2 | 16); }
     static void write(net.minecraft.network.FriendlyByteBuf b, List<Integer> v) { b.writeVarIntArray(v.stream().mapToInt(i -> i).toArray()); }
     static List<Integer> read(net.minecraft.network.FriendlyByteBuf b) { return Arrays.stream(b.readVarIntArray(64)).boxed().toList(); }

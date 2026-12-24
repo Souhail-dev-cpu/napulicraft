@@ -31,6 +31,7 @@ public class NapuliClient implements ClientModInitializer {
 		registerRenderer(Napuli.MUNACIELLO, MunacielloRenderer::new);
 		registerRenderer(Napuli.GIGANTE, GiganteRenderer::new);
 		MeshItem.register();
+		ServerPulse.register();
 		registerRenderer(Napuli.MOTORINO, MotorinoRenderer::new);
 		registerRenderer(Napuli.GAME_TABLE, GameTableRenderer::new);
 		GameScreen.register();
